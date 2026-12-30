@@ -19,6 +19,7 @@ import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.cosmos.CosmosCommands;
 import io.github.miguelsilvaporto.sccport.guide.Guide;
 import io.github.miguelsilvaporto.sccport.guide.GuideNetwork;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
@@ -54,10 +55,12 @@ public class CommandNetwork extends CommandBase {
             words = SccHelp.suggestions(operator);
         } else if (args.length == 2 && ("trust".equalsIgnoreCase(args[0]) || "untrust".equalsIgnoreCase(args[0]))) {
             words = onlinePlayerNames();
+        } else if (args.length >= 2 && CosmosCommands.owns(args[0])) {
+            words = CosmosCommands.suggestions(args);
         } else {
             words = ControllerCommandLogic.suggestions(args, operator);
             if (args.length == 1) {
-                String[] extras = { "trust", "untrust", "rights" };
+                String[] extras = { "trust", "untrust", "rights", "meteor", "sky", "orbitvisuals" };
                 String[] withExtras = new String[words.length + extras.length + 1];
                 System.arraycopy(words, 0, withExtras, 0, words.length);
                 int index = words.length;
@@ -126,6 +129,13 @@ public class CommandNetwork extends CommandBase {
             String chapter = args.length >= 2 ? args[1] : "";
             String head = args.length >= 3 ? args[2] : "";
             GuideNetwork.sendOpen((EntityPlayerMP) sender, chapter, head);
+            return;
+        }
+        Boolean cosmosHandled = CosmosCommands.handle(sender, args, operator);
+        if (cosmosHandled != null) {
+            if (cosmosHandled.booleanValue()) {
+                SccPort.saveControllerConfig();
+            }
             return;
         }
         ControllerCommandLogic.Result handled = ControllerCommandLogic.handle(ControllerConfig.get(), args, operator);

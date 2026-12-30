@@ -556,9 +556,9 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(230, order.length);
+        assertEquals(248, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
-        assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
+        assertEquals(2, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
             assertTrue(tabNames.contains(exception), exception);
         }
@@ -614,6 +614,7 @@ class NeiRecipePagesTest {
         covered.addAll(ToolsRecipes.recipeIds());
         covered.addAll(ProcessingWallBootstrap.conversionRecipeNames());
         covered.addAll(TransferBootstrap.conversionRecipeNames());
+        covered.addAll(io.github.miguelsilvaporto.sccport.cosmos.CosmosRecipes.obtainableIds());
         // Table recipes registered directly by SccPort, TerminalMod and ProcessingModules.
         covered.addAll(
             Arrays.asList(

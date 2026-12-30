@@ -117,6 +117,10 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.logic.style.chat", "original term Chat");
         ALLOWED_EQUAL.put("scc.logic.sum.player.online", "symbolic format");
         ALLOWED_EQUAL.put("scc.msg.logic.message", "symbolic format");
+        ALLOWED_EQUAL.put("scc.jade.sky_sensor.mode_star", "symbolic format");
+        ALLOWED_EQUAL.put("scc.starlog.pulsar", "proper name Pulsar");
+        ALLOWED_EQUAL.put("scc.obs.holo.top", "symbolic hologram format");
+        ALLOWED_EQUAL.put("scc.obs.map.t.3", "technical term Terminal");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */

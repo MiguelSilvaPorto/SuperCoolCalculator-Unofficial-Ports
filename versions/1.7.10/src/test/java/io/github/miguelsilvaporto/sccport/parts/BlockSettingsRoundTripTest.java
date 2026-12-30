@@ -39,6 +39,19 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockChronoDial;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockConstellationPedestal;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockObservatory;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockPlanetarium;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockSkySensor;
+import io.github.miguelsilvaporto.sccport.cosmos.CosmosContent;
+import io.github.miguelsilvaporto.sccport.cosmos.OrbitRole;
+import io.github.miguelsilvaporto.sccport.cosmos.SkySensorMode;
+import io.github.miguelsilvaporto.sccport.cosmos.TileEntityChronoDial;
+import io.github.miguelsilvaporto.sccport.cosmos.TileEntityConstellationPedestal;
+import io.github.miguelsilvaporto.sccport.cosmos.TileEntityObservatory;
+import io.github.miguelsilvaporto.sccport.cosmos.TileEntityPlanetarium;
+import io.github.miguelsilvaporto.sccport.cosmos.TileEntitySkySensor;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorPos;
 import io.github.miguelsilvaporto.sccport.distributor.TileEntityStellarDistributor;
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
@@ -51,6 +64,7 @@ import io.github.miguelsilvaporto.sccport.processing.TaughtRecipe;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.QuarryEngine;
+import io.github.miguelsilvaporto.sccport.sky.SkyObject;
 import io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.TileEntityStarQuarry;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -681,6 +695,106 @@ class BlockSettingsRoundTripTest {
         CASES.put(io.github.miguelsilvaporto.sccport.forge.BlockStarForge.class, plainCase());
         CASES.put(io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket.class, plainCase());
 
+        Case skySensor = new Case("sky sensor", new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                TileEntitySkySensor sensor = (TileEntitySkySensor) tile;
+                sensor.setMode(SkySensorMode.HARVEST);
+                sensor.setStar(SkyObject.BLUE_GIANT);
+                sensor.setThreshold(63);
+                sensor.setInvert(true);
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
+
+            @Override
+            public NBTTagCompound apply(TileEntity tile) {
+                return ((TileEntitySkySensor) tile).captureSettings();
+            }
+        }, null, false);
+        CASES.put(BlockSkySensor.class, skySensor);
+
+        Case chronoDial = new Case("chrono dial", new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                TileEntityChronoDial dial = (TileEntityChronoDial) tile;
+                dial.setTimeMode(3);
+                dial.setWeatherMode(2);
+                dial.setHour(7);
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
+
+            @Override
+            public NBTTagCompound apply(TileEntity tile) {
+                return ((TileEntityChronoDial) tile).captureSettings();
+            }
+        }, null, false);
+        CASES.put(BlockChronoDial.class, chronoDial);
+
+        Case observatory = new Case("stellar observatory", new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                NBTTagCompound root = new NBTTagCompound();
+                root.setInteger("x", WrenchTestSupport.X);
+                root.setInteger("y", WrenchTestSupport.Y);
+                root.setInteger("z", WrenchTestSupport.Z);
+                NBTTagCompound obs = new NBTTagCompound();
+                obs.setLong("since", 4321L);
+                int[] ring = new int[TileEntityObservatory.RING_SIZE[0]];
+                ring[0] = 42;
+                ring[3] = 9;
+                obs.setIntArray("h0_0", ring);
+                root.setTag("Obs", obs);
+                ((TileEntityObservatory) tile).readFromNBT(root);
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
+
+            @Override
+            public NBTTagCompound apply(TileEntity tile) {
+                return ((TileEntityObservatory) tile).captureSettings();
+            }
+        }, null, false);
+        CASES.put(BlockObservatory.class, observatory);
+
+        Case planetarium = new Case("planetarium", new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                ((TileEntityPlanetarium) tile).setProjection(false);
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
+
+            @Override
+            public NBTTagCompound apply(TileEntity tile) {
+                return ((TileEntityPlanetarium) tile).captureSettings();
+            }
+        }, null, false);
+        CASES.put(BlockPlanetarium.class, planetarium);
+
+        Case pedestal = new Case("constellation pedestal", new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                TileEntityConstellationPedestal pedestalTile = (TileEntityConstellationPedestal) tile;
+                pedestalTile.setSlots(6);
+                ItemStack formation = new ItemStack(CosmosContent.ORBIT_FORMATION);
+                io.github.miguelsilvaporto.sccport.cosmos.ItemOrbitFormation
+                    .addSatellite(formation, OrbitRole.COLLECT.ordinal(), 6);
+                pedestalTile.setInventorySlotContents(0, formation);
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
+
+            @Override
+            public NBTTagCompound apply(TileEntity tile) {
+                NBTTagCompound out = new NBTTagCompound();
+                out.setInteger("PedestalSlots", ((TileEntityConstellationPedestal) tile).slots());
+                return out;
+            }
+        }, null, false);
+        CASES.put(BlockConstellationPedestal.class, pedestal);
+
         Case vault = new Case("vault", new java.util.function.BiConsumer<Block, TileEntity>() {
 
             @Override
@@ -831,12 +945,13 @@ class BlockSettingsRoundTripTest {
         c.augment.accept(block, scenario.tile);
         if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockCableCovered
             && scenario.tile instanceof TileEntityCable) {
-            if (!((TileEntityCable) scenario.tile).setFacade(WrenchTestSupport.FACADE_BLOCK, WrenchTestSupport.FACADE_META)) {
+            if (!((TileEntityCable) scenario.tile)
+                .setFacade(WrenchTestSupport.FACADE_BLOCK, WrenchTestSupport.FACADE_META)) {
                 throw new AssertionError("could not set the facade on the covered cable round-trip");
             }
         }
         return scenario;
-     }
+    }
 
     @Test
     void everyTileEntityBlockHasARoundTripCase() {

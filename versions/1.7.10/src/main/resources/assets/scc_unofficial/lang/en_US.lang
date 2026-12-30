@@ -589,5 +589,25 @@ scc.help.cmd.rights=Shows the owner of the network and who has which rights.
 scc.help.cmd.rights.more=Stand next to your network. Only the owner (or an operator) may see the list.
 scc.help.perm.owner=the owner of the network or an operator (only matters while /scc security is on)
 scc.help.setting.security=Do players need rights on a network that is not theirs?
+scc.help.setting.factoryLog=Stellar Observatory: do networks record how busy their machines are (a few machines per second, kept for 30 days)?
+scc.help.setting.meteors=Do meteors fall at night (craters, or caught by a Sky Harvester)?
+scc.help.setting.meteorChance=Chance per player and night that a meteor falls nearby, in percent.
+scc.help.setting.meteorsAvoidClaims=Do meteors avoid claimed chunks and protected areas?
+scc.help.setting.meteorShowers=Is every new moon night (see meteorShowerEvery) an announced meteor shower?
+scc.help.setting.meteorShowerEvery=Meteor showers: every how many new moon nights one comes (1 = every new moon, every 8 days).
+scc.help.setting.meteorShowerMeteors=Meteor showers: real meteors per player in a shower night (0 = only shooting stars in the sky).
+scc.help.setting.littleStarLightBlocks=Does the Little Star place invisible light blocks in dark places? Off = it only glows on the client.
+scc.help.setting.chronoSkipCost=Chrono Dial: Chronon per skipped night (always day) or skipped day (always night). 0 = free.
+scc.help.setting.chronoHoldCost=Chrono Dial: Chronon per day the fixed time of day is held. 0 = free.
+scc.help.setting.chronoWeatherCost=Chrono Dial: Chronon per weather change. 0 = free.
+scc.help.setting.orbitMagicResistPerStrength=Magic Ward satellite: percent less magic damage per strength (one satellite = 1).
+scc.help.setting.orbitMagicResistCap=Magic Ward satellite: highest magic damage reduction in percent.
+scc.help.setting.orbitVisualsEnabled=Orbit Formation: show the orbiting satellites to everyone? Off hides the animation for all players (the effects stay).
 scc.cmd.security.usage=Usage: /scc trust <player> [rights] | /scc untrust <player> | /scc rights
 scc.jei.facade=Two ways to a facade. Four iron nuggets around any full block, vanilla or modded, give four facades that look like that block. Four iron nuggets around an empty middle give four blank facades - craft a blank one together with any block and it takes that block's look, one for one. A blank facade can be stamped once; an already stamped one is not accepted, so a facade is never repainted with the old block lost. Put one on a cable with right-click and the cable vanishes into the wall - it keeps a full block's shape, blocks light like a wall, and neighbouring blocks connect to it. The network keeps running underneath. The wrench takes the facade off again with shift + right-click.
+scc.help.cmd.meteor=Sends a meteor down.
+scc.help.cmd.meteor.more=Without a position it falls 24 to 48 blocks around you; with x y z it falls there. A Sky Harvester nearby catches it, otherwise it leaves a crater with a Meteorite - or burns up where blocks are protected. From the server console a position is required.
+scc.help.cmd.orbitvisuals=Shows or hides the orbit formation animation for everyone.
+scc.help.cmd.orbitvisuals.more=Off hides the orbiting satellites for all players (good for recordings with many players); the formation's effects stay. The setting is saved in config/scc-server.json (orbitVisualsEnabled) and sent to everybody at once. Everyone can still hide their own with F7 > Own constellation satellites.
+scc.help.cmd.sky=Shows the current and the next sky conjunction.
+scc.help.cmd.sky.more=Tells you which sky conjunction is active right now, how long it still lasts and when the next one starts. During a conjunction the Sky Harvester gets double yield of the two sky objects involved (setting conjunctions).

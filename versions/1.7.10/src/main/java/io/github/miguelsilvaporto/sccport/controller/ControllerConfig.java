@@ -48,6 +48,31 @@ public final class ControllerConfig {
     public static final String[] BREAKING_TIERS = { "Basic", "RedDwarf", "YellowStar", "BlueGiant", "NeutronStar",
         "Singularity" };
 
+    public static final boolean DEFAULT_FACTORY_LOG = true;
+    public static final boolean DEFAULT_METEORS = true;
+    public static final int DEFAULT_METEOR_CHANCE = 12;
+    public static final int MIN_METEOR_CHANCE = 0;
+    public static final int MAX_METEOR_CHANCE = 100;
+    public static final boolean DEFAULT_METEORS_AVOID_CLAIMS = true;
+    public static final boolean DEFAULT_METEOR_SHOWERS = true;
+    public static final int DEFAULT_METEOR_SHOWER_EVERY = 1;
+    public static final int MIN_METEOR_SHOWER_EVERY = 1;
+    public static final int MAX_METEOR_SHOWER_EVERY = 100;
+    public static final int DEFAULT_METEOR_SHOWER_METEORS = 4;
+    public static final int MIN_METEOR_SHOWER_METEORS = 0;
+    public static final int MAX_METEOR_SHOWER_METEORS = 20;
+    public static final boolean DEFAULT_LITTLE_STAR_LIGHT_BLOCKS = false;
+    public static final int DEFAULT_CHRONO_SKIP_COST = 1;
+    public static final int DEFAULT_CHRONO_HOLD_COST = 1;
+    public static final int DEFAULT_CHRONO_WEATHER_COST = 1;
+    public static final int MIN_CHRONO_COST = 0;
+    public static final int MAX_CHRONO_COST = 64;
+    public static final int DEFAULT_ORBIT_MAGIC_RESIST_PER_STRENGTH = 15;
+    public static final int DEFAULT_ORBIT_MAGIC_RESIST_CAP = 60;
+    public static final int MIN_ORBIT_MAGIC_RESIST = 0;
+    public static final int MAX_ORBIT_MAGIC_RESIST = 100;
+    public static final boolean DEFAULT_ORBIT_VISUALS_ENABLED = true;
+
     private static ControllerConfig global = new ControllerConfig();
 
     private boolean power = DEFAULT_POWER;
@@ -64,6 +89,20 @@ public final class ControllerConfig {
     private int overdriveMax = DEFAULT_OVERDRIVE_MAX;
     private int overdriveRampSeconds = DEFAULT_OVERDRIVE_RAMP_SECONDS;
     private int[] overdriveCosts = DEFAULT_OVERDRIVE_COSTS.clone();
+    private boolean factoryLog = DEFAULT_FACTORY_LOG;
+    private boolean meteors = DEFAULT_METEORS;
+    private int meteorChance = DEFAULT_METEOR_CHANCE;
+    private boolean meteorsAvoidClaims = DEFAULT_METEORS_AVOID_CLAIMS;
+    private boolean meteorShowers = DEFAULT_METEOR_SHOWERS;
+    private int meteorShowerEvery = DEFAULT_METEOR_SHOWER_EVERY;
+    private int meteorShowerMeteors = DEFAULT_METEOR_SHOWER_METEORS;
+    private boolean littleStarLightBlocks = DEFAULT_LITTLE_STAR_LIGHT_BLOCKS;
+    private int chronoSkipCost = DEFAULT_CHRONO_SKIP_COST;
+    private int chronoHoldCost = DEFAULT_CHRONO_HOLD_COST;
+    private int chronoWeatherCost = DEFAULT_CHRONO_WEATHER_COST;
+    private int orbitMagicResistPerStrength = DEFAULT_ORBIT_MAGIC_RESIST_PER_STRENGTH;
+    private int orbitMagicResistCap = DEFAULT_ORBIT_MAGIC_RESIST_CAP;
+    private boolean orbitVisualsEnabled = DEFAULT_ORBIT_VISUALS_ENABLED;
 
     public static ControllerConfig get() {
         return global;
@@ -89,6 +128,20 @@ public final class ControllerConfig {
         copy.overdriveMax = overdriveMax;
         copy.overdriveRampSeconds = overdriveRampSeconds;
         copy.overdriveCosts = overdriveCosts.clone();
+        copy.factoryLog = factoryLog;
+        copy.meteors = meteors;
+        copy.meteorChance = meteorChance;
+        copy.meteorsAvoidClaims = meteorsAvoidClaims;
+        copy.meteorShowers = meteorShowers;
+        copy.meteorShowerEvery = meteorShowerEvery;
+        copy.meteorShowerMeteors = meteorShowerMeteors;
+        copy.littleStarLightBlocks = littleStarLightBlocks;
+        copy.chronoSkipCost = chronoSkipCost;
+        copy.chronoHoldCost = chronoHoldCost;
+        copy.chronoWeatherCost = chronoWeatherCost;
+        copy.orbitMagicResistPerStrength = orbitMagicResistPerStrength;
+        copy.orbitMagicResistCap = orbitMagicResistCap;
+        copy.orbitVisualsEnabled = orbitVisualsEnabled;
         return copy;
     }
 
@@ -219,6 +272,118 @@ public final class ControllerConfig {
         return Math.max(0, Math.min(DEFAULT_BREAK_BLOCKS.length - 1, tier));
     }
 
+    public boolean factoryLog() {
+        return factoryLog;
+    }
+
+    public void setFactoryLog(boolean value) {
+        factoryLog = value;
+    }
+
+    public boolean meteors() {
+        return meteors;
+    }
+
+    public void setMeteors(boolean value) {
+        meteors = value;
+    }
+
+    public int meteorChance() {
+        return meteorChance;
+    }
+
+    public void setMeteorChance(int value) {
+        meteorChance = Math.max(MIN_METEOR_CHANCE, Math.min(MAX_METEOR_CHANCE, value));
+    }
+
+    public boolean meteorsAvoidClaims() {
+        return meteorsAvoidClaims;
+    }
+
+    public void setMeteorsAvoidClaims(boolean value) {
+        meteorsAvoidClaims = value;
+    }
+
+    public boolean meteorShowers() {
+        return meteorShowers;
+    }
+
+    public void setMeteorShowers(boolean value) {
+        meteorShowers = value;
+    }
+
+    public int meteorShowerEvery() {
+        return meteorShowerEvery;
+    }
+
+    public void setMeteorShowerEvery(int value) {
+        meteorShowerEvery = Math.max(MIN_METEOR_SHOWER_EVERY, Math.min(MAX_METEOR_SHOWER_EVERY, value));
+    }
+
+    public int meteorShowerMeteors() {
+        return meteorShowerMeteors;
+    }
+
+    public void setMeteorShowerMeteors(int value) {
+        meteorShowerMeteors = Math.max(MIN_METEOR_SHOWER_METEORS, Math.min(MAX_METEOR_SHOWER_METEORS, value));
+    }
+
+    public boolean littleStarLightBlocks() {
+        return littleStarLightBlocks;
+    }
+
+    public void setLittleStarLightBlocks(boolean value) {
+        littleStarLightBlocks = value;
+    }
+
+    public int chronoSkipCost() {
+        return chronoSkipCost;
+    }
+
+    public void setChronoSkipCost(int value) {
+        chronoSkipCost = Math.max(MIN_CHRONO_COST, Math.min(MAX_CHRONO_COST, value));
+    }
+
+    public int chronoHoldCost() {
+        return chronoHoldCost;
+    }
+
+    public void setChronoHoldCost(int value) {
+        chronoHoldCost = Math.max(MIN_CHRONO_COST, Math.min(MAX_CHRONO_COST, value));
+    }
+
+    public int chronoWeatherCost() {
+        return chronoWeatherCost;
+    }
+
+    public void setChronoWeatherCost(int value) {
+        chronoWeatherCost = Math.max(MIN_CHRONO_COST, Math.min(MAX_CHRONO_COST, value));
+    }
+
+    public int orbitMagicResistPerStrength() {
+        return orbitMagicResistPerStrength;
+    }
+
+    public void setOrbitMagicResistPerStrength(int value) {
+        orbitMagicResistPerStrength = Math.max(MIN_ORBIT_MAGIC_RESIST, Math.min(MAX_ORBIT_MAGIC_RESIST, value));
+    }
+
+    public int orbitMagicResistCap() {
+        return orbitMagicResistCap;
+    }
+
+    public void setOrbitMagicResistCap(int value) {
+        orbitMagicResistCap = Math.max(MIN_ORBIT_MAGIC_RESIST, Math.min(MAX_ORBIT_MAGIC_RESIST, value));
+    }
+
+    public boolean orbitVisualsEnabled() {
+        return orbitVisualsEnabled;
+    }
+
+    public void setOrbitVisualsEnabled(boolean value) {
+        orbitVisualsEnabled = value;
+    }
+
     /** Reads a named setting from its text value; false when the name or value is not valid. */
     public boolean apply(String name, String value) {
         if (name == null || value == null) {
@@ -256,6 +421,54 @@ public final class ControllerConfig {
                 return false;
             }
             overdrive = bool.booleanValue();
+            return true;
+        }
+        if ("factoryLog".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            factoryLog = bool.booleanValue();
+            return true;
+        }
+        if ("meteors".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            meteors = bool.booleanValue();
+            return true;
+        }
+        if ("meteorsAvoidClaims".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            meteorsAvoidClaims = bool.booleanValue();
+            return true;
+        }
+        if ("meteorShowers".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            meteorShowers = bool.booleanValue();
+            return true;
+        }
+        if ("littleStarLightBlocks".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            littleStarLightBlocks = bool.booleanValue();
+            return true;
+        }
+        if ("orbitVisualsEnabled".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            orbitVisualsEnabled = bool.booleanValue();
             return true;
         }
         int tier = breakingTierOf(key, "breakBlocks");
@@ -338,6 +551,62 @@ public final class ControllerConfig {
                 return false;
             }
             overdriveRampSeconds = number;
+            return true;
+        }
+        if ("meteorChance".equalsIgnoreCase(key)) {
+            if (number < MIN_METEOR_CHANCE || number > MAX_METEOR_CHANCE) {
+                return false;
+            }
+            meteorChance = number;
+            return true;
+        }
+        if ("meteorShowerEvery".equalsIgnoreCase(key)) {
+            if (number < MIN_METEOR_SHOWER_EVERY || number > MAX_METEOR_SHOWER_EVERY) {
+                return false;
+            }
+            meteorShowerEvery = number;
+            return true;
+        }
+        if ("meteorShowerMeteors".equalsIgnoreCase(key)) {
+            if (number < MIN_METEOR_SHOWER_METEORS || number > MAX_METEOR_SHOWER_METEORS) {
+                return false;
+            }
+            meteorShowerMeteors = number;
+            return true;
+        }
+        if ("chronoSkipCost".equalsIgnoreCase(key)) {
+            if (number < MIN_CHRONO_COST || number > MAX_CHRONO_COST) {
+                return false;
+            }
+            chronoSkipCost = number;
+            return true;
+        }
+        if ("chronoHoldCost".equalsIgnoreCase(key)) {
+            if (number < MIN_CHRONO_COST || number > MAX_CHRONO_COST) {
+                return false;
+            }
+            chronoHoldCost = number;
+            return true;
+        }
+        if ("chronoWeatherCost".equalsIgnoreCase(key)) {
+            if (number < MIN_CHRONO_COST || number > MAX_CHRONO_COST) {
+                return false;
+            }
+            chronoWeatherCost = number;
+            return true;
+        }
+        if ("orbitMagicResistPerStrength".equalsIgnoreCase(key)) {
+            if (number < MIN_ORBIT_MAGIC_RESIST || number > MAX_ORBIT_MAGIC_RESIST) {
+                return false;
+            }
+            orbitMagicResistPerStrength = number;
+            return true;
+        }
+        if ("orbitMagicResistCap".equalsIgnoreCase(key)) {
+            if (number < MIN_ORBIT_MAGIC_RESIST || number > MAX_ORBIT_MAGIC_RESIST) {
+                return false;
+            }
+            orbitMagicResistCap = number;
             return true;
         }
         return false;
@@ -427,6 +696,48 @@ public final class ControllerConfig {
         if ("overdriveRampSeconds".equalsIgnoreCase(name)) {
             return "overdriveRampSeconds = " + overdriveRampSeconds;
         }
+        if ("factoryLog".equalsIgnoreCase(name)) {
+            return "factoryLog = " + (factoryLog ? "on" : "off");
+        }
+        if ("meteors".equalsIgnoreCase(name)) {
+            return "meteors = " + (meteors ? "on" : "off");
+        }
+        if ("meteorChance".equalsIgnoreCase(name)) {
+            return "meteorChance = " + meteorChance;
+        }
+        if ("meteorsAvoidClaims".equalsIgnoreCase(name)) {
+            return "meteorsAvoidClaims = " + (meteorsAvoidClaims ? "on" : "off");
+        }
+        if ("meteorShowers".equalsIgnoreCase(name)) {
+            return "meteorShowers = " + (meteorShowers ? "on" : "off");
+        }
+        if ("meteorShowerEvery".equalsIgnoreCase(name)) {
+            return "meteorShowerEvery = " + meteorShowerEvery;
+        }
+        if ("meteorShowerMeteors".equalsIgnoreCase(name)) {
+            return "meteorShowerMeteors = " + meteorShowerMeteors;
+        }
+        if ("littleStarLightBlocks".equalsIgnoreCase(name)) {
+            return "littleStarLightBlocks = " + (littleStarLightBlocks ? "on" : "off");
+        }
+        if ("chronoSkipCost".equalsIgnoreCase(name)) {
+            return "chronoSkipCost = " + chronoSkipCost;
+        }
+        if ("chronoHoldCost".equalsIgnoreCase(name)) {
+            return "chronoHoldCost = " + chronoHoldCost;
+        }
+        if ("chronoWeatherCost".equalsIgnoreCase(name)) {
+            return "chronoWeatherCost = " + chronoWeatherCost;
+        }
+        if ("orbitMagicResistPerStrength".equalsIgnoreCase(name)) {
+            return "orbitMagicResistPerStrength = " + orbitMagicResistPerStrength;
+        }
+        if ("orbitMagicResistCap".equalsIgnoreCase(name)) {
+            return "orbitMagicResistCap = " + orbitMagicResistCap;
+        }
+        if ("orbitVisualsEnabled".equalsIgnoreCase(name)) {
+            return "orbitVisualsEnabled = " + (orbitVisualsEnabled ? "on" : "off");
+        }
         return null;
     }
 
@@ -455,6 +766,20 @@ public final class ControllerConfig {
         properties.setProperty("overdrive", Boolean.toString(overdrive));
         properties.setProperty("overdriveMax", Integer.toString(overdriveMax));
         properties.setProperty("overdriveRampSeconds", Integer.toString(overdriveRampSeconds));
+        properties.setProperty("factoryLog", Boolean.toString(factoryLog));
+        properties.setProperty("meteors", Boolean.toString(meteors));
+        properties.setProperty("meteorChance", Integer.toString(meteorChance));
+        properties.setProperty("meteorsAvoidClaims", Boolean.toString(meteorsAvoidClaims));
+        properties.setProperty("meteorShowers", Boolean.toString(meteorShowers));
+        properties.setProperty("meteorShowerEvery", Integer.toString(meteorShowerEvery));
+        properties.setProperty("meteorShowerMeteors", Integer.toString(meteorShowerMeteors));
+        properties.setProperty("littleStarLightBlocks", Boolean.toString(littleStarLightBlocks));
+        properties.setProperty("chronoSkipCost", Integer.toString(chronoSkipCost));
+        properties.setProperty("chronoHoldCost", Integer.toString(chronoHoldCost));
+        properties.setProperty("chronoWeatherCost", Integer.toString(chronoWeatherCost));
+        properties.setProperty("orbitMagicResistPerStrength", Integer.toString(orbitMagicResistPerStrength));
+        properties.setProperty("orbitMagicResistCap", Integer.toString(orbitMagicResistCap));
+        properties.setProperty("orbitVisualsEnabled", Boolean.toString(orbitVisualsEnabled));
         for (int step = 1; step <= 4; step++) {
             properties.setProperty("overdriveCost" + step, Integer.toString(overdriveCost(step)));
         }
@@ -478,7 +803,10 @@ public final class ControllerConfig {
         }
         String[] names = { "power", "requireController", "security", "controllerCapacity", "controllerTransfer",
             "powerFactor", "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds",
-            "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4" };
+            "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4", "factoryLog", "meteors",
+            "meteorChance", "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors",
+            "littleStarLightBlocks", "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost",
+            "orbitMagicResistPerStrength", "orbitMagicResistCap", "orbitVisualsEnabled" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {

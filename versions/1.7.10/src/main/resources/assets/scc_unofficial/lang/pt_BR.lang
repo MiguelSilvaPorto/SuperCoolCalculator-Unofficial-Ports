@@ -589,5 +589,25 @@ scc.help.cmd.rights=Mostra o dono da rede e quem tem quais direitos.
 scc.help.cmd.rights.more=Fique perto da sua rede. Só o dono (ou um operador) pode ver a lista.
 scc.help.perm.owner=o dono da rede ou um operador (só importa com /scc security ligado)
 scc.help.setting.security=Jogadores precisam de direitos numa rede que não é deles?
+scc.help.setting.factoryLog=Observatório Estelar: as redes registram a ocupação das máquinas (algumas máquinas por segundo, guardado por 30 dias)?
+scc.help.setting.meteors=Caem meteoros à noite (crateras, ou pegos por uma Colheitadeira Celeste)?
+scc.help.setting.meteorChance=Chance por jogador e por noite de cair um meteoro perto, em porcentagem.
+scc.help.setting.meteorsAvoidClaims=Meteoros evitam trechos reivindicados e áreas protegidas?
+scc.help.setting.meteorShowers=Toda noite de lua nova (veja meteorShowerEvery) é uma chuva de meteoros anunciada?
+scc.help.setting.meteorShowerEvery=Chuva de meteoros: a cada quantas noites de lua nova uma acontece (1 = toda lua nova, a cada 8 dias).
+scc.help.setting.meteorShowerMeteors=Chuva de meteoros: meteoros reais por jogador numa noite de chuva (0 = só estrelas cadentes no céu).
+scc.help.setting.littleStarLightBlocks=A Estrelinha coloca blocos de luz invisíveis em lugares escuros? Desligado = só brilha no cliente.
+scc.help.setting.chronoSkipCost=Relógio Cronológico: Chronon por noite pulada (sempre dia) ou dia pulado (sempre noite). 0 = grátis.
+scc.help.setting.chronoHoldCost=Relógio Cronológico: Chronon por dia em que a hora fixa é mantida. 0 = grátis.
+scc.help.setting.chronoWeatherCost=Relógio Cronológico: Chronon por mudança de clima. 0 = grátis.
+scc.help.setting.orbitMagicResistPerStrength=Satélite Barreira Mágica: porcentagem menos de dano mágico por força (um satélite = 1).
+scc.help.setting.orbitMagicResistCap=Satélite Barreira Mágica: maior redução de dano mágico em porcentagem.
+scc.help.setting.orbitVisualsEnabled=Formação Orbital: mostrar os satélites girando para todos? Desligado esconde a animação para todos (os efeitos continuam).
 scc.cmd.security.usage=Uso: /scc trust <jogador> [direitos] | /scc untrust <jogador> | /scc rights
 scc.jei.facade=Dois caminhos para uma fachada. Quatro pepitas de ferro em volta de qualquer bloco inteiro, vanilla ou de mod, dão quatro fachadas com a aparência desse bloco. Quatro pepitas de ferro em volta de um meio vazio dão quatro fachadas em branco - fabrique uma em branco junto com qualquer bloco e ela assume a aparência desse bloco, uma por uma. Uma fachada em branco pode ser estampada uma vez; uma já estampada não é aceita, então uma fachada nunca é repintada perdendo o bloco antigo. Coloque uma num cabo com clique direito e o cabo some na parede - ela mantém o formato de um bloco inteiro, bloqueia a luz como uma parede e os blocos vizinhos se conectam a ela. A rede continua funcionando por baixo. A chave inglesa tira a fachada de novo com Shift + clique direito.
+scc.help.cmd.meteor=Faz cair um meteoro.
+scc.help.cmd.meteor.more=Sem posição, cai a 24-48 blocos ao seu redor; com x y z, cai lá. Uma Colheitadeira Celeste próxima o captura; senão ele deixa uma cratera com um Meteorito - ou queima no ar onde os blocos são protegidos. No console do servidor a posição é obrigatória.
+scc.help.cmd.orbitvisuals=Mostra ou esconde a animação da formação orbital para todos.
+scc.help.cmd.orbitvisuals.more=Desligado esconde os satélites em órbita para todos os jogadores (bom para gravações com muitos jogadores); os efeitos da formação continuam. A configuração é salva em config/scc-server.json (orbitVisualsEnabled) e enviada a todos de uma vez. Cada um ainda pode esconder os seus com F7.
+scc.help.cmd.sky=Mostra a conjunção celeste atual e a próxima.
+scc.help.cmd.sky.more=Informa qual conjunção celeste está ativa agora, quanto tempo ainda dura e quando começa a próxima. Durante uma conjunção a Colheitadeira Celeste rende o dobro dos dois objetos celestes envolvidos (configuração conjunctions).

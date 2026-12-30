@@ -72,6 +72,8 @@ public final class NetworkBlocks {
             || block instanceof BlockStellarDistributor
             || block instanceof io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket
             || block instanceof io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift
-            || block instanceof BlockLogicCalculator;
+            || block instanceof BlockLogicCalculator
+            || block instanceof io.github.miguelsilvaporto.sccport.cosmos.BlockChronoDial
+            || block instanceof io.github.miguelsilvaporto.sccport.cosmos.BlockObservatory;
     }
 }

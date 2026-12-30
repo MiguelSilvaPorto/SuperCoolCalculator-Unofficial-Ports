@@ -1534,3 +1534,23 @@ Java (adapted code, layout, colours, messages or rules):
 - de/scc/calculator/compat/jei/FacadeJeiRecipes.java (sample blocks and page data)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiRecipePages.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/nei/NeiRecipeAdapter.java
+- Meteors, craters, Meteorite loot, Meteor showers, Sky Sensor, Chrono Dial, Star Logbook
+  (StarLog/StarStats), Stellar Observatory, Orbit Formation/satellites, Orbit Light,
+  Constellation Pedestal/Expansions, Planetarium and the orbit/observatory client renderers:
+  de/scc/calculator/cosmos/*, de/scc/calculator/network/{ChronoDial*,Observatory*,Constellation*,
+  StarLog*,StarStats*}.java, de/scc/calculator/gear/{OrbitRole,OrbitFormationItem,
+  OrbitSatelliteItem,OrbitLight*,OrbitTicker,Planetarium*,ConstellationPedestal*,OrbitLook}.java,
+  de/scc/calculator/client/{ObservatoryRenderer,StarLogClient,StarLogToast}.java,
+  de/scc/calculator/client/cosmos/*, de/scc/calculator/client/gear/{ChronoDial*,
+  ConstellationPedestalScreen,Planetarium*,OrbitLook}.java, de/scc/calculator/client/screen/
+  {ChronoDialScreen,StarLogScreen}.java and the copied block/item textures and meteor sounds
+  from x/assets/scc/textures/block, item and sounds, x/assets/scc/sounds.json and the English/
+  Portuguese texts in x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cosmos/
+  -> versions/1.7.10/src/main/resources/assets/scc_cosmos/
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/{en_US,pt_BR}.lang
+     (new server setting help keys)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/{CommandNetwork.java,
+     SccTab.java,block/NetworkBlocks.java,processing/ProcessingOrders.java,
+     forge/TileEntityStarForge.java,gravity/LittleStarEntity.java,nei/NeiRecipePages.java,
+     controller/ControllerConfig.java,controller/ControllerCommandLogic.java}

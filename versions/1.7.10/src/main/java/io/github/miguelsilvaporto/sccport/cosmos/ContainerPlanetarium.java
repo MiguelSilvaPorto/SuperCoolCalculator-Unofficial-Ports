@@ -1,0 +1,249 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Planetarium menu adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
+ * network/PlanetariumMenu.java. Hidden slots keep the player inventory synced.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.cosmos;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.Slot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
+import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.github.miguelsilvaporto.sccport.gravity.LittleStarEntity;
+import io.github.miguelsilvaporto.sccport.gravity.PoweredGadget;
+
+/** Inventory list and actions of the Planetarium; no visible slots. */
+public class ContainerPlanetarium extends SccContainer {
+
+    public static final int SLOTS = 41;
+    public static final int ACT_FORMATION = 60;
+    public static final int STAR_SIT = 5000;
+    public static final int STAR_CALL = 5001;
+    public static final int STAR_RANGE = 128;
+
+    private final int x;
+    private final int y;
+    private final int z;
+    private final World world;
+
+    public ContainerPlanetarium(InventoryPlayer inventory, World world, int x, int y, int z) {
+        this.world = world;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        // Hidden slots of the player inventory keep item NBT and charge bars in sync while open.
+        for (int i = 0; i < 36; i++) {
+            addSlotToContainer(new Slot(inventory, i, -2000, -2000));
+        }
+        for (int i = 0; i < 4; i++) {
+            addSlotToContainer(new Slot(inventory, 36 + i, -2000, -2000));
+        }
+    }
+
+    public int x() {
+        return x;
+    }
+
+    public int y() {
+        return y;
+    }
+
+    public int z() {
+        return z;
+    }
+
+    public static boolean shows(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
+        return StellarGear.isGear(stack) || stack.getItem() instanceof ItemOrbitFormation
+            || stack.getItem() instanceof PoweredGadget;
+    }
+
+    /** Inventory indices: hands/armour/hotbar first, then main inventory; unique. */
+    public static List<Integer> entries(EntityPlayer player) {
+        List<Integer> result = new ArrayList<Integer>();
+        if (player == null || player.inventory == null) {
+            return result;
+        }
+        Set<Integer> seen = new LinkedHashSet<Integer>();
+        for (int i = 0; i < 4; i++) {
+            seen.add(Integer.valueOf(36 + i));
+        }
+        seen.add(Integer.valueOf(player.inventory.currentItem));
+        for (int i = 0; i < 9; i++) {
+            seen.add(Integer.valueOf(i));
+        }
+        for (int i = 9; i < 36; i++) {
+            seen.add(Integer.valueOf(i));
+        }
+        for (Integer index : seen) {
+            int slot = index.intValue();
+            ItemStack stack = stackAt(player, slot);
+            if (shows(stack)) {
+                result.add(index);
+            }
+        }
+        return result;
+    }
+
+    public static ItemStack stackAt(EntityPlayer player, int index) {
+        if (player == null || player.inventory == null) {
+            return null;
+        }
+        if (index >= 0 && index < player.inventory.mainInventory.length) {
+            return player.inventory.mainInventory[index];
+        }
+        if (index >= 36 && index < 40) {
+            return player.inventory.armorInventory[index - 36];
+        }
+        return null;
+    }
+
+    public static List<LittleStarEntity> stars(EntityPlayer player) {
+        List<LittleStarEntity> result = new ArrayList<LittleStarEntity>();
+        if (player == null || player.worldObj == null) {
+            return result;
+        }
+        AxisAlignedBB box = AxisAlignedBB.getBoundingBox(
+            player.posX - STAR_RANGE,
+            player.posY - STAR_RANGE,
+            player.posZ - STAR_RANGE,
+            player.posX + STAR_RANGE,
+            player.posY + STAR_RANGE,
+            player.posZ + STAR_RANGE);
+        for (Object object : player.worldObj.getEntitiesWithinAABB(LittleStarEntity.class, box)) {
+            if (!(object instanceof LittleStarEntity)) {
+                continue;
+            }
+            LittleStarEntity star = (LittleStarEntity) object;
+            if (star.isEntityAlive() && player.getUniqueID()
+                .toString()
+                .equals(star.func_152113_b())) {
+                result.add(star);
+            }
+        }
+        return result;
+    }
+
+    public boolean handleAction(EntityPlayer player, int encoded) {
+        if (world == null || world.isRemote || player == null) {
+            return false;
+        }
+        if (encoded == STAR_SIT || encoded == STAR_CALL) {
+            List<LittleStarEntity> stars = stars(player);
+            if (stars.isEmpty()) {
+                player.addChatMessage(
+                    ItemOrbitFormation.Chat.line(
+                        CosmosText.tr("scc.planetarium.nostar", "No Little Star of yours nearby."),
+                        EnumChatFormatting.GRAY));
+                return true;
+            }
+            if (encoded == STAR_CALL) {
+                for (LittleStarEntity star : stars) {
+                    star.recall(player);
+                }
+                player.addChatMessage(
+                    ItemOrbitFormation.Chat.line(
+                        CosmosText
+                            .trf("scc.planetarium.called", "%s Little Star(s) called", Integer.valueOf(stars.size())),
+                        EnumChatFormatting.GOLD));
+                return true;
+            }
+            boolean anyFollowing = false;
+            for (LittleStarEntity star : stars) {
+                if (!star.sitting()) {
+                    anyFollowing = true;
+                }
+            }
+            for (LittleStarEntity star : stars) {
+                star.setSitting(anyFollowing);
+            }
+            player.addChatMessage(
+                ItemOrbitFormation.Chat.line(
+                    CosmosText.tr(
+                        anyFollowing ? "scc.star.sit" : "scc.star.follow",
+                        anyFollowing ? "Little Stars sit" : "Little Stars follow"),
+                    EnumChatFormatting.GOLD));
+            return true;
+        }
+        if (encoded < 0) {
+            return false;
+        }
+        int index = encoded / 64;
+        int sub = encoded % 64;
+        List<Integer> list = entries(player);
+        if (index < 0 || index >= list.size()) {
+            return false;
+        }
+        ItemStack stack = stackAt(
+            player,
+            list.get(index)
+                .intValue());
+        if (stack == null) {
+            return false;
+        }
+        boolean changed = false;
+        if (stack.getItem() instanceof ItemOrbitFormation) {
+            if (sub == ACT_FORMATION) {
+                ItemOrbitFormation.toggle(stack);
+                changed = true;
+            }
+        } else if (StellarGear.isGear(stack)) {
+            changed = StellarGear.apply(stack, sub);
+        }
+        if (changed) {
+            syncInventory(player);
+        }
+        return changed;
+    }
+
+    static void syncInventory(EntityPlayer player) {
+        if (player == null) {
+            return;
+        }
+        if (player.inventory != null) {
+            player.inventory.markDirty();
+        }
+        if (player instanceof EntityPlayerMP) {
+            try {
+                ((EntityPlayerMP) player).inventoryContainer.detectAndSendChanges();
+            } catch (Throwable ignored) {
+                // The player inventory is still synced on its next slot check.
+            }
+        }
+    }
+
+    @Override
+    public ItemStack transferStackInSlot(EntityPlayer player, int index) {
+        return null;
+    }
+
+    @Override
+    public boolean canInteractWith(EntityPlayer player) {
+        if (player == null || world == null || !world.blockExists(x, y, z)) {
+            return false;
+        }
+        if (!(world.getBlock(x, y, z) instanceof BlockPlanetarium)) {
+            return false;
+        }
+        return player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) <= 64.0D;
+    }
+
+    public void sendAction(int encoded) {
+        CosmosNetwork.sendAction(x, y, z, encoded, 0);
+    }
+}

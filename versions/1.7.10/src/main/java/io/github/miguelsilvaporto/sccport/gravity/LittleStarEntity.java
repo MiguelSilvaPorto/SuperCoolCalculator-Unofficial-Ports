@@ -90,8 +90,19 @@ public class LittleStarEntity extends EntityLiving implements IEntityOwnable {
         return dataWatcher.getWatchableObjectByte(SITTING) != 0;
     }
 
-    void setSitting(boolean sitting) {
+    public void setSitting(boolean sitting) {
         dataWatcher.updateObject(SITTING, Byte.valueOf((byte) (sitting ? 1 : 0)));
+    }
+
+    /** Planetarium Call button: brings this star to its owner from the server side. */
+    public void recall(EntityPlayer player) {
+        if (player == null || worldObj == null || worldObj.isRemote) {
+            return;
+        }
+        setPositionAndUpdate(player.posX, player.posY + 1.0D, player.posZ);
+        motionX = 0.0D;
+        motionY = 0.0D;
+        motionZ = 0.0D;
     }
 
     ItemStack toItem() {
