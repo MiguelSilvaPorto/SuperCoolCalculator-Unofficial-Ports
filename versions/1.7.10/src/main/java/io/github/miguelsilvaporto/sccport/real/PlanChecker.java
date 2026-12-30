@@ -12,6 +12,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
+import io.github.miguelsilvaporto.sccport.processing.RecipeByproduct;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
@@ -76,7 +77,23 @@ public final class PlanChecker {
                     return "no tool for slot " + slot + " of " + step;
                 }
             }
-            add(recipe.getOutputKey(), step.getTimes() * (long) recipe.getOutputCount());
+            if (recipe.getOutputKey() != null) {
+                add(recipe.getOutputKey(), step.getTimes() * (long) recipe.getOutputCount());
+            }
+            for (net.minecraft.item.ItemStack leftover : recipe.getLeftovers()) {
+                if (leftover == null || leftover.getItem() == null || leftover.stackSize <= 0) {
+                    continue;
+                }
+                ItemKey key = ItemKey.of(leftover);
+                if (key != null) {
+                    add(key, step.getTimes() * (long) leftover.stackSize);
+                }
+            }
+            for (CraftRecipe.ItemOutput extra : recipe.getChanceOutputs()) {
+                if (extra != null && extra.getChance() >= RecipeByproduct.FULL_CHANCE) {
+                    add(extra.getItem(), step.getTimes() * (long) extra.getCount());
+                }
+            }
             for (Map.Entry<FluidKey, Long> fluid : step.getFluidUsed()
                 .entrySet()) {
                 Long used = fluids.get(fluid.getKey());
