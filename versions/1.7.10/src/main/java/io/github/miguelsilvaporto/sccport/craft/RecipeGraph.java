@@ -680,11 +680,6 @@ public final class RecipeGraph {
         }
     }
 
-    /** Builds the missing-item weights once, while the recipe index is prepared. */
-    void prepareMissing(RecipeSource source) {
-        missingWeights(source);
-    }
-
     /** Tool placeholders whose concrete tool groups may be prepared with the recipe index. */
     List<ItemStack> toolPlaceholders() {
         return toolPlaceholders;
@@ -766,6 +761,105 @@ public final class RecipeGraph {
      * With {@code missing} everything can be had: it costs its own weight there unless a recipe is
      * cheaper, and what is in stock costs next to nothing.
      */
+    /**
+     * Shortest number of recipe steps from the stock to every node, ignoring tool slots. A recipe
+     * that needs a more processed item than it produces is taking an item apart again.
+     */
+    private int[] computeDepths(Question question) {
+        int[] depth = new int[nodeCount];
+        Arrays.fill(depth, Integer.MAX_VALUE);
+        int[] remaining = new int[recipeCount];
+        int[] recipeMax = new int[recipeCount];
+        boolean[] enabled = new boolean[recipeCount];
+        for (int r = 0; r < recipeCount; r++) {
+            int machine = recipeMachine[r];
+            enabled[r] = machine < 0 || question.voltage[machine] > 0L && question.voltage[machine] >= recipeEu[r];
+            if (enabled[r]) {
+                remaining[r] = 0;
+            }
+        }
+        boolean[] slotCounted = new boolean[slotRecipe.length];
+        for (int node = 0; node < nodeCount; node++) {
+            for (int e = edgeStart[node]; e < edgeStart[node + 1]; e++) {
+                if (edgeAmounts[e] == KEPT) {
+                    continue;
+                }
+                int slot = edgeSlots[e];
+                if (!slotCounted[slot]) {
+                    slotCounted[slot] = true;
+                    int r = slotRecipe[slot];
+                    if (enabled[r]) {
+                        remaining[r]++;
+                    }
+                }
+            }
+        }
+        java.util.PriorityQueue<Long> heap = new java.util.PriorityQueue<Long>();
+        for (int node = 0; node < nodeCount; node++) {
+            if (question.start[node] > 0.0F) {
+                depth[node] = 0;
+                heap.add(Long.valueOf(node));
+            }
+        }
+        for (int r = 0; r < recipeCount; r++) {
+            if (enabled[r] && remaining[r] == 0) {
+                int rd = 1;
+                offerDepthOutputs(r, rd, depth, heap);
+            }
+        }
+        boolean[] satisfied = new boolean[slotRecipe.length];
+        while (!heap.isEmpty()) {
+            long top = heap.poll()
+                .longValue();
+            int node = (int) top;
+            int d = (int) (top >>> 32);
+            if (depth[node] != d) {
+                continue;
+            }
+            int wildcard = wildcardOf[node];
+            if (wildcard >= 0 && d < depth[wildcard]) {
+                depth[wildcard] = d;
+                heap.add(Long.valueOf(((long) d << 32) | (wildcard & 0xffffffffL)));
+            }
+            for (int e = edgeStart[node]; e < edgeStart[node + 1]; e++) {
+                if (edgeAmounts[e] == KEPT) {
+                    continue;
+                }
+                int slot = edgeSlots[e];
+                if (satisfied[slot]) {
+                    continue;
+                }
+                satisfied[slot] = true;
+                int r = slotRecipe[slot];
+                if (!enabled[r]) {
+                    continue;
+                }
+                if (d > recipeMax[r]) {
+                    recipeMax[r] = d;
+                }
+                if (--remaining[r] == 0) {
+                    offerDepthOutputs(r, recipeMax[r] + 1, depth, heap);
+                }
+            }
+        }
+        return depth;
+    }
+
+    private void offerDepthOutputs(int recipe, int depthValue, int[] depth, java.util.PriorityQueue<Long> heap) {
+        for (int o = outputStart[recipe]; o < outputStart[recipe + 1]; o++) {
+            int out = outputNodes[o];
+            if (depthValue < depth[out]) {
+                depth[out] = depthValue;
+                heap.add(Long.valueOf(((long) depthValue << 32) | (out & 0xffffffffL)));
+            }
+        }
+        int use = useOutput[recipe];
+        if (use >= 0 && depthValue < depth[use]) {
+            depth[use] = depthValue;
+            heap.add(Long.valueOf(((long) depthValue << 32) | (use & 0xffffffffL)));
+        }
+    }
+
     private float[] cheapest(Question question, float[] missing, BooleanSupplier cancelled) {
         float[] cost = new float[nodeCount];
         Arrays.fill(cost, Float.POSITIVE_INFINITY);
@@ -881,6 +975,7 @@ public final class RecipeGraph {
         private final float[] costs;
         private final Map<Object, Object> shared = new ConcurrentHashMap<Object, Object>();
         private float[] gaps;
+        private int[] depths;
 
         Answer(Question question, float[] costs) {
             this.question = question;
@@ -937,6 +1032,37 @@ public final class RecipeGraph {
                 gaps = cheapest(question, missingWeights(source), cancelled);
             }
             return gaps;
+        }
+
+        private synchronized int[] depths() {
+            if (depths == null) {
+                depths = computeDepths(question);
+            }
+            return depths;
+        }
+
+        /** Shortest number of recipe steps from the current stock; MAX for what no way reaches. */
+        int depth(ItemKey key) {
+            if (key == null || key.getItem() == null) {
+                return Integer.MAX_VALUE;
+            }
+            int node = find(key);
+            if (node < 0) {
+                return Integer.MAX_VALUE;
+            }
+            return depths()[node];
+        }
+
+        int depth(ItemStack template) {
+            if (template == null || template.getItem() == null) {
+                return Integer.MAX_VALUE;
+            }
+            int node = find(template);
+            if (node < 0) {
+                ItemKey key = ItemKey.of(template);
+                return key == null ? Integer.MAX_VALUE : depth(key);
+            }
+            return depths()[node];
         }
 
         @Override

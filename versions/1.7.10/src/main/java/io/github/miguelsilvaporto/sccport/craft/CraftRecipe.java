@@ -35,7 +35,7 @@ public final class CraftRecipe {
     private final int gtDuration;
     private final List<ItemOutput> extraOutputs;
     private final List<FluidOutput> fluidOutputChances;
-    private final String id;
+    private volatile String id;
     private final ItemStack circuit;
     private final ItemStack specialItem;
     private final boolean circuitFree;
@@ -396,13 +396,17 @@ public final class CraftRecipe {
             }
             this.leftovers = Collections.unmodifiableList(copies);
         }
-        String normalized = RecipeIdentity.normalizeId(explicitId);
-        this.id = normalized != null ? normalized : RecipeIdentity.contentId(this);
+        this.id = RecipeIdentity.normalizeId(explicitId);
     }
 
     /** Stable recipe identity: explicit content fingerprint or a hash of the canonical content. */
     public String getId() {
-        return id;
+        String current = id;
+        if (current == null) {
+            current = RecipeIdentity.contentId(this);
+            id = current;
+        }
+        return current;
     }
 
     /** Rebuilds a cached recipe without recomputing its leftovers again. */
