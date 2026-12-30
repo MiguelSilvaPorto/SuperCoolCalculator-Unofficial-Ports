@@ -328,35 +328,18 @@ public final class LogicLibrary {
             .endsWith(EXT)) {
             return false;
         }
-        if (!file.equals(
-            fileFor(
-                entry.file()
-                    .getName()
-                    .substring(
-                        0,
-                        entry.file()
-                            .getName()
-                            .length() - EXT.length())))) {
-            return false;
-        }
-        return deleted(file);
-    }
-
-    /** Windows refuses for a moment while a virus scanner still reads a new file. */
-    private static boolean deleted(File file) {
-        for (int attempt = 0; attempt < 5; attempt++) {
-            if (file.delete() || !file.exists()) {
-                return true;
-            }
-            try {
-                Thread.sleep(20L);
-            } catch (InterruptedException stopped) {
-                Thread.currentThread()
-                    .interrupt();
+        String name = file.getName();
+        try {
+            // The folder may be written in another way (short names of Windows, a relative path): compare the real
+            // paths.
+            if (!file.getCanonicalFile()
+                .equals(fileFor(name.substring(0, name.length() - EXT.length())).getCanonicalFile())) {
                 return false;
             }
+        } catch (IOException exception) {
+            return false;
         }
-        return false;
+        return file.delete();
     }
 
     private static File prefsFile() {

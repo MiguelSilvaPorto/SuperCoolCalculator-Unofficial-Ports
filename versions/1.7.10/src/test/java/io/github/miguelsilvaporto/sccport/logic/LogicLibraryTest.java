@@ -78,6 +78,24 @@ class LogicLibraryTest {
     }
 
     @Test
+    void deletesAPlanWhenTheConfigFolderIsWrittenInAnotherWay() throws Exception {
+        LogicLibrary.setConfigDirectory(new File(new File(temp.toFile(), "x"), ".." + File.separator + "config"));
+        assertTrue(new File(temp.toFile(), "x").mkdirs());
+        assertNull(LogicLibrary.save("Other way", "", LogicPlan.decode("SCCLOGIC1\nN 1 const 0 0 value=5\n")));
+        assertEquals(
+            1,
+            LogicLibrary.list()
+                .size());
+        assertTrue(
+            LogicLibrary.delete(
+                LogicLibrary.list()
+                    .get(0)));
+        assertTrue(
+            LogicLibrary.list()
+                .isEmpty());
+    }
+
+    @Test
     void refusesPathTraversalAndInvalidDeletionTargets() throws Exception {
         LogicPlan plan = new LogicPlan();
         assertNull(LogicLibrary.save("../escape", "x", plan));
