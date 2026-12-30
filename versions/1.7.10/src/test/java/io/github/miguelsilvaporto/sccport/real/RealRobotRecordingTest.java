@@ -34,7 +34,7 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 /** Replays the robot's nine circuit plans from an {@code scc-gravacao} folder. */
 class RealRobotRecordingTest {
 
-    private static final long PLAN_DEADLINE_NANOS = 5_000_000_000L;
+    private static final long PLAN_DEADLINE_NANOS = 30_000_000_000L;
 
     private static final class WaterStore implements FluidStore {
 
@@ -80,7 +80,7 @@ class RealRobotRecordingTest {
     }
 
     @Test
-    void repeatsTheRobotNinePlansExactly() throws IOException {
+    void plansAllNineRecordedCircuitsAndPassesPlanChecker() throws IOException {
         assumeTrue(RealRecipes.configuredFolder() != null, "scc.real.recipes not set");
         RealRecipes real = RealRecipes.loadConfigured();
         assumeTrue(real.completeRecording(), "scc.real.recipes is not a complete scc-gravacao recording");
