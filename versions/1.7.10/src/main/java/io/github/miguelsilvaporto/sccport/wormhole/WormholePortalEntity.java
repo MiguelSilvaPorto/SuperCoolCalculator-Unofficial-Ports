@@ -362,7 +362,7 @@ public class WormholePortalEntity extends Entity {
             if (player != null) {
                 WormholeText.warn(player, messageKey, WormholeText.gateComponent(label));
                 if (refunded > 0L) {
-                    WormholeText.say(player, "scc.msg.wormhole_remote.refund", WormholeText.num(refunded));
+                    WormholeText.say(player, "scc.msg.wormhole_remote.refund", Long.valueOf(refunded));
                 }
             }
         }

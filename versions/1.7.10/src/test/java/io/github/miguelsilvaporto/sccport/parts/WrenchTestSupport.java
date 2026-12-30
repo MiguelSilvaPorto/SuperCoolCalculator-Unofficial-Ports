@@ -177,6 +177,7 @@ final class WrenchTestSupport {
     static Item SAMPLE;
     static Fluid FLUID;
     static Block FACADE_BLOCK;
+    static BlockJobAccelerator JOB_ACCELERATOR;
     static final int FACADE_META = 3;
     private static int nextId = 1500;
 
@@ -336,7 +337,8 @@ final class WrenchTestSupport {
         ToolsItems.ENERGIZING_SOCKET = socket;
 
         add(new BlockLogicCalculator());
-        add(new BlockJobAccelerator());
+        JOB_ACCELERATOR = new BlockJobAccelerator();
+        add(JOB_ACCELERATOR);
         BlockWormholeGate wormholeGate = new BlockWormholeGate();
         add(wormholeGate);
         WormholeMod.wormholeGate = wormholeGate;

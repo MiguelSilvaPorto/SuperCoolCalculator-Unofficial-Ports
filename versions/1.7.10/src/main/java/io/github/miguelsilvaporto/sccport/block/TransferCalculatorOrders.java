@@ -220,7 +220,12 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
             return;
         }
         String name = displayName(key);
-        notifyPlayers(new ChatComponentTranslation(OrderKeys.MSG_ORDERED, Integer.valueOf(amount), name), true);
+        notifyPlayers(
+            new ChatComponentTranslation(
+                OrderKeys.MSG_ORDERED,
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(amount),
+                name),
+            true);
     }
 
     @Override

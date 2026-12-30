@@ -7,8 +7,12 @@
 package io.github.miguelsilvaporto.sccport.accelerator;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.parts.ItemPartsBlock;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 
 public class ItemJobAccelerator extends ItemPartsBlock {
 
@@ -25,5 +29,14 @@ public class ItemJobAccelerator extends ItemPartsBlock {
     @Override
     public int getMetadata(int damage) {
         return 0;
+    }
+
+    @Override
+    public boolean placeBlockAt(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ, int metadata) {
+        if (!SccSecurity.checkJoin(player, world, x, y, z)) {
+            return false;
+        }
+        return super.placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, metadata);
     }
 }

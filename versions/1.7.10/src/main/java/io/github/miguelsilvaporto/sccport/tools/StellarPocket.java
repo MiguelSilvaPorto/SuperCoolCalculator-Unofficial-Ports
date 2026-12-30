@@ -538,7 +538,9 @@ public final class StellarPocket {
 
     /** The original shows these above the hotbar, which 1.7.10 cannot do for a server. */
     public static void message(EntityPlayer player, EnumChatFormatting color, String key, Object... args) {
-        ChatComponentTranslation line = new ChatComponentTranslation(key, args);
+        ChatComponentTranslation line = new ChatComponentTranslation(
+            key,
+            io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args));
         line.getChatStyle()
             .setColor(color);
         player.addChatMessage(line);

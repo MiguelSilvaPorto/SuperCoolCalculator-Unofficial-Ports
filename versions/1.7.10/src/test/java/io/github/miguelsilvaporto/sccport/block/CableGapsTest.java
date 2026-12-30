@@ -13,6 +13,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
@@ -49,6 +50,7 @@ import io.github.miguelsilvaporto.sccport.tier.StorageTier;
 import io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket;
 import io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage;
 import io.github.miguelsilvaporto.sccport.vault.VaultKind;
+import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
 
 /**
  * Cable-gap geometry over every non-full network block and all six directions: a linked side
@@ -168,6 +170,8 @@ class CableGapsTest {
         cases.add(new Case("vault", new BlockVaultStorage(StorageTier.BASIC, VaultKind.ITEM), 0));
         cases.add(new Case("gravity_lift", new BlockGravityLift(), 0));
         cases.add(new Case("star_quarry", new BlockStarQuarry(SccTier.BASIC), 0));
+        cases.add(new Case("job_accelerator", new BlockJobAccelerator(), 0));
+        cases.add(new Case("wormhole_gate", new BlockWormholeGate(), 0));
         return cases;
     }
 
@@ -311,7 +315,8 @@ class CableGapsTest {
     @Test
     void fullCubeSelectionAndCollisionStayAFullBlock() {
         Block[] full = { new BlockConstructor(), new BlockInterface(), new BlockCalculatorController(),
-            new BlockVaultStorage(StorageTier.BASIC, VaultKind.ITEM), new BlockGravityLift() };
+            new BlockVaultStorage(StorageTier.BASIC, VaultKind.ITEM), new BlockGravityLift(),
+            new BlockWormholeGate() };
         for (Block block : full) {
             FakeWorld world = worldWithTarget(block, 0);
             putCable(world, 1, 64, 0);
@@ -328,6 +333,7 @@ class CableGapsTest {
     private static boolean hasArmsInTheOriginalShape(Block block) {
         return block instanceof BlockStorageConnector || block instanceof BlockTerminalPanel
             || block instanceof BlockSecurityTerminal
+            || block instanceof BlockJobAccelerator
             || block instanceof BlockMonitor
             || block instanceof BlockRedstoneEmitter
             || block instanceof BlockItemCollector
@@ -340,10 +346,38 @@ class CableGapsTest {
     }
 
     @Test
+    void acceleratorAndGateUseTheSharedWireGeometry() {
+        BlockJobAccelerator accelerator = new BlockJobAccelerator();
+        FakeWorld wired = worldWithTarget(accelerator, 0);
+        putCable(wired, 1, 64, 0);
+        CableWires.WirePlan plan = CableWires.plan(accelerator, 0, wired, 0, 64, 0);
+        assertTrue(plan.core, "the accelerator draws the cable core");
+        assertTrue((plan.armMask & (1 << ForgeDirection.EAST.ordinal())) != 0, "accelerator arm to the cable");
+        assertTrue(
+            CableWires.bodyBoxes(accelerator, 0, wired, 0, 64, 0)
+                .size() > 1,
+            "the accelerator body is the open frame, not a full cube");
+        BlockWormholeGate gate = new BlockWormholeGate();
+        FakeWorld gateWorld = worldWithTarget(gate, 0);
+        putCable(gateWorld, 1, 64, 0);
+        assertTrue(
+            CableWires.plan(gate, 0, gateWorld, 0, 64, 0).boxes()
+                .isEmpty(),
+            "the full-cube gate needs no extra wire");
+        for (int side = 0; side < 6; side++) {
+            boolean touches = false;
+            for (double[] box : CableWires.bodyBoxes(gate, 0, gateWorld, 0, 64, 0)) {
+                touches |= touchesSide(box, side) && overlapsCableCenter(box, side);
+            }
+            assertTrue(touches, "gate side " + side);
+        }
+    }
+
+    @Test
     void fullCubeBlocksStillTouchEverySideWithoutWires() {
         Block[] full = { new BlockConstructor(), new BlockDestructor(), new BlockInterface(), new BlockRequester(),
             new BlockCalculatorController(), new BlockVaultStorage(StorageTier.BASIC, VaultKind.ITEM),
-            new BlockGravityLift(), new BlockStarQuarry(SccTier.BASIC) };
+            new BlockGravityLift(), new BlockStarQuarry(SccTier.BASIC), new BlockWormholeGate() };
         for (Block block : full) {
             FakeWorld world = worldWithTarget(block, 0);
             for (int side = 0; side < 6; side++) {

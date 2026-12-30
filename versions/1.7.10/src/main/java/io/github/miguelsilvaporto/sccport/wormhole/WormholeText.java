@@ -6,8 +6,6 @@
  */
 package io.github.miguelsilvaporto.sccport.wormhole;
 
-import java.util.Locale;
-
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
@@ -16,15 +14,12 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
+import io.github.miguelsilvaporto.sccport.lang.ChatNumbers;
 
 /** Chat notices, formatted numbers, gate names and dimension labels of the wormhole feature. */
 public final class WormholeText {
 
     private WormholeText() {}
-
-    public static String num(long value) {
-        return String.format(Locale.ROOT, "%,d", value);
-    }
 
     public static String sanitizeLabel(String text) {
         if (text == null) {
@@ -114,7 +109,7 @@ public final class WormholeText {
         if (player == null || key == null) {
             return;
         }
-        ChatComponentTranslation message = new ChatComponentTranslation(key, args);
+        ChatComponentTranslation message = new ChatComponentTranslation(key, ChatNumbers.args(args));
         message.getChatStyle()
             .setColor(colour);
         player.addChatMessage(message);

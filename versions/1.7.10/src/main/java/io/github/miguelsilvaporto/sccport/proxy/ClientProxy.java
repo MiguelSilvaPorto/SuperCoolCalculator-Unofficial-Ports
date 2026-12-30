@@ -20,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.client.ChatNumberClient;
 import io.github.miguelsilvaporto.sccport.client.FacadeXray;
 import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
@@ -183,6 +184,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.client.MultiblockNumberHud());
         MinecraftForge.EVENT_BUS.register(new SettingsTooltipHandler());
         MinecraftForge.EVENT_BUS.register(FacadeXray.INSTANCE);
+        MinecraftForge.EVENT_BUS.register(new ChatNumberClient());
     }
 
     @Override

@@ -30,6 +30,7 @@ import io.github.miguelsilvaporto.sccport.gravity.LiftedBlockEntity;
 import io.github.miguelsilvaporto.sccport.gravity.LittleStarEntity;
 import io.github.miguelsilvaporto.sccport.gravity.TileEntityGravityLift;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 @SideOnly(Side.CLIENT)
 public final class GravityClientProxy extends GravityCommonProxy {
@@ -72,7 +73,8 @@ public final class GravityClientProxy extends GravityCommonProxy {
             public void run() {
                 if (minecraft.ingameGUI != null) {
                     minecraft.ingameGUI.func_110326_a(
-                        notice.colour() + StatCollector.translateToLocalFormatted(notice.key(), notice.arguments()),
+                        notice.colour() + StatCollector
+                            .translateToLocalFormatted(notice.key(), notice.localizedArguments(ClientLanguage.code())),
                         false);
                 }
             }

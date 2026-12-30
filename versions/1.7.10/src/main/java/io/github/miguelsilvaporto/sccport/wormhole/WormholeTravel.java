@@ -462,8 +462,7 @@ public final class WormholeTravel {
             long spendable = WormholePower.spendable(visit);
             long simulated = WormholePower.draw(visit, cost, true);
             if (simulated < cost) {
-                WormholeText
-                    .warn(player, "scc.msg.wormhole.nopower", WormholeText.num(cost), WormholeText.num(spendable));
+                WormholeText.warn(player, "scc.msg.wormhole.nopower", Long.valueOf(cost), Long.valueOf(spendable));
                 arrival.releaseChunkIfUnused();
                 return false;
             }
@@ -475,8 +474,8 @@ public final class WormholeTravel {
                 WormholeText.warn(
                     player,
                     "scc.msg.wormhole.nopower",
-                    WormholeText.num(cost),
-                    WormholeText.num(WormholePower.spendable(visit)));
+                    Long.valueOf(cost),
+                    Long.valueOf(WormholePower.spendable(visit)));
                 arrival.releaseChunkIfUnused();
                 return false;
             }
@@ -496,7 +495,7 @@ public final class WormholeTravel {
             player,
             "scc.msg.wormhole.jumped",
             WormholeText.gateComponent(arrival.label()),
-            WormholeText.num(cost));
+            Long.valueOf(cost));
         return true;
     }
 

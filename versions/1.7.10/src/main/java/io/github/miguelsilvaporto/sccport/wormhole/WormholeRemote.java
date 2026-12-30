@@ -309,8 +309,7 @@ public final class WormholeRemote {
             long spendable = WormholePower.spendable(link.visit);
             long simulated = WormholePower.draw(link.visit, cost, true);
             if (simulated < cost) {
-                WormholeText
-                    .warn(player, "scc.msg.wormhole.nopower", WormholeText.num(cost), WormholeText.num(spendable));
+                WormholeText.warn(player, "scc.msg.wormhole.nopower", Long.valueOf(cost), Long.valueOf(spendable));
                 arrival.releaseChunkIfUnused();
                 return false;
             }
@@ -322,8 +321,8 @@ public final class WormholeRemote {
                 WormholeText.warn(
                     player,
                     "scc.msg.wormhole.nopower",
-                    WormholeText.num(cost),
-                    WormholeText.num(WormholePower.spendable(link.visit)));
+                    Long.valueOf(cost),
+                    Long.valueOf(WormholePower.spendable(link.visit)));
                 arrival.releaseChunkIfUnused();
                 return false;
             }
@@ -375,7 +374,7 @@ public final class WormholeRemote {
             player,
             "scc.msg.wormhole_remote.opened",
             WormholeText.gateComponent(gateLabel),
-            WormholeText.num(cost),
+            Long.valueOf(cost),
             Integer.valueOf(config.wormholeRemoteOpen()));
         return true;
     }

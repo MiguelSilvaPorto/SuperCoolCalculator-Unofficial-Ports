@@ -323,7 +323,9 @@ final class VaultContentWriter {
         for (Object each : server.getConfigurationManager().playerEntityList) {
             EntityPlayerMP player = (EntityPlayerMP) each;
             if (player.canCommandSenderUseCommand(2, "scc")) {
-                ChatComponentTranslation text = new ChatComponentTranslation(key, args);
+                ChatComponentTranslation text = new ChatComponentTranslation(
+                    key,
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args));
                 text.getChatStyle()
                     .setColor(EnumChatFormatting.RED);
                 player.addChatMessage(text);

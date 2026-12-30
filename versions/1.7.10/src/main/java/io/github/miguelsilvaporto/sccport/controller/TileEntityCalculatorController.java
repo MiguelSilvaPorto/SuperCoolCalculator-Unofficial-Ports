@@ -816,7 +816,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                     ? "crafters"
                     : block instanceof io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator
                         ? io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators.POWER_GROUP
-                        : "machines";
+                        : block instanceof io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate ? "other"
+                            : "machines";
                 addCost(byName, byGroup, block.getUnlocalizedName() + ".name", group, cost);
                 rate += cost;
             }
@@ -1003,18 +1004,20 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                     player,
                     new ChatComponentTranslation(
                         "scc.msg.upgrade.net.started",
-                        tierName,
-                        Integer.valueOf(plan.chosenBlocks()),
-                        Long.valueOf(plan.totalStones())));
+                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                            tierName,
+                            Integer.valueOf(plan.chosenBlocks()),
+                            Long.valueOf(plan.totalStones()))));
             } else {
                 notify(
                     player,
                     new ChatComponentTranslation(
                         "scc.msg.upgrade.net.started.part",
-                        Integer.valueOf(plan.chosenBlocks()),
-                        Integer.valueOf(plan.totalBlocks()),
-                        tierName,
-                        Long.valueOf(plan.chosenStones())));
+                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                            Integer.valueOf(plan.chosenBlocks()),
+                            Integer.valueOf(plan.totalBlocks()),
+                            tierName,
+                            Long.valueOf(plan.chosenStones()))));
             }
             markDirty();
             syncNow();
@@ -1221,17 +1224,18 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                         starter,
                         new ChatComponentTranslation(
                             "scc.msg.upgrade.net.done",
-                            Integer.valueOf(run.reached()),
-                            tierName));
+                            io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                                .args(Integer.valueOf(run.reached()), tierName)));
                 } else {
                     notify(
                         starter,
                         new ChatComponentTranslation(
                             "scc.msg.upgrade.net.done.rest",
-                            Integer.valueOf(run.reached()),
-                            Integer.valueOf(run.blocks()),
-                            tierName,
-                            Integer.valueOf(Math.max(0, run.blocks() - run.reached()))));
+                            io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                                Integer.valueOf(run.reached()),
+                                Integer.valueOf(run.blocks()),
+                                tierName,
+                                Integer.valueOf(Math.max(0, run.blocks() - run.reached())))));
                 }
             } else if ("nocraft".equals(kind) || "noplanner".equals(kind) || "failed".equals(kind)) {
                 String stoneName = run.resultStone() == null ? "?"
@@ -1240,28 +1244,36 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                         .getDisplayName();
                 IChatComponent message = new ChatComponentTranslation(
                     "scc.msg.upgrade.net.halt." + kind,
-                    Integer.valueOf(run.reached()),
-                    Integer.valueOf(run.blocks()),
-                    tierName,
-                    new ChatComponentText(stoneName));
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                        Integer.valueOf(run.reached()),
+                        Integer.valueOf(run.blocks()),
+                        tierName,
+                        new ChatComponentText(stoneName)));
                 if (!run.missingItems()
                     .isEmpty()) {
-                    StringBuilder missing = new StringBuilder();
+                    IChatComponent missing = null;
                     for (Map.Entry<ItemKey, Long> entry : run.missingItems()
                         .entrySet()) {
-                        if (missing.length() > 0) {
-                            missing.append(", ");
+                        if (missing == null) {
+                            missing = new ChatComponentText("");
+                        } else {
+                            missing.appendSibling(new ChatComponentText(", "));
                         }
-                        missing.append(entry.getValue())
-                            .append("x ")
-                            .append(
-                                entry.getKey()
+                        missing.appendSibling(
+                            io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                                .number(entry.getValue()
+                                    .longValue()));
+                        missing.appendSibling(
+                            new ChatComponentText(
+                                "x " + entry.getKey()
                                     .toStack(1)
-                                    .getDisplayName());
+                                    .getDisplayName()));
                     }
                     message.appendSibling(
                         new ChatComponentText(" ").appendSibling(
-                            new ChatComponentTranslation("scc.msg.upgrade.net.halt.missing", missing.toString())));
+                            new ChatComponentTranslation(
+                                "scc.msg.upgrade.net.halt.missing",
+                                missing == null ? new ChatComponentText("") : missing)));
                 }
                 notify(starter, message);
             }

@@ -15,6 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
+import io.github.miguelsilvaporto.sccport.accelerator.client.AcceleratorRenderer;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.client.BreakingCalculatorRenderer;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
@@ -186,6 +188,34 @@ class CableWireRenderTest {
         }
     }
 
+    @Test
+    void acceleratorRendererDrawsTheCoreFromCableWires() throws Exception {
+        BlockJobAccelerator accelerator = new BlockJobAccelerator();
+        FakeWorld world = worldWithTarget(accelerator, 0);
+        world.put(1, 64, 0, new BlockCable(), BlockCable.META_CABLE);
+        Tessellator tessellator = Tessellator.instance;
+        try {
+            tessellator.startDrawingQuads();
+            new AcceleratorRenderer(0).renderWorldBlock(world, 0, 64, 0, accelerator, 0, new RenderBlocks(world));
+            int count = vertexCount(tessellator);
+            int[] raw = rawBuffer(tessellator);
+            boolean core = false;
+            for (int i = 0; i < count; i++) {
+                float x = Float.intBitsToFloat(raw[i * 8]);
+                float y = Float.intBitsToFloat(raw[i * 8 + 1]);
+                float z = Float.intBitsToFloat(raw[i * 8 + 2]);
+                if (Math.abs(x - 6.0F / 16.0F) < 1.0E-5F && Math.abs(y - (64.0F + 6.0F / 16.0F)) < 1.0E-5F
+                    && Math.abs(z - 6.0F / 16.0F) < 1.0E-5F) {
+                    core = true;
+                    break;
+                }
+            }
+            assertTrue(core, "accelerator must draw the shared cable core corner");
+        } finally {
+            reset(tessellator);
+        }
+    }
+
     private static int firstLinkedGapSide(CableGapsTest.Case testCase) {
         for (int side = 0; side < 6; side++) {
             ForgeDirection direction = ForgeDirection.getOrientation(side);
@@ -259,6 +289,9 @@ class CableWireRenderTest {
         }
         if (block instanceof BlockSkyHarvester) {
             return BlockSkyHarvester.isFormed(meta) ? new SkyBlockRenderer(0) : null;
+        }
+        if (block instanceof BlockJobAccelerator) {
+            return new AcceleratorRenderer(0);
         }
         return null;
     }

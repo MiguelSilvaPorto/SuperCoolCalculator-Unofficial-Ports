@@ -16,9 +16,12 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
+import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
+import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Server state of one Wormhole Gate: colour, label, last target, pulse and network refresh. */
-public class TileEntityWormholeGate extends TileEntity {
+public class TileEntityWormholeGate extends TileEntity implements FacadeHost {
 
     public static final int PULSE_TICKS = 20;
     private static final int REFRESH_TICKS = 40;
@@ -133,6 +136,7 @@ public class TileEntityWormholeGate extends TileEntity {
         }
         facadeName = name;
         facadeMeta = Math.max(0, meta);
+        FacadePositions.set(xCoord, yCoord, zCoord, true);
         markDirty();
         syncToClient();
         return true;
@@ -142,6 +146,7 @@ public class TileEntityWormholeGate extends TileEntity {
         if (hasFacade()) {
             facadeName = "";
             facadeMeta = 0;
+            FacadePositions.set(xCoord, yCoord, zCoord, false);
             markDirty();
             syncToClient();
         }
@@ -275,6 +280,7 @@ public class TileEntityWormholeGate extends TileEntity {
         preview = tag.hasKey("SccPreview") ? tag.getBoolean("SccPreview") : ControllerConfig.DEFAULT_WORMHOLE_PREVIEW;
         facadeName = tag.getString("FacadeBlock");
         facadeMeta = Math.max(0, tag.getInteger("FacadeMeta"));
+        FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
     }
 
     @Override
@@ -323,12 +329,39 @@ public class TileEntityWormholeGate extends TileEntity {
         lastPos = tag.getLong("SccLastPos");
         facadeName = tag.getString("FacadeBlock");
         facadeMeta = Math.max(0, tag.getInteger("FacadeMeta"));
+        FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
         // preview is transient: refreshed from the server config on the first server tick.
     }
 
     @Override
     public boolean canUpdate() {
         return true;
+    }
+
+    @Override
+    public void validate() {
+        super.validate();
+        FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
+        if (worldObj != null && !worldObj.isRemote) {
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
+        }
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        FacadePositions.set(xCoord, yCoord, zCoord, false);
+        if (worldObj != null && !worldObj.isRemote) {
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
+        }
+    }
+
+    @Override
+    public void onChunkUnload() {
+        super.onChunkUnload();
+        if (worldObj != null && !worldObj.isRemote) {
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
+        }
     }
 
     @Override

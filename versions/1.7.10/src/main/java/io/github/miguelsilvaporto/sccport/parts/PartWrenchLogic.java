@@ -25,6 +25,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
@@ -342,24 +343,23 @@ public final class PartWrenchLogic {
         }
         int metadata = world.getBlockMetadata(x, y, z);
         ItemStack tool = player.getCurrentEquippedItem();
-        if (block instanceof io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate) {
-            TileEntity gateTile = null;
+        if (!(block instanceof BlockCable)) {
+            TileEntity hostTile = null;
             try {
                 if (world.blockExists(x, y, z)) {
-                    gateTile = world.getTileEntity(x, y, z);
+                    hostTile = world.getTileEntity(x, y, z);
                 }
             } catch (Throwable ignored) {
-                gateTile = null;
+                hostTile = null;
             }
-            if (gateTile instanceof io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate
-                && ((io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate) gateTile).hasFacade()) {
+            if (hostTile instanceof FacadeHost && ((FacadeHost) hostTile).hasFacade()) {
                 if (!PartProtection.canBreak(world, x, y, z, block, metadata, player, tool)) {
                     return false;
                 }
-                io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate gate = (io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate) gateTile;
-                Block facadeBlock = gate.facadeBlock();
-                int facadeMeta = gate.facadeMeta();
-                gate.clearFacade();
+                FacadeHost host = (FacadeHost) hostTile;
+                Block facadeBlock = host.facadeBlock();
+                int facadeMeta = host.facadeMeta();
+                host.clearFacade();
                 if (facadeBlock != null) {
                     PlayerItems.give(player, FacadeItem.of(facadeBlock, facadeMeta));
                 }

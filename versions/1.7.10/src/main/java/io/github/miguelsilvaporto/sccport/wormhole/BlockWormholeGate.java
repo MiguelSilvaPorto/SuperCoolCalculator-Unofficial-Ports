@@ -26,12 +26,12 @@ import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
-import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.client.FacadeXray;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
-import io.github.miguelsilvaporto.sccport.facade.FacadeLook;
 import io.github.miguelsilvaporto.sccport.parts.ItemWrench;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** The Wormhole Gate base block: active metadata, redstone pulse, facade, drops and window. */
 public class BlockWormholeGate extends SettingsBlockContainer {
@@ -93,7 +93,7 @@ public class BlockWormholeGate extends SettingsBlockContainer {
         TileEntity tile = world.getTileEntity(x, y, z);
         if (tile instanceof TileEntityWormholeGate) {
             TileEntityWormholeGate gate = (TileEntityWormholeGate) tile;
-            if (gate.hasFacade()) {
+            if (gate.hasFacade() && !FacadeXray.hidesFacade()) {
                 net.minecraft.block.Block facade = gate.facadeBlock();
                 if (facade != null) {
                     IIcon icon = facade.getIcon(side, gate.facadeMeta());
@@ -177,12 +177,6 @@ public class BlockWormholeGate extends SettingsBlockContainer {
         if (held != null && held.getItem() instanceof ItemWrench) {
             return false;
         }
-        if (held != null && held.getItem() instanceof FacadeItem) {
-            if (world.isRemote) {
-                return false;
-            }
-            return applyFacade(world, x, y, z, player, held);
-        }
         if (held != null && held.getItem() instanceof ItemWormholeRemote) {
             return false;
         }
@@ -211,6 +205,15 @@ public class BlockWormholeGate extends SettingsBlockContainer {
         if (player == null || gate == null || gate.getWorldObj() == null || gate.getWorldObj().isRemote) {
             return;
         }
+        if (!SccSecurity.check(
+            player,
+            gate.getWorldObj(),
+            gate.xCoord,
+            gate.yCoord,
+            gate.zCoord,
+            SccSecurity.Right.BUILD)) {
+            return;
+        }
         gate.refresh();
         if (!WormholeNetworks.visit(gate.getWorldObj(), gate.xCoord, gate.yCoord, gate.zCoord)
             .online()) {
@@ -225,42 +228,25 @@ public class BlockWormholeGate extends SettingsBlockContainer {
             gate.zCoord);
     }
 
-    private static boolean applyFacade(World world, int x, int y, int z, EntityPlayer player, ItemStack stack) {
-        FacadeLook look = FacadeItem.lookOf(stack);
-        if (look == null) {
-            FacadeItem.say(player, "scc.msg.facade.noblock");
-            return true;
+
+    @Override
+    public void onBlockAdded(World world, int x, int y, int z) {
+        super.onBlockAdded(world, x, y, z);
+        if (world != null && !world.isRemote) {
+            NetworkCache.invalidate(world);
         }
-        TileEntity tile = world.getTileEntity(x, y, z);
-        if (!(tile instanceof TileEntityWormholeGate)) {
-            return false;
+    }
+
+    @Override
+    public void onNeighborBlockChange(World world, int x, int y, int z, net.minecraft.block.Block neighbour) {
+        if (world == null) {
+            return;
         }
-        TileEntityWormholeGate gate = (TileEntityWormholeGate) tile;
-        if (gate.hasFacade()) {
-            FacadeItem.say(player, "scc.msg.facade.already");
-            return true;
+        if (world.isRemote) {
+            world.markBlockRangeForRenderUpdate(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
+        } else {
+            NetworkCache.neighborChanged(world, x, y, z, neighbour);
         }
-        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
-            return true;
-        }
-        if (!gate.setFacade(look.block(), look.meta())) {
-            FacadeItem.say(player, "scc.msg.facade.noblock");
-            return true;
-        }
-        String sound = look.block().stepSound == null ? "dig.stone" : look.block().stepSound.func_150496_b();
-        world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, sound, 1.0F, 1.0F);
-        if (!player.capabilities.isCreativeMode) {
-            stack.stackSize--;
-            if (stack.stackSize <= 0) {
-                player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
-            }
-            PlayerItems.changed(player);
-            if (player instanceof EntityPlayerMP && ((EntityPlayerMP) player).playerNetServerHandler != null) {
-                ((EntityPlayerMP) player).updateHeldItem();
-            }
-        }
-        FacadeItem.say(player, "scc.msg.facade.on");
-        return true;
     }
 
     @Override
@@ -322,6 +308,7 @@ public class BlockWormholeGate extends SettingsBlockContainer {
             if (gates != null) {
                 gates.remove(dimension, x, y, z);
             }
+            NetworkCache.invalidate(world);
         }
         super.breakBlock(world, x, y, z, block, metadata);
     }

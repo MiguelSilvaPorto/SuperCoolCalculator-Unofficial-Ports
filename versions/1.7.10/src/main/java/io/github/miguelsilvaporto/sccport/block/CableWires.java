@@ -8,6 +8,7 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.IBlockAccess;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
@@ -31,6 +32,7 @@ import io.github.miguelsilvaporto.sccport.terminal.BlockTerminalPanel;
 import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessReceiver;
 import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter;
 import io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket;
+import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
 
 /**
  * Geometry of the cable wires that fill the gaps between a cable ending at a block border and a
@@ -340,8 +342,11 @@ public final class CableWires {
             }
             return EMITTER_13;
         }
-        if (block instanceof BlockItemCollector) {
+        if (block instanceof BlockItemCollector || block instanceof BlockJobAccelerator) {
             return EMITTER_13;
+        }
+        if (block instanceof BlockWormholeGate) {
+            return new double[][] { { 0, 0, 0, 16, 16, 16 } };
         }
         if (block instanceof BlockNetworkAntenna) {
             return ANTENNA_7;

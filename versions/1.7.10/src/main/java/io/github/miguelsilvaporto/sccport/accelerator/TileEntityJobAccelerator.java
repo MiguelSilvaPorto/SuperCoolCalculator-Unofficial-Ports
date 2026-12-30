@@ -7,18 +7,117 @@
  */
 package io.github.miguelsilvaporto.sccport.accelerator;
 
+import net.minecraft.block.Block;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
+import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
+import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
 /** The Job Accelerator has no contents and no settings; it only glows while jobs run. */
-public class TileEntityJobAccelerator extends TileEntity {
+public class TileEntityJobAccelerator extends TileEntity implements FacadeHost {
 
     /** Original {@code NetworkBlockEntity.GLOW_TICKS}. */
     private static final int GLOW_TICKS = 25;
 
     private transient int glow;
+    private String facadeName = "";
+    private int facadeMeta;
+
+    @Override
+    public boolean hasFacade() {
+        return facadeName != null && !facadeName.isEmpty();
+    }
+
+    @Override
+    public Block facadeBlock() {
+        return hasFacade() ? FacadeBlocks.blockFromName(facadeName) : null;
+    }
+
+    @Override
+    public int facadeMeta() {
+        return facadeMeta;
+    }
+
+    @Override
+    public boolean setFacade(Block block, int meta) {
+        String name = block == null ? null : FacadeBlocks.nameOf(block);
+        if (name == null || name.isEmpty() || !FacadeBlocks.canCover(block, meta)) {
+            return false;
+        }
+        if (name.equals(facadeName) && facadeMeta == meta) {
+            return true;
+        }
+        facadeName = name;
+        facadeMeta = Math.max(0, meta);
+        FacadePositions.set(xCoord, yCoord, zCoord, true);
+        markDirty();
+        syncToClient();
+        return true;
+    }
+
+    @Override
+    public void clearFacade() {
+        if (hasFacade()) {
+            facadeName = "";
+            facadeMeta = 0;
+            FacadePositions.set(xCoord, yCoord, zCoord, false);
+            markDirty();
+            syncToClient();
+        }
+    }
+
+    private void syncToClient() {
+        if (worldObj != null && !worldObj.isRemote) {
+            worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+        }
+    }
+
+    @Override
+    public void writeToNBT(NBTTagCompound tag) {
+        super.writeToNBT(tag);
+        if (hasFacade()) {
+            tag.setString("FacadeBlock", facadeName);
+            tag.setInteger("FacadeMeta", facadeMeta);
+        }
+    }
+
+    @Override
+    public void readFromNBT(NBTTagCompound tag) {
+        super.readFromNBT(tag);
+        facadeName = tag.getString("FacadeBlock");
+        facadeMeta = Math.max(0, tag.getInteger("FacadeMeta"));
+        FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
+    }
+
+    @Override
+    public net.minecraft.network.Packet getDescriptionPacket() {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (hasFacade()) {
+            tag.setString("FacadeBlock", facadeName);
+            tag.setInteger("FacadeMeta", facadeMeta);
+        }
+        return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
+    }
+
+    @Override
+    public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity packet) {
+        if (packet == null) {
+            return;
+        }
+        NBTTagCompound tag = packet.func_148857_g();
+        facadeName = tag.getString("FacadeBlock");
+        facadeMeta = Math.max(0, tag.getInteger("FacadeMeta"));
+        FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
+        if (worldObj != null && worldObj.isRemote) {
+            worldObj.markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
+        }
+    }
 
     public boolean isGlowing() {
         return glow > 0;
@@ -97,6 +196,7 @@ public class TileEntityJobAccelerator extends TileEntity {
     @Override
     public void validate() {
         super.validate();
+        FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
         if (worldObj != null && !worldObj.isRemote) {
             JobAccelerators.topologyChanged();
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
@@ -106,6 +206,7 @@ public class TileEntityJobAccelerator extends TileEntity {
     @Override
     public void invalidate() {
         super.invalidate();
+        FacadePositions.set(xCoord, yCoord, zCoord, false);
         if (worldObj != null && !worldObj.isRemote) {
             JobAccelerators.topologyChanged();
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);

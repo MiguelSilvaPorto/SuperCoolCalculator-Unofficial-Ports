@@ -282,7 +282,8 @@ public final class VaultDrain {
 
     private static void tell(EntityPlayer player, String key, Object... args) {
         if (player != null) {
-            player.addChatMessage(new ChatComponentTranslation(key, args));
+            player.addChatMessage(
+                new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
         }
     }
 }

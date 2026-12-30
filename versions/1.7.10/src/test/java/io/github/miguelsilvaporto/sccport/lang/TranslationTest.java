@@ -118,6 +118,8 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.logic.sum.player.online", "symbolic format");
         ALLOWED_EQUAL.put("scc.msg.logic.message", "symbolic format");
         ALLOWED_EQUAL.put("scc.gui.wormhole.cost", "unit format %s FE");
+        ALLOWED_EQUAL.put("scc.chat.number", "symbolic format");
+        ALLOWED_EQUAL.put("scc.chat.one_decimal", "symbolic format");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */
