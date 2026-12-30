@@ -2,7 +2,7 @@
 
 This note records the joining of six finished branches into `agent/omp/third-version`, and then
 the newer states of three of them, in this worktree
-(`C:/Users/Miguel Silva Porto/Documents/Projetos/SuperCoolCalculator-Unofficial-Ports/.worktrees/third-version`).
+(`.worktrees/third-version`).
 The baseline commit was `7e44ba97`. Each branch state was merged with one `git merge --no-ff --no-commit`,
 every conflict was read on both sides and resolved keeping both intentions, and after each merge
 `./gradlew spotlessApply build --console=plain` was run in `versions/1.7.10`. No branch was pushed,

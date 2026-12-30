@@ -102,6 +102,27 @@ class Hunt(unittest.TestCase):
 
     # ------------------------------------------------------------------ bugs
 
+    def test_finish_publishes_no_key_and_no_folder_of_a_person(self):
+        before = self.main(self.remote)
+        one = self.start("one")
+        self.commit(one, "notes.txt", "fine\nkey ghp_" + "test1234567890\n")
+        code, out = self.run_tool("finish", "one", "--test", "exit 0")
+        self.assertNotEqual(0, code)
+        self.assertIn("notes.txt:2", out)
+        self.assertNotIn("test1234567890", out)
+        two = self.start("two")
+        paths = ["C:/" + "Users/Jane Doe/x", "C:\\" + "Users\\JANEDO~1\\x", "/c/" + "Users/jane/x"]
+        self.commit(two, "paths.txt", "\n".join(["C:/" + "Users/USER/x", *paths]) + "\n")
+        code, out = self.run_tool("finish", "two", "--test", "exit 0")
+        self.assertNotEqual(0, code)
+        self.assertNotIn("paths.txt:1:", out)
+        for number in (2, 3, 4):
+            self.assertIn(f"paths.txt:{number}:", out)
+        self.assertEqual(before, self.main(self.remote))
+        self.commit(two, "paths.txt", "C:/" + "Users/USER/x\n")
+        self.run_tool("finish", "two", "--test", "exit 0", code=0)
+        self.assertTrue(self.in_remote("paths.txt"))
+
     def test_bug_local_main_ahead_is_published_silently(self):
         one = self.start("one", "--claim", "a.txt")
         self.commit(one, "b.txt", "task\n")
