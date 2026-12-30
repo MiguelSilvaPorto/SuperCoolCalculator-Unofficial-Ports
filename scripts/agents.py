@@ -812,14 +812,54 @@ def publish(slug, tested):
 
 
 def leave(slug, t, a):
-    keep_precious(t, a.discard_ignored)
+    end(slug, t, a.proof, a.discard_ignored)
+    print(f"{slug} is in main: {t['published'][:9]}")
+    tidy(a.discard_ignored)
+
+
+def end(slug, t, proof, discard):
+    keep_precious(t, discard)
     remove(t, merged=True)
     with state() as data:
         data["tasks"].pop(slug, None)
     with open(common() / "agents" / "log.tsv", "a", encoding="utf-8") as f:
         f.write("\t".join([dt.datetime.now().isoformat(timespec="seconds"), slug, t["published"],
-                           (a.proof or "").replace("\t", " ").replace("\n", " ")]) + "\n")
-    print(f"{slug} is in main: {t['published'][:9]}")
+                           (proof or "").replace("\t", " ").replace("\n", " ")]) + "\n")
+
+
+def tidy(discard):
+    """Ends the tasks that reached main inside the branch of another task. Anything not saved keeps its folder."""
+    for slug, t in sorted(load()["tasks"].items()):
+        folder = Path(t["folder"])
+        p = git("rev-parse", "--verify", "-q", ref(t), check=False)
+        tip = p.stdout.strip()
+        # a task that has no commit of its own yet lies in main as well, but it has only begun
+        if p.returncode or tip == t.get("base", tip) or not contains(MAIN, tip) or folder == here_folder():
+            continue
+        try:
+            if folder.is_dir():
+                if out("branch", "--show-current", cwd=folder) != t["branch"]:
+                    raise Stop("the worktree is on another branch")
+                if open_files := lines("status", "--porcelain", cwd=folder):
+                    raise Stop(f"{len(open_files)} open changes")
+            keep_precious(t, discard)
+            with state() as data:
+                data["tasks"][slug]["published"] = t["published"] = tip
+                free(data, slug)
+            end(slug, t, "came with another task", discard)
+            print(f"{slug} was in main already: removed")
+        except (Stop, OSError) as e:
+            print(f"{slug} is in main, but its folder stays: {e}")
+
+
+def here_folder():
+    return Path(out("rev-parse", "--show-toplevel"))
+
+
+def cmd_tidy(a):
+    with locked("merge.lock", wait=3600):
+        newest_main()
+        tidy(a.discard_ignored)
 
 
 def cmd_drop(a):
@@ -863,6 +903,8 @@ def main(argv=None):
     c = s.add_parser("finish", help="join with main, test, publish, clean up")
     c.add_argument("task", nargs="?"); c.add_argument("--proof"); c.add_argument("--test")
     c.add_argument("--minutes", type=float, default=45, help="longest time for one test")
+    c.add_argument("--discard-ignored", action="store_true")
+    c = s.add_parser("tidy", help="remove the worktrees whose work came to main with another task")
     c.add_argument("--discard-ignored", action="store_true")
     a = p.parse_args(argv)
     try:

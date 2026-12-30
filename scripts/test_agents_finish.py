@@ -472,6 +472,45 @@ class Hunt(unittest.TestCase):
         blob = subprocess.run(["git", "show", "main:bin.dat"], cwd=self.repo, env=ENV, capture_output=True)
         self.assertEqual(b"\x00\xff\x01\x02", blob.stdout)
 
+    def joined(self):
+        """Five tasks; the first finishes with the work of 'part' and 'open' inside."""
+        f = {s: self.start(s) for s in ("whole", "part", "open", "apart", "fresh")}
+        self.commit(f["part"], "part.txt", "p\n")
+        self.commit(f["open"], "open.txt", "o\n")
+        self.commit(f["apart"], "apart.txt", "x\n")
+        (f["open"] / "open.txt").write_text("not saved\n")
+        for s in ("part", "open"):
+            sh("git", "merge", "-q", "--no-edit", f"agent/omp/{s}", cwd=f["whole"])
+        return f
+
+    def look(self, f):
+        self.assertFalse(f["whole"].exists())
+        self.assertFalse(f["part"].exists())
+        self.assertEqual("not saved\n", (f["open"] / "open.txt").read_text())
+        self.assertTrue((f["apart"] / "apart.txt").exists())
+        self.assertTrue(f["fresh"].exists())
+        left = sh("git", "branch", "--format=%(refname:short)", cwd=self.repo).stdout.split()
+        self.assertNotIn("agent/omp/part", left)
+        self.assertTrue({"agent/omp/open", "agent/omp/apart", "agent/omp/fresh"} <= set(left), left)
+
+    def test_bug_finish_leaves_the_worktrees_of_joined_tasks(self):
+        f = self.joined()
+        _, text = self.run_tool("finish", "whole", "--proof", "x", "--test", OK, code=0)
+        self.look(f)
+        self.assertIn("open is in main, but its folder stays", text)
+
+    def test_ok_tidy_removes_only_saved_work_that_is_in_main(self):
+        f = self.joined()
+        sh("git", "push", "-q", "origin", "agent/omp/whole:main", cwd=self.repo)
+        (f["part"] / "keep.secret").write_text("k")
+        with open(self.repo / ".git" / "info" / "exclude", "a") as e:
+            e.write("*.secret\n")
+        _, text = self.run_tool("tidy", code=0)
+        self.assertTrue((f["part"] / "keep.secret").exists(), text)
+        self.assertFalse(f["whole"].exists(), text)
+        self.run_tool("tidy", "--discard-ignored", code=0)
+        self.look(f)
+
     def test_ok_long_path_finish_removes_worktree(self):
         one = self.start("one", "--claim", "a.txt")
         rel = "/".join(["dir" + "x" * 30] * 7) + "/file.txt"
