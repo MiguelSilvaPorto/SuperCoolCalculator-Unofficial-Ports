@@ -87,25 +87,30 @@ class RealRobotRecordingRandomTargetsTest {
             Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>(
                 OrderPlanning.planningStock(real.recordedStock(), target));
             long started = System.nanoTime();
-            long cpuStarted = java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+            long cpuStarted = java.lang.management.ManagementFactory.getThreadMXBean()
+                .getCurrentThreadCpuTime();
             CraftPlan plan;
             try {
                 plan = plan(real, source, environment, machines, target.toStack(1), 1L, stock);
             } catch (CancellationException cancelled) {
                 wall[i] = (System.nanoTime() - started) / 1_000_000.0D;
-                cpu[i] = (java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime()
-                    - cpuStarted) / 1_000_000.0D;
+                cpu[i] = (java.lang.management.ManagementFactory.getThreadMXBean()
+                    .getCurrentThreadCpuTime() - cpuStarted) / 1_000_000.0D;
                 wrong++;
                 samples.add(name(target) + " cancelled after " + String.format(Locale.ROOT, "%.1f ms", wall[i]));
                 continue;
             }
             wall[i] = (System.nanoTime() - started) / 1_000_000.0D;
-            cpu[i] = (java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime()
-                - cpuStarted) / 1_000_000.0D;
+            cpu[i] = (java.lang.management.ManagementFactory.getThreadMXBean()
+                .getCurrentThreadCpuTime() - cpuStarted) / 1_000_000.0D;
             if (plan.isLimitReached()) {
                 limits++;
                 samples.add(
-                    name(target) + " limit " + plan.getProblem() + " " + plan.getMissingItems() + " "
+                    name(target) + " limit "
+                        + plan.getProblem()
+                        + " "
+                        + plan.getMissingItems()
+                        + " "
                         + plan.getMissingFluids());
             } else if (plan.isPossible()) {
                 possible++;
@@ -119,8 +124,12 @@ class RealRobotRecordingRandomTargetsTest {
                 if (plan.getProblem() != PlanProblem.NONE || !plan.hasMissing()) {
                     wrong++;
                     samples.add(
-                        name(target) + " problem=" + plan.getProblem() + " missing=" + plan.getMissingItems()
-                            + " fluids=" + plan.getMissingFluids());
+                        name(target) + " problem="
+                            + plan.getProblem()
+                            + " missing="
+                            + plan.getMissingItems()
+                            + " fluids="
+                            + plan.getMissingFluids());
                 }
             }
         }
@@ -138,10 +147,19 @@ class RealRobotRecordingRandomTargetsTest {
                 Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>(
                     OrderPlanning.planningStock(real.recordedStock(), targets.get(i)));
                 long started = System.nanoTime();
-                long cpuStarted = java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
-                CraftPlan plan = plan(real, source, environment, machines, targets.get(i).toStack(1), 1L, stock);
-                double warmCpu = (java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime()
-                    - cpuStarted) / 1_000_000.0D;
+                long cpuStarted = java.lang.management.ManagementFactory.getThreadMXBean()
+                    .getCurrentThreadCpuTime();
+                CraftPlan plan = plan(
+                    real,
+                    source,
+                    environment,
+                    machines,
+                    targets.get(i)
+                        .toStack(1),
+                    1L,
+                    stock);
+                double warmCpu = (java.lang.management.ManagementFactory.getThreadMXBean()
+                    .getCurrentThreadCpuTime() - cpuStarted) / 1_000_000.0D;
                 double warmWall = (System.nanoTime() - started) / 1_000_000.0D;
                 if (warmCpu >= 500.0D) {
                     unexplained++;
@@ -182,8 +200,8 @@ class RealRobotRecordingRandomTargetsTest {
         assertTrue(unexplained == 0, summary + "\n" + slow);
     }
 
-    private static CraftPlan plan(RealRecipes real, RecipeSource source, PlanEnvironment environment, List<String> machines,
-        net.minecraft.item.ItemStack target, long amount, Map<ItemKey, Long> stock) {
+    private static CraftPlan plan(RealRecipes real, RecipeSource source, PlanEnvironment environment,
+        List<String> machines, net.minecraft.item.ItemStack target, long amount, Map<ItemKey, Long> stock) {
         long started = System.nanoTime();
         final long deadline = started + PLAN_DEADLINE_NANOS;
         return CraftPlanner.plan(
@@ -228,10 +246,15 @@ class RealRobotRecordingRandomTargetsTest {
     private static String describe(CraftPlan plan) {
         StringBuilder builder = new StringBuilder();
         builder.append("steps=")
-            .append(plan.getSteps().size());
-        for (int i = 0; i < plan.getSteps().size() && i < 12; i++) {
+            .append(
+                plan.getSteps()
+                    .size());
+        for (int i = 0; i < plan.getSteps()
+            .size() && i < 12; i++) {
             builder.append(" | ")
-                .append(plan.getSteps().get(i));
+                .append(
+                    plan.getSteps()
+                        .get(i));
         }
         return builder.toString();
     }

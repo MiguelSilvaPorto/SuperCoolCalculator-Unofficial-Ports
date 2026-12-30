@@ -170,8 +170,8 @@ class RealRobotRecordingTest {
                     new LinkedHashMap<ItemKey, Long>(real.recordedStock()),
                     new WaterStore(real.fluidKey("water"), 1_000_000L),
                     environment)
-                : "missingItems=" + plan.getMissingItems() + " missingFluids=" + plan.getMissingFluids()
-                    + " problem=" + plan.getProblem();
+                : "missingItems=" + plan
+                    .getMissingItems() + " missingFluids=" + plan.getMissingFluids() + " problem=" + plan.getProblem();
             if (!plan.isPossible() || problem != null) {
                 String failure = String.format(
                     Locale.ROOT,

@@ -45,6 +45,8 @@ public final class CraftPlanner {
     private static final long MAX_TOOL_ATTEMPTS = 512L;
     private static final long RECIPE_ATTEMPT_VISITED = 512L;
     private static final int MAX_WORKED_NODES = 20000;
+    /** Work given to the exact comparison before falling back to the first way that works. */
+    private static final long EXACT_SEARCH_WORKED = 200L;
     /** Work spent on looking for better ways after a first one was found. */
     private static final int MAX_BETTER_NODES = 1500;
     /** Limit for one part of a plan that lacks something elsewhere. */
@@ -179,6 +181,9 @@ public final class CraftPlanner {
     /** Only the question whether there is a way at all, not which one is best. */
     private boolean anyWay;
     private long visitLimit = MAX_VISITED_NODES;
+    private long searchWork;
+    private long searchWorkLimit = Long.MAX_VALUE;
+    private boolean searchBudgetHit;
     private long fluidNodes;
     private long toolAttempts;
     private boolean fluidPlanning;
@@ -929,6 +934,9 @@ public final class CraftPlanner {
         toolCrafting = false;
         touchedTool = false;
         collecting = collect;
+        searchWork = 0L;
+        searchWorkLimit = Long.MAX_VALUE;
+        searchBudgetHit = false;
         State state = new State();
         try {
             Outcome outcome = ensureFluidAvailable(state, fluid, amount, 0);
@@ -1089,22 +1097,21 @@ public final class CraftPlanner {
     private CraftPlan search(ItemKey targetKey, long amount, Map<ItemKey, Long> stockInput, boolean collect) {
         loadStock(stockInput);
         prepare(targetKey);
-        memo.clear();
-        visited = 0L;
-        fluidNodes = 0L;
-        toolAttempts = 0L;
-        worked = 0L;
-        betterWork = 0L;
-        visitLimit = MAX_VISITED_NODES;
-        pathHits = 0L;
-        comparing = false;
-        ceiling = Double.POSITIVE_INFINITY;
-        anyWay = false;
-        toolCrafting = false;
-        touchedTool = false;
-        collecting = collect;
-        anyWay = !collect;
+        resetSearch(collect, false, collect ? Long.MAX_VALUE : EXACT_SEARCH_WORKED);
         CraftPlan plan = search(targetKey, amount);
+        if (!collect && searchBudgetHit && (plan == null || !plan.isPossible())) {
+            CraftPlan exact = plan;
+            resetSearch(false, true, Long.MAX_VALUE);
+            CraftPlan fast = search(targetKey, amount);
+            if (fast != null) {
+                if (fast.isPossible() || exact == null || !exact.isPossible()) {
+                    plan = fast;
+                }
+            } else if (exact == null || !exact.isPossible()) {
+                // The fallback found no direct way either; let the normal missing-item pass answer.
+                plan = null;
+            }
+        }
         if (!collect && plan != null && !plan.isPossible() && plan.getProblem() != PlanProblem.NONE) {
             return plan;
         }
@@ -1115,6 +1122,26 @@ public final class CraftPlanner {
             }
         }
         return plan;
+    }
+
+    private void resetSearch(boolean collect, boolean greedy, long workLimit) {
+        memo.clear();
+        visited = 0L;
+        fluidNodes = 0L;
+        toolAttempts = 0L;
+        worked = 0L;
+        betterWork = 0L;
+        visitLimit = MAX_VISITED_NODES;
+        pathHits = 0L;
+        comparing = false;
+        ceiling = Double.POSITIVE_INFINITY;
+        anyWay = greedy;
+        toolCrafting = false;
+        touchedTool = false;
+        collecting = collect;
+        searchWork = 0L;
+        searchWorkLimit = workLimit;
+        searchBudgetHit = false;
     }
 
     /** The order's own stock material: what a plan without tool cost takes and still lacks. */
@@ -2049,6 +2076,9 @@ public final class CraftPlanner {
 
     private Outcome ensureAvailable(State state, ItemKey key, long needed, int depth) {
         checkCancelled();
+        if (searchBudgetHit) {
+            return Outcome.failure(Failure.limit(PlanProblem.VISITED_LIMIT));
+        }
         if (needed <= 0L) {
             return Outcome.success(state, new Contribution());
         }
@@ -2058,6 +2088,10 @@ public final class CraftPlanner {
         long available = available(state, key);
         if (available >= needed) {
             return Outcome.success(state, new Contribution());
+        }
+        if (++searchWork > searchWorkLimit) {
+            searchBudgetHit = true;
+            return Outcome.failure(Failure.limit(PlanProblem.VISITED_LIMIT));
         }
         if (++visited > visitLimit || ++worked > MAX_WORKED_NODES) {
             return collecting ? lacking(state, key, needed - available, key, needed - available)
@@ -2226,6 +2260,9 @@ public final class CraftPlanner {
             if (visited > visitLimit) {
                 visited = branchVisited;
             }
+        }
+        if (searchBudgetHit) {
+            return Outcome.failure(Failure.limit(PlanProblem.VISITED_LIMIT));
         }
         if (bestState != null) {
             // What is being made further up only matters if another recipe might have won without it.
@@ -2835,7 +2872,7 @@ public final class CraftPlanner {
             if (!ensured.isSuccess() && capped) {
                 visited = Math.min(visited, beforeVisited);
                 worked = Math.min(worked, beforeWorked + 8L);
-                if (ensured.failure.problem != null) {
+                if (ensured.failure.problem == PlanProblem.VISITED_LIMIT) {
                     ensured = Outcome.failure(Failure.lacking());
                 }
             }
@@ -3035,8 +3072,10 @@ public final class CraftPlanner {
                 }
             }
         }
-        if (plainTemplates != null && !plainTemplates.isEmpty() && !(choice.state != null && toolGroupSucceeded)
-            && !(collecting && choice.state != null) && !(anyWay && choice.state != null)) {
+        if (plainTemplates != null && !plainTemplates.isEmpty()
+            && !(choice.state != null && toolGroupSucceeded)
+            && !(collecting && choice.state != null)
+            && !(anyWay && choice.state != null)) {
             choice.consider(supplyPlainItems(state, plainTemplates, uses, depth, containerReturns, false));
         }
         if (choice.state == null && unresolvedTool
@@ -3128,14 +3167,13 @@ public final class CraftPlanner {
             }
         }
         if (!collecting && candidates.size() > 1 && preferred.isEmpty()) {
-            Collections
-                .sort(candidates, (first, second) -> {
-                    int byDepth = Integer.compare(reachable.depth(first), reachable.depth(second));
-                    if (byDepth != 0) {
-                        return byDepth;
-                    }
-                    return Double.compare(reachable.cost(first), reachable.cost(second));
-                });
+            Collections.sort(candidates, (first, second) -> {
+                int byDepth = Integer.compare(reachable.depth(first), reachable.depth(second));
+                if (byDepth != 0) {
+                    return byDepth;
+                }
+                return Double.compare(reachable.cost(first), reachable.cost(second));
+            });
         }
         State bestState = null;
         Contribution bestContribution = null;
@@ -3170,7 +3208,7 @@ public final class CraftPlanner {
                 if (!ensured.isSuccess() && capped) {
                     visited = Math.min(visited, branchVisited);
                     worked = Math.min(worked, beforeWorked + 8L);
-                    if (ensured.failure.problem != null) {
+                    if (ensured.failure.problem == PlanProblem.VISITED_LIMIT) {
                         ensured = Outcome.failure(Failure.lacking());
                     }
                 }
@@ -3817,7 +3855,7 @@ public final class CraftPlanner {
             if (!ensured.isSuccess() && capped) {
                 visited = Math.min(visited, beforeVisited);
                 worked = Math.min(worked, beforeWorked + 8L);
-                if (ensured.failure.problem != null) {
+                if (ensured.failure.problem == PlanProblem.VISITED_LIMIT) {
                     ensured = Outcome.failure(Failure.lacking());
                 }
             }
@@ -5413,8 +5451,7 @@ public final class CraftPlanner {
             if (stockRemaining(state, key) <= 0L) {
                 continue;
             }
-            if (key.hasTag() && template.stackTagCompound == null
-                && ToolLogic.precious(template, key.getTag())) {
+            if (key.hasTag() && template.stackTagCompound == null && ToolLogic.precious(template, key.getTag())) {
                 continue;
             }
             if (RecipeSource.patternMatches(template, key)) {
@@ -5436,7 +5473,9 @@ public final class CraftPlanner {
             for (int i = 0; i < state.produced.size(); i++) {
                 ItemKey producedKey = state.produced.keyAt(i);
                 Long value = state.produced.valueAt(i);
-                if (value != null && value.longValue() > 0L && producedKey != null && producedKey.getItem() == item
+                if (value != null && value.longValue() > 0L
+                    && producedKey != null
+                    && producedKey.getItem() == item
                     && templateMatches(template, producedKey, info)) {
                     return true;
                 }
