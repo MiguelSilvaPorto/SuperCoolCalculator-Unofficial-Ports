@@ -264,7 +264,13 @@ public class TileEntityMiniSun extends TileEntity implements IEnergyReceiver {
 
     @Override
     public AxisAlignedBB getRenderBoundingBox() {
-        return AxisAlignedBB.getBoundingBox(xCoord, yCoord, zCoord, xCoord + 1.0D, yCoord + 1.0D, zCoord + 1.0D);
+        return AxisAlignedBB.getBoundingBox(
+            xCoord - 0.5D,
+            yCoord - 0.5D,
+            zCoord - 0.5D,
+            xCoord + 1.5D,
+            yCoord + 1.5D,
+            zCoord + 1.5D);
     }
 
     // ------------------------------------------------------------------ CoFH RF/FE input

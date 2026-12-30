@@ -50,6 +50,7 @@ public final class StarFx {
     private static double upX;
     private static double upY;
     private static double upZ;
+    private static boolean batching;
 
     private StarFx() {}
 
@@ -71,6 +72,47 @@ public final class StarFx {
         Minecraft.getMinecraft()
             .getTextureManager()
             .bindTexture(texture);
+    }
+
+    /**
+     * Starts one Tessellator quad batch so many effect primitives of the same texture cost one
+     * draw call. All effect primitives are fullbright, so the brightness is set once here.
+     */
+    public static void beginBatch() {
+        if (batching) {
+            return;
+        }
+        batching = true;
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.setBrightness(0xF000F0);
+    }
+
+    public static void endBatch() {
+        if (!batching) {
+            return;
+        }
+        batching = false;
+        Tessellator.instance.draw();
+    }
+
+    public static void cancelBatch() {
+        batching = false;
+    }
+
+    private static Tessellator beginQuads() {
+        Tessellator tessellator = Tessellator.instance;
+        if (!batching) {
+            tessellator.startDrawingQuads();
+            tessellator.setBrightness(0xF000F0);
+        }
+        return tessellator;
+    }
+
+    private static void endQuads() {
+        if (!batching) {
+            Tessellator.instance.draw();
+        }
     }
 
     /** Tile origin used by the current TESR pass; effect coordinates stay block-local like the original. */
@@ -142,14 +184,12 @@ public final class StarFx {
         ensureCamera();
         double cos = Math.cos(rotation);
         double sin = Math.sin(rotation);
-        Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
-        tessellator.setBrightness(0xF000F0);
+        Tessellator tessellator = beginQuads();
         billboardVertex(tessellator, x, y, z, -halfWidth, -halfHeight, cos, sin, rgb, alpha, 0.0D, v2);
         billboardVertex(tessellator, x, y, z, -halfWidth, halfHeight, cos, sin, rgb, alpha, 0.0D, v1);
         billboardVertex(tessellator, x, y, z, halfWidth, halfHeight, cos, sin, rgb, alpha, 1.0D, v1);
         billboardVertex(tessellator, x, y, z, halfWidth, -halfHeight, cos, sin, rgb, alpha, 1.0D, v2);
-        tessellator.draw();
+        endQuads();
     }
 
     private static void billboardVertex(Tessellator tessellator, double x, double y, double z, double localX,
@@ -169,14 +209,12 @@ public final class StarFx {
         double sinY = Math.sin(yawRadians);
         double cosX = Math.cos(tiltRadians);
         double sinX = Math.sin(tiltRadians);
-        Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
-        tessellator.setBrightness(0xF000F0);
+        Tessellator tessellator = beginQuads();
         flatVertex(tessellator, x, y, z, -radius, -radius, cosY, sinY, cosX, sinX, rgb, alpha, 0.0D, 0.0D);
         flatVertex(tessellator, x, y, z, -radius, radius, cosY, sinY, cosX, sinX, rgb, alpha, 0.0D, 1.0D);
         flatVertex(tessellator, x, y, z, radius, radius, cosY, sinY, cosX, sinX, rgb, alpha, 1.0D, 1.0D);
         flatVertex(tessellator, x, y, z, radius, -radius, cosY, sinY, cosX, sinX, rgb, alpha, 1.0D, 0.0D);
-        tessellator.draw();
+        endQuads();
     }
 
     private static void flatVertex(Tessellator tessellator, double x, double y, double z, double localX, double localZ,
@@ -202,9 +240,7 @@ public final class StarFx {
         if (corners == null) {
             return;
         }
-        Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
-        tessellator.setBrightness(0xF000F0);
+        Tessellator tessellator = beginQuads();
         tessellator.setColorRGBA_F(
             (startRgb >> 16 & 0xFF) / 255.0F,
             (startRgb >> 8 & 0xFF) / 255.0F,
@@ -219,6 +255,17 @@ public final class StarFx {
             endAlpha);
         tessellator.addVertexWithUV(corners[2][0] + camX, corners[2][1] + camY, corners[2][2] + camZ, 1.0D, u2);
         tessellator.addVertexWithUV(corners[3][0] + camX, corners[3][1] + camY, corners[3][2] + camZ, 0.0D, u2);
-        tessellator.draw();
+        endQuads();
+    }
+
+    /**
+     * One vertex of a custom fullbright polygon (octahedra and constellation lines of the Cradle
+     * show). Must be called inside {@link #beginBatch()}.
+     */
+    public static void vertex(double x, double y, double z, int rgb, float alpha, double u, double v) {
+        Tessellator tessellator = Tessellator.instance;
+        tessellator
+            .setColorRGBA_F((rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F, alpha);
+        tessellator.addVertexWithUV(x, y, z, u, v);
     }
 }

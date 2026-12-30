@@ -16,7 +16,10 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.IIcon;
+
+import org.lwjgl.opengl.GL11;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -49,6 +52,7 @@ public final class CradleModel {
     /** Draws a baked model with the current matrix, splitting normal and fullbright quads. */
     public static void draw(String name, int tintRgb, int brightness, float alpha, boolean tintAll) {
         Part part = part(name);
+        ensureIcons(part);
         Tessellator tessellator = Tessellator.instance;
         if (part.hasNormal) {
             tessellator.startDrawingQuads();
@@ -64,36 +68,55 @@ public final class CradleModel {
         }
     }
 
+    /**
+     * Draws a part of an assembled cradle as the original does (entityCutoutNoCull): every face
+     * gets the light of its direction. Expects the game's own two lights, which are set while
+     * tile entities are drawn; they have the directions and strengths of the original's.
+     */
+    public static void drawLit(String name, int tintRgb, int brightness) {
+        bindAtlas();
+        TextureUtil.func_152777_a(false, false, 1.0F);
+        GL11.glEnable(GL11.GL_LIGHTING);
+        GL11.glEnable(GL11.GL_LIGHT0);
+        GL11.glEnable(GL11.GL_LIGHT1);
+        GL11.glEnable(GL11.GL_COLOR_MATERIAL);
+        GL11.glColorMaterial(GL11.GL_FRONT_AND_BACK, GL11.GL_AMBIENT_AND_DIFFUSE);
+        GL11.glEnable(GL11.GL_NORMALIZE);
+        try {
+            draw(name, tintRgb, brightness, 1.0F, false);
+        } finally {
+            GL11.glDisable(GL11.GL_NORMALIZE);
+            GL11.glDisable(GL11.GL_COLOR_MATERIAL);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            bindAtlas();
+            TextureUtil.func_147945_b();
+        }
+    }
+
     /** Emits a part into a running Tessellator (ISBRH world and inventory renderers). */
     public static void emitWorld(Tessellator tessellator, String name, int tintRgb, int brightness, double ox,
         double oy, double oz, boolean shaded) {
         emitWorldRotated(tessellator, name, tintRgb, brightness, ox, oy, oz, shaded, 0);
     }
 
-    /** Same as {@link #emitWorld}, rotating the 0..1 geometry around its centre by 90 degree quarters. */
+    /**
+     * Same as {@link #emitWorld}, rotating the 0..1 geometry around its centre by 90 degree
+     * quarters clockwise around Y (the blockstate {@code y} value divided by 90).
+     */
     public static void emitWorldRotated(Tessellator tessellator, String name, int tintRgb, int brightness, double ox,
         double oy, double oz, boolean shaded, int quarters) {
         Part part = part(name);
+        ensureIcons(part);
         int rotation = quarters & 3;
         for (int q = 0; q < part.quads; q++) {
             tessellator.setBrightness(part.fullbright[q] ? 0xF000F0 : brightness);
-            IIcon icon = iconFor(part.tex[q]);
+            IIcon icon = part.icons[q];
             if (icon == null) {
                 continue;
             }
-            float nx = part.normal[q * 3];
+            float nx = (float) CradleDeckRules.rotateNormalX(part.normal[q * 3], part.normal[q * 3 + 2], rotation);
             float ny = part.normal[q * 3 + 1];
-            float nz = part.normal[q * 3 + 2];
-            if (rotation == 1) {
-                nx = nz;
-                nz = -part.normal[q * 3];
-            } else if (rotation == 2) {
-                nx = -nx;
-                nz = -nz;
-            } else if (rotation == 3) {
-                nx = -nz;
-                nz = part.normal[q * 3];
-            }
+            float nz = (float) CradleDeckRules.rotateNormalZ(part.normal[q * 3], part.normal[q * 3 + 2], rotation);
             tessellator.setNormal(nx, ny, nz);
             int rgb = part.tinted[q] ? tintRgb : 0xFFFFFF;
             float shade = 1.0F;
@@ -115,21 +138,8 @@ public final class CradleModel {
                 int index = q * 4 + corner;
                 float vx = part.xyz[index * 3];
                 float vz = part.xyz[index * 3 + 2];
-                double rx;
-                double rz;
-                if (rotation == 1) {
-                    rx = vz;
-                    rz = 1.0D - vx;
-                } else if (rotation == 2) {
-                    rx = 1.0D - vx;
-                    rz = 1.0D - vz;
-                } else if (rotation == 3) {
-                    rx = 1.0D - vz;
-                    rz = vx;
-                } else {
-                    rx = vx;
-                    rz = vz;
-                }
+                double rx = CradleDeckRules.rotateX(vx, vz, rotation);
+                double rz = CradleDeckRules.rotateZ(vx, vz, rotation);
                 tessellator.setColorOpaque_F(red, green, blue);
                 tessellator.addVertexWithUV(
                     rx + ox,
@@ -147,7 +157,7 @@ public final class CradleModel {
             if (part.fullbright[q] != fullbrightPass) {
                 continue;
             }
-            IIcon icon = iconFor(part.tex[q]);
+            IIcon icon = part.icons[q];
             if (icon == null) {
                 continue;
             }
@@ -235,11 +245,27 @@ public final class CradleModel {
             }
             return ForgeBlockIcons.forgePlate;
         }
+        int stellar = resource.indexOf("stellar_cradle/");
+        if (stellar >= 0) {
+            return CradleBlockIcons.get(resource.substring(stellar));
+        }
         int cradle = resource.indexOf("cradle/");
         if (cradle >= 0) {
             return CradleBlockIcons.get(resource.substring(cradle));
         }
         return null;
+    }
+
+    /** Resolves the atlas icons once per resource reload instead of per quad per frame. */
+    private static void ensureIcons(Part part) {
+        if (part.icons != null && part.iconGeneration == CradleBlockIcons.generation) {
+            return;
+        }
+        part.icons = new IIcon[part.quads];
+        for (int q = 0; q < part.quads; q++) {
+            part.icons[q] = iconFor(part.tex[q]);
+        }
+        part.iconGeneration = CradleBlockIcons.generation;
     }
 
     private static Part part(String name) {
@@ -516,6 +542,8 @@ public final class CradleModel {
         final boolean[] tinted;
         final boolean[] fullbright;
         final float[] normal;
+        IIcon[] icons;
+        int iconGeneration = -1;
         boolean hasNormal;
         boolean hasFullbright;
 

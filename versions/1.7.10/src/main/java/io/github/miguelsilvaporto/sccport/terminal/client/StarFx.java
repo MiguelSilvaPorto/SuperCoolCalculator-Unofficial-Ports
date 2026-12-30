@@ -138,6 +138,72 @@ public final class StarFx {
         }
     }
 
+    /** Original StarForgeScreen.disc: ceil rows and round half width, no disc below radius 0.3. */
+    public static void discExact(int cx, int cy, double radius, int color) {
+        if (radius <= 0.3D) {
+            return;
+        }
+        int rows = (int) Math.ceil(radius);
+        for (int row = -rows; row <= rows; row++) {
+            double rest = radius * radius - row * row;
+            if (rest < 0.0D) {
+                continue;
+            }
+            int half = (int) Math.round(Math.sqrt(rest));
+            SccGui.rect(cx - half, cy + row, cx + half + 1, cy + row + 1, color);
+        }
+    }
+
+    public static void line(int x1, int y1, int x2, int y2, int color) {
+        int dx = Math.abs(x2 - x1);
+        int dy = -Math.abs(y2 - y1);
+        int stepX = x1 < x2 ? 1 : -1;
+        int stepY = y1 < y2 ? 1 : -1;
+        int error = dx + dy;
+        for (int i = 0; i < 2000; i++) {
+            px(x1, y1, color);
+            if (x1 == x2 && y1 == y2) {
+                return;
+            }
+            int twice = 2 * error;
+            if (twice >= dy) {
+                error += dy;
+                x1 += stepX;
+            }
+            if (twice <= dx) {
+                error += dx;
+                y1 += stepY;
+            }
+        }
+    }
+
+    /** Original StarFx.beam: a faint line with three short bright pulses running to the star. */
+    public static void beam(int x1, int y1, int x2, int y2, int rgb, float alpha, float speed) {
+        line(x1, y1, x2, y2, argb(rgb, alpha * 0.35F));
+        int length = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+        if (length <= 0) {
+            return;
+        }
+        float start = time() * speed % 1.0F;
+        for (int pulse = 0; pulse < 3; pulse++) {
+            float head = (start + pulse / 3.0F) % 1.0F;
+            for (int tail = -3; tail <= 3; tail++) {
+                float at = head + (float) tail / length;
+                if (at < 0.0F || at > 1.0F) {
+                    continue;
+                }
+                int px = x1 + Math.round((x2 - x1) * at);
+                int py = y1 + Math.round((y2 - y1) * at);
+                px(
+                    px,
+                    py,
+                    argb(
+                        blend(0xFF000000 | rgb, -1, 0.4F),
+                        alpha * (1.0F - Math.abs(tail) / 4.0F)));
+            }
+        }
+    }
+
     public static void glow(int cx, int cy, int radius, int rgb, float alpha) {
         for (int r = radius; r > 0; r -= Math.max(1, radius / 5)) {
             disc(cx, cy, r, argb(rgb, alpha * 0.18F * (1.0F - (float) r / (radius + 1)) + 0.02F));
@@ -188,8 +254,8 @@ public final class StarFx {
             y + 1,
             x + width - 1,
             y + height - 1,
-            blend(0xFF05080D, 0xFF000000 | rgb, 0.05F),
-            blend(0xFF0B0F16, 0xFF000000 | rgb, 0.16F));
+            blend(0xFF05070D, 0xFF000000 | rgb, 0.05F),
+            blend(0xFF0B1220, 0xFF000000 | rgb, 0.16F));
         starfield(x + 1, y + 1, width - 2, height - 2, seed, Math.max(6, width * height / 160));
     }
 

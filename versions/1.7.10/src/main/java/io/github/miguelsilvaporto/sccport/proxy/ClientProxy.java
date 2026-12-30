@@ -206,8 +206,7 @@ public class ClientProxy extends CommonProxy {
         if (io.github.miguelsilvaporto.sccport.cradle.Cradle.MINI_SUN_ITEM != null) {
             RenderingRegistry.registerEntityRenderingHandler(
                 io.github.miguelsilvaporto.sccport.cradle.MiniSunEntity.class,
-                new net.minecraft.client.renderer.entity.RenderSnowball(
-                    io.github.miguelsilvaporto.sccport.cradle.Cradle.MINI_SUN_ITEM));
+                new io.github.miguelsilvaporto.sccport.cradle.client.MiniSunEntityRenderer());
         }
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();

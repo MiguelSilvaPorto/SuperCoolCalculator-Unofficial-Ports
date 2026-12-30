@@ -100,6 +100,59 @@ public final class CradleDeckRules {
         return axis ? Spot.GATE_E : Spot.EDGE_E;
     }
 
+    /** Blockstate {@code y} rotation: 90 degree quarters clockwise around Y, as Minecraft. */
+    public static double rotateX(double x, double z, int quarters) {
+        switch (quarters & 3) {
+            case 1:
+                return 1.0D - z;
+            case 2:
+                return 1.0D - x;
+            case 3:
+                return z;
+            default:
+                return x;
+        }
+    }
+
+    public static double rotateZ(double x, double z, int quarters) {
+        switch (quarters & 3) {
+            case 1:
+                return x;
+            case 2:
+                return 1.0D - z;
+            case 3:
+                return 1.0D - x;
+            default:
+                return z;
+        }
+    }
+
+    public static double rotateNormalX(double nx, double nz, int quarters) {
+        switch (quarters & 3) {
+            case 1:
+                return -nz;
+            case 2:
+                return -nx;
+            case 3:
+                return nz;
+            default:
+                return nx;
+        }
+    }
+
+    public static double rotateNormalZ(double nx, double nz, int quarters) {
+        switch (quarters & 3) {
+            case 1:
+                return nx;
+            case 2:
+                return -nz;
+            case 3:
+                return -nx;
+            default:
+                return nz;
+        }
+    }
+
     public static void arrange(World world, int x, int y, int z, int dx, int dz, int reach, boolean formed) {
         if (world == null || !world.blockExists(x, y, z)) {
             return;

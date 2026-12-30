@@ -121,7 +121,8 @@ public class CradleBlockRenderer implements ISimpleBlockRenderingHandler {
     }
 
     private static void emitLinks(Tessellator tessellator, IBlockAccess world, int x, int y, int z, int brightness) {
-        int[][] links = { { 0, -1, 0 }, { 1, 0, 3 }, { 0, 1, 2 }, { -1, 0, 1 } };
+        // North, east, south, west: blockstate y values divided by 90 (CradleModel rotates clockwise).
+        int[][] links = { { 0, -1, 0 }, { 1, 0, 1 }, { 0, 1, 2 }, { -1, 0, 3 } };
         for (int[] link : links) {
             if (linked(world, x + link[0], y, z + link[1])) {
                 CradleModel.emitWorldRotated(

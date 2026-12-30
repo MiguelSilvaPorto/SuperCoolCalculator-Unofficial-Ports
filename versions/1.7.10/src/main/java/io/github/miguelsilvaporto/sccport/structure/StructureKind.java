@@ -235,22 +235,19 @@ public enum StructureKind {
                 }
                 return builder.list;
             }
-            int[][] deckIndex = new int[2 * reach + 1][2 * reach + 1];
             for (int dx = -reach; dx <= reach; dx++) {
                 for (int dz = -reach; dz <= reach; dz++) {
                     if (dx == 0 && dz == 0) {
                         continue;
                     }
-                    deckIndex[dx + reach][dz + reach] = builder
-                        .add(StructurePartKind.CRADLE_DECK, dx, 0, dz, true, 1.0F, -1);
+                    builder.add(StructurePartKind.CRADLE_DECK, dx, 0, dz, true, 1.0F, -1);
                 }
             }
             int height = normalized >= 5 ? 2 : 1;
             for (int cx : new int[] { -reach, reach }) {
                 for (int cz : new int[] { -reach, reach }) {
-                    int support = deckIndex[cx + reach][cz + reach];
                     for (int dy = 1; dy <= height; dy++) {
-                        builder.add(StructurePartKind.CRADLE_OBELISK, cx, dy, cz, true, 0.9F, dy == 1 ? support : -1);
+                        builder.add(StructurePartKind.CRADLE_OBELISK, cx, dy, cz, true, 0.9F, -1);
                     }
                 }
             }

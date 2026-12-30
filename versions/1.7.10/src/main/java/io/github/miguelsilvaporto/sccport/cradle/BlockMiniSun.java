@@ -46,7 +46,8 @@ public class BlockMiniSun extends BlockContainer {
         setLightOpacity(0);
         setLightLevel(3.0F / 15.0F);
         setBlockName("mini_sun");
-        setBlockTextureName(SccPort.MODID + ":cradle/gl_altar");
+        // Original block model particle is scc:item/mini_sun.
+        setBlockTextureName(SccPort.MODID + ":mini_sun");
     }
 
     public static boolean isLit(int metadata) {
@@ -219,13 +220,12 @@ public class BlockMiniSun extends BlockContainer {
     @SideOnly(Side.CLIENT)
     public void registerBlockIcons(IIconRegister register) {
         CradleBlockIcons.register(register);
-        blockIcon = CradleBlockIcons.get("cradle/gl_altar");
+        blockIcon = register.registerIcon(SccPort.MODID + ":mini_sun");
     }
 
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(int side, int metadata) {
-        IIcon icon = CradleBlockIcons.get("cradle/gl_altar");
-        return icon != null ? icon : blockIcon;
+        return blockIcon;
     }
 }

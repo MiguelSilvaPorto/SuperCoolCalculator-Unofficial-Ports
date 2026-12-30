@@ -23,6 +23,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.cradle.ContainerStellarCradle;
 import io.github.miguelsilvaporto.sccport.cradle.CradleActions;
 import io.github.miguelsilvaporto.sccport.cradle.CradleCore;
+import io.github.miguelsilvaporto.sccport.cradle.CradleFx;
 import io.github.miguelsilvaporto.sccport.cradle.CradleItems;
 import io.github.miguelsilvaporto.sccport.cradle.CradleText;
 import io.github.miguelsilvaporto.sccport.cradle.Stage;
@@ -142,8 +143,7 @@ public class GuiStellarCradle extends SccContainerScreen<ContainerStellarCradle>
         SccGui.slotsAround(guiLeft + ContainerStellarCradle.FILTER_X, guiTop + ContainerStellarCradle.FILTER_Y, 9, 1);
         SccGui.slotsAround(guiLeft + ContainerStellarCradle.INV_X, guiTop + ContainerStellarCradle.INV_Y, 9, 3);
         SccGui.slotsAround(guiLeft + ContainerStellarCradle.INV_X, guiTop + ContainerStellarCradle.HOTBAR_Y, 9, 1);
-        long seed = ((long) cradle.posX() * 73856093L) ^ ((long) cradle.posY() * 19349663L)
-            ^ ((long) cradle.posZ() * 83492791L);
+        long seed = CradleFx.blockSeed(cradle.posX(), cradle.posY(), cradle.posZ());
         StarFx.stage(guiLeft + VIEW_X, guiTop + VIEW_Y, VIEW_W, VIEW_H, base, seed);
         if (c != null) {
             syncButtons(c);
@@ -263,6 +263,7 @@ public class GuiStellarCradle extends SccContainerScreen<ContainerStellarCradle>
         boolean formed = c.isFormed();
         boolean live = formed && c.stage() != Stage.EMPTY;
         int[][] corners = { { 4, 4 }, { 37, 4 }, { 4, 41 }, { 37, 41 } };
+        int marker = CradleFx.windowCornerColour(formed);
         for (int[] corner : corners) {
             int px = vx + corner[0] + 1;
             int py = vy + corner[1] + 1;
@@ -270,68 +271,49 @@ public class GuiStellarCradle extends SccContainerScreen<ContainerStellarCradle>
                 StarFx.glow(px, py, 4, 9429247, 0.8F);
             }
             if (live) {
-                drawBeam(px, py, cx, cy, 9429247, 0.55F);
+                StarFx.beam(px, py, cx, cy, 9429247, 0.55F, 0.02F);
             }
-            SccGui.rect(px - 1, py - 1, px + 2, py + 2, formed ? 0xFF8F9FB0 : 0xFF2A303C);
+            SccGui.rect(px - 1, py - 1, px + 2, py + 2, marker);
         }
         Stage stage = c.stage();
         double pulse = Math.sin(System.currentTimeMillis() / 300.0D);
         if (stage == Stage.EMPTY) {
-            StarFx.disc(cx, cy, (int) Math.round(2.0 + pulse * 0.4D), 0x608F9AA8);
+            StarFx.discExact(cx, cy, CradleFx.windowEmptyRadius(pulse), CradleFx.windowEmptyColour());
         } else if (stage == Stage.BLACK_HOLE || stage == Stage.COLLAPSE) {
-            StarFx.disc(cx, cy, 13, 0xFF410F1A);
-            StarFx.disc(cx, cy, 10, 0xDEC0C7D8);
-            StarFx.disc(cx, cy, 8, 0xFF02F1F4);
-            SccGui.rect(cx - 17, cy - 1, cx + 18, cy + 1, 0xE10E0500);
-            StarFx.disc(cx, cy, 6, 0xFF020E16);
+            StarFx.discExact(cx, cy, 13.0D, CradleFx.windowHoleOuterColour());
+            StarFx.discExact(cx, cy, 10.5D, CradleFx.windowHoleMidColour());
+            StarFx.discExact(cx, cy, 8.0D, CradleFx.windowHoleInnerColour());
+            SccGui.rect(cx - 17, cy - 1, cx + 18, cy + 1, CradleFx.windowHoleBandColour());
+            StarFx.discExact(cx, cy, 6.5D, CradleFx.windowHoleInnerColour());
         } else if (stage == Stage.PULSAR) {
-            boolean burst = (System.currentTimeMillis() / 200L) % 2L == 0L;
+            TileEntityStellarCradle tile = tile();
+            boolean burst = tile != null && tile.getWorldObj() != null
+                && CradleFx.windowPulsarBurst(tile.getWorldObj().getTotalWorldTime());
+            double angle = System.currentTimeMillis() / 400.0D;
             for (int r = 3; r < 20; r++) {
-                int dx = (int) Math.round(Math.cos(System.currentTimeMillis() / 400.0D) * r);
-                int dy = (int) Math.round(Math.sin(System.currentTimeMillis() / 400.0D) * r * 0.7D);
-                SccGui.rect(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, 0x40EFF4FF);
-                SccGui.rect(cx - dx, cy - dy, cx - dx + 1, cy - dy + 1, 0x40EFF4FF);
+                int dx = (int) Math.round(Math.cos(angle) * r);
+                int dy = (int) Math.round(Math.sin(angle) * r * 0.7D);
+                SccGui.rect(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, CradleFx.windowSpiralColour());
+                SccGui.rect(cx - dx, cy - dy, cx - dx + 1, cy - dy + 1, CradleFx.windowSpiralColour());
             }
-            StarFx.disc(cx, cy, burst ? 7 : 4, 0xFF50BCF6);
-            StarFx.disc(cx, cy, 3, 0xFFFFFFFF);
+            StarFx.discExact(cx, cy, CradleFx.windowPulsarDiscRadius(burst), CradleFx.windowPulsarColour());
+            StarFx.discExact(cx, cy, 3.0D, -1);
         } else {
-            Stage shown = stage == Stage.IGNITING ? c.igniteTarget() : stage;
-            int color = shown.colour();
-            double radius;
-            if (shown == Stage.RED_DWARF) {
-                radius = 6.0D;
-            } else if (shown == Stage.YELLOW_STAR) {
-                radius = 9.0D;
-            } else {
-                radius = 13.0D;
-            }
-            if (stage == Stage.IGNITING) {
-                radius = 1.5D + radius * c.ignitePermille() / 1000.0D;
-            }
+            int color = CradleFx.windowStarColour(stage, c.igniteTarget());
+            double radius = CradleFx.windowStarRadius(stage, c.igniteTarget(), c.ignitePermille(), pulse);
             if (stage == Stage.SUPERNOVA) {
                 color = Stage.SUPERNOVA.colour();
-                radius = 15.0D + pulse * 1.5D;
-                StarFx.disc(cx, cy, 19, ((int) (32 + 96 * c.barrierPermille() / 1000.0D) << 24) | 9429247);
+                StarFx.discExact(cx, cy, 19.0D, CradleFx.windowBarrierColour(c.barrierPermille()));
             }
-            StarFx.glow(cx, cy, (int) Math.round(radius) + 8, color, 0.8F);
+            StarFx.glow(cx, cy, CradleFx.windowGlowRadius(radius), color, 0.8F);
             float turn = StarFx.time() * 0.01F % 1.0F;
-            int ring = (int) Math.round(radius) + 3;
+            int ring = CradleFx.windowRingRadius(radius);
             StarFx.arc(cx, cy, ring, turn, turn + 0.3F, color, 0.8F);
             StarFx.arc(cx, cy, ring, turn + 0.5F, turn + 0.8F, color, 0.5F);
-            StarFx.disc(cx, cy, (int) Math.round(radius + 4.0D), 0x30000000 | (color & 0xFFFFFF));
-            StarFx.disc(cx, cy, (int) Math.round(radius + 2.0D), 0x70000000 | (color & 0xFFFFFF));
-            StarFx.disc(cx, cy, (int) Math.round(radius + pulse * 0.5D), 0xFF000000 | (color & 0xFFFFFF));
-            StarFx.disc(cx, cy, (int) Math.max(1.0D, radius * 0.45D), 0xFFFFFFFF);
-        }
-    }
-
-    private static void drawBeam(int x0, int y0, int x1, int y1, int rgb, float alpha) {
-        int steps = Math.max(1, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
-        int color = StarFx.argb(rgb, alpha);
-        for (int i = 0; i < steps; i += 2) {
-            int px = x0 + (x1 - x0) * i / steps;
-            int py = y0 + (y1 - y0) * i / steps;
-            SccGui.rect(px, py, px + 1, py + 1, color);
+            StarFx.discExact(cx, cy, radius + 4.0D, CradleFx.windowOuterDiscColour(color));
+            StarFx.discExact(cx, cy, radius + 2.0D, CradleFx.windowMidDiscColour(color));
+            StarFx.discExact(cx, cy, radius + pulse * 0.5D, CradleFx.windowCoreDiscColour(color));
+            StarFx.discExact(cx, cy, radius * 0.45D, -1);
         }
     }
 

@@ -117,16 +117,9 @@ class CradleStructureTest {
         for (StructureRequirement requirement : big) {
             if (requirement.kind() == StructurePartKind.CRADLE_OBELISK) {
                 assertEquals(0.9F, requirement.alphaScale(), 0.0001F);
-                if (requirement.dy() == 1) {
-                    assertTrue(requirement.supportIndex() >= 0);
-                    StructureRequirement support = big.get(requirement.supportIndex());
-                    assertEquals(StructurePartKind.CRADLE_DECK, support.kind());
-                    assertEquals(requirement.dx(), support.dx());
-                    assertEquals(requirement.dz(), support.dz());
-                } else {
-                    assertEquals(2, requirement.dy());
-                    assertEquals(-1, requirement.supportIndex());
-                }
+                // Original renderGreatPreview shows an obelisk ghost even without its deck below.
+                assertEquals(-1, requirement.supportIndex());
+                assertTrue(requirement.dy() >= 1 && requirement.dy() <= 2);
             }
         }
 

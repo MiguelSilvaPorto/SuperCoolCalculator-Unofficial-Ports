@@ -259,14 +259,20 @@ public class TileEntityStellarCradle extends TileEntity implements IInventory, I
 
     @Override
     public net.minecraft.util.AxisAlignedBB getRenderBoundingBox() {
-        int reach = core.reach() + 5;
+        int inflate = core.reach() + 7;
+        double top = core.isGreat() ? 230.0D : 5 + core.buildSize() / 2;
         return net.minecraft.util.AxisAlignedBB.getBoundingBox(
-            xCoord - reach,
-            yCoord - 1,
-            zCoord - reach,
-            xCoord + reach + 1,
-            yCoord + 6,
-            zCoord + reach + 1);
+            xCoord - inflate,
+            yCoord - 2.0D,
+            zCoord - inflate,
+            xCoord + 1.0D + inflate,
+            yCoord + 1.0D + 2.0D + top,
+            zCoord + 1.0D + inflate);
+    }
+
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 128.0D * 128.0D;
     }
 
     @Override
