@@ -103,7 +103,10 @@ public final class PartActionMessage implements IMessage {
                     applyDestructor((TileEntityDestructor) tile, message);
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Part action failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Part action failed",
+                    ignored);
                 // An invalid action never changes anything.
             }
             return null;
@@ -125,7 +128,10 @@ public final class PartActionMessage implements IMessage {
                             row,
                             io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.decodeKey(message.text));
                     } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Part action failed", ignored);
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                            "Part action failed",
+                            ignored);
                         // Malformed key leaves the row unchanged.
                     }
                     return;
@@ -164,7 +170,10 @@ public final class PartActionMessage implements IMessage {
                 try {
                     tile.setItem(io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.decodeKey(message.text));
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Part action failed", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                        "Part action failed",
+                        ignored);
                     // Malformed key leaves the item unchanged.
                 }
             } else if (message.action == PartsActions.EMITTER_SET_AMOUNT) {

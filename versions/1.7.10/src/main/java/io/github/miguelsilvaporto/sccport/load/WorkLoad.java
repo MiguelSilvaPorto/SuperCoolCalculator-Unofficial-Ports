@@ -207,7 +207,11 @@ public final class WorkLoad {
     /** Current limits for the diagnostics report. */
     public static List<String> reportSettings() {
         List<String> lines = new ArrayList<String>();
-        lines.add(String.format(java.util.Locale.ROOT, "load.networkMsPerTick = %.2f", Double.valueOf(shareNanos / 1_000_000.0D)));
+        lines.add(
+            String.format(
+                java.util.Locale.ROOT,
+                "load.networkMsPerTick = %.2f",
+                Double.valueOf(shareNanos / 1_000_000.0D)));
         for (Kind kind : Kind.values()) {
             lines.add(
                 String.format(

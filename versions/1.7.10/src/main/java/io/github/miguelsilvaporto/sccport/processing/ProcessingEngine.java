@@ -1230,7 +1230,7 @@ public final class ProcessingEngine {
                         return only;
                     }
                 } catch (Throwable ignored) {
-            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
+                    SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                     // fall through to the full scan
                 }
             }
@@ -4351,7 +4351,7 @@ public final class ProcessingEngine {
                     try {
                         left = storage.insert(offered, false);
                     } catch (Throwable ignored) {
-            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
+                        SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                         left = offered;
                     }
                     int leftCount = left == null ? 0 : Math.max(0, left.stackSize);
@@ -4394,7 +4394,7 @@ public final class ProcessingEngine {
                 try {
                     left = storage.insert(offered, false);
                 } catch (Throwable ignored) {
-            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
+                    SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                     left = offered;
                 }
                 int leftCount = left == null ? 0 : Math.max(0, left.stackSize);
@@ -4427,7 +4427,7 @@ public final class ProcessingEngine {
                 long moved = Math.max(0L, Math.min(remaining, filled));
                 remaining -= moved;
             } catch (Throwable ignored) {
-            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
+                SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                 // storage unavailable: keep the rest for the next tick
             }
             if (remaining > 0L) {

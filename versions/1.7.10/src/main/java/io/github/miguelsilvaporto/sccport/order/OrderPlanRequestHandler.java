@@ -6,7 +6,6 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
-import io.github.miguelsilvaporto.sccport.SccPort;
 
 /** Server handler of plan requests; validation and rate limiting happen on the server thread. */
 public final class OrderPlanRequestHandler implements IMessageHandler<OrderPlanRequestMessage, IMessage> {
@@ -23,7 +22,10 @@ public final class OrderPlanRequestHandler implements IMessageHandler<OrderPlanR
             }
             OrderServer.enqueuePlanRequest(player, message);
         } catch (RuntimeException e) {
-            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring invalid order plan request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Ignoring invalid order plan request",
+                e);
         }
         return null;
     }

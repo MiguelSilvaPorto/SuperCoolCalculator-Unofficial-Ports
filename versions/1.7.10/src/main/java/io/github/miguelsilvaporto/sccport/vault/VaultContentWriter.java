@@ -298,7 +298,9 @@ final class VaultContentWriter {
             SccLog.fault(
                 SccLog.Part.VAULT,
                 "VaultContentWriter.finish",
-                "The contents of vault " + job.id + " (" + job.contents.stored()
+                "The contents of vault " + job.id
+                    + " ("
+                    + job.contents.stored()
                     + " items) could not be written before the server stopped",
                 null);
         }

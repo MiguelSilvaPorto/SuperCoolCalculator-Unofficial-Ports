@@ -43,7 +43,12 @@ public final class NetworkCache {
         NetworkView view = NetworkScanner.scan(new WorldStorageWorld(world), x, y, z);
         view.focus(x, y, z);
         cache(view, site);
-        SccStory.record(view, SccStory.Kind.NETWORK_BUILT, view.nodeCount(), view.storages().size());
+        SccStory.record(
+            view,
+            SccStory.Kind.NETWORK_BUILT,
+            view.nodeCount(),
+            view.storages()
+                .size());
         return view;
     }
 
@@ -83,7 +88,12 @@ public final class NetworkCache {
         NetworkView view = NetworkScanner.scan(world, x, y, z);
         view.focus(x, y, z);
         cache(view, site);
-        SccStory.record(view, SccStory.Kind.NETWORK_BUILT, view.nodeCount(), view.storages().size());
+        SccStory.record(
+            view,
+            SccStory.Kind.NETWORK_BUILT,
+            view.nodeCount(),
+            view.storages()
+                .size());
         return view;
     }
 

@@ -13,7 +13,6 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 
-import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -626,7 +625,8 @@ public final class ShiftCraftSession {
                 SccLog.fault(
                     SccLog.Part.TERMINAL,
                     "ShiftCraftSession.Group.giveBack",
-                    "Shift crafting ingredient count changed: taken=" + takenFromNetwork + " consumed="
+                    "Shift crafting ingredient count changed: taken=" + takenFromNetwork
+                        + " consumed="
                         + consumedFromNetwork
                         + " returned="
                         + returnedFromHeld

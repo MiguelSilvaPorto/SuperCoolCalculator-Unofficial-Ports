@@ -31,7 +31,6 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import cofh.api.energy.IEnergyReceiver;
 import cpw.mods.fml.common.Optional;
-import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.craft.AutoCompress;
@@ -279,7 +278,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 "TileEntityCalculatorController.networkView",
                 "Could not open the network of the controller",
                 error,
-                SccLog.Context.at(worldObj, xCoord, yCoord, zCoord).block("scc_unofficial:calculator_controller"));
+                SccLog.Context.at(worldObj, xCoord, yCoord, zCoord)
+                    .block("scc_unofficial:calculator_controller"));
             return null;
         }
     }
@@ -433,7 +433,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 "TileEntityCalculatorController.updateEntity",
                 "Controller tick failed at " + labelOf(),
                 error,
-                SccLog.Context.at(worldObj, xCoord, yCoord, zCoord).block("scc_unofficial:calculator_controller"));
+                SccLog.Context.at(worldObj, xCoord, yCoord, zCoord)
+                    .block("scc_unofficial:calculator_controller"));
         }
     }
 
@@ -617,7 +618,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                     "TileEntityCalculatorController.standingOrders",
                     "Controller standing order tick failed at " + labelOf(),
                     error,
-                    SccLog.Context.at(worldObj, xCoord, yCoord, zCoord).block("scc_unofficial:calculator_controller"));
+                    SccLog.Context.at(worldObj, xCoord, yCoord, zCoord)
+                        .block("scc_unofficial:calculator_controller"));
             }
         }
         updateActiveMetadata();

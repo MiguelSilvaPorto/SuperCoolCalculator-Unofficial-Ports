@@ -188,7 +188,8 @@ public final class SccStory {
             io.github.miguelsilvaporto.sccport.storage.NetworkView.Site first = null;
             for (io.github.miguelsilvaporto.sccport.storage.NetworkView.Site site : view.sites()) {
                 if (first == null || site.x() < first.x()
-                    || site.x() == first.x() && (site.y() < first.y() || site.y() == first.y() && site.z() < first.z())) {
+                    || site.x() == first.x()
+                        && (site.y() < first.y() || site.y() == first.y() && site.z() < first.z())) {
                     first = site;
                 }
             }

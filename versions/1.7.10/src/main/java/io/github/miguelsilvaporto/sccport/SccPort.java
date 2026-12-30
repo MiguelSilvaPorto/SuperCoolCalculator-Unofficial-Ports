@@ -45,17 +45,17 @@ import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfigFile;
 import io.github.miguelsilvaporto.sccport.controller.ControllerJoin;
+import io.github.miguelsilvaporto.sccport.controller.ControllerNetwork;
+import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeProgressMessage;
+import io.github.miguelsilvaporto.sccport.craft.RecipeProgressSender;
 import io.github.miguelsilvaporto.sccport.diagnostics.DiagnosticsConfig;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccCrashCallable;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccReport;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccReportHandler;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccReportMessage;
-import io.github.miguelsilvaporto.sccport.controller.ControllerNetwork;
-import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
-import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
-import io.github.miguelsilvaporto.sccport.craft.RecipeProgressMessage;
-import io.github.miguelsilvaporto.sccport.craft.RecipeProgressSender;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.facade.FacadeRecipes;
@@ -152,7 +152,8 @@ public class SccPort {
         LOG.info("{} {} loaded", NAME, Tags.VERSION);
         configDirectory = event.getModConfigurationDirectory();
         File gameDirectory = configDirectory == null ? new File(".") : configDirectory.getParentFile();
-        SccLog.configure(new File(gameDirectory == null ? new File(".") : gameDirectory, "logs" + File.separator + "scc"));
+        SccLog.configure(
+            new File(gameDirectory == null ? new File(".") : gameDirectory, "logs" + File.separator + "scc"));
         DiagnosticsConfig.load(configDirectory == null ? null : new File(configDirectory, MODID + ".cfg"));
         try {
             FMLCommonHandler.instance()

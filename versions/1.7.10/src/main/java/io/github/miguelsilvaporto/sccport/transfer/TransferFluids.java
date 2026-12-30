@@ -140,7 +140,10 @@ public final class TransferFluids {
         try {
             contents = tank.list();
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Transfer fluid operation failed",
+                ignored);
             contents = null;
         }
         if (contents == null || contents.isEmpty()) {
@@ -173,7 +176,10 @@ public final class TransferFluids {
             try {
                 simulatedDrain = tank.drain(fluid, want, true);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Transfer fluid operation failed",
+                    ignored);
                 continue;
             }
             if (simulatedDrain <= 0L) {
@@ -183,7 +189,10 @@ public final class TransferFluids {
             try {
                 simulatedFill = network.fill(netKey, simulatedDrain, true);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Transfer fluid operation failed",
+                    ignored);
                 simulatedFill = 0L;
             }
             if (simulatedFill <= 0L) {
@@ -195,7 +204,10 @@ public final class TransferFluids {
             try {
                 drained = tank.drain(fluid, take, false);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Transfer fluid operation failed",
+                    ignored);
                 drained = 0L;
             }
             if (drained <= 0L) {
@@ -205,7 +217,10 @@ public final class TransferFluids {
             try {
                 accepted = network.fill(netKey, drained, false);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Transfer fluid operation failed",
+                    ignored);
                 accepted = 0L;
             }
             if (accepted < drained) {
@@ -216,7 +231,10 @@ public final class TransferFluids {
                         network.fill(netKey, back - returned, false);
                     }
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                        "Transfer fluid operation failed",
+                        ignored);
                     // The tank failed to take its fluid back; report storage full below.
                 }
             }
@@ -242,7 +260,10 @@ public final class TransferFluids {
         try {
             stored = network.list();
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Transfer fluid operation failed",
+                ignored);
             stored = null;
         }
         if (stored == null || stored.isEmpty()) {
@@ -272,7 +293,10 @@ public final class TransferFluids {
             try {
                 simulatedDrain = network.drain(netKey, want, true);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Transfer fluid operation failed",
+                    ignored);
                 simulatedDrain = 0L;
             }
             if (simulatedDrain <= 0L) {
@@ -282,7 +306,10 @@ public final class TransferFluids {
             try {
                 simulatedFill = tank.fill(fluid, simulatedDrain, true);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Transfer fluid operation failed",
+                    ignored);
                 simulatedFill = 0L;
             }
             if (simulatedFill <= 0L) {
@@ -294,7 +321,10 @@ public final class TransferFluids {
             try {
                 drained = network.drain(netKey, take, false);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Transfer fluid operation failed",
+                    ignored);
                 drained = 0L;
             }
             if (drained <= 0L) {
@@ -304,7 +334,10 @@ public final class TransferFluids {
             try {
                 filled = tank.fill(fluid, drained, false);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Transfer fluid operation failed",
+                    ignored);
                 filled = 0L;
             }
             if (filled < drained) {
@@ -312,7 +345,10 @@ public final class TransferFluids {
                 try {
                     network.fill(netKey, back, false);
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Transfer fluid operation failed", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                        "Transfer fluid operation failed",
+                        ignored);
                     // The network may refuse the remainder after a changing state; nothing else to try.
                 }
             }

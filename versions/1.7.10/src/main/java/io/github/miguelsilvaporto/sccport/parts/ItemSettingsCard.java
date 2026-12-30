@@ -84,7 +84,10 @@ public class ItemSettingsCard extends Item {
         try {
             settings = ((SettingsCardHost) tile).copySettings();
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Settings Card operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Settings Card operation failed",
+                ignored);
             settings = null;
         }
         if (settings == null) {
@@ -126,7 +129,10 @@ public class ItemSettingsCard extends Item {
                 (NBTTagCompound) card.getCompoundTag(SETTINGS)
                     .copy());
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Settings Card operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Settings Card operation failed",
+                ignored);
             applied = false;
         }
         if (!applied) {
@@ -145,7 +151,10 @@ public class ItemSettingsCard extends Item {
             }
             return world.getTileEntity(x, y, z);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Settings Card operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Settings Card operation failed",
+                ignored);
             return null;
         }
     }
@@ -174,7 +183,10 @@ public class ItemSettingsCard extends Item {
                 }
             }
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Settings Card operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Settings Card operation failed",
+                ignored);
             // Fall back to the raw registry name.
         }
         return kind;

@@ -123,7 +123,10 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                 try {
                     row.item = TerminalItemCodec.decodeKey(encoded);
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Requester operation failed", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                        "Requester operation failed",
+                        ignored);
                     row.item = null;
                 }
             }
@@ -267,7 +270,10 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
         try {
             return NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Requester operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Requester operation failed",
+                ignored);
             return null;
         }
     }
@@ -297,7 +303,10 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                     break;
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Requester operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Requester operation failed",
+                    ignored);
                 // An unreadable site is not a terminal.
             }
         }
@@ -344,7 +353,10 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
             try {
                 stock = view.list();
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Requester operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Requester operation failed",
+                    ignored);
                 stock = null;
             }
         }
@@ -440,7 +452,10 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                 }
             }
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Requester operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Requester operation failed",
+                ignored);
             // A broken row or inventory never stops the server tick.
         }
         rowTurn = (start + processed) % ROWS;
@@ -505,7 +520,10 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                     owner = UUID.fromString(text);
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Requester operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Requester operation failed",
+                    ignored);
                 owner = null;
             }
         }
@@ -538,7 +556,10 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                 try {
                     row.item = TerminalItemCodec.decodeKey(encoded);
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Requester operation failed", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                        "Requester operation failed",
+                        ignored);
                     row.item = null;
                 }
             }

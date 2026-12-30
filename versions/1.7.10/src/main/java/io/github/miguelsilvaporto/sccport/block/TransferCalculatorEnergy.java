@@ -47,7 +47,10 @@ final class TransferCalculatorEnergy {
             }
             return nodeOf(world.getTileEntity(x, y, z), side);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "Transfer Calculator energy operation failed",
+                ignored);
             return null;
         }
     }
@@ -150,7 +153,10 @@ final class TransferCalculatorEnergy {
             try {
                 return Math.max(0L, endpoint.stored());
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 return 0L;
             }
         }
@@ -160,7 +166,10 @@ final class TransferCalculatorEnergy {
             try {
                 return Math.max(0L, endpoint.capacity());
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 return 0L;
             }
         }
@@ -173,7 +182,10 @@ final class TransferCalculatorEnergy {
             try {
                 return clamp(endpoint.extract(amount, simulate), amount);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 return 0L;
             }
         }
@@ -186,7 +198,10 @@ final class TransferCalculatorEnergy {
             try {
                 return clamp(endpoint.insert(amount, simulate), amount);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 return 0L;
             }
         }
@@ -295,7 +310,10 @@ final class TransferCalculatorEnergy {
                         }
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 return null;
             }
             EnergyMethods methods = new EnergyMethods(
@@ -430,7 +448,10 @@ final class TransferCalculatorEnergy {
             try {
                 return method.invoke(tile, args);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 return null;
             }
         }
@@ -459,7 +480,10 @@ final class TransferCalculatorEnergy {
             try {
                 sites = view.sites();
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 return result;
             }
             for (NetworkView.Site site : sites) {
@@ -474,7 +498,10 @@ final class TransferCalculatorEnergy {
                         result.add((TileEntityCalculatorController) tile);
                     }
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                        "Transfer Calculator energy operation failed",
+                        ignored);
                     // An unreadable site is not a controller.
                 }
             }
@@ -527,7 +554,10 @@ final class TransferCalculatorEnergy {
                 }
                 total = addSiteEndpoints(total, seen);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 // Keep what was already counted.
             }
             for (TileEntityCalculatorController controller : controllers()) {
@@ -562,7 +592,10 @@ final class TransferCalculatorEnergy {
                 }
                 total = addSiteEndpointCapacity(total, seen);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 // Keep what was already counted.
             }
             for (TileEntityCalculatorController controller : controllers()) {
@@ -593,7 +626,10 @@ final class TransferCalculatorEnergy {
                         }
                     }
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                        "Transfer Calculator energy operation failed",
+                        ignored);
                     // Ignore unreadable sites.
                 }
             }
@@ -617,7 +653,10 @@ final class TransferCalculatorEnergy {
                         }
                     }
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                        "Transfer Calculator energy operation failed",
+                        ignored);
                     // Ignore unreadable sites.
                 }
             }
@@ -652,7 +691,10 @@ final class TransferCalculatorEnergy {
                     remaining -= accepted;
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 // Continue with the controllers below.
             }
             try {
@@ -676,7 +718,10 @@ final class TransferCalculatorEnergy {
                     }
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 // Continue with the controllers below.
             }
             for (TileEntityCalculatorController controller : controllers()) {
@@ -721,7 +766,10 @@ final class TransferCalculatorEnergy {
                     remaining -= Math.max(0L, Math.min(remaining, taken));
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 // Continue with the controllers below.
             }
             try {
@@ -745,7 +793,10 @@ final class TransferCalculatorEnergy {
                     }
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 // Continue with the controllers below.
             }
             for (TileEntityCalculatorController controller : controllers()) {
@@ -776,7 +827,10 @@ final class TransferCalculatorEnergy {
                 }
                 return world.getTileEntity(x, y, z);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator energy operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer Calculator energy operation failed",
+                    ignored);
                 return null;
             }
         }

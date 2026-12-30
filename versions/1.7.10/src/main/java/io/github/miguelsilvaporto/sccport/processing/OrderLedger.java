@@ -331,7 +331,10 @@ final class OrderLedger {
             try {
                 left = stock.insert(stack, false);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Order ledger machine operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Order ledger machine operation failed",
+                    ignored);
                 left = stack;
             }
             int moved = chunk - (left == null ? 0 : Math.max(0, left.stackSize));
@@ -347,7 +350,10 @@ final class OrderLedger {
             String id = target.id();
             return id == null ? "" : id;
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Order ledger machine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Order ledger machine operation failed",
+                ignored);
             return "";
         }
     }
@@ -356,7 +362,10 @@ final class OrderLedger {
         try {
             return target.available();
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Order ledger machine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Order ledger machine operation failed",
+                ignored);
             return false;
         }
     }
@@ -365,7 +374,10 @@ final class OrderLedger {
         try {
             return Math.max(0, target.countIngredient(key));
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Order ledger machine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Order ledger machine operation failed",
+                ignored);
             return 0;
         }
     }
@@ -374,7 +386,10 @@ final class OrderLedger {
         try {
             return Math.max(0, target.countTool(key));
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Order ledger machine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Order ledger machine operation failed",
+                ignored);
             return 0;
         }
     }
@@ -383,7 +398,10 @@ final class OrderLedger {
         try {
             return Math.max(0, Math.min(count, target.takeTool(key, count)));
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Order ledger machine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Order ledger machine operation failed",
+                ignored);
             return 0;
         }
     }
@@ -392,7 +410,10 @@ final class OrderLedger {
         try {
             return Math.max(0, Math.min(count, target.takeIngredient(key, count)));
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Order ledger machine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Order ledger machine operation failed",
+                ignored);
             return 0;
         }
     }
@@ -401,7 +422,10 @@ final class OrderLedger {
         try {
             return target.hasSpecialSlot() ? target.specialSlotItem() : null;
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Order ledger machine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Order ledger machine operation failed",
+                ignored);
             return null;
         }
     }
@@ -410,7 +434,10 @@ final class OrderLedger {
         try {
             return Math.max(0, Math.min(count, target.takeSpecialItem(key, count)));
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Order ledger machine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Order ledger machine operation failed",
+                ignored);
             return 0;
         }
     }

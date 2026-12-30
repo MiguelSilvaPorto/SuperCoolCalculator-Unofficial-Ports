@@ -17,7 +17,10 @@ public final class OrderIngredientResponseHandler implements IMessageHandler<Ord
         try {
             SccPort.proxy.handleOrderIngredient(message);
         } catch (RuntimeException e) {
-            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring ingredient option answer", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Ignoring ingredient option answer",
+                e);
         }
         return null;
     }

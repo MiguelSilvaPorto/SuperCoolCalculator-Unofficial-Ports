@@ -57,8 +57,13 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
 
     public void setFilterEntry(int slot, String entry) {
         filter.set(slot, entry);
-        io.github.miguelsilvaporto.sccport.diagnostics.SccStory
-            .recordAt(worldObj, xCoord, yCoord, zCoord, io.github.miguelsilvaporto.sccport.diagnostics.SccStory.Kind.FILTER_CHANGED, "constructor");
+        io.github.miguelsilvaporto.sccport.diagnostics.SccStory.recordAt(
+            worldObj,
+            xCoord,
+            yCoord,
+            zCoord,
+            io.github.miguelsilvaporto.sccport.diagnostics.SccStory.Kind.FILTER_CHANGED,
+            "constructor");
         markSync();
     }
 
@@ -216,7 +221,10 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
         try {
             attempt(worldObj);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Constructor operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Constructor operation failed",
+                ignored);
             // A bad target or block never stops the server tick.
         }
     }
@@ -243,7 +251,10 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
         try {
             view = NetworkCache.view(world, xCoord, yCoord, zCoord);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Constructor operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Constructor operation failed",
+                ignored);
             return false;
         }
         if (view == null || view.storages()
@@ -295,7 +306,10 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
             try {
                 Collections.shuffle(ordered, world.rand);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Constructor operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Constructor operation failed",
+                    ignored);
                 // Keep the deterministic order.
             }
         }
@@ -310,7 +324,10 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
                     return direct;
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Constructor operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Constructor operation failed",
+                    ignored);
                 // Fall through to scanning variants.
             }
         }
@@ -327,7 +344,10 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
                 }
             }
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Constructor operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Constructor operation failed",
+                ignored);
             // An unreadable stock list means no candidate.
         }
         return null;
@@ -383,7 +403,10 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
             try {
                 world.playSoundEffect(tx + 0.5D, ty + 0.5D, tz + 0.5D, block.stepSound.getBreakSound(), 0.7F, 1.0F);
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Constructor operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Constructor operation failed",
+                    ignored);
                 // Sound is optional.
             }
         }
@@ -438,7 +461,10 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
                 owner = UUID.fromString(tag.getString("owner"));
                 ownerName = tag.getString("ownerName");
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Constructor operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Constructor operation failed",
+                    ignored);
                 owner = null;
                 ownerName = "";
             }

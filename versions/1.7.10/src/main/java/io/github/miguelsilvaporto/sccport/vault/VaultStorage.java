@@ -207,7 +207,10 @@ public final class VaultStorage {
             SccLog.fault(
                 Part.VAULT,
                 "VaultStorage.dropStacks",
-                "Vault moved to an item changed count: before=" + before + " after=" + after + " items="
+                "Vault moved to an item changed count: before=" + before
+                    + " after="
+                    + after
+                    + " items="
                     + result.size(),
                 null,
                 SccLog.Context.at(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord)
@@ -394,7 +397,10 @@ public final class VaultStorage {
                 try {
                     tile = world.getTileEntity(x, y, z);
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT, "Vault block entity could not be read", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT,
+                        "Vault block entity could not be read",
+                        ignored);
                     tile = null;
                 }
                 if (!(tile instanceof TileEntityEnergyVault)) {

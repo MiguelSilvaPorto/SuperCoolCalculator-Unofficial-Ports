@@ -40,7 +40,6 @@ import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
-import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.FluidOutputStorage;
@@ -776,7 +775,13 @@ public final class OrderServer {
                     sendResult(player, OrderResultData.planFailed(targetKey, amount, reason));
                     return;
                 }
-                SccStory.record(snapshotView, SccStory.Kind.ORDER_PLANNED, targetKey, amount, plan.getSteps().size());
+                SccStory.record(
+                    snapshotView,
+                    SccStory.Kind.ORDER_PLANNED,
+                    targetKey,
+                    amount,
+                    plan.getSteps()
+                        .size());
                 NetworkView network;
                 try {
                     network = NetworkCache.view(world, x, y, z);

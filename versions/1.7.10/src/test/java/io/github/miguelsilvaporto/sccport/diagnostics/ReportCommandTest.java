@@ -30,7 +30,12 @@ class ReportCommandTest {
     @BeforeEach
     void setUp() {
         SccLog.resetForTests();
-        SccLog.configureForTests(temp.resolve("scc").toFile(), 1024 * 1024, 5, 128);
+        SccLog.configureForTests(
+            temp.resolve("scc")
+                .toFile(),
+            1024 * 1024,
+            5,
+            128);
     }
 
     @AfterEach
@@ -103,9 +108,10 @@ class ReportCommandTest {
         String fileName = String.valueOf(done.getFormatArgs()[0]);
         assertTrue(fileName.startsWith("scc-report-") && fileName.endsWith(".txt"), fileName);
         assertEquals(Long.valueOf(1L), done.getFormatArgs()[1]);
-        assertTrue(temp.resolve("scc")
-            .resolve(fileName)
-            .toFile()
-            .isFile());
+        assertTrue(
+            temp.resolve("scc")
+                .resolve(fileName)
+                .toFile()
+                .isFile());
     }
 }

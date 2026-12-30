@@ -16,7 +16,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,6 +24,7 @@ import java.util.Set;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraftforge.common.ForgeVersion;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
@@ -40,7 +40,6 @@ import io.github.miguelsilvaporto.sccport.storage.ConnectorStatus;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
-import net.minecraftforge.common.ForgeVersion;
 
 /** {@code /scc report} and {@code /scc relatorio}; also the client-side fault file. */
 public final class SccReport {
@@ -205,8 +204,9 @@ public final class SccReport {
                     sender.addChatMessage(
                         new ChatComponentTranslation(
                             "scc.cmd.report.done",
-                            result.file() == null ? "" : result.file()
-                                .getName(),
+                            result.file() == null ? ""
+                                : result.file()
+                                    .getName(),
                             Long.valueOf(result.faults())));
                     if (sender instanceof EntityPlayerMP && SccPort.network != null) {
                         try {
@@ -290,8 +290,9 @@ public final class SccReport {
                 .append(SccLog.faultCount())
                 .append('\n');
             out.append("log=")
-                .append(SccLog.file()
-                    .getName())
+                .append(
+                    SccLog.file()
+                        .getName())
                 .append('\n');
             List<SccLog.FaultInfo> recent = SccLog.recentFaults(LAST_FAULTS);
             out.append("faults (last ")
@@ -301,13 +302,15 @@ public final class SccReport {
                 out.append("  count=")
                     .append(fault.total())
                     .append(" part=")
-                    .append(fault.part()
-                        .id())
+                    .append(
+                        fault.part()
+                            .id())
                     .append(" place=")
                     .append(fault.place())
                     .append(" level=")
-                    .append(fault.level()
-                        .name())
+                    .append(
+                        fault.level()
+                            .name())
                     .append(" message=")
                     .append(fault.message())
                     .append('\n');
@@ -359,16 +362,30 @@ public final class SccReport {
 
     private static void appendHeaderAndVersions(StringBuilder out) {
         out.append("SCC diagnostics report\n");
-        out.append("time=").append(SccLog.formatTime(now())).append('\n');
+        out.append("time=")
+            .append(SccLog.formatTime(now()))
+            .append('\n');
         out.append("mod=SCC - Super Cool Calculator (Unofficial Port) version=")
             .append(SccLog.modVersion())
             .append('\n');
-        out.append("minecraft=").append(safeMinecraft()).append('\n');
-        out.append("forge=").append(safeForge()).append('\n');
-        out.append("gregtech=").append(safeGregTech()).append('\n');
-        out.append("side=").append(SccLog.currentSide()).append('\n');
-        out.append("totalFaults=").append(SccLog.faultCount()).append('\n');
-        out.append("droppedLogEntries=").append(SccLog.droppedCount()).append('\n');
+        out.append("minecraft=")
+            .append(safeMinecraft())
+            .append('\n');
+        out.append("forge=")
+            .append(safeForge())
+            .append('\n');
+        out.append("gregtech=")
+            .append(safeGregTech())
+            .append('\n');
+        out.append("side=")
+            .append(SccLog.currentSide())
+            .append('\n');
+        out.append("totalFaults=")
+            .append(SccLog.faultCount())
+            .append('\n');
+        out.append("droppedLogEntries=")
+            .append(SccLog.droppedCount())
+            .append('\n');
     }
 
     private static void appendModList(StringBuilder out) {
@@ -404,8 +421,9 @@ public final class SccReport {
             }
         } catch (Throwable error) {
             out.append("  (mod list unavailable: ")
-                .append(error.getClass()
-                    .getSimpleName())
+                .append(
+                    error.getClass()
+                        .getSimpleName())
                 .append(")\n");
         }
     }
@@ -504,8 +522,14 @@ public final class SccReport {
                     "SccReport.inspectConnector",
                     "Could not inspect a storage connector during the report",
                     failure,
-                    SccLog.Context.at(view.world() == null ? 0 : view.world()
-                        .dimension(), 0, 0, 0).network(view));
+                    SccLog.Context.at(
+                        view.world() == null ? 0
+                            : view.world()
+                                .dimension(),
+                        0,
+                        0,
+                        0)
+                        .network(view));
             }
         }
         long items = -1L;
@@ -531,14 +555,22 @@ public final class SccReport {
                 "SccReport.listNetwork",
                 "Could not list a network during the report",
                 failure,
-                SccLog.Context.at(view.world() == null ? 0 : view.world()
-                    .dimension(), 0, 0, 0).network(view));
+                SccLog.Context.at(
+                    view.world() == null ? 0
+                        : view.world()
+                            .dimension(),
+                    0,
+                    0,
+                    0)
+                    .network(view));
         }
         out.append("  network=")
             .append(key == null || key.isEmpty() ? SccStory.nameOf(view) : key)
             .append(" dim=")
-            .append(view.world() == null ? 0 : view.world()
-                .dimension())
+            .append(
+                view.world() == null ? 0
+                    : view.world()
+                        .dimension())
             .append(" nodes=")
             .append(nodes)
             .append(" storages=")
@@ -554,8 +586,9 @@ public final class SccReport {
             .append(" items=")
             .append(items)
             .append(" asleep=")
-            .append(view.asleep()
-                .size());
+            .append(
+                view.asleep()
+                    .size());
         if (!listError.isEmpty()) {
             out.append(" listError=")
                 .append(listError);
@@ -668,11 +701,13 @@ public final class SccReport {
             out.append("  count=")
                 .append(fault.total())
                 .append(" level=")
-                .append(fault.level()
-                    .name())
+                .append(
+                    fault.level()
+                        .name())
                 .append(" part=")
-                .append(fault.part()
-                    .id())
+                .append(
+                    fault.part()
+                        .id())
                 .append(" place=")
                 .append(fault.place())
                 .append(" error=")

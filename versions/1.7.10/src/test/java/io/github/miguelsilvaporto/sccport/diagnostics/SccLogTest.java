@@ -10,18 +10,13 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import net.minecraftforge.common.config.Configuration;
 
 class SccLogTest {
 
@@ -36,7 +31,13 @@ class SccLogTest {
         DiagnosticsConfig.setFaultMessageForTests(true);
         SccLog.setClockForTests(() -> clock.get());
         SccLog.setSideForTests("SERVER");
-        SccLog.configureForTests(temp.resolve("logs").resolve("scc").toFile(), 1024 * 1024, 5, 128);
+        SccLog.configureForTests(
+            temp.resolve("logs")
+                .resolve("scc")
+                .toFile(),
+            1024 * 1024,
+            5,
+            128);
     }
 
     @AfterEach
@@ -58,7 +59,8 @@ class SccLogTest {
         SccLog.warning(SccLog.Part.STORAGE, "order", "second warning", new IllegalArgumentException("bad value"));
         SccStory.record("net-1", SccStory.Kind.ORDER_PLACED, 5L, 3L);
         SccStory.record("net-1", SccStory.Kind.ENERGY_OUT, 1, 64, 2);
-        SccLog.Context context = SccLog.Context.at(-3, 1, 64, 2).block("scc_unofficial:cable")
+        SccLog.Context context = SccLog.Context.at(-3, 1, 64, 2)
+            .block("scc_unofficial:cable")
             .item("minecraft:stone")
             .player("Steve")
             .network("net-1");
@@ -71,11 +73,15 @@ class SccLogTest {
         int second = all.indexOf("second warning");
         int third = all.indexOf("third fault");
         assertTrue(first >= 0 && second > first && third > second, "entries must keep FIFO order");
-        assertTrue(lines.get(0).contains("NOTE"));
+        assertTrue(
+            lines.get(0)
+                .contains("NOTE"));
         assertTrue(all.contains("mod=" + SccLog.modVersion()));
         assertTrue(all.contains("side=SERVER"));
-        assertTrue(all.contains("thread=" + Thread.currentThread()
-            .getName()));
+        assertTrue(
+            all.contains(
+                "thread=" + Thread.currentThread()
+                    .getName()));
         assertTrue(all.contains("tick=1234"));
         assertTrue(all.contains("part=order"));
         assertTrue(all.contains("place=planning"));
@@ -118,14 +124,21 @@ class SccLogTest {
         }
         List<SccStory.Event> events = SccStory.events("story-net");
         assertEquals(200, events.size());
-        assertEquals(50, events.get(0).args()[0]);
-        assertEquals(249, events.get(199).args()[0]);
+        assertEquals(
+            50,
+            events.get(0)
+                .args()[0]);
+        assertEquals(
+            249,
+            events.get(199)
+                .args()[0]);
         SccLog.fault(
             SccLog.Part.ORDER,
             "story-test",
             "with story",
             new IllegalStateException("boom"),
-            SccLog.Context.at(0, 1, 2, 3).network("story-net"));
+            SccLog.Context.at(0, 1, 2, 3)
+                .network("story-net"));
         SccLog.flushForTests(2000L);
         String all = String.join("\n", readLines());
         assertTrue(all.contains("story story-net (last 200):"), all);
@@ -145,11 +158,15 @@ class SccLogTest {
         }
         SccLog.flushForTests(2000L);
         String first = String.join("\n", readLines());
-        assertEquals(1, occurrences(first, " same failure\n") + occurrences(first, "\nsame failure\n"),
+        assertEquals(
+            1,
+            occurrences(first, " same failure\n") + occurrences(first, "\nsame failure\n"),
             "only the full entry is written before a minute passes");
-        assertEquals(5L, SccLog.recentFaults(1)
-            .get(0)
-            .total());
+        assertEquals(
+            5L,
+            SccLog.recentFaults(1)
+                .get(0)
+                .total());
 
         clock.addAndGet(SccLog.SUMMARY_INTERVAL_MILLIS + 1L);
         SccLog.tick(0L);
@@ -163,9 +180,11 @@ class SccLogTest {
             new IllegalStateException("same"),
             SccLog.Context.at(0, 1, 2, 3));
         SccLog.flushForTests(2000L);
-        assertEquals(6L, SccLog.recentFaults(1)
-            .get(0)
-            .total());
+        assertEquals(
+            6L,
+            SccLog.recentFaults(1)
+                .get(0)
+                .total());
         String withinMinute = String.join("\n", readLines());
         assertEquals(1, occurrences(withinMinute, "[repeated 4 times] same failure"));
         assertEquals(0, occurrences(withinMinute, "[repeated 1 times] same failure"));
@@ -205,13 +224,20 @@ class SccLogTest {
         String all = String.join("\n", readLines());
         assertTrue(all.contains("pos=1,2,3"));
         assertTrue(all.contains("pos=4,5,6"));
-        assertEquals(2L, SccLog.recentFaults(10)
-            .size());
+        assertEquals(
+            2L,
+            SccLog.recentFaults(10)
+                .size());
     }
 
     @Test
     void rotationKeepsAtMostTheConfiguredOlderFiles() throws Exception {
-        SccLog.configureForTests(temp.resolve("rotate").toFile(), 600, 3, 128);
+        SccLog.configureForTests(
+            temp.resolve("rotate")
+                .toFile(),
+            600,
+            3,
+            128);
         for (int i = 0; i < 80; i++) {
             SccLog.note(SccLog.Part.NETWORK, "entry number " + i + " with some text to fill the file");
         }
@@ -239,7 +265,12 @@ class SccLogTest {
 
     @Test
     void fullQueueCountsWhatItDroppedAndSaysSo() throws Exception {
-        SccLog.configureForTests(temp.resolve("full").toFile(), 1024 * 1024, 5, 4);
+        SccLog.configureForTests(
+            temp.resolve("full")
+                .toFile(),
+            1024 * 1024,
+            5,
+            4);
         SccLog.pauseWriterForTests(true);
         for (int i = 0; i < 10; i++) {
             SccLog.note(SccLog.Part.NETWORK, "queued " + i);
@@ -262,10 +293,13 @@ class SccLogTest {
         SccLog.configureForTests(new File(blocker, "scc"), 1024, 5, 32);
         SccLog.fault(SccLog.Part.VAULT, "save", "cannot write", new IllegalStateException("no folder"));
         SccLog.flushForTests(1000L);
-        assertFalse(SccLog.file()
-            .exists());
-        assertEquals(1, SccLog.recentFaults(10)
-            .size());
+        assertFalse(
+            SccLog.file()
+                .exists());
+        assertEquals(
+            1,
+            SccLog.recentFaults(10)
+                .size());
         SccReport.Result result = SccReport.writeNowForTests(new SccReport.Data(), new File(blocker, "scc"));
         assertFalse(result.ok());
         assertNull(result.file());
@@ -278,12 +312,14 @@ class SccLogTest {
             "bad\nplace",
             "message\nwith\u0000controls",
             new IllegalStateException("detail\r\nline"),
-            SccLog.Context.at(0, 1, 2, 3).block("weird\u0000block")
+            SccLog.Context.at(0, 1, 2, 3)
+                .block("weird\u0000block")
                 .item("Æther\titem")
                 .player("Steve\nFAKE"));
         SccLog.flushForTests(2000L);
-        byte[] bytes = Files.readAllBytes(SccLog.file()
-            .toPath());
+        byte[] bytes = Files.readAllBytes(
+            SccLog.file()
+                .toPath());
         String all = new String(bytes, StandardCharsets.UTF_8);
         assertFalse(all.contains("player=Steve\nFAKE"));
         assertTrue(all.contains("player=Steve FAKE"));
@@ -304,8 +340,9 @@ class SccLogTest {
         assertNotNull(report);
         assertTrue(report.contains("scc-latest.log"), report);
         assertTrue(report.contains("last fault: processing crash-test"), report);
-        assertTrue(SccLog.file()
-            .isFile());
+        assertTrue(
+            SccLog.file()
+                .isFile());
     }
 
     @Test
@@ -328,7 +365,12 @@ class SccLogTest {
 
     @Test
     void concurrentThreadsWriteCompleteEntriesInOneFile() throws Exception {
-        SccLog.configureForTests(temp.resolve("threads").toFile(), 1024 * 1024, 5, 4096);
+        SccLog.configureForTests(
+            temp.resolve("threads")
+                .toFile(),
+            1024 * 1024,
+            5,
+            4096);
         Thread[] threads = new Thread[8];
         for (int t = 0; t < threads.length; t++) {
             final int id = t;
@@ -400,12 +442,7 @@ class SccLogTest {
             int x = (int) (positions[i] >> 20);
             int y = (int) (positions[i] >> 8);
             int z = (int) (positions[i] & 0xFF);
-            SccLog.fault(
-                SccLog.Part.STORAGE,
-                "floodBench",
-                "broken block",
-                error,
-                SccLog.Context.at(0, x, y, z));
+            SccLog.fault(SccLog.Part.STORAGE, "floodBench", "broken block", error, SccLog.Context.at(0, x, y, z));
         }
         SccLog.flushForTests(5000L);
         long start = System.nanoTime();
@@ -415,12 +452,7 @@ class SccLogTest {
                 int x = (int) (positions[i] >> 20);
                 int y = (int) (positions[i] >> 8);
                 int z = (int) (positions[i] & 0xFF);
-                SccLog.fault(
-                    SccLog.Part.STORAGE,
-                    "floodBench",
-                    "broken block",
-                    error,
-                    SccLog.Context.at(0, x, y, z));
+                SccLog.fault(SccLog.Part.STORAGE, "floodBench", "broken block", error, SccLog.Context.at(0, x, y, z));
             }
         }
         long millis = (System.nanoTime() - start) / 1_000_000L;

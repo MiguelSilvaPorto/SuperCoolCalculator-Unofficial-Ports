@@ -59,7 +59,10 @@ public final class PartReportMessage implements IMessage {
                     PartsMod.proxy.handleNetworkReport(message.text());
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Part report request failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Part report request failed",
+                    ignored);
                 // A malformed report never crashes the client.
             }
             return null;

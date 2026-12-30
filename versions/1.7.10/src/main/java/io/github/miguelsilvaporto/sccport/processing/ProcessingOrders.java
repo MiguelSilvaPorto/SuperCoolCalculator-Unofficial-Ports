@@ -23,7 +23,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 
-import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
@@ -261,7 +260,8 @@ public final class ProcessingOrders {
                 "ProcessingOrders.tickWorld",
                 "Autocrafting order " + job.id() + " failed in this tick and is tried again",
                 error,
-                SccLog.Context.at(job.anchorX(), job.anchorY(), job.anchorZ()).network(job.networkKey()));
+                SccLog.Context.at(job.anchorX(), job.anchorY(), job.anchorZ())
+                    .network(job.networkKey()));
         }
     }
 
@@ -444,7 +444,10 @@ public final class ProcessingOrders {
                     }
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Processing orders world could not be read", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Processing orders world could not be read",
+                    ignored);
                 // a world without saved data simply has no orders
             }
         }

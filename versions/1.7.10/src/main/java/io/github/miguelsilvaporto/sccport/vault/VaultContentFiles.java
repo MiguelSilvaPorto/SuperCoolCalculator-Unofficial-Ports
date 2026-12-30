@@ -122,7 +122,10 @@ final class VaultContentFiles {
                 .getWorldDirectory();
             return root == null ? null : new File(root, DIRECTORY);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT, "Vault file location could not be read", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT,
+                "Vault file location could not be read",
+                ignored);
             return null;
         }
     }

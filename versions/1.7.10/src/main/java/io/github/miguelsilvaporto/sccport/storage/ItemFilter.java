@@ -265,7 +265,10 @@ public final class ItemFilter {
         try {
             names = ores.namesOf(key.toStack(1));
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Filter entry could not be read", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return false;
         }
         if (names == null) {
@@ -402,7 +405,10 @@ public final class ItemFilter {
         try {
             names = ores.namesOf(probe);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Filter entry could not be read", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return false;
         }
         if (names == null) {
@@ -627,7 +633,10 @@ public final class ItemFilter {
                 }
             }
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Filter entry could not be read", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return null;
         }
         return null;
@@ -640,7 +649,10 @@ public final class ItemFilter {
         try {
             return Item.itemRegistry.getNameForObject(item);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Filter entry could not be read", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return null;
         }
     }
@@ -672,7 +684,10 @@ public final class ItemFilter {
                 }
             }
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Filter entry could not be read", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return names;
         }
         return names;

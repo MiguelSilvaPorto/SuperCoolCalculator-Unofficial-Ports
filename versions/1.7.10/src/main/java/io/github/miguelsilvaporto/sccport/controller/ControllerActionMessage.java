@@ -87,7 +87,10 @@ public final class ControllerActionMessage implements IMessage {
                     ((TileEntityCalculatorController) tile).handleAction(player, message.action);
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Controller action failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Controller action failed",
+                    ignored);
                 // A bad window action must never disconnect or crash the player.
             }
             return null;

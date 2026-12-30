@@ -218,7 +218,10 @@ public final class VaultDrain {
                     tile = other.world()
                         .getTileEntity(other.targetX(), other.targetY(), other.targetZ());
                 } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT, "Vault drain operation failed", ignored);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT,
+                        "Vault drain operation failed",
+                        ignored);
                     tile = null;
                 }
                 if (!(tile instanceof TileEntityEnergyVault) || tile == source) {

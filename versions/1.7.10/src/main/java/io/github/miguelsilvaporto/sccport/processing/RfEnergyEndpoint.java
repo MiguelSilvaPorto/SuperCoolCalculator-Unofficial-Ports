@@ -302,7 +302,10 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
             found.setAccessible(true);
             return found;
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "RF energy endpoint operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "RF energy endpoint operation failed",
+                ignored);
             return null;
         }
     }
@@ -314,7 +317,10 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
         try {
             return method.invoke(target, args);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "RF energy endpoint operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "RF energy endpoint operation failed",
+                ignored);
             return null;
         }
     }

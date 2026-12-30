@@ -20,7 +20,10 @@ public final class TerminalReadingHandler implements IMessageHandler<TerminalRea
         try {
             SccPort.proxy.handleTerminalReading(message);
         } catch (RuntimeException e) {
-            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Failed to handle terminal reading message", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                "Failed to handle terminal reading message",
+                e);
         }
         return null;
     }

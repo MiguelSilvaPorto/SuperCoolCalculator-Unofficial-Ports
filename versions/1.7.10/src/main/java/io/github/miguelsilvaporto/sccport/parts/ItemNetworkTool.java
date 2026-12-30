@@ -86,7 +86,10 @@ public class ItemNetworkTool extends Item {
         try {
             report = NetworkReport.report(world, x, y, z);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Network Tool operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "Network Tool operation failed",
+                ignored);
             report = "b|" + StatCollector.translateToLocal("scc.gui.tool.failed") + "\n";
         }
         PartsNetwork.sendReport((EntityPlayerMP) player, report);
@@ -251,7 +254,10 @@ public class ItemNetworkTool extends Item {
         try {
             blockName = Block.blockRegistry.getNameForObject(block);
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Network Tool operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "Network Tool operation failed",
+                ignored);
             blockName = null;
         }
         if (blockName == null || blockName.isEmpty()) {

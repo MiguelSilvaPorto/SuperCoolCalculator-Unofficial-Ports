@@ -12,11 +12,9 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -658,8 +656,9 @@ public final class SccLog {
         } else {
             FaultInfo last = recent.get(0);
             text.append("; last fault: ")
-                .append(last.part()
-                    .id())
+                .append(
+                    last.part()
+                        .id())
                 .append(' ')
                 .append(last.place())
                 .append(" x")
@@ -900,8 +899,9 @@ public final class SccLog {
             Part safePart = part == null ? Part.DIAGNOSTICS : part;
             String text = clean(message);
             String place = explicitPlace == null || explicitPlace.isEmpty() ? placeOf(error) : explicitPlace;
-            String errorClass = error == null ? "none" : error.getClass()
-                .getName();
+            String errorClass = error == null ? "none"
+                : error.getClass()
+                    .getName();
             int dimension = context == null || context.dimension == Integer.MIN_VALUE ? Integer.MIN_VALUE
                 : context.dimension;
             int x = context == null ? 0 : context.x;
@@ -962,8 +962,10 @@ public final class SccLog {
                 }
             } else if (summary != null) {
                 enqueue(summary);
-                logNormal(Level.NOTE, safePart.id() + " " + place + ": " + text + " (repeated " + summaryCount(summary)
-                    + " more times)", null);
+                logNormal(
+                    Level.NOTE,
+                    safePart.id() + " " + place + ": " + text + " (repeated " + summaryCount(summary) + " more times)",
+                    null);
             }
         } catch (Throwable loggerFailure) {
             // Logging must never change what the game or an order does.
@@ -1006,7 +1008,10 @@ public final class SccLog {
                 }
                 if (trace.length > 0) {
                     StackTraceElement first = trace[0];
-                    return shortClassName(first.getClassName()) + "." + first.getMethodName() + ":" + first.getLineNumber();
+                    return shortClassName(first.getClassName()) + "."
+                        + first.getMethodName()
+                        + ":"
+                        + first.getLineNumber();
                 }
             }
         } catch (Throwable ignored) {
@@ -1052,8 +1057,9 @@ public final class SccLog {
             .append(" side=")
             .append(currentSide())
             .append(" thread=")
-            .append(Thread.currentThread()
-                .getName())
+            .append(
+                Thread.currentThread()
+                    .getName())
             .append(" tick=")
             .append(currentTick())
             .append(" part=")
@@ -1061,7 +1067,8 @@ public final class SccLog {
             .append(" place=")
             .append(clean(place));
         text.append(" dim=")
-            .append(context != null && context.dimension != Integer.MIN_VALUE ? String.valueOf(context.dimension) : "-");
+            .append(
+                context != null && context.dimension != Integer.MIN_VALUE ? String.valueOf(context.dimension) : "-");
         text.append(" pos=");
         if (context != null && context.position) {
             text.append(context.x)
@@ -1077,14 +1084,16 @@ public final class SccLog {
         text.append(" item=")
             .append(context != null && context.item != null && !context.item.isEmpty() ? clean(context.item) : "-");
         text.append(" player=")
-            .append(context != null && context.player != null && !context.player.isEmpty() ? clean(context.player) : "-");
+            .append(
+                context != null && context.player != null && !context.player.isEmpty() ? clean(context.player) : "-");
         text.append('\n')
             .append(clean(message));
         if (error != null) {
             text.append('\n')
                 .append("exception: ")
-                .append(error.getClass()
-                    .getName());
+                .append(
+                    error.getClass()
+                        .getName());
             String detail = error.getMessage();
             if (detail != null && !detail.isEmpty()) {
                 text.append(": ")
@@ -1146,8 +1155,9 @@ public final class SccLog {
             .append(" side=")
             .append(currentSide())
             .append(" thread=")
-            .append(Thread.currentThread()
-                .getName())
+            .append(
+                Thread.currentThread()
+                    .getName())
             .append(" tick=")
             .append(currentTick())
             .append(" part=")
@@ -1218,7 +1228,8 @@ public final class SccLog {
     }
 
     private static String droppedLine(long count) {
-        return formatTime(now()) + " NOTICE mod=" + modVersion()
+        return formatTime(now()) + " NOTICE mod="
+            + modVersion()
             + " side="
             + currentSide()
             + " tick="
@@ -1236,11 +1247,7 @@ public final class SccLog {
             for (Flood flood : FLOOD.values()) {
                 long unreported = flood.total - flood.reported;
                 if (unreported > 0L) {
-                    String line = formatSummary(
-                        flood.level,
-                        flood,
-                        unreported,
-                        Math.max(now, flood.lastMillis));
+                    String line = formatSummary(flood.level, flood, unreported, Math.max(now, flood.lastMillis));
                     flood.reported = flood.total;
                     flood.lastSummaryMillis = now;
                     enqueue(line);

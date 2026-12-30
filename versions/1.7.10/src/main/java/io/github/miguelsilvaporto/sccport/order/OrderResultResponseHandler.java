@@ -17,7 +17,8 @@ public final class OrderResultResponseHandler implements IMessageHandler<OrderRe
         try {
             SccPort.proxy.handleOrderResult(message);
         } catch (RuntimeException e) {
-            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring order result", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog
+                .warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring order result", e);
         }
         return null;
     }

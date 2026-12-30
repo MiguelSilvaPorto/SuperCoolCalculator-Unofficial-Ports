@@ -250,7 +250,10 @@ public class ContainerTerminal extends SccContainer {
         try {
             return player.getEntityData();
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Terminal operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                "Terminal operation failed",
+                ignored);
             // A fake player without persistent data still gets the layout for this session.
             return null;
         }

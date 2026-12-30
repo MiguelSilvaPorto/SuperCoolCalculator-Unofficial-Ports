@@ -151,7 +151,10 @@ public final class TransferEngine {
                 .insert(java.util.Collections.<IInventory>singletonList(memory), request, true);
             return Math.max(0, bound - (remainder == null ? 0 : remainder.stackSize));
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer engine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "Transfer engine operation failed",
+                ignored);
             return 0;
         }
     }
@@ -172,7 +175,10 @@ public final class TransferEngine {
             }
             return total;
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer engine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "Transfer engine operation failed",
+                ignored);
             return 0L;
         }
     }
@@ -705,7 +711,10 @@ public final class TransferEngine {
                     return true;
                 }
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer engine operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer engine operation failed",
+                    ignored);
                 // An unreadable side cannot accept exports either.
             }
         }
@@ -746,7 +755,10 @@ public final class TransferEngine {
                 }
             }
         } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer engine operation failed", ignored);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "Transfer engine operation failed",
+                ignored);
             // A throwing side check means this side cannot take the item.
         }
         return false;
@@ -790,7 +802,10 @@ public final class TransferEngine {
             try {
                 part.inventory.undoDifference(-1, null, part.key.toStack(part.amount));
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer engine operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer engine operation failed",
+                    ignored);
                 // Best effort, like the slot-addressed rollback below.
             }
         }
@@ -804,7 +819,10 @@ public final class TransferEngine {
                 }
                 ref.inventory.setInventorySlotContents(ref.slot, copyStack(original));
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer engine operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer engine operation failed",
+                    ignored);
                 // Best effort: an inventory that throws forever cannot be repaired by this call.
             }
         }
@@ -812,7 +830,10 @@ public final class TransferEngine {
             try {
                 call.container.setInventorySlotContents(slot, copyStack(call.containerOriginal[slot]));
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer engine operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer engine operation failed",
+                    ignored);
                 // Best effort.
             }
         }
@@ -835,7 +856,10 @@ public final class TransferEngine {
             try {
                 inventory.markDirty();
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer engine operation failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer engine operation failed",
+                    ignored);
                 // Marking dirty must not undo a successful transfer.
             }
         }

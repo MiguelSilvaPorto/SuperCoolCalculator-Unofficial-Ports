@@ -47,7 +47,12 @@ class FailureReportTest {
     void setUp() {
         OrderShare.clear();
         SccLog.resetForTests();
-        SccLog.configureForTests(temp.resolve("scc").toFile(), 1024 * 1024, 5, 128);
+        SccLog.configureForTests(
+            temp.resolve("scc")
+                .toFile(),
+            1024 * 1024,
+            5,
+            128);
     }
 
     @AfterEach
@@ -191,7 +196,12 @@ class FailureReportTest {
         BrokenWorld world = new BrokenWorld();
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
         assertNotNull(view);
-        SccStory.record(view, SccStory.Kind.NETWORK_BUILT, view.nodeCount(), view.storages().size());
+        SccStory.record(
+            view,
+            SccStory.Kind.NETWORK_BUILT,
+            view.nodeCount(),
+            view.storages()
+                .size());
         OrderSafetyWorld orderWorld = new OrderSafetyWorld();
         FakeNetwork network = orderWorld.network("report:0,64,0", 0, 64, 0);
         ProcessingOrderJob job = stuckOrder(network);
@@ -200,15 +210,20 @@ class FailureReportTest {
         SccReport.Data data = new SccReport.Data();
         data.networks.add(view);
         data.jobs.add(job);
-        File folder = temp.resolve("report").toFile();
+        File folder = temp.resolve("report")
+            .toFile();
         SccReport.Result result = SccReport.writeNowForTests(data, folder);
         assertTrue(result.ok(), String.valueOf(result.error()));
         assertNotNull(result.file());
-        assertTrue(result.file()
-            .getName()
-            .startsWith("scc-report-"));
-        String text = new String(Files.readAllBytes(result.file()
-            .toPath()), StandardCharsets.UTF_8);
+        assertTrue(
+            result.file()
+                .getName()
+                .startsWith("scc-report-"));
+        String text = new String(
+            Files.readAllBytes(
+                result.file()
+                    .toPath()),
+            StandardCharsets.UTF_8);
         assertTrue(text.contains("mod=SCC - Super Cool Calculator (Unofficial Port) version="), text);
         assertTrue(text.contains("forge="));
         assertTrue(text.contains("gregtech="));

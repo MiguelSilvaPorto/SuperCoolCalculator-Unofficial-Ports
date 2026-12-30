@@ -151,7 +151,10 @@ public final class CustomRecipeMessage implements IMessage {
                         delete ? "scc_processing.msg.custom.deleted" : "scc_processing.msg.custom.saved",
                         Integer.valueOf(message.slot + 1)));
             } catch (Throwable ignored) {
-                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Custom recipe request failed", ignored);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Custom recipe request failed",
+                    ignored);
                 // forged or broken payloads must never disconnect or crash the player
             }
             return null;
