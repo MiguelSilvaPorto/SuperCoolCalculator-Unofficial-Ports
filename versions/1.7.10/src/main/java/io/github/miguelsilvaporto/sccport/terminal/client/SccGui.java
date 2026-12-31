@@ -136,8 +136,12 @@ public final class SccGui {
 
     /** GUI item icons are drawn at this depth by the item renderer. */
     public static final float ITEM_Z = 200.0F;
-    /** Depth used by the original screen while drawing an overlay above an icon. */
-    public static final float ITEM_OVERLAY_Z = 260.0F;
+    /**
+     * Depth of overlays above an icon. The item renderer adds 50 to zLevel and a block model reaches
+     * about 16 further, so 280 clears a block icon at 200 while staying behind tooltips and the
+     * dialog window layer at 300 and the modal job window translated to 400.
+     */
+    public static final float ITEM_OVERLAY_Z = 280.0F;
     /** Icon depth inside the modal order dialog and recipe tree windows. */
     public static final float DIALOG_ITEM_Z = 300.0F;
     private static final float OVERLAY_LIFT = ITEM_OVERLAY_Z - ITEM_Z;
