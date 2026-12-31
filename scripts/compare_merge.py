@@ -294,9 +294,11 @@ def extract_inventory(commit):
         basename = path.rsplit("/", 1)[-1]
         for literal in literals:
             inv["source_strings"].add(literal)
-            if is_main and ("Command" in basename or basename == "SccHelp.java"):
+            inner = literal[1:-1]
+            word = re.match(r"^[A-Za-z][A-Za-z0-9_]*$", inner)
+            if word and is_main and ("Command" in basename or basename == "SccHelp.java"):
                 inv["commands"].add(f"{path}::{literal}")
-            if is_main and (
+            if word and is_main and (
                 "Config" in basename
                 or basename in ("WorkLoad.java", "ControllerCommandLogic.java", "SettingsModel.java")
             ):
