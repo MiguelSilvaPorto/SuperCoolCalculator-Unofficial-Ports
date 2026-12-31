@@ -47,6 +47,16 @@ public final class MachineTierPlan {
      */
     public static List<Target> evaluate(SccTier now, List<SccTier> targets, int multiplier,
         Stock haveStock, SccTier ordered) {
+        return evaluate(now, targets, multiplier, haveStock, ordered, null);
+    }
+
+    /**
+     * Evaluate every target tier. {@code haveStock} reports how many of a stone the network holds;
+     * {@code ordered} is the tier currently on order for this block (or {@code null}).
+     * {@code canCraft} reports whether a missing stone can be crafted by the network.
+     */
+    public static List<Target> evaluate(SccTier now, List<SccTier> targets, int multiplier,
+        Stock haveStock, SccTier ordered, Craftable canCraft) {
         List<Target> result = new ArrayList<Target>();
         if (now == null || targets == null) {
             return result;
@@ -64,15 +74,17 @@ public final class MachineTierPlan {
                 state = State.READY;
             } else {
                 boolean ready = true;
-                boolean craftable = true;
+                boolean craftable = !stones.isEmpty();
                 for (Map.Entry<Item, Integer> entry : stones.entrySet()) {
                     int have = haveStock == null ? 0 : haveStock.count(entry.getKey());
                     int need = entry.getValue() == null ? 0 : entry.getValue().intValue();
                     if (have < need) {
                         ready = false;
-                        // Without a full craft planner here, a stone that is not in stock is
-                        // treated as missing unless it is the one currently on order.
-                        craftable = false;
+                        int missing = need - have;
+                        boolean can = canCraft != null && canCraft.canCraft(entry.getKey(), missing);
+                        if (!can) {
+                            craftable = false;
+                        }
                     }
                 }
                 if (ready) {
@@ -107,5 +119,10 @@ public final class MachineTierPlan {
                 return value == null ? 0 : value.intValue();
             }
         };
+    }
+
+    /** Craftability check for a missing stone amount. */
+    public interface Craftable {
+        boolean canCraft(Item item, int amount);
     }
 }
