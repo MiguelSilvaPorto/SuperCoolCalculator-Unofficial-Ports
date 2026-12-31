@@ -281,6 +281,9 @@ def extract_inventory(commit):
         "texts": {},
         "source_strings": set(),
         "_lang_occurrences": [],
+        "_block_names": {},
+        "_item_names": {},
+        "_tile_names": {},
     }
     packet_calls = []
     literal_registry = {"block": [], "item": [], "tile": []}
@@ -323,27 +326,36 @@ def extract_inventory(commit):
 
         if is_main:
             for _, _, call in find_calls(original, registration_re):
-                inv["blocks"].add(f"{path}::{call}")
+                key = f"{path}::{call}"
+                inv["blocks"].add(key)
                 args = split_args(call)
                 if args:
                     last = args[-1]
                     found = string_literals(last)
                     if found:
-                        literal_registry["block"].append((path, "".join(s[1:-1] for s in found)))
+                        name = "".join(s[1:-1] for s in found)
+                        literal_registry["block"].append((path, name))
+                        inv["_block_names"][key] = name
             for _, _, call in find_calls(original, item_re):
-                inv["items"].add(f"{path}::{call}")
+                key = f"{path}::{call}"
+                inv["items"].add(key)
                 args = split_args(call)
                 if args:
                     found = string_literals(args[-1])
                     if found:
-                        literal_registry["item"].append((path, "".join(s[1:-1] for s in found)))
+                        name = "".join(s[1:-1] for s in found)
+                        literal_registry["item"].append((path, name))
+                        inv["_item_names"][key] = name
             for _, _, call in find_calls(original, tile_re):
-                inv["tiles"].add(f"{path}::{call}")
+                key = f"{path}::{call}"
+                inv["tiles"].add(key)
                 args = split_args(call)
                 if len(args) >= 2:
                     found = string_literals(args[1])
                     if found:
-                        literal_registry["tile"].append((path, "".join(s[1:-1] for s in found)))
+                        name = "".join(s[1:-1] for s in found)
+                        literal_registry["tile"].append((path, name))
+                        inv["_tile_names"][key] = name
 
             recipe_call_res = (
                 r"(?:GameRegistry\s*\.\s*add(?:Shapeless)?Recipe"
@@ -395,6 +407,11 @@ def report(result_commit, left_commit, right_commit):
     result, packet_calls, literal_registry = inventory(result_commit)
     left, _, _ = inventory(left_commit)
     right, _, _ = inventory(right_commit)
+    result_literals = {
+        "blocks": {name for _, name in literal_registry["block"]},
+        "items": {name for _, name in literal_registry["item"]},
+        "tiles": {name for _, name in literal_registry["tile"]},
+    }
 
     categories = [
         "classes",
@@ -422,6 +439,19 @@ def report(result_commit, left_commit, right_commit):
         result_set = set(result[category]) if category != "texts" else set(result[category].keys())
         required = left_set | right_set
         missing = sorted(required - result_set)
+        if category in result_literals:
+            name_key = {
+                "blocks": "_block_names",
+                "items": "_item_names",
+                "tiles": "_tile_names",
+            }[category]
+            entry_names = {}
+            entry_names.update(left[name_key])
+            entry_names.update(right[name_key])
+            missing = [
+                entry for entry in missing
+                if entry_names.get(entry) not in result_literals[category]
+            ]
         print(
             f"{category:<16} {len(left_set):>7} {len(right_set):>7} {len(required):>7} "
             f"{len(result_set):>7} {len(missing):>8}"
@@ -433,6 +463,11 @@ def report(result_commit, left_commit, right_commit):
             if len(missing) > 15:
                 print(f"  ... and {len(missing) - 15} more")
 
+    allowed_values = defaultdict(set)
+    for parent in (left, right):
+        for key, value in parent["texts"].items():
+            lang_key = key.split("::", 1)[1] if "::" in key else key
+            allowed_values[lang_key].add(normalize_text(value))
     value_problems = []
     for key in set(left["texts"].keys()) | set(right["texts"].keys()):
         lval = left["texts"].get(key)
@@ -441,10 +476,9 @@ def report(result_commit, left_commit, right_commit):
         rval_result = result["texts"].get(key)
         if rval_result is None:
             continue
-        if len(present) == 1 or len(set(present)) == 1:
-            expected = present[0]
-            if normalize_text(rval_result) != normalize_text(expected):
-                value_problems.append((key, expected, rval_result))
+        lang_key = key.split("::", 1)[1] if "::" in key else key
+        if normalize_text(rval_result) not in allowed_values[lang_key]:
+            value_problems.append((key, present[0], rval_result))
     if value_problems:
         print()
         print(f"Text value mismatches: {len(value_problems)}")

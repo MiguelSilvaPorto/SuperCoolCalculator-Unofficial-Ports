@@ -309,17 +309,27 @@ scc.help.settings.values=agora %s, padrão %s, permitido %s
 scc.help.settings.file=Salvo em config/scc_unofficial_controller.cfg.
 scc.help.cmd.power=Liga ou desliga a necessidade de energia de todas as redes.
 scc.help.cmd.power.more=Sem on/off mostra o valor atual. Desligado: redes, máquinas e o Controlador de Rede funcionam sem FE. Padrão: on.
+scc.cmd.orbitvisuals.on=A animação da Formação Orbital está LIGADA para todos (orbitVisualsEnabled).
+scc.cmd.orbitvisuals.off=A animação da Formação Orbital está DESLIGADA para todos - os satélites continuam funcionando, só não são desenhados (orbitVisualsEnabled).
+scc.cmd.orbitvisuals.noperm=Você não tem permissão para mudar a configuração da animação orbital.
+scc.cmd.orbitvisuals.usage=Uso: /scc orbitvisuals [on|off|status]
 scc.help.cmd.settings=Mostra ou altera uma configuração do servidor.
 scc.help.cmd.settings.more=/scc <configuração> mostra o valor atual, /scc <configuração> <valor> altera na hora para todos e salva em config/scc_unofficial_controller.cfg. Configurações liga/desliga aceitam on ou off, as outras um número dentro do intervalo permitido. /scc help settings lista todas com padrão e significado.
 scc.help.cmd.list=Mostra todas as configurações do servidor com seus valores.
 scc.help.cmd.list.more=Escreve cada configuração e seu valor no chat.
 scc.help.cmd.network=Mostra os blocos e conectores de uma rede.
 scc.help.cmd.network.more=Sem posição, olha o bloco onde você está. Informa a quantidade de blocos e conectores e os vizinhos em chunks que não estão carregados.
+scc.help.cmd.orbitvisuals=Mostra ou esconde a animação da formação orbital para todos.
+scc.help.cmd.orbitvisuals.more=Desligado esconde os satélites em órbita para todos os jogadores (bom para gravações com muitos jogadores); os efeitos da formação continuam. A configuração é salva em config/scc_unofficial_controller.cfg (orbitVisualsEnabled) e enviada a todos de uma vez. Cada um ainda pode esconder os seus com F7 > Próprios satélites de constelação.
 scc.help.setting.power=A rede precisa de energia (FE)?
 scc.help.setting.requireController=Toda rede precisa de um Controlador de Rede?
 scc.help.setting.controllerCapacity=Quanto FE o controlador armazena.
 scc.help.setting.controllerTransfer=Quanto FE pode entrar por tick.
 scc.help.setting.powerFactor=Todos os custos de energia em porcentagem (100 = normal, 0 = grátis).
+scc.help.setting.orbitMagicResistPerStrength=Satélite Antimagia: porcentagem a menos de dano mágico por ponto de força (um satélite = 1).
+scc.help.setting.orbitMagicResistCap=Satélite Antimagia: redução máxima de dano mágico em porcentagem.
+scc.help.setting.orbitVisualsEnabled=Formação Orbital: mostrar os satélites em órbita para todos? Desligado esconde a animação para todos os jogadores (os efeitos da formação continuam). Comando: /scc orbitvisuals on|off|status.
+scc.help.setting.littleStarLightBlocks=A Estrelinha coloca blocos de luz invisíveis em lugares escuros (como até a 1.4.0)? Desligado = só brilha no cliente.
 scc.help.setting.orderTimeout=Autofabricação: segundos que um pedido em espera pode ficar parado antes de desistir, quando nem o Controlador de Rede nem o jogador (F7) escolheram um tempo (0 = embutido: 1 min, 6 min enquanto uma máquina ainda trabalha).
 scc.help.setting.orderTimeoutMax=Autofabricação: a espera mais longa que Controladores de Rede, jogadores (F7) e Calculadoras de Processamento podem escolher, em segundos (0 = sem limite, Nunca permitido).
 scc.help.setting.parallelSteps=Etapas independentes de um pedido que rodam ao mesmo tempo que seus próprios pedidos; cada Acelerador de Tarefas adiciona 2 (0 = uma etapa após a outra).
@@ -647,3 +657,17 @@ scc.cmd.report.usage=Uso: /scc report (também /scc relatorio)
 scc.help.cmd.report=Escreve um relatório de diagnóstico do mod inteiro para um desenvolvedor.
 scc.help.cmd.report.more=Cria logs/scc/scc-report-<data>.txt com versões, configurações, tempos de tick, redes, pedidos, últimos eventos e as últimas 50 falhas diferentes com suas contagens. Operadores usam /scc report; /scc relatorio é o mesmo comando. Um cliente conectado também grava suas próprias falhas num arquivo em sua pasta logs/scc.
 scc.diag.fault.chat=Algo no SCC falhou. Use /scc report para ver o que aconteceu.
+scc.help.setting.factoryLog=Observatório Estelar: as redes registram a ocupação das máquinas (algumas máquinas por segundo, guardado por 30 dias)?
+scc.help.setting.meteors=Caem meteoros à noite (crateras, ou pegos por uma Colheitadeira Celeste)?
+scc.help.setting.meteorChance=Chance por jogador e por noite de cair um meteoro perto, em porcentagem.
+scc.help.setting.meteorsAvoidClaims=Meteoros evitam trechos reivindicados e áreas protegidas?
+scc.help.setting.meteorShowers=Toda noite de lua nova (veja meteorShowerEvery) é uma chuva de meteoros anunciada?
+scc.help.setting.meteorShowerEvery=Chuva de meteoros: a cada quantas noites de lua nova uma acontece (1 = toda lua nova, a cada 8 dias).
+scc.help.setting.meteorShowerMeteors=Chuva de meteoros: meteoros reais por jogador numa noite de chuva (0 = só estrelas cadentes no céu).
+scc.help.setting.chronoSkipCost=Relógio Cronológico: Chronon por noite pulada (sempre dia) ou dia pulado (sempre noite). 0 = grátis.
+scc.help.setting.chronoHoldCost=Relógio Cronológico: Chronon por dia em que a hora fixa é mantida. 0 = grátis.
+scc.help.setting.chronoWeatherCost=Relógio Cronológico: Chronon por mudança de clima. 0 = grátis.
+scc.help.cmd.meteor=Faz cair um meteoro.
+scc.help.cmd.meteor.more=Sem posição, cai a 24-48 blocos ao seu redor; com x y z, cai lá. Uma Colheitadeira Celeste próxima o captura; senão ele deixa uma cratera com um Meteorito - ou queima no ar onde os blocos são protegidos. No console do servidor a posição é obrigatória.
+scc.help.cmd.sky=Mostra a conjunção celeste atual e a próxima.
+scc.help.cmd.sky.more=Informa qual conjunção celeste está ativa agora, quanto tempo ainda dura e quando começa a próxima. Durante uma conjunção a Colheitadeira Celeste rende o dobro dos dois objetos celestes envolvidos (configuração conjunctions).

@@ -18,6 +18,7 @@ import net.minecraft.item.ItemBlock;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.breaking.BreakingChronon;
+import io.github.miguelsilvaporto.sccport.orbit.OrbitLightSupport;
 
 /** Registration of every block and item of the cradle package. */
 public final class Cradle {
@@ -33,6 +34,14 @@ public final class Cradle {
     public static BlockMiniSun MINI_SUN;
     public static Item MINI_SUN_ITEM;
     public static BlockOrbitLight ORBIT_LIGHT;
+
+    private static final OrbitLightSupport.LightKeeper MINI_SUN_LIGHTS = new OrbitLightSupport.LightKeeper() {
+
+        @Override
+        public boolean lightsHere(net.minecraft.world.World world, int x, int y, int z) {
+            return SunLights.lightsHere(world, x, y, z);
+        }
+    };
 
     private static final Map<Block, Item> FALLBACK_BLOCKS = new IdentityHashMap<Block, Item>();
     private static boolean prepared;
@@ -82,8 +91,8 @@ public final class Cradle {
         GameRegistry.registerBlock(CRADLE_DECK, "cradle_deck");
         GameRegistry.registerBlock(CRADLE_OBELISK, "cradle_obelisk");
         GameRegistry.registerBlock(MINI_SUN, MiniSunItem.class, "mini_sun");
-        GameRegistry.registerBlock(ORBIT_LIGHT, null, "orbit_light");
         MINI_SUN_ITEM = Item.getItemFromBlock(MINI_SUN);
+        OrbitLightSupport.registerKeeper(MINI_SUN_LIGHTS);
         GameRegistry.registerTileEntity(TileEntityStellarCradle.class, SccPort.MODID + ":stellar_cradle");
         GameRegistry.registerTileEntity(TileEntityMiniSun.class, SccPort.MODID + ":mini_sun");
         CradleActions.register();

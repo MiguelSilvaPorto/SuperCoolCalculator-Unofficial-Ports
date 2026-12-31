@@ -354,7 +354,7 @@ public class SccPort {
     }
 
     /** Keeps what an operator changed with a command. */
-    static void saveControllerConfig() {
+    public static void saveControllerConfig() {
         if (controllerFile != null) {
             ControllerConfigFile.save(controllerFile, ControllerConfig.get());
         }

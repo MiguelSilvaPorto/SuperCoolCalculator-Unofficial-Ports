@@ -45,10 +45,10 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 class TranslationTest {
 
     private static final String[] EXPECTED_DOMAINS = { "scc_breaking/lang", "scc_cradle/lang", "scc_crafters/lang",
-        "scc_deco/lang", "scc_forge/lang", "scc_gravity/lang", "scc_guide/lang", "scc_logic/lang", "scc_order/lang",
-        "scc_parts/lang", "scc_processing/lang", "scc_sky/lang", "scc_terminals/lang", "scc_tools/lang",
-        "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang", "scc_unofficial/terminal_fluid/lang",
-        "scc_vault/lang", "scc_window/lang", "scc_wormhole/lang" };
+        "scc_deco/lang", "scc_forge/lang", "scc_gravity/lang", "scc_guide/lang", "scc_logic/lang", "scc_orbit/lang",
+        "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang", "scc_terminals/lang",
+        "scc_tools/lang", "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang",
+        "scc_unofficial/terminal_fluid/lang", "scc_vault/lang", "scc_window/lang", "scc_wormhole/lang" };
 
     private static final Pattern KEY_PATTERN = Pattern.compile("^[A-Za-z0-9_.-]+$");
     private static final Pattern FORMAT_PATTERN = Pattern.compile("%(?:\\d+\\$)?[sdif]|%%");
@@ -81,6 +81,8 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.gui.order.preview.tool.cost", "symbolic format");
         ALLOWED_EQUAL.put("scc.gui.tree.tool.material", "Material is the same word in Portuguese");
         ALLOWED_EQUAL.put("scc.gear.msg.toggled", "symbolic format");
+        ALLOWED_EQUAL.put("scc.orbit.combo.tag", "UI technical term combo");
+        ALLOWED_EQUAL.put("scc.settings.orbitSize.normal", "size name Normal");
         ALLOWED_EQUAL.put("scc.gear.tip.locked", "symbolic format");
         ALLOWED_EQUAL.put("scc.gui.chart.bar", "unit format");
         ALLOWED_EQUAL.put("scc.gui.connector.fill.fe", "unit format");
@@ -130,6 +132,10 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.gui.cradle.s", "unit format");
         ALLOWED_EQUAL.put("scc.gui.cradle.stage.pulsar", "original term Pulsar");
         ALLOWED_EQUAL.put("scc.gui.cradle.stage.supernova", "original term Supernova");
+        ALLOWED_EQUAL.put("scc.jade.sky_sensor.mode_star", "symbolic format");
+        ALLOWED_EQUAL.put("scc.starlog.pulsar", "proper name Pulsar");
+        ALLOWED_EQUAL.put("scc.obs.holo.top", "symbolic hologram format");
+        ALLOWED_EQUAL.put("scc.obs.map.t.3", "technical term Terminal");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */

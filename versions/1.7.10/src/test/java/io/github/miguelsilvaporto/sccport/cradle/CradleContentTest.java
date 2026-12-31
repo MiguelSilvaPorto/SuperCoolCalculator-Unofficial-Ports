@@ -208,7 +208,7 @@ class CradleContentTest {
     @Test
     void creativeTabListsCradleContentInTheRightGroups() {
         String[] order = tabOrder();
-        assertEquals(240, order.length);
+        assertEquals(258, order.length);
         int pylon = indexOf(order, "focus_pylon");
         int cradle = indexOf(order, "stellar_cradle");
         int coil = indexOf(order, "confinement_coil");

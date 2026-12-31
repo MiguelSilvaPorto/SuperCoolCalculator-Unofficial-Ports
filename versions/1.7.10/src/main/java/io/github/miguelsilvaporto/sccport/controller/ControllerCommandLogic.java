@@ -73,7 +73,10 @@ public final class ControllerCommandLogic {
         "overdriveMax", "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
         "breakBlocksBasic", "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant",
         "breakBlocksNeutronStar", "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf",
-        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "wormholeBase",
+        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "factoryLog",
+        "meteors", "meteorChance", "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors",
+        "littleStarLightBlocks", "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost", "orbitMagicResistPerStrength",
+        "orbitMagicResistCap", "orbitVisualsEnabled", "wormholeBase",
         "wormholePerBlock", "wormholeDimension", "wormholeCooldown", "wormholeLeashed", "wormholeRemoteCost",
         "wormholeRemoteCooldown", "wormholeRemoteOpen", "wormholeRemoteShared", "wormholePreview",
         "wormholeBlockedDimensions", "calcTicksPerOperationBasic", "calcTicksPerOperationRedDwarf",
@@ -218,6 +221,19 @@ public final class ControllerCommandLogic {
             case "cradleFoodPerChronon":
                 return ControllerConfig.MIN_CRADLE_FOOD_PER_CHRONON + "-"
                     + ControllerConfig.MAX_CRADLE_FOOD_PER_CHRONON;
+            case "meteorChance":
+                return ControllerConfig.MIN_METEOR_CHANCE + "-" + ControllerConfig.MAX_METEOR_CHANCE;
+            case "meteorShowerEvery":
+                return ControllerConfig.MIN_METEOR_SHOWER_EVERY + "-" + ControllerConfig.MAX_METEOR_SHOWER_EVERY;
+            case "meteorShowerMeteors":
+                return ControllerConfig.MIN_METEOR_SHOWER_METEORS + "-" + ControllerConfig.MAX_METEOR_SHOWER_METEORS;
+            case "chronoSkipCost":
+            case "chronoHoldCost":
+            case "chronoWeatherCost":
+                return ControllerConfig.MIN_CHRONO_COST + "-" + ControllerConfig.MAX_CHRONO_COST;
+            case "orbitMagicResistPerStrength":
+            case "orbitMagicResistCap":
+                return ControllerConfig.MIN_ORBIT_MAGIC_RESIST + "-" + ControllerConfig.MAX_ORBIT_MAGIC_RESIST;
             default:
                 if (name.startsWith("breakBlocks")) {
                     return ControllerConfig.MIN_BREAK_BLOCKS + "-" + ControllerConfig.MAX_BREAK_BLOCKS;
@@ -253,7 +269,13 @@ public final class ControllerCommandLogic {
             || "wormholeLeashed".equals(name)
             || "wormholeRemoteShared".equals(name)
             || "wormholePreview".equals(name)
-            || "cradleBlast".equals(name);
+            || "cradleBlast".equals(name)
+            || "factoryLog".equals(name)
+            || "meteors".equals(name)
+            || "meteorsAvoidClaims".equals(name)
+            || "meteorShowers".equals(name)
+            || "littleStarLightBlocks".equals(name)
+            || "orbitVisualsEnabled".equals(name);
     }
 
     private static String match(String word) {

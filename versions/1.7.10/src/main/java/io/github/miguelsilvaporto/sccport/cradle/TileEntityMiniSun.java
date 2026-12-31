@@ -172,7 +172,7 @@ public class TileEntityMiniSun extends TileEntity implements IEnergyReceiver {
                 continue;
             }
             Block block = worldObj.getBlock(lx, ly, lz);
-            if (block == Cradle.ORBIT_LIGHT) {
+            if (block == io.github.miguelsilvaporto.sccport.orbit.OrbitContent.ORBIT_LIGHT) {
                 if (worldObj.getBlockMetadata(lx, ly, lz) < 15) {
                     worldObj.setBlockMetadataWithNotify(lx, ly, lz, 15, 2);
                     FacadeLight.refresh(worldObj, lx, ly, lz);
@@ -181,7 +181,7 @@ public class TileEntityMiniSun extends TileEntity implements IEnergyReceiver {
                 && worldObj.getBlockLightValue(lx, ly, lz) < 14
                 && SccSecurity.checkNear(player, worldObj, lx, ly, lz, SccSecurity.Right.BUILD)
                 && PartProtection.canPlace(worldObj, lx, ly, lz, worldObj.getBlock(lx, ly - 1, lz), player, null)) {
-                    worldObj.setBlock(lx, ly, lz, Cradle.ORBIT_LIGHT, 15, 3);
+                    worldObj.setBlock(lx, ly, lz, io.github.miguelsilvaporto.sccport.orbit.OrbitContent.ORBIT_LIGHT, 15, 3);
                     FacadeLight.refresh(worldObj, lx, ly, lz);
                 }
         }

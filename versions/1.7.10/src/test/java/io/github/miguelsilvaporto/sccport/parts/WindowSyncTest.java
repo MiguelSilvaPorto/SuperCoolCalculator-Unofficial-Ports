@@ -105,7 +105,7 @@ class WindowSyncTest {
 
         @Override
         public Block getBlock(int x, int y, int z) {
-            return null;
+            return net.minecraft.init.Blocks.air;
         }
 
         @Override

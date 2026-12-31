@@ -222,6 +222,24 @@ public final class ProcessingOrders {
                         : SccStory.Kind.ORDER_FINISHED,
                     job.id(),
                     job.state());
+                if (job.state() == ProcessingOrderJob.State.DONE) {
+                    MinecraftServer server = MinecraftServer.getServer();
+                    net.minecraft.entity.player.EntityPlayerMP player = server == null
+                        || server.getConfigurationManager() == null ? null
+                            : server.getConfigurationManager()
+                                .func_152612_a(job.playerName());
+                    if (player != null) {
+                        io.github.miguelsilvaporto.sccport.cosmos.StarLog.award(player, "order");
+                        io.github.miguelsilvaporto.sccport.cosmos.StarStats
+                            .add(player, io.github.miguelsilvaporto.sccport.cosmos.StarStats.ORDERS, 1L);
+                        io.github.miguelsilvaporto.sccport.cosmos.StarStats
+                            .add(player, io.github.miguelsilvaporto.sccport.cosmos.StarStats.CRAFTED, job.amount());
+                        if (job.steps()
+                            .size() > 1) {
+                            io.github.miguelsilvaporto.sccport.cosmos.StarLog.award(player, "chain");
+                        }
+                    }
+                }
                 LogicJobLog.note(
                     world,
                     job.anchorX(),

@@ -1670,3 +1670,74 @@ Stellar Cradle, Chronon source, great cradles and Mini Sun (adapted from 1.7.3):
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cradle/client/GuiStellarCradle.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cradle/ContainerStellarCradle.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cradle/CradleActionMessage.java
+- Meteors, craters, Meteorite loot, Meteor showers, Sky Sensor, Chrono Dial, Star Logbook
+  (StarLog/StarStats), Stellar Observatory, Orbit Formation/satellites, Orbit Light,
+  Constellation Pedestal/Expansions, Planetarium and the orbit/observatory client renderers:
+  de/scc/calculator/cosmos/*, de/scc/calculator/network/{ChronoDial*,Observatory*,Constellation*,
+  StarLog*,StarStats*}.java, de/scc/calculator/gear/{OrbitRole,OrbitFormationItem,
+  OrbitSatelliteItem,OrbitLight*,OrbitTicker,Planetarium*,ConstellationPedestal*,OrbitLook}.java,
+  de/scc/calculator/client/{ObservatoryRenderer,StarLogClient,StarLogToast}.java,
+  de/scc/calculator/client/cosmos/*, de/scc/calculator/client/gear/{ChronoDial*,
+  ConstellationPedestalScreen,Planetarium*,OrbitLook}.java, de/scc/calculator/client/screen/
+  {ChronoDialScreen,StarLogScreen}.java and the copied block/item textures and meteor sounds
+  from x/assets/scc/textures/block, item and sounds, x/assets/scc/sounds.json and the English/
+  Portuguese texts in x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cosmos/
+  -> versions/1.7.10/src/main/resources/assets/scc_cosmos/
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/{en_US,pt_BR}.lang
+     (new server setting help keys)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/{CommandNetwork.java,
+     SccTab.java,block/NetworkBlocks.java,processing/ProcessingOrders.java,
+     forge/TileEntityStarForge.java,gravity/LittleStarEntity.java,nei/NeiRecipePages.java,
+     controller/ControllerConfig.java,controller/ControllerCommandLogic.java}
+
+Orbit Formation, satellites, Orbit Light, Constellation Pedestal and Constellation Expansions
+(orbit-satellites task; 1.7.10 port):
+- de/scc/calculator/gear/OrbitRole.java, OrbitFormationItem.java, OrbitSatelliteItem.java,
+  ConstellationExpansionItem.java, ConstellationPedestalBlock.java, ConstellationPedestalMenu.java,
+  OrbitLightBlock.java, OrbitTicker.java, OrbitSyncPayload.java, OrbitTogglePayload.java, OrbitHide.java,
+  StarBoltEntity.java, GadgetLights.java, LittleStarEntity.java and LittleStarLight.java (light),
+  StarGadgets.java (orbit item/block registration, payment and shared energy), and
+  compat/magic/MagicMods.java (magic mod detection)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/OrbitTicker.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/OrbitLightSupport.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/TileEntityConstellationPedestal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/ContainerConstellationPedestal.java
+- de/scc/calculator/client/gear/ConstellationPedestalScreen.java, OrbitLook.java, GadgetClient.java,
+  LittleStarRenderer.java, LittleStarLight.java and client/screen/SccContainerScreen.java chrome
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/OrbitClientEvents.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/OrbitPedestalRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/StarBoltRenderer.java
+- de/scc/calculator/network/CuriosCompat.java (replaced by optional Baubles reflection),
+  network/SccProtection.java (port as orbit/OrbitProtection.java), network/SccServerConfig.java
+  (orbitMagicResistPerStrength, orbitMagicResistCap, orbitVisualsEnabled, littleStarLightBlocks),
+  SccConfig.java (orbitHideFromOthers, orbitOwn, orbitStyle, orbitSize, orbitTrail, littleStarGlow),
+  CommandNetwork.java (/scc orbitvisuals) and SccHelp.java (help topics/settings)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/OrbitLink.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerConfig.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerCommandLogic.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/CommandNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/SccHelp.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/OrbitSettingsScreen.java
+- x/data/scc/recipe/orbit_formation.json, orbit_satellite_{collect,shoot,heal,light,shield,repair,comet,magic}.json,
+  constellation_expansion_i.json, constellation_expansion_ii.json, constellation_pedestal.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/OrbitRecipes.java
+- x/assets/scc/textures/item/: orbit_formation.png, orbit_satellite_collect.png, orbit_satellite_shoot.png,
+  orbit_satellite_heal.png, orbit_satellite_light.png, orbit_satellite_shield.png, orbit_satellite_repair.png,
+  orbit_satellite_comet.png, orbit_satellite_magic.png, constellation_expansion_i.png,
+  constellation_expansion_ii.png
+  -> versions/1.7.10/src/main/resources/assets/scc_orbit/textures/items/
+- x/assets/scc/textures/block/: constellation_pedestal_top.png, constellation_pedestal_side.png,
+  constellation_pedestal_bottom.png
+  -> versions/1.7.10/src/main/resources/assets/scc_orbit/textures/blocks/
+- x/assets/scc/models/block/constellation_pedestal.json (box/UV values copied into OrbitPedestalRenderer)
+- Orbit Formation, satellite, expansion, pedestal, settings, command and help texts adapted from
+  x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/resources/assets/scc_orbit/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_orbit/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang
+- docs/research/orbit-satellites.md (study, 1.7.10 replacements, tests and reviewer checklist)

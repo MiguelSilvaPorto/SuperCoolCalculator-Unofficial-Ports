@@ -500,6 +500,16 @@ public final class SccGui {
         return fit;
     }
 
+    public static TextFit.Fit fittedRight(FontRenderer font, String text, int rightX, int y, int maxWidth, int color) {
+        if (font == null) {
+            return new TextFit.Fit(text, "", 1.0F, false);
+        }
+        TextFit.Fit fit = TextFit.single(text, maxWidth, ClientFont.width(font), true);
+        int drawX = rightX - fit.width(ClientFont.width(font));
+        ClientFont.draw(font, fit, drawX, y, color, false);
+        return fit;
+    }
+
     public static int scrollFromMouse(double mouseY, int top, int height, int count, int columns, int rows) {
         int totalRows = (count + columns - 1) / columns;
         if (totalRows <= rows) {

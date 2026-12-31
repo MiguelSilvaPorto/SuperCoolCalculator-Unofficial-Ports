@@ -69,7 +69,7 @@ public final class NeiRecipePages {
 
     /** Named items of SccTab that have no obtainable way in this port (see docs/research/nei-pages.md). */
     public static final Set<String> NO_WAY_EXCEPTIONS = Collections
-        .unmodifiableSet(new LinkedHashSet<String>(Arrays.asList("star_shard", "starlight")));
+        .unmodifiableSet(new LinkedHashSet<String>(Arrays.asList("starlight")));
 
     private static final String[] GEAR_NAMES = { "stellar_drill", "stellar_blade", "stellar_bow", "stellar_exo_helmet",
         "stellar_exo_chestplate", "stellar_exo_leggings", "stellar_exo_boots", "star_shield" };
