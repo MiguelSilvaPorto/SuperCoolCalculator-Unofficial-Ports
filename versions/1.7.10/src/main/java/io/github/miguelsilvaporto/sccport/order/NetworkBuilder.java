@@ -85,6 +85,8 @@ public final class NetworkBuilder {
         final Map<ItemKey, Long> stock = OrderReservations.stockForPlanning(world, view, view.list());
         final FluidStore fluids = NetworkFluidStore.snapshot(new NetworkFluids(view));
         final NetworkMachines.Info machines = NetworkMachines.scanOwn(world, view);
+        final boolean crafter = io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
+            .hasWorkingCrafter(world, view);
         final PlanEnvironment environment = OrderServer.planEnvironment(world, view, machines);
         final RecipeRules rules = ControllerRules.recipeRules(world, view);
         worker().submit(new OrderWorker.Job<AvailabilityChecker.Result>() {
@@ -94,6 +96,7 @@ public final class NetworkBuilder {
                 return AvailableServer.compute(
                     cache,
                     machines,
+                    crafter,
                     environment,
                     stock,
                     fluids,

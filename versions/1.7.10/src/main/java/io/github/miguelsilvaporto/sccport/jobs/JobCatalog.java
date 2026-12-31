@@ -276,7 +276,7 @@ public final class JobCatalog {
         }
         ProcessingOrderJob.Step step = job.steps()
             .get(current);
-        return step.machine ? "nomachine" : "processing";
+        return step.machine ? "nomachine" : job.waitsForCrafter() ? "nocrafter" : "processing";
     }
 
     private static List<JobView.Missing> missingFor(ProcessingOrderJob job, NetworkView view, int stepIndex, int cap) {

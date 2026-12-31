@@ -25,6 +25,7 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityChecker;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityIndex;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityRecipes;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
@@ -346,6 +347,7 @@ public final class AvailableServer {
         }
         final NetworkMachines.Info machineInfo = machines;
         final PlanEnvironment environment = OrderServer.planEnvironment(state.world, state.view, machineInfo);
+        final boolean crafter = CrafterOrderRouting.hasWorkingCrafter(state.world, state.view);
         final RecipeRules rules = ControllerRules.recipeRules(state.world, state.view);
         state.lastRules = rules.encode();
         final ComputeToken token = new ComputeToken();
@@ -359,6 +361,7 @@ public final class AvailableServer {
                 return compute(
                     cache,
                     machineInfo,
+                    crafter,
                     environment,
                     stock,
                     fluidSnapshot,
@@ -377,19 +380,20 @@ public final class AvailableServer {
 
     /** What can be ordered with this stock; for the terminal and for an ME network. Runs on a worker thread. */
     static AvailabilityChecker.Result compute(RecipeCache cache, NetworkMachines.Info machineInfo,
-        PlanEnvironment environment, Map<ItemKey, Long> stock, FluidStore fluids, RecipeRules rules,
+        boolean crafter, PlanEnvironment environment, Map<ItemKey, Long> stock, FluidStore fluids, RecipeRules rules,
         ComputeToken token, AvailabilityChecker.Cache passCache) {
         if (token.isCancelled() || Thread.currentThread()
             .isInterrupted()) {
             return null;
         }
-        AvailabilityIndex base = cache.getAvailabilityIndex();
+        // Without a Calculation Crafter nothing on the network can do a crafting-table recipe.
+        AvailabilityIndex base = crafter ? cache.getAvailabilityIndex() : AvailabilityIndex.empty();
         if (token.isCancelled() || Thread.currentThread()
             .isInterrupted()) {
             return null;
         }
         AvailabilityIndex extra = AvailabilityIndex.empty();
-        final Set<ItemKey> craftable = cache.getOutputKeys();
+        final Set<ItemKey> craftable = crafter ? cache.getOutputKeys() : Collections.<ItemKey>emptySet();
         Set<ItemKey> orderable = craftable;
         try {
             RecipeSource machineSource = machineInfo.source(cache);

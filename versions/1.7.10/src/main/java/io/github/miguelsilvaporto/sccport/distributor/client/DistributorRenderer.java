@@ -34,10 +34,9 @@ public final class DistributorRenderer implements ISimpleBlockRenderingHandler {
         { 4.0D, 5.0D, 6.0D, 9.0D } };
 
     static {
-        double[][] full = { { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D },
-            { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D } };
         for (int i = 0; i < FRAME_UVS.length; i++) {
-            FRAME_UVS[i] = full;
+            // Every bar shows its own part of the picture, not the whole picture squeezed together.
+            FRAME_UVS[i] = BlockModelRenderer.defaultUvs(FRAME_BOXES[i]);
         }
     }
 

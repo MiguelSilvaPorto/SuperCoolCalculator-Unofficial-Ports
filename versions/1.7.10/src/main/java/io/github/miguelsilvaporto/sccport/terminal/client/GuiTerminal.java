@@ -148,6 +148,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private int lastMouseY;
     private int hiddenPrefsRevision = -1;
     private int craftableRevision = -1;
+    private boolean crafterShown;
     private List<ItemKey> machineOnly = Collections.emptyList();
     private int availableRevision = -1;
     private int recentRevision = -1;
@@ -452,7 +453,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
      */
     private boolean canOrder(ItemKey key) {
         return AvailableClient.contains(terminalX, terminalY, terminalZ, key)
-            || !preferences.isOnlyAvailableCraftable() && CraftableClient.isCraftable(key);
+            || !preferences.isOnlyAvailableCraftable() && container.hasCrafter() && CraftableClient.isCraftable(key);
     }
 
     private List<ItemKey> machineOnlyKeys() {
@@ -540,7 +541,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             keys = AvailableClient.keys(terminalX, terminalY, terminalZ);
         } else {
             machineOnly = machineOnlyKeys();
-            keys = new ArrayList<ItemKey>(CraftableClient.keys());
+            keys = container.hasCrafter() ? new ArrayList<ItemKey>(CraftableClient.keys()) : new ArrayList<ItemKey>();
             keys.addAll(machineOnly);
         }
         keys = filterHidden(keys);
@@ -1778,7 +1779,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             reloadCraftable(false);
             buildTabs();
         }
-        if (craftableRevision != CraftableClient.revision()) {
+        if (craftableRevision != CraftableClient.revision() || crafterShown != container.hasCrafter()) {
+            crafterShown = container.hasCrafter();
             craftableRevision = CraftableClient.revision();
             reloadCraftable(false);
         }

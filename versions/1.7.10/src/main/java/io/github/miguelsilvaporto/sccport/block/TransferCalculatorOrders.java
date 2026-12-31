@@ -205,7 +205,8 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
         }
         try {
             NetworkView current = NetworkCache.view(world, tile.xCoord, tile.yCoord, tile.zCoord);
-            if (current == null) {
+            if (current == null || io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
+                .lacksCrafter(world, current, plan)) {
                 return null;
             }
             return CraftExecutor.execute(plan, current, new TransferFluidStore(new NetworkFluids(current)));

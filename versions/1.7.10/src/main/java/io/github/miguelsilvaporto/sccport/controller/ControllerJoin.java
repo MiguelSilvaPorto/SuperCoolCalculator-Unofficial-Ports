@@ -799,6 +799,11 @@ public final class ControllerJoin {
                 states.finishStale(item, token);
                 return;
             }
+            if (items instanceof NetworkView
+                && io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.lacksCrafter((NetworkView) items, plan)) {
+                states.finishFailed(item, token);
+                return;
+            }
             ExecutionResult result = null;
             try {
                 result = CraftExecutor.execute(plan, items, fluids);

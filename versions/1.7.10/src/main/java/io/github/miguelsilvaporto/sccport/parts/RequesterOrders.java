@@ -541,7 +541,8 @@ public final class RequesterOrders {
             }
             ExecutionResult result = null;
             try {
-                result = CraftExecutor.execute(plan, live, new TransferFluidStore(new NetworkFluids(live)));
+                result = CrafterOrderRouting.lacksCrafter(world, live, plan) ? null
+                    : CraftExecutor.execute(plan, live, new TransferFluidStore(new NetworkFluids(live)));
             } catch (Throwable ignored) {
                 io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
                     io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,

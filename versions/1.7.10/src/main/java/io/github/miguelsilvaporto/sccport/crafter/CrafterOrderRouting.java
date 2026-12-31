@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
 /** Decides whether a planned order goes to a Calculation Crafter, is refused as full, or falls back. */
@@ -67,6 +68,36 @@ public final class CrafterOrderRouting {
             }
         }
         return false;
+    }
+
+    /** True when the plan has crafting-table steps: only a Calculation Crafter does those. */
+    public static boolean needsCrafter(CraftPlan plan) {
+        if (plan != null) {
+            for (CraftStep step : plan.getSteps()) {
+                if (step != null && step.getRecipe() != null
+                    && !step.getRecipe()
+                        .isMachineRecipe()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** True when the plan cannot even begin, because it needs a crafter and the network has none. */
+    public static boolean lacksCrafter(World world, NetworkView network, CraftPlan plan) {
+        return needsCrafter(plan) && !hasWorkingCrafter(world, network);
+    }
+
+    public static boolean lacksCrafter(NetworkView network, CraftPlan plan) {
+        World world = null;
+        for (NetworkView.Site site : network.sites()) {
+            if (site.worldKey() instanceof World) {
+                world = (World) site.worldKey();
+                break;
+            }
+        }
+        return world != null && lacksCrafter(world, network, plan);
     }
 
     /** Pure decision over a known crafter list; unit tests call this directly. */

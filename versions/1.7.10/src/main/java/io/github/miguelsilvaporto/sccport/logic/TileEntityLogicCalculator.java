@@ -1782,7 +1782,8 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         }
         ExecutionResult result;
         try {
-            result = CraftExecutor.execute(craftPlan, view, new NetworkFluidStore(new NetworkFluids(view)));
+            result = CrafterOrderRouting.lacksCrafter(worldObj, view, craftPlan) ? null
+                : CraftExecutor.execute(craftPlan, view, new NetworkFluidStore(new NetworkFluids(view)));
         } catch (RuntimeException error) {
             LOG.warn("Logic order execution failed", error);
             result = null;

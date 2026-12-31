@@ -68,11 +68,11 @@ public final class GuideClientEvents {
         if (name == null || mc == null
             || mc.fontRenderer == null
             || !name.toString()
-                .startsWith("scc_unofficial:")) {
+                .startsWith("scc_")) {
             return;
         }
-        int most = Math
-            .max(100, new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaledWidth() / 2 - 24);
+        ScaledResolution screen = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        int most = Math.max(100, screen.getScaledWidth() / 2 - 24);
         List<String> lines = new ArrayList<String>();
         boolean wide = false;
         for (String line : event.toolTip) {
@@ -82,6 +82,15 @@ public final class GuideClientEvents {
             } else {
                 lines.add(line);
             }
+        }
+        // Too tall, the name at the top would be above the screen. The last line tells how to open the manual.
+        int rows = Math.max(6, (screen.getScaledHeight() - 16) / 10);
+        if (lines.size() > rows) {
+            wide = true;
+            String last = lines.get(lines.size() - 1);
+            lines = new ArrayList<String>(lines.subList(0, rows - 2));
+            lines.add("\u00a78...");
+            lines.add(last);
         }
         if (wide) {
             event.toolTip.clear();

@@ -1831,7 +1831,69 @@ public final class ProcessingOrderJob {
         }
     }
 
+    /** Crafts the Calculation Crafters have done towards a step that can only be finished as a whole. */
+    private final Map<Integer, Long> tableWork = new HashMap<Integer, Long>();
+    /** Crafts the Calculation Crafters have done and no step has used yet. */
+    private long tableBudget;
+    private boolean noCrafter;
+
+    /** Ingredients for a crafting-table step are there, but nothing on the network can craft. */
+    public boolean waitsForCrafter() {
+        return noCrafter;
+    }
+
+    /** Crafts of all crafting-table steps whose ingredients are there. */
+    private long readyTableCrafts() {
+        long ready = 0L;
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            if (step.machine || stepRunsDone[i] >= step.times) {
+                continue;
+            }
+            long runs = readyRuns(step, i);
+            if (runs > 0L && step.tableAtomic()) {
+                Long done = tableWork.get(Integer.valueOf(i));
+                runs -= done == null ? 0L : done.longValue();
+            }
+            ready += Math.min(Math.max(0L, runs), Integer.MAX_VALUE);
+        }
+        return ready;
+    }
+
+    private long readyRuns(Step step, int index) {
+        if (step.tableAtomic()) {
+            if (stepRunsDone[index] > 0L) {
+                return 0L;
+            }
+            for (Map.Entry<ItemKey, Long> entry : step.tableInputs.entrySet()) {
+                if (entry.getValue() != null && availableForTable(entry.getKey()) < entry.getValue()
+                    .longValue()) {
+                    return 0L;
+                }
+            }
+            return step.times;
+        }
+        long runs = step.times - stepRunsDone[index];
+        for (Map.Entry<ItemKey, Long> entry : step.tablePerRunInputs()
+            .entrySet()) {
+            long per = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            if (per > 0L) {
+                runs = Math.min(runs, availableForTable(entry.getKey()) / per);
+            }
+        }
+        return runs;
+    }
+
     private void runTableSteps(ProcessingOrderHost host) {
+        long ready = readyTableCrafts();
+        long made = host.tableCrafts(id, ready);
+        noCrafter = made < 0L && ready > 0L;
+        tableBudget = Math.max(0L, made);
+        if (tableBudget <= 0L) {
+            return;
+        }
         boolean changed = true;
         int passes = 0;
         while (changed && passes++ <= steps.size() + 2) {
@@ -1870,9 +1932,11 @@ public final class ProcessingOrderJob {
                 long available = availableForTable(entry.getKey());
                 runs = Math.min(runs, available / per);
             }
+            runs = Math.min(runs, tableBudget);
             if (runs <= 0L) {
                 return false;
             }
+            tableBudget -= runs;
             for (Map.Entry<ItemKey, Long> entry : inputs.entrySet()) {
                 long per = entry.getValue() == null ? 0L
                     : entry.getValue()
@@ -1904,6 +1968,16 @@ public final class ProcessingOrderJob {
                 return false;
             }
         }
+        Integer place = Integer.valueOf(index);
+        long before = tableWork.containsKey(place) ? tableWork.get(place)
+            .longValue() : 0L;
+        long work = Math.min(tableBudget, step.times - before);
+        tableBudget -= work;
+        if (before + work < step.times) {
+            tableWork.put(place, Long.valueOf(before + work));
+            return false;
+        }
+        tableWork.remove(place);
         for (Map.Entry<ItemKey, Long> entry : step.tableInputs.entrySet()) {
             long need = entry.getValue() == null ? 0L
                 : entry.getValue()

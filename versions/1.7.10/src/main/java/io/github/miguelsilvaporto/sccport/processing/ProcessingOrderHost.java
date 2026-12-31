@@ -118,6 +118,16 @@ public interface ProcessingOrderHost {
         return null;
     }
 
+    /**
+     * Crafting-table work of an order: the Calculation Crafters of the network do it at their own pace. Asked in every
+     * tick with the crafts whose ingredients are there.
+     *
+     * @return the crafts done for the order since the last call; -1 when the network has no crafter
+     */
+    default long tableCrafts(long order, long wanted) {
+        return wanted;
+    }
+
     /** Calculators with a machine in front, refreshed on each tick. */
     List<MachineSlot> machines();
 

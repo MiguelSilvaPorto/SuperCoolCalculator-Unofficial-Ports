@@ -17,6 +17,8 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
+import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -126,6 +128,23 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     @Override
     public String networkKey() {
         return networkKeyOf(view());
+    }
+
+    @Override
+    public long tableCrafts(long order, long wanted) {
+        NetworkView current = view();
+        if (current == null) {
+            return 0L;
+        }
+        long done = 0L;
+        boolean any = false;
+        for (TileEntityCalculationCrafter crafter : CrafterNetwork.crafters(world, current)) {
+            if (crafter.capacity() > 0) {
+                any = true;
+                done += crafter.craftFor(order, Math.max(0L, wanted - done));
+            }
+        }
+        return any ? done : -1L;
     }
 
     @Override
