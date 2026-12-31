@@ -29,6 +29,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
+import io.github.miguelsilvaporto.sccport.logic.client.LogicItemPickerScreen;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingActionMessage;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorLayout;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorMenu;
@@ -1092,15 +1093,23 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         if (mc == null || mc.thePlayer == null) {
             return;
         }
+        if (isShiftKeyDown()) {
+            clearStationKey(field);
+            return;
+        }
         ItemStack carried = mc.thePlayer.inventory.getItemStack();
         if (carried == null || carried.getItem() == null || carried.stackSize <= 0) {
+            mc.displayGuiScreen(new LogicItemPickerScreen(this, false, picked -> sendStationKey(field, picked.item())));
             return;
         }
-        ItemKey key = ItemKey.of(carried);
-        if (key == null) {
-            return;
+        sendStationKey(field, ItemKey.of(carried));
+    }
+
+    private void sendStationKey(int field, ItemKey key) {
+        if (key != null) {
+            ProcessingNetwork
+                .sendStationItem(menu.x(), menu.y(), menu.z(), field, RecipeNbt.writeKey(key), mc.thePlayer);
         }
-        ProcessingNetwork.sendStationItem(menu.x(), menu.y(), menu.z(), field, RecipeNbt.writeKey(key), mc.thePlayer);
     }
 
     private void sendStationAdjust(int direction) {
@@ -2054,7 +2063,23 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         if (isShiftKeyDown()) {
             sendAction(ProcessingActionMessage.CHOOSE_FUEL, ProcessingActionMessage.FUEL_CLEAR, 0, 0);
         } else {
-            chooseFuel(mc.thePlayer.inventory.getItemStack());
+            ItemStack carried = mc.thePlayer.inventory.getItemStack();
+            if (carried != null) {
+                chooseFuel(carried);
+            } else {
+                // With an empty hand the list of everything opens, as in the original.
+                mc.displayGuiScreen(
+                    new LogicItemPickerScreen(
+                        this,
+                        true,
+                        picked -> chooseFuel(
+                            picked.isFluid() ? new FluidStack(
+                                picked.fluid()
+                                    .getFluid(),
+                                1000)
+                                : picked.item()
+                                    .toStack(1))));
+            }
         }
     }
 

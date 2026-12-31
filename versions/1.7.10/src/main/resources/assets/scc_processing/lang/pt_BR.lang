@@ -124,7 +124,7 @@ scc_processing.face.west=Oeste
 scc_processing.face.east=Leste
 scc_processing.gui.supply.title=Módulo de Abastecimento
 scc_processing.gui.supply.fuel=Combustível
-scc_processing.gui.supply.fuel.tip=Clique com o combustível na mão, ou arraste ele do NEI até aqui. Só esse combustível é usado. Shift+clique limpa.
+scc_processing.gui.supply.fuel.tip=Clique para escolher na lista de todos os itens, ou com o combustível na mão, ou arraste ele do NEI. Só esse combustível é usado. Shift+clique limpa.
 scc_processing.gui.supply.nofuel=Nenhum combustível escolhido
 scc_processing.gui.supply.keep=Mantém %s na máquina
 scc_processing.gui.supply.keep_fluid=Mantém %s mB na máquina
@@ -319,9 +319,9 @@ scc_processing.gui.dilation.tip=Tiques extras para a máquina enquanto uma taref
 
 # Enchanting table and anvil stations
 scc_processing.gui.station.item=Objeto
-scc_processing.gui.station.item.tip=Clique com o botão esquerdo segurando um item para escolhê-lo. O botão direito limpa o campo.
+scc_processing.gui.station.item.tip=Clique para escolher na lista, ou clique com o item na mão. O botão direito limpa.
 scc_processing.gui.station.extra=Insumo
-scc_processing.gui.station.extra.tip=Segundo item da bigorna: o material de reparo ou o livro/item a aplicar. Clique com o esquerdo segurando um item; o direito limpa.
+scc_processing.gui.station.extra.tip=Segundo item da bigorna: material de reparo, livro ou item a aplicar. Clique para escolher na lista, ou clique com o item na mão. O botão direito limpa.
 scc_processing.gui.station.keep=Manter %s
 scc_processing.gui.station.keep.tip=Quantos resultados encantados manter na rede. Shift avança de 8, Ctrl de 64.
 scc_processing.gui.station.levels=Níveis %s

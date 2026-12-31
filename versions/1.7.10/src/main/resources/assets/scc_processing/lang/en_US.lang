@@ -124,7 +124,7 @@ scc_processing.face.west=West
 scc_processing.face.east=East
 scc_processing.gui.supply.title=Supply module
 scc_processing.gui.supply.fuel=Fuel
-scc_processing.gui.supply.fuel.tip=Click with the fuel in your hand, or drag it here from NEI. Only this fuel is used. Shift+click clears it.
+scc_processing.gui.supply.fuel.tip=Click to pick from the list of all items, or click with the fuel in hand, or drag it here from NEI. Only this fuel is used. Shift-click clears it.
 scc_processing.gui.supply.nofuel=No fuel chosen
 scc_processing.gui.supply.keep=Keeps %s in the machine
 scc_processing.gui.supply.keep_fluid=Keeps %s mB in the machine
@@ -319,9 +319,9 @@ scc_processing.gui.dilation.tip=Extra ticks for the machine while a task runs. C
 
 # Enchanting table and anvil stations
 scc_processing.gui.station.item=Item
-scc_processing.gui.station.item.tip=Left click with an item in hand to choose it. Right-click clears the field.
+scc_processing.gui.station.item.tip=Click to pick from the list, or click with the item in hand. Right-click clears it.
 scc_processing.gui.station.extra=Material
-scc_processing.gui.station.extra.tip=Second item of an anvil: the repair material or the book/item to apply. Left click with an item, right-click clears.
+scc_processing.gui.station.extra.tip=Second item of an anvil: repair material, book or item to apply. Click to pick from the list, or click with the item in hand. Right-click clears it.
 scc_processing.gui.station.keep=Keep %s
 scc_processing.gui.station.keep.tip=How many enchanted results to keep in the network. Shift steps by 8, Ctrl by 64.
 scc_processing.gui.station.levels=Levels %s

@@ -8,10 +8,14 @@ package io.github.miguelsilvaporto.sccport.guide.client;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraftforge.client.event.GuiScreenEvent;
@@ -19,6 +23,7 @@ import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import org.lwjgl.input.Keyboard;
 
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -45,6 +50,42 @@ public final class GuideClientEvents {
         String line = GuideText.trFormatted("scc.guide.item.open_hint", GuideKeys.keyName());
         if (!line.isEmpty()) {
             event.toolTip.add(EnumChatFormatting.DARK_GRAY + line);
+        }
+    }
+
+    /**
+     * This game draws a description line as long as it is, half of it beside the screen; the newer one the original is
+     * made for wraps it. Half a screen always fits left or right of the mouse. Runs last, for our own items only.
+     */
+    @SuppressWarnings("unchecked")
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onItemTooltipWidth(ItemTooltipEvent event) {
+        if (event == null || event.itemStack == null || event.itemStack.getItem() == null || event.toolTip == null) {
+            return;
+        }
+        Object name = Item.itemRegistry.getNameForObject(event.itemStack.getItem());
+        Minecraft mc = Minecraft.getMinecraft();
+        if (name == null || mc == null
+            || mc.fontRenderer == null
+            || !name.toString()
+                .startsWith("scc_unofficial:")) {
+            return;
+        }
+        int most = Math
+            .max(100, new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaledWidth() / 2 - 24);
+        List<String> lines = new ArrayList<String>();
+        boolean wide = false;
+        for (String line : event.toolTip) {
+            if (line != null && mc.fontRenderer.getStringWidth(line) > most) {
+                wide = true;
+                lines.addAll(mc.fontRenderer.listFormattedStringToWidth(line, most));
+            } else {
+                lines.add(line);
+            }
+        }
+        if (wide) {
+            event.toolTip.clear();
+            event.toolTip.addAll(lines);
         }
     }
 
