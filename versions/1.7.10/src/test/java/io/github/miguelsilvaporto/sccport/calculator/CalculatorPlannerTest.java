@@ -15,6 +15,7 @@ import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.oredict.OreDictionary;
 
 import org.junit.jupiter.api.Test;
 
@@ -197,6 +198,66 @@ class CalculatorPlannerTest {
             data.getBaseFluids()
                 .get(0)
                 .getAmount());
+        OrderTreeData.Node fluidLeaf = findFluidLeaf(data.getRoot(), fluidKey);
+        assertNotNull(fluidLeaf, "the tree must show the missing fluid below the recipe");
+        assertEquals(2000L, fluidLeaf.getAmount());
+        assertNull(fluidLeaf.getItem());
+        assertNotNull(fluidLeaf.getFluid());
+    }
+
+    private static OrderTreeData.Node findFluidLeaf(OrderTreeData.Node node, FluidKey fluid) {
+        if (node == null) {
+            return null;
+        }
+        if (fluid.equals(node.getFluid()) && node.getChildren()
+            .isEmpty()) {
+            return node;
+        }
+        for (OrderTreeData.Node child : node.getChildren()) {
+            OrderTreeData.Node found = findFluidLeaf(child, fluid);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    void wildcardOreIngredientUsesTheConcretePlanksKeyAndExpandsToWood() {
+        Item planks = CalculatorTestSupport.item();
+        Item wood = CalculatorTestSupport.item();
+        Item out = CalculatorTestSupport.item();
+        CalculatorTestSupport.TestRecipeSource source = new CalculatorTestSupport.TestRecipeSource();
+        source.add(recipe(stack(planks, 4), stack(wood, 1)));
+        source.add(recipe(stack(out, 1), stack(planks, 3, OreDictionary.WILDCARD_VALUE)));
+        CalculatorAnswerData data = CalculatorPlanner.plan(9, stack(out, 1), 64L, source, RecipeChoices.NONE);
+        assertEquals(48L, amountOf(data.getBaseResources(), stack(wood, 1)), "64 pistons need 48 wood");
+        ItemKey concretePlanks = ItemKey.of(stack(planks, 1));
+        OrderTreeData.Node root = data.getRoot();
+        assertNotNull(root);
+        assertEquals(3, root.getChildren().size());
+        long woodLeaves = 0L;
+        StringBuilder trace = new StringBuilder();
+        for (CalculatorAnswerData.Step step : data.getSteps()) {
+            trace.append(step.getItem())
+                .append(" x")
+                .append(step.getCrafts())
+                .append("; ");
+        }
+        for (OrderTreeData.Node child : root.getChildren()) {
+            assertEquals(concretePlanks, child.getItem(), "the tree must name the concrete oak planks");
+            assertFalse(
+                child.getChildren().isEmpty(),
+                "oak planks must open down to the wood; steps=" + trace + " kind=" + child.getKind() + " recipe=" + child.getRecipeId());
+            for (OrderTreeData.Node grand : child.getChildren()) {
+                assertEquals(ItemKey.of(stack(wood, 1)), grand.getItem());
+                woodLeaves += grand.getAmount();
+            }
+        }
+        assertEquals(48L, woodLeaves, "three plank lines must not triple the planks step");
+        Map<ItemKey, Long> inventory = new LinkedHashMap<ItemKey, Long>();
+        CalculatorInventory.add(inventory, stack(planks, 10));
+        assertEquals(10L, CalculatorInventory.amountOf(inventory, concretePlanks));
     }
 
     @Test

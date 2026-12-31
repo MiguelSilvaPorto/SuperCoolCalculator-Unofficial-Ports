@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.oredict.OreDictionary;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.window.TextSource;
@@ -57,8 +58,32 @@ public final class CalculatorInventory {
         if (counts == null || key == null) {
             return 0L;
         }
+        if (key.getDamage() == OreDictionary.WILDCARD_VALUE) {
+            long total = 0L;
+            for (Map.Entry<ItemKey, Long> entry : counts.entrySet()) {
+                ItemKey carried = entry.getKey();
+                if (carried != null && carried.getItem() == key.getItem()
+                    && sameTag(carried, key)
+                    && entry.getValue() != null) {
+                    long amount = entry.getValue()
+                        .longValue();
+                    if (amount > 0L && Long.MAX_VALUE - total >= amount) {
+                        total += amount;
+                    }
+                }
+            }
+            return total;
+        }
         Long value = counts.get(key);
         return value == null ? 0L : Math.max(0L, value.longValue());
+    }
+
+    private static boolean sameTag(ItemKey first, ItemKey second) {
+        if (first.getTag() == null) {
+            return second.getTag() == null;
+        }
+        return first.getTag()
+            .equals(second.getTag());
     }
 
     public static int haveTone(long have, long need) {

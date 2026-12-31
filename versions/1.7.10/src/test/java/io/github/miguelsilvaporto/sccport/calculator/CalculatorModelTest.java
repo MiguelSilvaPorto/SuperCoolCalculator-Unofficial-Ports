@@ -140,6 +140,15 @@ class CalculatorModelTest {
         assertEquals("tem 4.000 - ok", CalculatorInventory.haveText(4000L, 3000L, ptText, "pt_BR"));
         assertEquals("tem 4.000 - faltam 1.500", CalculatorInventory.haveText(4000L, 5500L, ptText, "pt_BR"));
         assertEquals(CalculatorInventory.TONE_OK, CalculatorInventory.haveTone(4000L, 3000L));
+        Item item = CalculatorTestSupport.item();
+        java.util.Map<ItemKey, Long> carried = new java.util.LinkedHashMap<ItemKey, Long>();
+        CalculatorInventory.add(carried, stack(item, 10));
+        assertEquals(
+            10L,
+            CalculatorInventory.amountOf(
+                carried,
+                ItemKey.of(stack(item, 1, net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE))),
+            "an ore dictionary wildcard row must still find the carried concrete item");
         assertEquals(CalculatorInventory.TONE_MISSING, CalculatorInventory.haveTone(4000L, 5500L));
     }
 }

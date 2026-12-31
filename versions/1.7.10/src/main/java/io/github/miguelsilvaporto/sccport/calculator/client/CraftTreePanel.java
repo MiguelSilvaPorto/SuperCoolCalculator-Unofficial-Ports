@@ -23,9 +23,12 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorInventory;
 import io.github.miguelsilvaporto.sccport.calculator.CraftTree;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidDrawer;
 import io.github.miguelsilvaporto.sccport.window.TextSource;
 
 /** Draws one recipe tree row of the calculator list and builds its tooltip. */
@@ -52,12 +55,19 @@ public final class CraftTreePanel {
             font.drawString(row.expanded() ? "-" : "+", x, rowY + 5, SccGui.ACCENT);
         }
         x += 8;
-        ItemStack stack = node.getItem() == null ? null
-            : node.getItem()
-                .toStack(1);
-        if (stack != null) {
-            drawItem(font, itemRender, textures, stack, x, rowY + 1);
+        FluidKey fluid = node.getFluid();
+        if (fluid != null) {
+            TerminalFluidDrawer.INSTANCE
+                .drawSlot(font, TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()), 0L, x, rowY + 1);
             x += 20;
+        } else {
+            ItemStack stack = node.getItem() == null ? null
+                : node.getItem()
+                    .toStack(1);
+            if (stack != null) {
+                drawItem(font, itemRender, textures, stack, x, rowY + 1);
+                x += 20;
+            }
         }
         boolean baseLeaf = node.getKind() == OrderTreeData.NodeKind.MISSING && node.getRecipeId() == null;
         int color;
@@ -70,15 +80,17 @@ public final class CraftTreePanel {
         } else {
             color = SccGui.TEXT;
         }
-        String name = CalculatorText.itemName(node.getItem());
-        String label = CalculatorText.grouped(node.getAmount()) + "x " + name;
+        String name = fluid != null ? CalculatorText.fluidName(fluid) : CalculatorText.itemName(node.getItem());
+        String label = fluid != null
+            ? CalculatorText.grouped(node.getAmount()) + " mB " + name
+            : CalculatorText.grouped(node.getAmount()) + "x " + name;
         if (node.isTool()) {
             label = label + " " + text.text("scc.gui.tree.tool");
         }
         String right;
         int rightColor = SccGui.MUTED;
         if (baseLeaf) {
-            if (subtractInventory) {
+            if (subtractInventory && fluid == null) {
                 long have = CalculatorInventory.amountOf(inventory, node.getItem());
                 right = CalculatorInventory.haveText(have, node.getAmount(), text, language);
                 rightColor = have >= node.getAmount() ? SccGui.GOOD : SccGui.BAD;
@@ -131,12 +143,17 @@ public final class CraftTreePanel {
             return lines;
         }
         OrderTreeData.Node node = row.node();
-        String name = names == null ? CalculatorText.itemName(node.getItem()) : names.itemName(node.getItem());
+        FluidKey fluid = node.getFluid();
+        String name = fluid != null
+            ? (names == null ? CalculatorText.fluidName(fluid) : names.fluidName(fluid))
+            : (names == null ? CalculatorText.itemName(node.getItem()) : names.itemName(node.getItem()));
         lines.add(EnumChatFormatting.WHITE + name);
-        lines.add(EnumChatFormatting.GRAY + text.text("scc.tooltip.amount", CalculatorText.grouped(node.getAmount())));
+        String amount = fluid != null ? CalculatorText.grouped(node.getAmount()) + " mB"
+            : CalculatorText.grouped(node.getAmount());
+        lines.add(EnumChatFormatting.GRAY + text.text("scc.tooltip.amount", amount));
         boolean baseLeaf = node.getKind() == OrderTreeData.NodeKind.MISSING && node.getRecipeId() == null;
         if (baseLeaf) {
-            if (subtractInventory) {
+            if (subtractInventory && fluid == null) {
                 long have = CalculatorInventory.amountOf(inventory, node.getItem());
                 lines.add(
                     (have >= node.getAmount() ? EnumChatFormatting.GREEN : EnumChatFormatting.RED)

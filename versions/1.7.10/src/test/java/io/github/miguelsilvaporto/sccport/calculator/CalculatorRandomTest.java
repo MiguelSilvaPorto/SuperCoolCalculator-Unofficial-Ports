@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
+import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
@@ -101,6 +102,40 @@ class CalculatorRandomTest {
                     entry.getValue(),
                     "seed " + seed + " item " + entry.getKey() + " is not balanced");
             }
+            Map<ItemKey, Long> base = new LinkedHashMap<ItemKey, Long>();
+            for (CalculatorAnswerData.Entry entry : data.getBaseResources()) {
+                add(base, entry.getItem(), entry.getAmount());
+            }
+            Map<ItemKey, Long> leaves = new LinkedHashMap<ItemKey, Long>();
+            collectLeaves(data.getRoot(), leaves);
+            for (Map.Entry<ItemKey, Long> entry : leaves.entrySet()) {
+                assertEquals(
+                    base.get(entry.getKey()),
+                    entry.getValue(),
+                    "seed " + seed + " tree leaf " + entry.getKey() + " differs from the base list");
+            }
+            for (Map.Entry<ItemKey, Long> entry : base.entrySet()) {
+                assertEquals(
+                    entry.getValue(),
+                    leaves.get(entry.getKey()),
+                    "seed " + seed + " base item " + entry.getKey() + " missing in the tree");
+            }
+        }
+    }
+
+    private static void collectLeaves(OrderTreeData.Node node, Map<ItemKey, Long> leaves) {
+        if (node == null) {
+            return;
+        }
+        if (node.getChildren()
+            .isEmpty()) {
+            if (node.getItem() != null) {
+                add(leaves, node.getItem(), node.getAmount());
+            }
+            return;
+        }
+        for (OrderTreeData.Node child : node.getChildren()) {
+            collectLeaves(child, leaves);
         }
     }
 

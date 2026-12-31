@@ -74,8 +74,16 @@ public final class CalculatorPlanner {
         List<CalculatorAnswerData.FluidEntry> fluids = sortedFluids(plan.getMissingFluids());
         List<CalculatorAnswerData.Entry> leftovers = sortedEntries(plan.getLeftovers());
         List<CalculatorAnswerData.Step> steps = buildSteps(plan, targetKey, amount);
-        OrderTreeData treeData = OrderTreeBuilder
-            .build(nonce, target, (int) amount, plan, emptyStock, source, safeChoices);
+        OrderTreeData treeData = OrderTreeBuilder.build(
+            nonce,
+            target,
+            (int) amount,
+            plan,
+            emptyStock,
+            source,
+            safeChoices,
+            io.github.miguelsilvaporto.sccport.craft.RecipeRules.EMPTY,
+            true);
         boolean truncated = plan.isLimitReached() || treeData.isTruncated();
         return CalculatorAnswerData
             .result(nonce, targetKey, amount, base, fluids, leftovers, steps, treeData.getRoot(), truncated);

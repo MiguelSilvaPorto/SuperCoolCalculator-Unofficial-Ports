@@ -24,7 +24,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 public final class CalculatorCodec {
 
     private static final int MAGIC = 0x53434341; // "SCCA"
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final int MAX_DECOMPRESSED = 4 * 1024 * 1024;
     private static final int MAX_LIST_ENTRIES = 1_000_000;
 
@@ -135,10 +135,15 @@ public final class CalculatorCodec {
         if (depth > CalculatorLimits.MAX_TREE_DEPTH || ++nodes[0] > CalculatorLimits.MAX_TREE_NODES) {
             throw new IOException("calculator tree too large or too deep");
         }
-        if (node.getItem() == null || node.getAmount() <= 0L) {
+        if (node.getItem() == null && node.getFluid() == null || node.getAmount() <= 0L) {
             throw new IOException("empty calculator tree node");
         }
-        OrderWire.writeKey(out, node.getItem(), resolver);
+        out.writeBoolean(node.getFluid() != null);
+        if (node.getFluid() != null) {
+            OrderWire.writeFluid(out, node.getFluid(), resolver);
+        } else {
+            OrderWire.writeKey(out, node.getItem(), resolver);
+        }
         OrderWire.writeVarLong(out, node.getAmount());
         int flags = node.getKind()
             .ordinal();
@@ -308,7 +313,9 @@ public final class CalculatorCodec {
         if (depth > CalculatorLimits.MAX_TREE_DEPTH || ++nodes[0] > CalculatorLimits.MAX_TREE_NODES) {
             throw new IOException("calculator tree too large or too deep");
         }
-        ItemKey item = OrderWire.readKey(in, resolver);
+        boolean fluidNode = in.readBoolean();
+        ItemKey item = fluidNode ? null : OrderWire.readKey(in, resolver);
+        FluidKey fluid = fluidNode ? OrderWire.readFluid(in, resolver) : null;
         long amount = readLong(in, 1L, Long.MAX_VALUE);
         int flags = in.readUnsignedByte();
         if ((flags & 0x80) != 0) {
@@ -335,11 +342,12 @@ public final class CalculatorCodec {
         for (int i = 0; i < childCount; i++) {
             children.add(readNode(in, resolver, depth + 1, nodes));
         }
-        if (item == null) {
+        if (item == null && fluid == null) {
             throw new IOException("missing node item");
         }
         return new OrderTreeData.Node(
             item,
+            fluid,
             amount,
             OrderTreeData.NodeKind.values()[kindOrdinal],
             recipeId,
