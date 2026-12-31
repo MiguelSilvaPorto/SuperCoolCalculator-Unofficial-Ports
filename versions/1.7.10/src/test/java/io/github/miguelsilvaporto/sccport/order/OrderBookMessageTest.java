@@ -32,7 +32,13 @@ class OrderBookMessageTest {
             OrderBookPayload.order(1, 64, -3, "L4"), OrderBookPayload.preview(1, 64, -3, "L4", 8, 4, 99),
             OrderBookPayload.clipboard(1, 64, -3, "Checklist", "64 stone"), OrderBookPayload.blueprint(1, 64, -3),
             OrderBookPayload.watch(1, 64, -3, "key", true),
-            OrderBookPayload.watchConfig(1, 64, -3, "key", false, 123L, 20) };
+            OrderBookPayload.watchConfig(1, 64, -3, "key", false, 123L, 20),
+            OrderBookPayload.stock(
+                1,
+                64,
+                -3,
+                17,
+                java.util.Arrays.asList("minecraft:stone:0", "minecraft:dirt:0")) };
         for (OrderBookPayload out : messages) {
             assertTrue(out.isValid(), "op " + out.getOp() + " should be valid");
             ByteBuf buf = Unpooled.buffer();

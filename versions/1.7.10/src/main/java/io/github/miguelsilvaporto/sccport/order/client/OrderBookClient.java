@@ -271,6 +271,7 @@ public final class OrderBookClient {
     private static String select = "";
     private static NBTTagCompound clip = new NBTTagCompound();
     private static NBTTagCompound blueprint = new NBTTagCompound();
+    private static NBTTagCompound stock = new NBTTagCompound();
     private static NBTTagCompound status = new NBTTagCompound();
     private static int ticksPerMinute = StockWatch.TICKS_PER_MINUTE;
 
@@ -404,6 +405,23 @@ public final class OrderBookClient {
                 .getData());
     }
 
+    /** Asks the server for the current stock of the given plan items. */
+    public static boolean requestStock(int x, int y, int z, List<ItemKey> keys, int nonce) {
+        List<String> encoded = new ArrayList<String>();
+        if (keys != null) {
+            for (ItemKey key : keys) {
+                if (key == null || encoded.size() >= OrderBookPayload.MAX_STOCK_KEYS) {
+                    continue;
+                }
+                String value = TerminalItemCodec.encodeKey(key);
+                if (value != null && !value.isEmpty() && value.length() <= OrderBookPayload.MAX_KEY_CHARS) {
+                    encoded.add(value);
+                }
+            }
+        }
+        return send(x, y, z, OrderBookPayload.OP_STOCK, OrderBookPayload.stock(x, y, z, nonce, encoded).getData());
+    }
+
     public static void requestPreview(int x, int y, int z, String listId, int from, int count) {
         if (listId == null || listId.isEmpty() || count <= 0) {
             return;
@@ -487,6 +505,12 @@ public final class OrderBookClient {
     public static NBTTagCompound takeStatus() {
         NBTTagCompound value = status;
         status = new NBTTagCompound();
+        return value;
+    }
+
+    public static NBTTagCompound takeStock() {
+        NBTTagCompound value = stock;
+        stock = new NBTTagCompound();
         return value;
     }
 
@@ -677,6 +701,10 @@ public final class OrderBookClient {
             blueprint = (NBTTagCompound) event.getCompoundTag("bp")
                 .copy();
         }
+        if (event.hasKey("stock", 10)) {
+            stock = (NBTTagCompound) event.getCompoundTag("stock")
+                .copy();
+        }
         if (event.hasKey("status", 10)) {
             status = (NBTTagCompound) event.getCompoundTag("status")
                 .copy();
@@ -743,6 +771,7 @@ public final class OrderBookClient {
         select = "";
         clip = new NBTTagCompound();
         blueprint = new NBTTagCompound();
+        stock = new NBTTagCompound();
         status = new NBTTagCompound();
         ticksPerMinute = StockWatch.TICKS_PER_MINUTE;
         TRANSFERS.clear();

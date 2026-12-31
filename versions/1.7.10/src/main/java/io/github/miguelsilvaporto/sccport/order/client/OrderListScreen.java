@@ -94,7 +94,7 @@ public final class OrderListScreen extends GuiScreen {
     private int seenRevision = -1;
     private int seenCraftableRevision = -1;
     private String previewListId = "";
-    private int previewNext;
+    private final PreviewRefresher previewRefresher = new PreviewRefresher();
     private long wheelSaveAt;
     private String status;
     private int statusColor = SccGui.MUTED;
@@ -615,7 +615,7 @@ public final class OrderListScreen extends GuiScreen {
     private void resetPreview() {
         OrderBookClient.clearPreview();
         previewListId = editId;
-        previewNext = 0;
+        previewRefresher.reset(editId, editLines.size(), System.currentTimeMillis());
     }
 
     private void commitName() {
@@ -738,7 +738,7 @@ public final class OrderListScreen extends GuiScreen {
         commitEdits();
         deleteArmed = false;
         if (mc != null) {
-            mc.displayGuiScreen(new BlueprintScreen(this, parent, x, y, z));
+            mc.displayGuiScreen(new BlueprintScreen(this, x, y, z));
         }
     }
 
@@ -1051,13 +1051,17 @@ public final class OrderListScreen extends GuiScreen {
             resetPreview();
         }
         if (!watchPage && !picking && !editId.isEmpty() && !editLines.isEmpty()) {
+            long now = System.currentTimeMillis();
             if (!previewListId.equals(editId)) {
                 resetPreview();
             }
-            if (!OrderBookClient.previewWaiting() && previewNext < editLines.size()) {
-                int count = Math.min(OrderBookPayload.MAX_PREVIEW_BATCH, editLines.size() - previewNext);
-                OrderBookClient.requestPreview(x, y, z, editId, previewNext, count);
-                previewNext += count;
+            previewRefresher.sync(editId, editLines.size(), now);
+            if (!OrderBookClient.previewWaiting()) {
+                int from = previewRefresher.next(now, false, OrderBookPayload.MAX_PREVIEW_BATCH);
+                if (from >= 0) {
+                    int count = Math.min(OrderBookPayload.MAX_PREVIEW_BATCH, editLines.size() - from);
+                    OrderBookClient.requestPreview(x, y, z, editId, from, count);
+                }
             }
         }
         OrderBookClient.refresh(x, y, z, false);

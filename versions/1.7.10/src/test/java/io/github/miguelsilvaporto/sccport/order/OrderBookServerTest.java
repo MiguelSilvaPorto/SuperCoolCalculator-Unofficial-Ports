@@ -21,6 +21,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.tileentity.TileEntityChest;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,9 +29,13 @@ import org.junit.jupiter.api.Test;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import net.minecraftforge.common.util.ForgeDirection;
+
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
@@ -650,6 +655,93 @@ class OrderBookServerTest {
         OrderBookServer.tickServer();
         for (NBTTagCompound event : events(owner)) {
             assertFalse(event.hasKey("preview", 10), "an invalid preview request answered");
+        }
+    }
+
+    @Test
+    void stockRequestReportsTheLiveNetworkStockAndRejectsHostileKeys() {
+        ensureBootstrap();
+        ItemKey key = item();
+        TileEntityChest chest = new TileEntityChest();
+        chest.setInventorySlotContents(0, OrderTestSupport.stack(key.getItem(), 6));
+        world.put(1, TY + 1, 0, new BlockStorageConnector(), ForgeDirection.UP.ordinal(),
+            new TileEntityStorageConnector(ForgeDirection.UP.ordinal()));
+        world.put(1, TY + 2, 0, net.minecraft.init.Blocks.air, 0, chest);
+        NetworkCache.clear();
+        NetworkView view = NetworkCache.view(world, TX, TY, TZ);
+        assertNotNull(view);
+        view.keepFresh(owner);
+        if (view.isDiscovering()) {
+            assertTrue(view.readMissing(), "the stock network did not finish discovery");
+        }
+        assertEquals(6L, view.count(key));
+
+        NBTTagCompound request = new NBTTagCompound();
+        request.setInteger("nonce", 9);
+        NBTTagList keys = new NBTTagList();
+        keys.appendTag(new NBTTagString(TerminalItemCodec.encodeKey(key)));
+        keys.appendTag(new NBTTagString("missing_item"));
+        keys.appendTag(new NBTTagString(""));
+        request.setTag("keys", keys);
+        capture.clear();
+        OrderBookServer.handle(owner, new OrderBookPayload(TX, TY, TZ, OrderBookPayload.OP_STOCK, request));
+        NBTTagCompound answer = stockEvent(owner);
+        assertNotNull(answer);
+        assertEquals(9, answer.getInteger("nonce"));
+        NBTTagList items = answer.getTagList("items", 10);
+        assertEquals(1, items.tagCount());
+        assertEquals(
+            TerminalItemCodec.encodeKey(key),
+            items.getCompoundTagAt(0)
+                .getString("k"));
+        assertEquals(
+            6L,
+            items.getCompoundTagAt(0)
+                .getLong("n"));
+
+        chest.setInventorySlotContents(0, OrderTestSupport.stack(key.getItem(), 9));
+        NetworkCache.clear();
+        NetworkView changed = NetworkCache.view(world, TX, TY, TZ);
+        assertNotNull(changed);
+        changed.keepFresh(owner);
+        if (changed.isDiscovering()) {
+            assertTrue(changed.readMissing(), "the changed stock network did not finish discovery");
+        }
+        request.setInteger("nonce", 10);
+        capture.clear();
+        OrderBookServer.handle(owner, new OrderBookPayload(TX, TY, TZ, OrderBookPayload.OP_STOCK, request));
+        NBTTagCompound renewed = stockEvent(owner);
+        assertNotNull(renewed);
+        assertEquals(10, renewed.getInteger("nonce"));
+        assertEquals(
+            9L,
+            renewed.getTagList("items", 10)
+                .getCompoundTagAt(0)
+                .getLong("n"));
+
+        capture.clear();
+        NBTTagList tooMany = new NBTTagList();
+        for (int i = 0; i < OrderBookPayload.MAX_STOCK_KEYS + 1; i++) {
+            tooMany.appendTag(new NBTTagString(TerminalItemCodec.encodeKey(key)));
+        }
+        NBTTagCompound hostile = new NBTTagCompound();
+        hostile.setTag("keys", tooMany);
+        OrderBookServer.handle(owner, new OrderBookPayload(TX, TY, TZ, OrderBookPayload.OP_STOCK, hostile));
+        absenceOfStockEvent(owner);
+    }
+
+    private NBTTagCompound stockEvent(EntityPlayerMP player) {
+        for (NBTTagCompound event : events(player)) {
+            if (event.hasKey("stock", 10)) {
+                return event.getCompoundTag("stock");
+            }
+        }
+        return null;
+    }
+
+    private void absenceOfStockEvent(EntityPlayerMP player) {
+        for (NBTTagCompound event : events(player)) {
+            assertFalse(event.hasKey("stock", 10), "an invalid stock request answered");
         }
     }
 

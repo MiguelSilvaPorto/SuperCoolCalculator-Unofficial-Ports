@@ -86,7 +86,6 @@ public final class BlueprintScreen extends GuiScreen {
     }
 
     private final OrderListScreen parent;
-    private final GuiTerminal terminal;
     private final int x;
     private final int y;
     private final int z;
@@ -111,7 +110,8 @@ public final class BlueprintScreen extends GuiScreen {
     private int planUnknownCount;
     private String status;
     private int statusColor = SccGui.MUTED;
-    private long rowsAt;
+    private final BlueprintStockFeed stockFeed = new BlueprintStockFeed();
+    private int rowsStockRevision = -1;
     private int rowsCraftableRevision = -1;
     private long gadgetAskedAt;
 
@@ -120,9 +120,8 @@ public final class BlueprintScreen extends GuiScreen {
     private volatile BlueprintMaterials.Result loadingResult;
     private volatile String loadingError;
 
-    public BlueprintScreen(OrderListScreen parent, GuiTerminal terminal, int x, int y, int z) {
+    public BlueprintScreen(OrderListScreen parent, int x, int y, int z) {
         this.parent = parent;
-        this.terminal = terminal;
         this.x = x;
         this.y = y;
         this.z = z;
@@ -134,13 +133,7 @@ public final class BlueprintScreen extends GuiScreen {
         if (net.minecraft.client.Minecraft.getMinecraft() != null) {
             OrderListScreen list = new OrderListScreen(terminal);
             net.minecraft.client.Minecraft.getMinecraft()
-                .displayGuiScreen(
-                    new BlueprintScreen(
-                        list,
-                        terminal,
-                        terminal.terminalX(),
-                        terminal.terminalY(),
-                        terminal.terminalZ()));
+                .displayGuiScreen(new BlueprintScreen(list, terminal.terminalX(), terminal.terminalY(), terminal.terminalZ()));
         }
     }
 
@@ -541,6 +534,7 @@ public final class BlueprintScreen extends GuiScreen {
             planNoItem.add(entry.getString("b") + " x" + entry.getLong("n"));
         }
         scrollRows = 0;
+        stockFeed.expire();
         computeRows();
         if (plan.isEmpty()) {
             status = I18n.format("scc.gui.blueprint.empty");
@@ -553,10 +547,7 @@ public final class BlueprintScreen extends GuiScreen {
 
     private void computeRows() {
         rows.clear();
-        Map<ItemKey, Long> stock = terminal == null ? Collections.<ItemKey, Long>emptyMap() : terminal.stockSnapshot();
-        if (stock == null) {
-            stock = Collections.emptyMap();
-        }
+        Map<ItemKey, Long> stock = stockFeed.stock();
         for (Map.Entry<ItemKey, Long> entry : plan.entrySet()) {
             ItemKey key = entry.getKey();
             long have = 0L;
@@ -576,7 +567,7 @@ public final class BlueprintScreen extends GuiScreen {
             }
             rows.add(new Row(key, need, have, missing, recipe));
         }
-        rowsAt = System.currentTimeMillis();
+        rowsStockRevision = stockFeed.revision();
         rowsCraftableRevision = CraftableClient.revision();
     }
 
@@ -656,9 +647,22 @@ public final class BlueprintScreen extends GuiScreen {
                 statusColor = SccGui.WARN;
             }
         }
-        if (!plan.isEmpty()
-            && (System.currentTimeMillis() - rowsAt > 1000L || rowsCraftableRevision != CraftableClient.revision())) {
-            computeRows();
+        NBTTagCompound stockAnswer = OrderBookClient.takeStock();
+        if (stockAnswer != null && !stockAnswer.hasNoTags()) {
+            stockFeed.accept(stockAnswer);
+        }
+        if (!plan.isEmpty()) {
+            final List<ItemKey> keys = new ArrayList<ItemKey>(plan.keySet());
+            stockFeed.renew(System.currentTimeMillis(), keys, new BlueprintStockFeed.Sender() {
+
+                @Override
+                public boolean request(java.util.Collection<ItemKey> requested, int nonce) {
+                    return OrderBookClient.requestStock(x, y, z, keys, nonce);
+                }
+            });
+            if (stockFeed.revision() != rowsStockRevision || rowsCraftableRevision != CraftableClient.revision()) {
+                computeRows();
+            }
         }
         if (mc != null) {
             OrderBookClient.refresh(x, y, z, false);

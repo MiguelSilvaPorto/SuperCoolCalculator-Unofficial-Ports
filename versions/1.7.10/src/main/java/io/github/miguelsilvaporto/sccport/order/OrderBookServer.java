@@ -11,6 +11,7 @@ package io.github.miguelsilvaporto.sccport.order;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -173,7 +174,8 @@ public final class OrderBookServer {
         int y = message.getY();
         int z = message.getZ();
         int op = message.getOp();
-        if (op != OrderBookPayload.OP_OPEN && !SccSecurity.check(player, world, x, y, z, SccSecurity.Right.ORDER)) {
+        if (op != OrderBookPayload.OP_OPEN && op != OrderBookPayload.OP_STOCK
+            && !SccSecurity.check(player, world, x, y, z, SccSecurity.Right.ORDER)) {
             return;
         }
         NetworkView view = null;
@@ -219,6 +221,9 @@ public final class OrderBookServer {
                 break;
             case OrderBookPayload.OP_ORDER:
                 handleOrder(player, world, x, y, z, view, controller, data);
+                break;
+            case OrderBookPayload.OP_STOCK:
+                handleStock(player, x, y, z, view, data);
                 break;
             default:
                 break;
@@ -302,6 +307,55 @@ public final class OrderBookServer {
             controller.markDirty();
             broadcastState(world, controller);
         }
+    }
+
+    private static void handleStock(EntityPlayerMP player, int x, int y, int z, NetworkView view, NBTTagCompound data) {
+        if (player == null || data == null) {
+            return;
+        }
+        NBTTagList keys = data.getTagList("keys", 8);
+        if (keys.tagCount() > OrderBookPayload.MAX_STOCK_KEYS) {
+            return;
+        }
+        Map<ItemKey, Long> counts = new LinkedHashMap<ItemKey, Long>();
+        for (int i = 0; i < keys.tagCount(); i++) {
+            String encoded = keys.getStringTagAt(i);
+            if (encoded == null || encoded.isEmpty() || encoded.length() > OrderBookPayload.MAX_KEY_CHARS) {
+                continue;
+            }
+            ItemKey key = TerminalItemCodec.decodeKey(encoded);
+            if (key == null || counts.containsKey(key)) {
+                continue;
+            }
+            long count = 0L;
+            if (view != null) {
+                try {
+                    count = Math.max(0L, view.count(key));
+                } catch (RuntimeException e) {
+                    count = 0L;
+                }
+            }
+            if (count > 0L) {
+                counts.put(key, Long.valueOf(count));
+            }
+        }
+        NBTTagCompound stock = new NBTTagCompound();
+        stock.setInteger("nonce", data.getInteger("nonce"));
+        NBTTagList items = new NBTTagList();
+        for (Map.Entry<ItemKey, Long> entry : counts.entrySet()) {
+            String encoded = TerminalItemCodec.encodeKey(entry.getKey());
+            if (encoded == null || encoded.isEmpty() || encoded.length() > OrderBookPayload.MAX_KEY_CHARS) {
+                continue;
+            }
+            NBTTagCompound item = new NBTTagCompound();
+            item.setString("k", encoded);
+            item.setLong("n", entry.getValue().longValue());
+            items.appendTag(item);
+        }
+        stock.setTag("items", items);
+        NBTTagCompound event = new NBTTagCompound();
+        event.setTag("stock", stock);
+        sendEvent(player, x, y, z, event);
     }
 
     private static void handleBlueprint(EntityPlayerMP player, int x, int y, int z, NBTTagCompound data) {

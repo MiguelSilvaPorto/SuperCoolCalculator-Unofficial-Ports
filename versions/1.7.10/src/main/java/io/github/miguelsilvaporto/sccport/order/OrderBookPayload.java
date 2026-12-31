@@ -6,8 +6,12 @@
  */
 package io.github.miguelsilvaporto.sccport.order;
 
+import java.util.List;
+
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagString;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -28,13 +32,15 @@ public final class OrderBookPayload implements IMessage {
     public static final int OP_BLUEPRINT = 6;
     public static final int OP_WATCH = 7;
     public static final int OP_WATCHCFG = 8;
-    public static final int OP_COUNT = 9;
+    public static final int OP_STOCK = 9;
+    public static final int OP_COUNT = 10;
 
     public static final int MAX_KEY_CHARS = OrderBook.MAX_KEY_CHARS;
     public static final int MAX_ID_CHARS = OrderBook.MAX_ID_CHARS;
     public static final int MAX_NAME_CHARS = OrderBook.MAX_NAME;
     public static final int MAX_PREVIEW_BATCH = 8;
     public static final int MAX_CLIPBOARD_CHARS = 200000;
+    public static final int MAX_STOCK_KEYS = OrderBook.MAX_LINES;
 
     private int x;
     private int y;
@@ -129,6 +135,26 @@ public final class OrderBookPayload implements IMessage {
         data.setLong("min", threshold);
         data.setInteger("stall", stallMinutes);
         return new OrderBookPayload(x, y, z, OP_WATCHCFG, data);
+    }
+
+    /** Asks for the current network stock of the encoded item keys. */
+    public static OrderBookPayload stock(int x, int y, int z, int nonce, List<String> keys) {
+        NBTTagCompound data = new NBTTagCompound();
+        data.setInteger("nonce", nonce);
+        NBTTagList list = new NBTTagList();
+        if (keys != null) {
+            for (String key : keys) {
+                if (key == null || key.isEmpty() || key.length() > MAX_KEY_CHARS) {
+                    continue;
+                }
+                if (list.tagCount() >= MAX_STOCK_KEYS) {
+                    break;
+                }
+                list.appendTag(new NBTTagString(key));
+            }
+        }
+        data.setTag("keys", list);
+        return new OrderBookPayload(x, y, z, OP_STOCK, data);
     }
 
     @Override
