@@ -8,8 +8,10 @@
  */
 package io.github.miguelsilvaporto.sccport.order;
 
+import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.FileInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -18,17 +20,29 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.zip.GZIPInputStream;
 
 import net.minecraft.block.Block;
-import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTTagByte;
 import net.minecraft.nbt.NBTTagByteArray;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagDouble;
+import net.minecraft.nbt.NBTTagFloat;
+import net.minecraft.nbt.NBTTagInt;
+import net.minecraft.nbt.NBTTagIntArray;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagLong;
+import net.minecraft.nbt.NBTTagShort;
+import net.minecraft.nbt.NBTTagString;
 
 /** Finds blueprint file kinds and turns them into material lists. */
 public final class BlueprintFiles {
 
     public static final long MAX_FILE = 64L * 1024L * 1024L;
+    private static final long MAX_NBT_BYTES = MAX_FILE;
+    private static final int MAX_NBT_DEPTH = 64;
+    private static final int MAX_LIST_ENTRIES = 2000000;
     private static final String LIST_DEV_FIELD = "tagList";
     private static final String LIST_SRG_FIELD = "field_74747_a";
 
@@ -127,45 +141,227 @@ public final class BlueprintFiles {
         if ("litematica".equals(kind)) {
             throw new IOException("Litematica is not available for Minecraft 1.7.10");
         }
-        NBTTagCompound root = readNbt(path);
-        return read(root, baseName);
+        NBTTagCompound root;
+        try {
+            root = readNbt(path);
+        } catch (IOException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new IOException("not an NBT file: " + e.getMessage());
+        }
+        try {
+            return read(root, baseName);
+        } catch (RuntimeException e) {
+            throw new IOException("broken blueprint: " + e.getMessage());
+        }
     }
 
     static NBTTagCompound readNbt(Path path) throws IOException {
         if (Files.size(path) > MAX_FILE) {
             throw new IOException("file too large");
         }
+        InputStream raw = new BufferedInputStream(new FileInputStream(path.toFile()));
         try {
-            InputStream stream = new FileInputStream(path.toFile());
+            raw.mark(2);
+            int first = raw.read();
+            int second = raw.read();
+            raw.reset();
+            InputStream content = first == 0x1f && second == 0x8b ? new GZIPInputStream(raw) : raw;
+            BoundedInputStream bounded = new BoundedInputStream(content, MAX_NBT_BYTES);
+            DataInputStream input = new DataInputStream(bounded);
             try {
-                return CompressedStreamTools.readCompressed(stream);
+                return readCompoundRoot(input, bounded);
+            } catch (IOException e) {
+                throw new IOException("not an NBT file: " + e.getMessage());
+            } catch (RuntimeException e) {
+                throw new IOException(
+                    "not an NBT file: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
             } finally {
-                stream.close();
+                input.close();
             }
-        } catch (IOException | RuntimeException compressed) {
-            InputStream stream = null;
-            DataInputStream input = null;
-            try {
-                stream = new FileInputStream(path.toFile());
-                input = new DataInputStream(stream);
-                return CompressedStreamTools.read(input);
-            } catch (IOException | RuntimeException raw) {
-                throw new IOException("not an NBT file: " + compressed.getMessage());
-            } finally {
-                if (input != null) {
-                    try {
-                        input.close();
-                    } catch (IOException ignored) {
-                        // closing
-                    }
-                } else if (stream != null) {
-                    try {
-                        stream.close();
-                    } catch (IOException ignored) {
-                        // closing
-                    }
+        } finally {
+            raw.close();
+        }
+    }
+
+    private static final class BoundedInputStream extends FilterInputStream {
+
+        private final long max;
+        private long count;
+
+        BoundedInputStream(InputStream in, long max) {
+            super(in);
+            this.max = max;
+        }
+
+        long remaining() {
+            return Math.max(0L, max - count);
+        }
+
+        @Override
+        public int read() throws IOException {
+            if (count >= max) {
+                throw new IOException("NBT is too large");
+            }
+            int value = in.read();
+            if (value >= 0) {
+                count++;
+            }
+            return value;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            if (buffer == null) {
+                throw new NullPointerException();
+            }
+            if (offset < 0 || length < 0 || offset + length > buffer.length) {
+                throw new IndexOutOfBoundsException();
+            }
+            if (length == 0) {
+                return 0;
+            }
+            if (count >= max) {
+                throw new IOException("NBT is too large");
+            }
+            int allowed = (int) Math.min(length, max - count);
+            int read = in.read(buffer, offset, allowed);
+            if (read > 0) {
+                count += read;
+            }
+            return read;
+        }
+    }
+
+    private static NBTTagCompound readCompoundRoot(DataInputStream input, BoundedInputStream bounded)
+        throws IOException {
+        byte type = input.readByte();
+        if (type != 10) {
+            throw new IOException("root tag must be a compound");
+        }
+        input.readUTF();
+        if (bounded.remaining() <= 0L) {
+            throw new IOException("empty compound");
+        }
+        NBTTagCompound root = new NBTTagCompound();
+        readCompoundEntries(input, bounded, root, 1);
+        return root;
+    }
+
+    private static void readCompoundEntries(DataInputStream input, BoundedInputStream bounded, NBTTagCompound target,
+        int depth) throws IOException {
+        if (depth > MAX_NBT_DEPTH) {
+            throw new IOException("NBT is nested too deeply");
+        }
+        while (true) {
+            byte type = input.readByte();
+            if (type == 0) {
+                return;
+            }
+            if (type < 1 || type > 11) {
+                throw new IOException("unknown NBT tag type " + type);
+            }
+            String name = input.readUTF();
+            target.setTag(name, readTagPayload(input, bounded, type, depth));
+        }
+    }
+
+    private static NBTBase readTagPayload(DataInputStream input, BoundedInputStream bounded, int type, int depth)
+        throws IOException {
+        if (depth > MAX_NBT_DEPTH) {
+            throw new IOException("NBT is nested too deeply");
+        }
+        switch (type) {
+            case 1:
+                return new NBTTagByte(input.readByte());
+            case 2:
+                return new NBTTagShort(input.readShort());
+            case 3:
+                return new NBTTagInt(input.readInt());
+            case 4:
+                return new NBTTagLong(input.readLong());
+            case 5:
+                return new NBTTagFloat(input.readFloat());
+            case 6:
+                return new NBTTagDouble(input.readDouble());
+            case 7: {
+                int length = input.readInt();
+                if (length < 0 || length > MAX_NBT_BYTES || length > bounded.remaining()) {
+                    throw new IOException("NBT byte array is too large: " + length);
                 }
+                byte[] bytes = new byte[length];
+                input.readFully(bytes);
+                return new NBTTagByteArray(bytes);
             }
+            case 8:
+                return new NBTTagString(input.readUTF());
+            case 9: {
+                byte elementType = input.readByte();
+                int count = input.readInt();
+                if (count < 0 || count > MAX_LIST_ENTRIES) {
+                    throw new IOException("NBT list is too large: " + count);
+                }
+                if (count == 0) {
+                    return new NBTTagList();
+                }
+                if (elementType < 1 || elementType > 11) {
+                    throw new IOException("bad NBT list element type " + elementType);
+                }
+                int minimum = minimumElementBytes(elementType);
+                if (minimum <= 0 || (long) count * minimum > bounded.remaining()) {
+                    throw new IOException("NBT list does not fit: " + count);
+                }
+                NBTTagList list = new NBTTagList();
+                for (int i = 0; i < count; i++) {
+                    list.appendTag(readTagPayload(input, bounded, elementType, depth + 1));
+                }
+                return list;
+            }
+            case 10: {
+                NBTTagCompound compound = new NBTTagCompound();
+                readCompoundEntries(input, bounded, compound, depth + 1);
+                return compound;
+            }
+            case 11: {
+                int length = input.readInt();
+                if (length < 0 || length > MAX_NBT_BYTES / 4L || (long) length * 4L > bounded.remaining()) {
+                    throw new IOException("NBT int array is too large: " + length);
+                }
+                int[] values = new int[length];
+                for (int i = 0; i < length; i++) {
+                    values[i] = input.readInt();
+                }
+                return new NBTTagIntArray(values);
+            }
+            default:
+                throw new IOException("unknown NBT tag type " + type);
+        }
+    }
+
+    private static int minimumElementBytes(int type) {
+        switch (type) {
+            case 1:
+                return 1;
+            case 2:
+                return 2;
+            case 3:
+            case 5:
+                return 4;
+            case 4:
+            case 6:
+                return 8;
+            case 7:
+                return 4;
+            case 8:
+                return 2;
+            case 9:
+                return 5;
+            case 10:
+                return 1;
+            case 11:
+                return 4;
+            default:
+                return 0;
         }
     }
 
@@ -200,7 +396,7 @@ public final class BlueprintFiles {
         byte[] add = bytes(root, "AddBlocks");
         for (int i = 0; i < blocks.length; i++) {
             int id = blocks[i] & 0xFF;
-            if (add != null) {
+            if (add != null && (i >> 1) < add.length) {
                 int packed = add[i >> 1] & 0xFF;
                 int high = (i & 1) == 0 ? packed & 0xF : (packed >>> 4) & 0xF;
                 id |= high << 8;
@@ -331,15 +527,13 @@ public final class BlueprintFiles {
         if (data == null || data.length == 0) {
             return;
         }
-        int max = 0;
         Map<String, Integer> index = new HashMap<String, Integer>();
         for (Object each : palette.func_150296_c()) {
             String key = String.valueOf(each);
             int id = palette.getInteger(key);
             index.put(key, Integer.valueOf(id));
-            max = Math.max(max, id);
         }
-        long[] counts = new long[max + 1];
+        Map<Integer, Long> counts = new HashMap<Integer, Long>();
         int at = 0;
         while (at < data.length) {
             int value = 0;
@@ -356,14 +550,16 @@ public final class BlueprintFiles {
                     break;
                 }
             }
-            if (value >= 0 && value < counts.length) {
-                counts[value]++;
+            if (value >= 0) {
+                Long old = counts.get(Integer.valueOf(value));
+                counts.put(Integer.valueOf(value), Long.valueOf(old == null ? 1L : old.longValue() + 1L));
             }
         }
         for (Map.Entry<String, Integer> entry : index.entrySet()) {
             int id = entry.getValue()
                 .intValue();
-            if (id < 0 || id >= counts.length || counts[id] <= 0L) {
+            Long blocks = counts.get(Integer.valueOf(id));
+            if (id < 0 || blocks == null || blocks.longValue() <= 0L) {
                 continue;
             }
             String raw = entry.getKey();
@@ -374,7 +570,7 @@ public final class BlueprintFiles {
             if (pick == null) {
                 builder.unknown(raw);
             } else {
-                builder.block(pick.block, pick.meta, counts[id]);
+                builder.block(pick.block, pick.meta, blocks.longValue());
             }
         }
     }
