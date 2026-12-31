@@ -101,6 +101,7 @@ public final class SecurityTestSupport {
         public List<Long> lightChecks;
         public List<Long> blockUpdates;
         public List<int[]> renderUpdates;
+        public Map<UUID, EntityPlayer> players;
 
         @SuppressWarnings("unused")
         private FakeWorld() {
@@ -129,6 +130,7 @@ public final class SecurityTestSupport {
                 world.lightChecks = new ArrayList<Long>();
                 world.blockUpdates = new ArrayList<Long>();
                 world.renderUpdates = new ArrayList<int[]>();
+                world.players = new HashMap<UUID, EntityPlayer>();
                 return world;
             } catch (InstantiationException e) {
                 throw new IllegalStateException(e);
@@ -348,7 +350,7 @@ public final class SecurityTestSupport {
 
         @Override
         public EntityPlayer func_152378_a(UUID id) {
-            return null;
+            return id == null || players == null ? null : players.get(id);
         }
 
         @Override
@@ -374,6 +376,7 @@ public final class SecurityTestSupport {
         public boolean operator;
         public boolean sneaking;
         public List<String> messages = new ArrayList<String>();
+        public List<IChatComponent> sent = new ArrayList<IChatComponent>();
         public List<ItemStack> dropped = new ArrayList<ItemStack>();
 
         @SuppressWarnings("unused")
@@ -395,6 +398,7 @@ public final class SecurityTestSupport {
                 player.inventory = new InventoryPlayer(player);
                 player.capabilities = new PlayerCapabilities();
                 player.messages = new ArrayList<String>();
+                player.sent = new ArrayList<IChatComponent>();
                 player.dropped = new ArrayList<ItemStack>();
                 Field profile = EntityPlayer.class.getDeclaredField("field_146106_i");
                 profile.setAccessible(true);
@@ -429,6 +433,9 @@ public final class SecurityTestSupport {
 
         @Override
         public void addChatMessage(IChatComponent component) {
+            if (component != null) {
+                sent.add(component);
+            }
             if (component instanceof ChatComponentTranslation) {
                 messages.add(((ChatComponentTranslation) component).getKey());
             } else {

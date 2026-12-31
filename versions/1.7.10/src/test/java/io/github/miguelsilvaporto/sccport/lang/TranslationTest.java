@@ -117,6 +117,12 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.logic.style.chat", "original term Chat");
         ALLOWED_EQUAL.put("scc.logic.sum.player.online", "symbolic format");
         ALLOWED_EQUAL.put("scc.msg.logic.message", "symbolic format");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.craft.none", "symbol for no recipe");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.gadget", "Building Gadgets technical term Gadget");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.kind.litematica", "proper name Litematica");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.kind.structure", "proper name NBT");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.kind.worldedit", "proper name Schem");
+        ALLOWED_EQUAL.put("scc.gui.orderlist.col.item", "short column label Item");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */
