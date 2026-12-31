@@ -310,6 +310,18 @@ public class ProvaFabricaCircuito {
         }
 
         @Override
+        public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+            List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+            if (base != null && base.isReady()) {
+                result.addAll(base.recipesMatchingOutput(pattern));
+            }
+            for (MachineRecipeIndex part : parts) {
+                result.addAll(part.recipesMatchingOutput(pattern));
+            }
+            return result;
+        }
+
+        @Override
         public Set<ItemKey> outputKeys() {
             Set<ItemKey> result = new LinkedHashSet<ItemKey>();
             if (base != null && base.isReady()) {
@@ -837,7 +849,58 @@ public class ProvaFabricaCircuito {
         if (slime != null) {
             stock.put(slime, Long.valueOf(100000L));
         }
+        addPlayerTools(stock);
         return stock;
+    }
+
+    /** Tools a player who has reached these circuits owns, as concrete GT stacks with material NBT. */
+    private static void addPlayerTools(Map<ItemKey, Long> stock) {
+        try {
+            Object instance = Class.forName("gregtech.common.items.MetaGeneratedTool01")
+                .getField("INSTANCE")
+                .get(null);
+            Class<?> materials = Class.forName("gregtech.api.enums.Materials");
+            java.lang.reflect.Method getTool = null;
+            for (java.lang.reflect.Method m : instance.getClass().getMethods()) {
+                if ("getToolWithStats".equals(m.getName()) && m.getParameterTypes().length == 5) {
+                    getTool = m;
+                    break;
+                }
+            }
+            if (getTool == null || instance == null) {
+                diz("AVISO sem MetaGeneratedTool01.getToolWithStats; estoque sem ferramentas");
+                return;
+            }
+            int added = 0;
+            for (String materialName : new String[] { "Steel", "Iron", "WroughtIron" }) {
+                Object material;
+                try {
+                    material = materials.getField(materialName).get(null);
+                } catch (Throwable missing) {
+                    continue;
+                }
+                for (int id : new int[] { 10, 12, 16, 18, 20, 22, 26, 32, 34, 46 }) {
+                    try {
+                        Object result = getTool.invoke(instance, Integer.valueOf(id), Long.valueOf(1L), material, material, null);
+                        if (!(result instanceof ItemStack)) {
+                            continue;
+                        }
+                        ItemStack stack = ((ItemStack) result).copy();
+                        stack.stackSize = 1;
+                        ItemKey key = ItemKey.of(stack);
+                        if (key != null && !stock.containsKey(key)) {
+                            stock.put(key, Long.valueOf(100000L));
+                            added++;
+                        }
+                    } catch (Throwable ignored) {
+                        // optional tool material
+                    }
+                }
+            }
+            diz("FERRAMENTAS estoque adicionou=" + added);
+        } catch (Throwable error) {
+            callFail("ferramentas do jogador", error);
+        }
     }
 
     private static FluidStore planningWater() {
@@ -1889,9 +1952,28 @@ public class ProvaFabricaCircuito {
         return moved;
     }
 
+    private static void logPlanSteps(PlanTask task) {
+        int i = 0;
+        for (CraftStep step : task.plan.getSteps()) {
+            i++;
+            CraftRecipe r = step.getRecipe();
+            diz(
+                "DETALHE " + task.label + " " + i + "/" + task.plan.getSteps().size() + " x" + step.getTimes()
+                    + " out=" + describeKey(r.getOutputKey()) + " maq=" + (r.isMachineRecipe() ? r.getMachineType() : "mesa")
+                    + " eut=" + r.getGtEut() + " dur=" + r.getGtDuration() + " ing=" + r.getIngredients().size()
+                    + " tools=" + r.getTools().size() + " fluidos=" + describeFluidMap(r.getFluidInputs(), 80)
+                    + " outFluidos=" + describeFluidMap(r.getFluidOutputs(), 60));
+        }
+    }
+
     private static void printPlanResult(PlanResult result) {
         for (String line : result.lines) {
             diz(line);
+        }
+        for (PlanTask task : result.tasks) {
+            if (task.plan != null && task.plan.isPossible()) {
+                logPlanSteps(task);
+            }
         }
         if (result.error != null) {
             falhar("planejamento: " + result.error);
@@ -2140,6 +2222,14 @@ public class ProvaFabricaCircuito {
             return;
         }
         try {
+            if (tick - orderStartedTick < 400 && (tick - orderStartedTick) % 5 == 0) {
+                diagnoseRuntime("T" + (tick - orderStartedTick));
+            }
+            if (tick - orderStartedTick >= 400) {
+                diz("DIAG fim do diagnostico curto");
+                finish("diag");
+                return;
+            }
             int stepIndex = job.stepIndex();
             String signature = useSignature(job);
             String message = job.message();
@@ -2227,6 +2317,82 @@ public class ProvaFabricaCircuito {
             task.finished = true;
             currentTask = null;
             nextOrder();
+        }
+    }
+
+    private static void diagnoseRuntime(String tag) {
+        try {
+            if (world == null) {
+                return;
+            }
+            List<Object> tiles = new ArrayList<Object>(world.loadedTileEntityList);
+            for (Object object : tiles) {
+                if (!(object instanceof TileEntityProcessingCalculator)) {
+                    continue;
+                }
+                TileEntityProcessingCalculator calc = (TileEntityProcessingCalculator) object;
+                MachineTarget target;
+                try {
+                    target = calc.machineInFront();
+                } catch (Throwable error) {
+                    continue;
+                }
+                if (target == null) {
+                    continue;
+                }
+                if (!String.valueOf(target.machineType()).contains("arcfurnace")) {
+                    continue;
+                }
+                diz(
+                    "DIAG " + tag + " calc=" + calc.xCoord + "," + calc.yCoord + "," + calc.zCoord + " tipo="
+                        + target.machineType() + " status=" + calc.engine().status() + " msg=" + calc.engine().message()
+                        + " volt=" + target.voltage() + " ligada=" + target.powered() + " disp=" + target.available()
+                        + " ocupada=" + target.busy() + " rodando=" + target.running() + " prog=" + target.progress()
+                        + "/" + target.maxProgress() + " stall=" + target.stallReason(null) + " guardado="
+                        + describeItemIntMap(target.storedItemContents()) + " saida=" + describeItemIntMap(target.outputContents())
+                        + " fIn=" + describeFluidIntMap(target.inputFluids()) + " fOut=" + describeFluidIntMap(target.outputFluids()));
+                TileEntity machine = world.getTileEntity(calc.xCoord, BASE_Y, Z_MACHINE);
+                if (machine != null) {
+                    Object meta = callNamed("meta arco", machine, "getMetaTileEntity");
+                    Object map = meta == FAILED || meta == null ? null : callNamed("mapa arco", meta, "getRecipeMap");
+                    diz(
+                        "  MAQUINA_TILE " + machine.getClass().getSimpleName() + " meta="
+                            + (meta instanceof Object ? meta.getClass().getSimpleName() : String.valueOf(meta))
+                            + " V=" + callNamed("V maq", machine, "getInputVoltage") + " A="
+                            + callNamed("A maq", machine, "getInputAmperage") + " EU="
+                            + callNamed("EU maq", machine, "getStoredEU") + "/" + callNamed("EUcap maq", machine, "getEUCapacity")
+                            + " outV=" + callNamed("outV maq", machine, "getOutputVoltage") + " outA="
+                            + callNamed("outA maq", machine, "getOutputAmperage") + " mapaAmp="
+                            + (map == null ? "?" : callNamed("A mapa", map, "getAmperage"))
+                            + " progTime=" + (meta == FAILED || meta == null ? "?" : fieldNamed("prog", meta, "mProgresstime"))
+                            + " maxProg=" + (meta == FAILED || meta == null ? "?" : fieldNamed("maxprog", meta, "mMaxProgresstime"))
+                            + " mEUt=" + (meta == FAILED || meta == null ? "?" : fieldNamed("meut", meta, "mEUt"))
+                            + " lastRec=" + (meta == FAILED || meta == null ? "?" : fieldNamed("lastrec", meta, "mLastRecipe"))
+                            + " outputBlocked=" + (meta == FAILED || meta == null ? "?" : fieldNamed("outblk", meta, "mOutputBlocked")));
+                    Object last = meta == FAILED || meta == null ? null : fieldNamed("lastrec2", meta, "mLastRecipe");
+                    if (last != null && last != FAILED) {
+                        diz(
+                            "    RECEITA_ATUAL " + last.getClass().getSimpleName() + " mEUt=" + fieldNamed("r eut", last, "mEUt")
+                                + " dur=" + fieldNamed("r dur", last, "mDuration") + " special="
+                                + fieldNamed("r spec", last, "mSpecialValue"));
+                    }
+                }
+                TileEntity generator = world.getTileEntity(calc.xCoord, BASE_Y - 1, Z_MACHINE);
+                if (generator != null) {
+                    Object gmeta = callNamed("meta ger", generator, "getMetaTileEntity");
+                    diz(
+                        "  GERADOR " + generator.getClass().getSimpleName() + " meta="
+                            + (gmeta == FAILED || gmeta == null ? "?" : gmeta.getClass().getSimpleName()) + " V="
+                            + (gmeta == FAILED || gmeta == null ? "?" : fieldNamed("ger V", gmeta, "voltage")) + " A="
+                            + (gmeta == FAILED || gmeta == null ? "?" : fieldNamed("ger A", gmeta, "amperage")) + " prod="
+                            + (gmeta == FAILED || gmeta == null ? "?" : fieldNamed("ger prod", gmeta, "isProducing"))
+                            + " tileV=" + callNamed("ger tileV", generator, "getOutputVoltage") + " tileA="
+                            + callNamed("ger tileA", generator, "getOutputAmperage"));
+                }
+                return;
+            }
+        } catch (Throwable error) {
+            callFail("diagnostico em tempo real", error);
         }
     }
 
@@ -2495,6 +2661,9 @@ public class ProvaFabricaCircuito {
             printPlanResult(result);
             tasks = result.tasks;
             buildMachineSpecs();
+            for (MachineSpec spec : machineSpecs) {
+                diz("ESTACAO x=" + spec.x + " tipo=" + spec.type + " tier=" + spec.tier + " V=" + VOLTAGES[spec.tier] + " suffix=" + spec.suffix);
+            }
             phase = 30;
             phaseStartedNanos = now();
             settleTicks = 0;
