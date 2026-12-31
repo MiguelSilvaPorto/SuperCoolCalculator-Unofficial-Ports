@@ -232,6 +232,23 @@ def split_args(call):
     return args
 
 
+RECIPE_DEFINITION_FILES = {
+    "AcceleratorRecipes.java",
+    "CrafterRecipes.java",
+    "DecoRecipes.java",
+    "DistributorRecipes.java",
+    "FacadeRecipes.java",
+    "ForgeRecipes.java",
+    "GravityRecipes.java",
+    "GuideRecipes.java",
+    "PartsRecipes.java",
+    "SccRecipes.java",
+    "SecurityRecipes.java",
+    "ToolsRecipes.java",
+    "WormholeRecipes.java",
+}
+
+
 def package_of(masked):
     match = re.search(r"\bpackage\s+([\w.]+)\s*;", masked)
     return match.group(1) if match else ""
@@ -336,16 +353,21 @@ def extract_inventory(commit):
             )
             for _, _, call in find_calls(original, recipe_call_res):
                 inv["recipes"].add(f"{path}::{call}")
-            if "Recipe" in basename:
+            if basename in RECIPE_DEFINITION_FILES:
                 for literal in literals:
                     inv["recipes"].add(f"{path}::id::{literal}")
 
             packet_re = r"([A-Za-z_$][\w$.]*)\s*\.\s*registerMessage\s*\("
             for matched, _, call in find_calls(original, packet_re):
-                inv["packets"].add(f"{path}::{call}")
                 receiver_match = re.match(r"([A-Za-z_$][\w$.]*)\s*\.", matched)
                 receiver = receiver_match.group(1) if receiver_match else "?"
-                packet_calls.append((path, receiver, split_args(call), call))
+                args = split_args(call)
+                if len(args) >= 4:
+                    identity = f"{path}::{receiver}::{args[0]}::{args[1]}::{args[3]}"
+                else:
+                    identity = f"{path}::{call}"
+                inv["packets"].add(identity)
+                packet_calls.append((path, receiver, args, call))
 
     for path in lang_paths:
         text = blobs.get(path, "")
