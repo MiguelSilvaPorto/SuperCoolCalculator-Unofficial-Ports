@@ -162,11 +162,15 @@ public final class ToolLogic {
             NBTTagCompound stats = (NBTTagCompound) copy.getCompoundTag("GT.ToolStats")
                 .copy();
             stats.removeTag("Damage");
-            copy.setTag("GT.ToolStats", stats);
+            if (stats.hasNoTags()) {
+                copy.removeTag("GT.ToolStats");
+            } else {
+                copy.setTag("GT.ToolStats", stats);
+            }
         }
         copy.removeTag("wear");
         copy.removeTag("Damage");
-        return copy;
+        return copy.hasNoTags() ? null : copy;
     }
 
     /** Material named by a tool's own NBT, or null when it does not name one. */

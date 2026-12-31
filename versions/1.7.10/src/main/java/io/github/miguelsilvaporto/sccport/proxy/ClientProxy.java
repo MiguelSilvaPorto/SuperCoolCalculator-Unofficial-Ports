@@ -579,6 +579,20 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleTagView(final io.github.miguelsilvaporto.sccport.tag.TagViewMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                if (message != null) {
+                    io.github.miguelsilvaporto.sccport.tag.client.TagClientState.put(message.x(), message.y(), message.z(), message.tags());
+                }
+                io.github.miguelsilvaporto.sccport.tag.client.GuiTagEditor.receive(message);
+            }
+        });
+    }
+
+    @Override
     public void handleNotice(String json) {
         if (json == null || json.isEmpty()) {
             return;

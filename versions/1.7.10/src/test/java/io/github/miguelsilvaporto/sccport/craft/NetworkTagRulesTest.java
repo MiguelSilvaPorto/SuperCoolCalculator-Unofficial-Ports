@@ -143,10 +143,8 @@ class NetworkTagRulesTest {
         Map<ItemKey, Long> after = contents(inv);
         assertCount(after, stack(out, 1), 5L);
         // 2 uses remain on worn5 and 2 on worn4 (the last kept uses).
-        ItemStack remain5 = variant.withRemaining(tool, maxUses, 2);
-        ItemStack remain4 = variant.withRemaining(tool, maxUses, 2);
-        assertCount(after, remain5, 1L);
-        assertCount(after, remain4, 1L);
+        ItemStack remain2 = variant.withRemaining(tool, maxUses, 2);
+        assertCount(after, remain2, 2L);
 
         // Asking for 6 uses fails before anything is taken.
         CraftPlan bad = planWithTags(stack(out, 1), 6L, stock(worn5, worn4, stack(base, 6)), source, tags);
@@ -171,10 +169,10 @@ class NetworkTagRulesTest {
 
         NetworkTags tags = tags(itemTag("Stock", TagRule.keepItems(10), stack(base, 1), stack(base, 1)));
 
-        CraftPlan bad = planWithTags(stack(out, 60L), 60L, stock(stack(base, 64)), source, tags);
+        CraftPlan bad = planWithTags(stack(out, 60), 60L, stock(stack(base, 64)), source, tags);
         assertFalse(bad.isPossible(), "must keep 10 pieces in network");
 
-        CraftPlan ok = planWithTags(stack(out, 54L), 54L, stock(stack(base, 64)), source, tags);
+        CraftPlan ok = planWithTags(stack(out, 54), 54L, stock(stack(base, 64)), source, tags);
         assertTrue(ok.isPossible(), String.valueOf(ok.getProblem()) + " " + ok.getProblemMessage());
 
         TestInventory inv = new TestInventory(10);

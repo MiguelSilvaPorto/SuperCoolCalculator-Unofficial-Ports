@@ -768,6 +768,12 @@ public final class TerminalPreferences {
         orbitSize = sanitizeOrbitSize(properties.getProperty(KEY_ORBIT_SIZE));
         orbitTrail = readBoolean(properties, KEY_ORBIT_TRAIL, true);
         littleStarGlow = readBoolean(properties, KEY_LITTLE_STAR_GLOW, true);
+        collapsedTags.clear();
+        for (String value : decodeStringTokens(properties.getProperty(KEY_COLLAPSED_TAGS))) {
+            if (value != null && !value.isEmpty()) {
+                collapsedTags.add(value);
+            }
+        }
         mutedSounds = new ArrayList<String>();
         for (String sound : splitComma(properties.getProperty(KEY_MUTED_SOUNDS))) {
             setMuted(sound, true);
@@ -833,6 +839,7 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_ORBIT_SIZE, orbitSize);
         properties.setProperty(KEY_ORBIT_TRAIL, Boolean.toString(orbitTrail));
         properties.setProperty(KEY_LITTLE_STAR_GLOW, Boolean.toString(littleStarGlow));
+        properties.setProperty(KEY_COLLAPSED_TAGS, encodeStringTokens(new ArrayList<String>(collapsedTags)));
         properties.setProperty(KEY_SEARCH_HISTORY, encodeSearchHistory());
         properties.setProperty(KEY_PINNED_ITEMS, joinList(pinnedItems));
         properties.setProperty(KEY_WINDOW_POS, encodeWindowPos());
@@ -921,11 +928,15 @@ public final class TerminalPreferences {
         windowPos = new LinkedHashMap<String, String>();
         windowPinned = new ArrayList<String>();
         windowGui = new LinkedHashMap<String, Integer>();
+        collapsedTags.clear();
     }
 
-    private String encodeSearchHistory() {
+    private static String encodeStringTokens(List<String> values) {
         StringBuilder builder = new StringBuilder();
-        for (String value : searchHistory) {
+        if (values == null) {
+            return "";
+        }
+        for (String value : values) {
             if (value == null || value.isEmpty()) {
                 continue;
             }
@@ -935,9 +946,32 @@ public final class TerminalPreferences {
             builder.append(
                 Base64.getUrlEncoder()
                     .withoutPadding()
-                    .encodeToString(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    .encodeToString(value.getBytes(StandardCharsets.UTF_8)));
         }
         return builder.toString();
+    }
+
+    private static List<String> decodeStringTokens(String raw) {
+        List<String> result = new ArrayList<String>();
+        if (raw == null) {
+            return result;
+        }
+        for (String token : raw.split(",", -1)) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                result.add(new String(Base64.getUrlDecoder().decode(trimmed), StandardCharsets.UTF_8));
+            } catch (RuntimeException ignored) {
+                // Skip broken entries from old or hand-edited config files.
+            }
+        }
+        return result;
+    }
+
+    private String encodeSearchHistory() {
+        return encodeStringTokens(searchHistory);
     }
 
     private static List<String> decodeSearchHistory(String raw) {

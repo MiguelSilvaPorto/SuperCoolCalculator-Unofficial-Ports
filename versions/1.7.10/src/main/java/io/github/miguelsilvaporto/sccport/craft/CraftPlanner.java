@@ -1376,6 +1376,7 @@ public final class CraftPlanner {
         worked = 0L;
         betterWork = 0L;
         visitLimit = MAX_VISITED_NODES;
+        tagBlockReason = null;
         State state = new State();
         try {
             long need = amount;
@@ -2185,6 +2186,7 @@ public final class CraftPlanner {
         long bestHits = 0L;
         double cheapestCycle = Double.POSITIVE_INFINITY;
         PlanProblem limitProblem = null;
+        String limitMessage = null;
         ItemKey ancestorCycle = null;
         int tried = 0;
         for (CraftRecipe recipe : collecting ? recipesByGap(key, shortage) : orderedRecipesFor(key)) {
@@ -2220,7 +2222,7 @@ public final class CraftPlanner {
             }
             if (state.steps.size() >= MAX_STEPS) {
                 sawLimit = true;
-                limitProblem = limitProblem == null ? PlanProblem.STEP_LIMIT : limitProblem;
+                if (limitProblem == null) { limitProblem = PlanProblem.STEP_LIMIT; limitMessage = null; }
                 break;
             }
             long branchVisited = visited;
@@ -2281,6 +2283,7 @@ public final class CraftPlanner {
                         sawLimit = true;
                         if (limitProblem == null) {
                             limitProblem = made.failure.problem;
+                            limitMessage = made.failure.message;
                         }
                         made = Outcome.failure(Failure.lacking());
                     }
@@ -2301,7 +2304,10 @@ public final class CraftPlanner {
                     }
                 } else if (made.failure.problem != null) {
                     sawLimit = true;
-                    limitProblem = limitProblem == null ? made.failure.problem : limitProblem;
+                    if (limitProblem == null) {
+                        limitProblem = made.failure.problem;
+                        limitMessage = made.failure.message;
+                    }
                 } else if (made.failure.cycle) {
                     cheapestCycle = Math.min(cheapestCycle, leastCost);
                     ItemKey repeated = made.failure.repeatedKey;
@@ -2311,7 +2317,7 @@ public final class CraftPlanner {
                 }
             } catch (ArithmeticException e) {
                 sawLimit = true;
-                limitProblem = limitProblem == null ? PlanProblem.ARITHMETIC_OVERFLOW : limitProblem;
+                if (limitProblem == null) { limitProblem = PlanProblem.ARITHMETIC_OVERFLOW; limitMessage = null; }
             }
             if (visited > visitLimit) {
                 visited = branchVisited;
@@ -2336,7 +2342,7 @@ public final class CraftPlanner {
             return Outcome.success(bestState, new Contribution());
         }
         if (sawLimit && !(collecting && limitProblem == PlanProblem.VISITED_LIMIT)) {
-            return Outcome.failure(Failure.limit(limitProblem));
+            return Outcome.failure(Failure.of(limitProblem, limitMessage));
         }
         if (ancestorCycle != null) {
             // Only a way that does not lead through the ancestor can help, so the ancestor decides.
@@ -3240,6 +3246,7 @@ public final class CraftPlanner {
         Quality bestQuality = null;
         boolean sawLimit = false;
         PlanProblem limitProblem = null;
+        String limitMessage = null;
         Failure firstFailure = null;
         for (int ci = 0; ci < candidates.size(); ci++) {
             ItemKey candidate = candidates.get(ci);
@@ -3277,6 +3284,7 @@ public final class CraftPlanner {
                         sawLimit = true;
                         if (limitProblem == null) {
                             limitProblem = ensured.failure.problem;
+                            limitMessage = ensured.failure.message;
                         }
                         if (visited > visitLimit) {
                             visited = branchVisited;
@@ -3321,6 +3329,7 @@ public final class CraftPlanner {
                 sawLimit = true;
                 if (limitProblem == null) {
                     limitProblem = PlanProblem.ARITHMETIC_OVERFLOW;
+                    limitMessage = null;
                 }
             }
         }
@@ -3328,7 +3337,7 @@ public final class CraftPlanner {
             return Outcome.success(bestState, bestContribution);
         }
         if (sawLimit) {
-            return Outcome.failure(Failure.limit(limitProblem == null ? PlanProblem.VISITED_LIMIT : limitProblem));
+            return Outcome.failure(Failure.of(limitProblem == null ? PlanProblem.VISITED_LIMIT : limitProblem, limitMessage));
         }
         if (firstFailure != null) {
             return Outcome.failure(firstFailure);
@@ -4146,6 +4155,14 @@ public final class CraftPlanner {
         }
         long perTool = selected.remaining;
         if (perTool == ToolWear.UNKNOWN || perTool <= 0L) {
+            if (!selected.fromProduced && tags != null) {
+                io.github.miguelsilvaporto.sccport.tag.TagRule rule = tagRuleFor(selected.stack);
+                if (rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_TOOL_USES
+                    || rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_TOOL_PERCENT) {
+                    noteTagBlock(selected.stack, rule);
+                    return 0L;
+                }
+            }
             takeSelectedCopies(work, selected, 1L);
             addToolSource(counter, selected, 1L);
             toolSources(detail, selected, 1L);
@@ -4171,49 +4188,113 @@ public final class CraftPlanner {
             }
             return 1L;
         }
-        long totalUses = saturatedMultiply(availableCount, perTool);
+        long perToolAllowed = perTool;
+        long reservePerTool = 0L;
+        if (!selected.fromProduced && tags != null && perTool != ToolWear.UNLIMITED) {
+            io.github.miguelsilvaporto.sccport.tag.TagRule rule = tagRuleFor(selected.stack);
+            if (rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_TOOL_USES
+                || rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_TOOL_PERCENT) {
+                perToolAllowed = io.github.miguelsilvaporto.sccport.tag.NetworkTags.allowedUsesFromRemaining(selected.stack, kind, perTool, rule);
+                reservePerTool = Math.max(0L, perTool - perToolAllowed);
+                if (perToolAllowed <= 0L) {
+                    noteTagBlock(selected.stack, rule);
+                    return 0L;
+                }
+            } else if (rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.NEVER) {
+                noteTagBlock(selected.stack, rule);
+                return 0L;
+            }
+        }
+        long totalUses = saturatedMultiply(availableCount, perToolAllowed);
         if (remaining >= totalUses) {
             takeSelectedCopies(work, selected, availableCount);
             addToolSource(counter, selected, availableCount);
             toolSources(detail, selected, availableCount);
             if (detail != null) {
                 detail.uses = Math.addExact(detail.uses, totalUses);
-                detail.broken = Math.addExact(detail.broken, availableCount);
             }
             chargeToolWear(work, toolValue, perTool, totalUses, 1.0D);
-            counter.toolsBroken = Math.addExact(counter.toolsBroken, availableCount);
             markUsed(work, selected.stack);
+            if (reservePerTool <= 0L) {
+                if (detail != null) {
+                    detail.broken = Math.addExact(detail.broken, availableCount);
+                }
+                counter.toolsBroken = Math.addExact(counter.toolsBroken, availableCount);
+            } else {
+                ItemStack reserved = reserveState(selected.stack, kind, reservePerTool);
+                if (reserved != null) {
+                    ItemKey reservedKey = ItemKey.of(reserved);
+                    if (reservedKey != null) {
+                        addProduced(work, reservedKey, availableCount);
+                        markUsed(work, reserved);
+                        if (detail != null) {
+                            detail.returned = Math.addExact(detail.returned, availableCount);
+                        }
+                        counter.toolsReturned = Math.addExact(counter.toolsReturned, availableCount);
+                    }
+                }
+            }
             return totalUses;
         }
-        long full = remaining / perTool;
-        long rem = remaining % perTool;
+        long full = remaining / perToolAllowed;
+        long rem = remaining % perToolAllowed;
         long copies = full + (rem > 0L ? 1L : 0L);
         takeSelectedCopies(work, selected, copies);
         addToolSource(counter, selected, copies);
         toolSources(detail, selected, copies);
         if (detail != null) {
             detail.uses = Math.addExact(detail.uses, remaining);
-            detail.broken = Math.addExact(detail.broken, full);
+            detail.broken = Math.addExact(detail.broken, reservePerTool <= 0L ? full : 0L);
         }
         chargeToolWear(work, toolValue, perTool, remaining, 1.0D);
-        counter.toolsBroken = Math.addExact(counter.toolsBroken, full);
+        if (reservePerTool <= 0L) {
+            counter.toolsBroken = Math.addExact(counter.toolsBroken, full);
+        } else if (full > 0L) {
+            ItemStack reserved = reserveState(selected.stack, kind, reservePerTool);
+            if (reserved != null) {
+                ItemKey reservedKey = ItemKey.of(reserved);
+                if (reservedKey != null) {
+                    addProduced(work, reservedKey, full);
+                    markUsed(work, reserved);
+                    if (detail != null) {
+                        detail.returned = Math.addExact(detail.returned, full);
+                    }
+                    counter.toolsReturned = Math.addExact(counter.toolsReturned, full);
+                }
+            }
+        }
         markUsed(work, selected.stack);
         if (rem > 0L) {
             ItemStack fresh = ToolLogic.copySingle(selected.stack);
             ToolWear.Advance advance = toolWear.advance(fresh, kind, rem);
             if (!advance.unknown && !advance.broken && advance.state != null) {
                 ActiveTool active = new ActiveTool(kind, advance.state);
-                active.remainingUses = perTool - rem;
+                active.remainingUses = perToolAllowed - rem;
                 active.materialValue = toolValue;
-                active.maxUses = perTool;
+                active.maxUses = perToolAllowed;
                 work.activeTools.add(active);
                 work.invalidateBeingMade();
                 markUsed(work, advance.state);
             } else if (!advance.unknown && advance.broken) {
-                if (detail != null) {
-                    detail.broken = Math.addExact(detail.broken, 1L);
+                if (reservePerTool <= 0L) {
+                    if (detail != null) {
+                        detail.broken = Math.addExact(detail.broken, 1L);
+                    }
+                    counter.toolsBroken = Math.addExact(counter.toolsBroken, 1L);
+                } else {
+                    ItemStack reserved = reserveState(selected.stack, kind, reservePerTool);
+                    if (reserved != null) {
+                        ItemKey reservedKey = ItemKey.of(reserved);
+                        if (reservedKey != null) {
+                            addProduced(work, reservedKey, 1L);
+                            markUsed(work, reserved);
+                            if (detail != null) {
+                                detail.returned = Math.addExact(detail.returned, 1L);
+                            }
+                            counter.toolsReturned = Math.addExact(counter.toolsReturned, 1L);
+                        }
+                    }
                 }
-                counter.toolsBroken = Math.addExact(counter.toolsBroken, 1L);
             } else {
                 ActiveTool active = new ActiveTool(kind, fresh);
                 active.remainingUses = ToolWear.UNKNOWN;
@@ -4337,16 +4418,41 @@ public final class CraftPlanner {
         return tags.decide(stack);
     }
 
+    private ItemStack reserveState(ItemStack stack, ToolKind kind, long reserveUses) {
+        if (stack == null || reserveUses <= 0L) {
+            return null;
+        }
+        ItemStack fresh = ToolLogic.copySingle(stack);
+        long perTool = toolWear.remainingUses(fresh, kind, ItemKey.of(fresh));
+        if (perTool <= 0L || perTool == ToolWear.UNKNOWN || perTool == ToolWear.UNLIMITED) {
+            return null;
+        }
+        long consume = perTool - reserveUses;
+        if (consume <= 0L) {
+            return fresh;
+        }
+        ToolWear.Advance advance = toolWear.advance(fresh, kind, consume);
+        if (!advance.unknown && !advance.broken && advance.state != null) {
+            return advance.state;
+        }
+        return null;
+    }
+
     private void noteTagBlock(ItemStack stack, io.github.miguelsilvaporto.sccport.tag.TagRule rule) {
         if (tagBlockReason != null || tags == null || stack == null) {
             return;
         }
         io.github.miguelsilvaporto.sccport.tag.NetworkTags.RuleDecision decision = tags.decide(stack);
-        if (decision == null || !decision.hasRule()) {
-            return;
+        io.github.miguelsilvaporto.sccport.tag.TagRule r = (decision != null && decision.hasRule()) ? decision.rule : rule;
+        if (r == null || !r.decidesAutomaticUse()) {
+            // If caller gave us a reason to block but decision didn't match now, still report it.
+            if (rule != null && rule.decidesAutomaticUse()) {
+                r = rule;
+            } else {
+                return;
+            }
         }
-        String tagName = decision.tag == null ? "?" : decision.tag.getName();
-        io.github.miguelsilvaporto.sccport.tag.TagRule r = decision.rule;
+        String tagName = (decision != null && decision.tag != null) ? decision.tag.getName() : "?";
         String amount;
         switch (r.getKind()) {
             case NEVER:
@@ -4463,7 +4569,7 @@ public final class CraftPlanner {
                     noteTagBlock(stack, tagRule);
                     return;
                 }
-                remaining = allowed;
+                // Keep physical remaining in Selection; consumeSelectedBlock applies the reserve.
             }
         }
         candidates.add(new Selection(key, fromProduced, stack, remaining, rank));
@@ -7806,6 +7912,7 @@ public final class CraftPlanner {
         Quality quality;
         boolean sawLimit;
         PlanProblem limitProblem;
+        String limitMessage;
         Failure cycleFailure;
 
         void consider(Outcome outcome) {
@@ -7823,6 +7930,7 @@ public final class CraftPlanner {
                 sawLimit = true;
                 if (limitProblem == null) {
                     limitProblem = outcome.failure.problem;
+                    limitMessage = outcome.failure.message;
                 }
             } else if (cycleFailure == null || !cycleFailure.cycle) {
                 cycleFailure = outcome.failure;
@@ -7834,7 +7942,7 @@ public final class CraftPlanner {
                 return Outcome.success(state, contribution);
             }
             if (sawLimit) {
-                return Outcome.failure(Failure.limit(limitProblem == null ? PlanProblem.VISITED_LIMIT : limitProblem));
+                return Outcome.failure(Failure.of(limitProblem == null ? PlanProblem.VISITED_LIMIT : limitProblem, limitMessage));
             }
             if (cycleFailure != null) {
                 return Outcome.failure(cycleFailure);

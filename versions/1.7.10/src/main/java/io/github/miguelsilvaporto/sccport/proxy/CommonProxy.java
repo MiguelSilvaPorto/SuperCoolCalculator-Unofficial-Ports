@@ -85,6 +85,9 @@ public class CommonProxy {
     /** Client side Security Terminal view update; the server proxy ignores packets. */
     public void handleSecurityView(SecurityView view) {}
 
+    /** Client side tag editor view update; the server proxy ignores packets. */
+    public void handleTagView(io.github.miguelsilvaporto.sccport.tag.TagViewMessage message) {}
+
     public void openStarChart() {}
 
     public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {}

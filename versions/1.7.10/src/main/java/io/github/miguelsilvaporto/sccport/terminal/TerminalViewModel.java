@@ -357,9 +357,7 @@ public final class TerminalViewModel {
         List<TerminalEntry> flat = Arrays.asList(size == shown.length ? shown : Arrays.copyOf(shown, size));
         if (networkTags != null && networkTags.size() > 0) {
             grouped = TagGrouping.group(flat, networkTags, collapsedTagGroups, ENTRY_STACK);
-            // Keep flat grouped order (headers are rendered by GUI). Do not hide collapsed here;
-            // GUI uses grouped() sections/visibleEntries when it supports collapse.
-            view = grouped.flatEntries;
+            view = grouped.visibleEntries;
         } else {
             grouped = null;
             view = Collections.unmodifiableList(flat);

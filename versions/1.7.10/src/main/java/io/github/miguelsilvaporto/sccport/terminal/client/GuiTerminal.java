@@ -273,6 +273,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             AvailableClient.requestFull(terminalX, terminalY, terminalZ);
         }
         JobDetailsClient.requestOverview(terminalX, terminalY, terminalZ);
+        io.github.miguelsilvaporto.sccport.tag.TagNetwork.sendAction(
+            io.github.miguelsilvaporto.sccport.tag.TagActionMessage.refresh(terminalX, terminalY, terminalZ));
         if (preferences.isNeiSync() && NeiSearch.available()) {
             neiSyncAt = System.currentTimeMillis() + NEI_SYNC_DELAY_MS;
         }
@@ -589,6 +591,27 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         viewModel.setSortMode(sortMode);
         viewModel.setCategory(category);
         viewModel.setFilterMod(filterMod);
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags = io.github.miguelsilvaporto.sccport.tag.client.TagClientState
+            .get(terminalX, terminalY, terminalZ);
+        viewModel.setNetworkTags(tags);
+        viewModel.setCollapsedTagGroups(collapsedTagIndexes(tags));
+    }
+
+    private java.util.Set<Integer> collapsedTagIndexes(io.github.miguelsilvaporto.sccport.tag.NetworkTags tags) {
+        java.util.Set<Integer> out = new java.util.HashSet<Integer>();
+        if (tags == null || preferences == null) {
+            return out;
+        }
+        for (int i = 0; i < tags.size(); i++) {
+            io.github.miguelsilvaporto.sccport.tag.NetworkTag tag = tags.get(i);
+            if (tag != null && preferences.isTagCollapsed(tag.getName())) {
+                out.add(Integer.valueOf(i));
+            }
+        }
+        if (preferences.isTagCollapsed("__untagged__")) {
+            out.add(Integer.valueOf(-1));
+        }
+        return out;
     }
 
     private void rebuildView() {
@@ -612,25 +635,98 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private List<TerminalCell> cells() {
         List<TerminalEntry> items = view();
         Map<TerminalFluidKey, Long> fluids = TerminalFluidClientState.list(terminalX, terminalY, terminalZ);
-        String look = searchField.getText() + '|' + sortMode + '|' + category + '|' + filterMod;
+        io.github.miguelsilvaporto.sccport.tag.TagGrouping.Result<TerminalEntry> g = viewModel.grouped();
+        String look = searchField.getText() + '|' + sortMode + '|' + category + '|' + filterMod
+            + '|' + (g == null ? "nog" : (g.tagsVersion + ":" + g.sections.size() + ":" + items.size() + ":" + preferences.collapsedTags()));
         if (items != cellItems || !fluids.equals(cellFluids) || !look.equals(cellLook)) {
             cellItems = items;
             cellFluids = fluids;
             cellLook = look;
-            cells = TerminalCell.join(
-                items,
-                TerminalFluidClient.view(
-                    terminalX,
-                    terminalY,
-                    terminalZ,
-                    searchField.getText(),
-                    sortMode,
-                    category,
-                    filterMod,
-                    fluidRecency),
-                sortMode);
+            if (g != null && !g.sections.isEmpty()) {
+                cells = buildGroupedCells(g, fluids);
+            } else {
+                cells = TerminalCell.join(
+                    items,
+                    TerminalFluidClient.view(
+                        terminalX,
+                        terminalY,
+                        terminalZ,
+                        searchField.getText(),
+                        sortMode,
+                        category,
+                        filterMod,
+                        fluidRecency),
+                    sortMode);
+            }
         }
         return cells;
+    }
+
+    private List<TerminalCell> buildGroupedCells(io.github.miguelsilvaporto.sccport.tag.TagGrouping.Result<TerminalEntry> g,
+        Map<TerminalFluidKey, Long> fluids) {
+        int cols = cols();
+        if (cols < 1) {
+            cols = 1;
+        }
+        List<TerminalCell> out = new ArrayList<TerminalCell>();
+        for (int s = 0; s < g.sections.size(); s++) {
+            io.github.miguelsilvaporto.sccport.tag.TagGrouping.Section section = g.sections.get(s);
+            padToRowStart(out, cols);
+            String name = section.tag == null ? I18n.format("scc.gui.tags.ungrouped") : section.tag.getName();
+            net.minecraft.item.ItemStack icon = section.tag == null ? null : section.tag.getIcon();
+            int color = section.tag == null ? 0x888888 : section.tag.getColor();
+            boolean collapsed = isSectionCollapsed(section);
+            out.add(TerminalCell.header(new TerminalCell.Header(name, icon, color, section.tagIndex, collapsed, section.count)));
+            for (int i = 1; i < cols; i++) {
+                out.add(TerminalCell.empty());
+            }
+            if (!collapsed) {
+                for (int i = section.start; i < section.start + section.count; i++) {
+                    out.add(TerminalCell.ofItem(g.flatEntries.get(i)));
+                }
+                padToRowStart(out, cols);
+            }
+        }
+        // Fluids (ungrouped) after tagged sections.
+        List<TerminalFluidEntry> fluidList = TerminalFluidClient.view(
+            terminalX, terminalY, terminalZ, searchField.getText(), sortMode, category, filterMod, fluidRecency);
+        if (fluidList != null && !fluidList.isEmpty()) {
+            padToRowStart(out, cols);
+            for (int i = 0; i < fluidList.size(); i++) {
+                out.add(TerminalCell.ofFluid(fluidList.get(i)));
+            }
+            padToRowStart(out, cols);
+        }
+        return out;
+    }
+
+    private boolean isSectionCollapsed(io.github.miguelsilvaporto.sccport.tag.TagGrouping.Section section) {
+        if (section == null) {
+            return false;
+        }
+        String name = section.tag == null ? "__untagged__" : section.tag.getName();
+        return preferences.isTagCollapsed(name);
+    }
+
+    private void toggleTagHeader(TerminalCell.Header header) {
+        if (header == null) {
+            return;
+        }
+        String name = header.tagIndex < 0 ? "__untagged__" : header.name;
+        boolean collapsed = preferences.isTagCollapsed(name);
+        preferences.setTagCollapsed(name, !collapsed);
+        TerminalClientConfig.save();
+        rebuildView();
+    }
+
+    private static void padToRowStart(List<TerminalCell> out, int cols) {
+        int rem = out.size() % cols;
+        if (rem == 0) {
+            return;
+        }
+        for (int i = rem; i < cols; i++) {
+            out.add(TerminalCell.empty());
+        }
     }
 
     protected int cols() {
@@ -1480,6 +1576,12 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             int col = (localX - TerminalLayout.GRID_X) / CELL;
             int row = (localY - listY()) / CELL;
             TerminalCell cell = cellAt(row, col);
+            if (cell != null && cell.isHeader()) {
+                if (mouseButton == 0) {
+                    toggleTagHeader(cell.header());
+                }
+                return;
+            }
             if (clickFluid(cell, mouseButton)) {
                 return;
             }
@@ -2097,15 +2199,48 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             }
         }
         TerminalCell hovered = getHoveredCell(mouseX, mouseY);
-        if (hovered == null) {
+        if (hovered == null || hovered.isEmpty()) {
+            return;
+        }
+        if (hovered.isHeader()) {
+            TerminalCell.Header h = hovered.header();
+            if (h != null) {
+                String name = h.name == null || h.name.isEmpty() ? I18n.format("scc.gui.tags.unnamed") : h.name;
+                String state = h.collapsed ? I18n.format("scc.gui.tags.collapsed") : I18n.format("scc.gui.tags.expanded");
+                drawTooltip(java.util.Arrays.asList(name, EnumChatFormatting.GRAY + state), mouseX, mouseY);
+            }
             return;
         }
         if (hovered.item() != null) {
             drawTooltip(itemTooltip(hovered.item()), mouseX, mouseY);
-        } else {
+        } else if (hovered.fluid() != null) {
             TerminalFluidEntry fluid = hovered.fluid();
             drawTooltip(TerminalFluidClient.tooltipLines(fluid.getKey(), fluid.getAmount(), true), mouseX, mouseY);
         }
+    }
+
+    private void drawTagHeaderRow(TerminalCell.Header header, int x, int y, int rowWidth, int localMouseX, int localMouseY) {
+        if (header == null) {
+            return;
+        }
+        int rowH = CELL;
+        boolean hover = localMouseX >= x && localMouseX < x + rowWidth && localMouseY >= y && localMouseY < y + rowH;
+        int bg = hover ? SccGui.ROW_HOVER : SccGui.ROW_ALT;
+        SccGui.rect(x, y + 1, x + rowWidth, y + rowH - 1, bg);
+        SccGui.rect(x, y + rowH - 2, x + rowWidth, y + rowH - 1, SccGui.BORDER);
+        String arrow = header.collapsed ? ">" : "v";
+        int textX = x + 4;
+        fontRendererObj.drawStringWithShadow(arrow, textX, y + 5, SccGui.ACCENT);
+        textX += 10;
+        if (header.icon != null) {
+            // icon already rendered in item pass at x+12; leave room
+            textX = x + 12 + CELL + 2;
+        }
+        String name = header.name == null || header.name.isEmpty() ? I18n.format("scc.gui.tags.unnamed") : header.name;
+        String label = name + " (" + header.count + ")";
+        int maxW = rowWidth - (textX - x) - 6;
+        String shown = fontRendererObj.trimStringToWidth(label, Math.max(20, maxW));
+        fontRendererObj.drawStringWithShadow(shown, textX, y + 5, 0xFFFFFF);
     }
 
     private List<String> itemTooltip(TerminalEntry entry) {
@@ -2125,6 +2260,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.craftable"));
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.order.tip"));
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.order.middle"));
+            appendTagTooltip(lines, entry);
             lines.add(
                 EnumChatFormatting.DARK_GRAY
                     + I18n.format(pins.contains(entry.getKey()) ? "scc.gui.pin.tip.off" : "scc.gui.pin.tip"));
@@ -2139,10 +2275,61 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.craftable"));
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.order.middle"));
         }
+        appendTagTooltip(lines, entry);
         lines.add(
             EnumChatFormatting.DARK_GRAY
                 + I18n.format(pins.contains(entry.getKey()) ? "scc.gui.pin.tip.off" : "scc.gui.pin.tip"));
         return lines;
+    }
+
+    private void appendTagTooltip(List<String> lines, TerminalEntry entry) {
+        if (entry == null || entry.getIcon() == null) {
+            return;
+        }
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags = io.github.miguelsilvaporto.sccport.tag.client.TagClientState
+            .get(terminalX, terminalY, terminalZ);
+        if (tags == null) {
+            return;
+        }
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags.RuleDecision decision = tags.decide(entry.getIcon());
+        if (decision == null || !decision.hasRule() || decision.tag == null) {
+            return;
+        }
+        String rule = tagRuleText(decision.rule);
+        String tagName = decision.tag.getName();
+        lines.add(EnumChatFormatting.GOLD + I18n.format("scc.gui.tags.tooltip.rule", tagName, rule));
+        if (decision.losingTags != null && !decision.losingTags.isEmpty()) {
+            StringBuilder names = new StringBuilder();
+            for (int i = 0; i < decision.losingTags.size(); i++) {
+                if (i > 0) {
+                    names.append(", ");
+                }
+                names.append(decision.losingTags.get(i).getName());
+            }
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.tags.tooltip.losers", names.toString()));
+        }
+    }
+
+    private static String tagRuleText(io.github.miguelsilvaporto.sccport.tag.TagRule rule) {
+        if (rule == null) {
+            return I18n.format("scc.gui.tags.rule.none");
+        }
+        switch (rule.getKind()) {
+            case NONE:
+                return I18n.format("scc.gui.tags.rule.none");
+            case ALLOW:
+                return I18n.format("scc.gui.tags.rule.allow");
+            case NEVER:
+                return I18n.format("scc.gui.tags.rule.never");
+            case KEEP_ITEMS:
+                return I18n.format("scc.gui.tags.rule.keep_items") + " (" + rule.getAmount() + ")";
+            case KEEP_TOOL_USES:
+                return I18n.format("scc.gui.tags.rule.keep_uses") + " (" + rule.getAmount() + ")";
+            case KEEP_TOOL_PERCENT:
+                return I18n.format("scc.gui.tags.rule.keep_percent") + " (" + rule.getAmount() + "%)";
+            default:
+                return I18n.format("scc.gui.tags.rule.none");
+        }
     }
 
     @Override
@@ -2386,8 +2573,22 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                     if (index >= shown.size()) {
                         break;
                     }
-                    TerminalEntry entry = shown.get(index)
-                        .item();
+                    TerminalCell cell = shown.get(index);
+                    if (cell == null || cell.isEmpty()) {
+                        continue;
+                    }
+                    if (cell.isHeader()) {
+                        TerminalCell.Header h = cell.header();
+                        if (h != null && h.icon != null) {
+                            int col = i % columns;
+                            int row = i / columns;
+                            int x = TerminalLayout.GRID_X + col * CELL + 12;
+                            int y = listTop + row * CELL + 1;
+                            itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), h.icon, x, y);
+                        }
+                        continue;
+                    }
+                    TerminalEntry entry = cell.item();
                     if (entry == null) {
                         continue;
                     }
@@ -2426,16 +2627,27 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                     if (index >= shown.size()) {
                         break;
                     }
+                    TerminalCell cell = shown.get(index);
                     int col = i % columns;
                     int row = i / columns;
                     int x = TerminalLayout.GRID_X + col * CELL;
                     int y = listTop + row * CELL;
-                    TerminalEntry entry = shown.get(index)
-                        .item();
+                    if (cell == null || cell.isEmpty()) {
+                        continue;
+                    }
+                    if (cell.isHeader()) {
+                        // Draw once per row (col 0).
+                        if (col == 0) {
+                            drawTagHeaderRow(cell.header(), x, y, gridW(), localMouseX, localMouseY);
+                        }
+                        continue;
+                    }
+                    TerminalEntry entry = cell.item();
                     if (entry == null) {
-                        TerminalFluidEntry fluid = shown.get(index)
-                            .fluid();
-                        TerminalFluidClient.drawSlot(fontRendererObj, fluid.getKey(), fluid.getAmount(), x + 1, y + 1);
+                        TerminalFluidEntry fluid = cell.fluid();
+                        if (fluid != null) {
+                            TerminalFluidClient.drawSlot(fontRendererObj, fluid.getKey(), fluid.getAmount(), x + 1, y + 1);
+                        }
                         continue;
                     }
                     float flash = flashes.intensity(entry.getKey(), now);

@@ -149,6 +149,10 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         return networkTags;
     }
 
+    public void setNetworkTags(io.github.miguelsilvaporto.sccport.tag.NetworkTags tags) {
+        this.networkTags.setAll(tags == null ? java.util.Collections.<io.github.miguelsilvaporto.sccport.tag.NetworkTag>emptyList() : new java.util.ArrayList<io.github.miguelsilvaporto.sccport.tag.NetworkTag>(tags.getTags()));
+    }
+
     /** Farm watch histories saved on this controller. */
     public StockWatch stockWatch() {
         return stockWatch;

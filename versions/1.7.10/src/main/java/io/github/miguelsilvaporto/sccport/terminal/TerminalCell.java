@@ -6,25 +6,77 @@ import java.util.List;
 
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidEntry;
 
-/** One place in the list of the terminal: an item or a fluid. */
+/** One place in the list of the terminal: an item, a fluid, or a tag-group header. */
 public final class TerminalCell {
+
+    public static final class Header {
+        public final String name;
+        public final net.minecraft.item.ItemStack icon;
+        public final int color;
+        public final int tagIndex;
+        public final boolean collapsed;
+        public final int count;
+
+        public Header(String name, net.minecraft.item.ItemStack icon, int color, int tagIndex, boolean collapsed, int count) {
+            this.name = name == null ? "" : name;
+            this.icon = icon;
+            this.color = color;
+            this.tagIndex = tagIndex;
+            this.collapsed = collapsed;
+            this.count = count;
+        }
+    }
 
     private final TerminalEntry item;
     private final TerminalFluidEntry fluid;
+    private final Header header;
 
     private TerminalCell(TerminalEntry item, TerminalFluidEntry fluid) {
-        this.item = item;
-        this.fluid = fluid;
+        this(item, fluid, null);
     }
 
-    /** The item, or null for a fluid. */
+    private TerminalCell(TerminalEntry item, TerminalFluidEntry fluid, Header header) {
+        this.item = item;
+        this.fluid = fluid;
+        this.header = header;
+    }
+
+    public static TerminalCell header(Header header) {
+        return new TerminalCell(null, null, header);
+    }
+
+    public static TerminalCell empty() {
+        return new TerminalCell(null, null, null);
+    }
+
+    public static TerminalCell ofItem(TerminalEntry entry) {
+        return new TerminalCell(entry, null);
+    }
+
+    public static TerminalCell ofFluid(TerminalFluidEntry entry) {
+        return new TerminalCell(null, entry);
+    }
+
+    public boolean isEmpty() {
+        return item == null && fluid == null && header == null;
+    }
+
+    /** The item, or null for a fluid/header. */
     public TerminalEntry item() {
         return item;
     }
 
-    /** The fluid, or null for an item. */
+    /** The fluid, or null for an item/header. */
     public TerminalFluidEntry fluid() {
         return fluid;
+    }
+
+    public Header header() {
+        return header;
+    }
+
+    public boolean isHeader() {
+        return header != null;
     }
 
     /**

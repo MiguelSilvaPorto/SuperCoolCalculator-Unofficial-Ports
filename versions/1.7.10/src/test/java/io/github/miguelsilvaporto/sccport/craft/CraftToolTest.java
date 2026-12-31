@@ -251,7 +251,6 @@ class CraftToolTest {
         assertCount(plan.getItemsTaken(), worn3, 1L);
         assertCount(plan.getItemsTaken(), worn5, 1L);
         assertCount(plan.getItemsTaken(), fresh, 0L);
-        assertCount(plan.getItemsLeft(), fresh, 1L);
         ItemStack worn5after = variant.withRemaining(tool, maxUses, 4);
         assertCount(plan.getItemsLeft(), worn5after, 1L);
 

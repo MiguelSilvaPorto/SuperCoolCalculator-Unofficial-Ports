@@ -173,16 +173,25 @@ public final class GuiSecurityTerminal extends GuiScreen implements ScaledWindow
             public void run() {
                 SecurityNetwork.sendAction(SecurityActionMessage.refresh(cx, cy, cz, side));
             }
-        }).bounds(left + 6, top + FOOT_Y, 70, FOOT_H)
+        }).bounds(left + 6, top + FOOT_Y, 52, FOOT_H)
             .icon("cycle")
             .tipLines(Collections.singletonList(tr("scc.gui.security.refresh.tip"))));
+        buttons.add(new SccButton(tr("scc.gui.tags.title"), new Runnable() {
+
+            @Override
+            public void run() {
+                io.github.miguelsilvaporto.sccport.tag.client.GuiTagEditor.open(cx, cy, cz);
+            }
+        }).bounds(left + 62, top + FOOT_Y, 42, FOOT_H)
+            .icon("list")
+            .tipLines(Collections.singletonList(tr("scc.gui.tags.open.tip"))));
         buttons.add(new SccButton(tr("scc.gui.report.close"), new Runnable() {
 
             @Override
             public void run() {
                 mc.displayGuiScreen(null);
             }
-        }).bounds(left + PANEL_W - 66, top + FOOT_Y, 60, FOOT_H)
+        }).bounds(left + PANEL_W - 56, top + FOOT_Y, 50, FOOT_H)
             .icon("close"));
         if (view != null && view.owner()
             .isEmpty()) {
@@ -192,7 +201,7 @@ public final class GuiSecurityTerminal extends GuiScreen implements ScaledWindow
                 public void run() {
                     SecurityNetwork.sendAction(SecurityActionMessage.claim(cx, cy, cz, side));
                 }
-            }).bounds(left + 80, top + FOOT_Y, 96, FOOT_H)
+            }).bounds(left + 108, top + FOOT_Y, 74, FOOT_H)
                 .icon("flag")
                 .alert(true)
                 .tipLines(Collections.singletonList(tr("scc.gui.security.claim.tip"))));

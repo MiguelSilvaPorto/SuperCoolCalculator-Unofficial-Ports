@@ -39,13 +39,14 @@ impossible, the difference is written down.
 
 Not ported in 1.7.10: meteorites and meteor showers.
 
-**Own addition of this port (not in SCC 1.7.3):** network tags. The player can create named tags (icon, colour,
-contents by item/mod/ore dictionary/search word, whitelist/blacklist, mixed) and use them to group the terminal
-grid and to limit automatic use (allow, never, keep N pieces in network, or keep N uses / N% tool durability).
-Priority is the player's tag order; the first matching tag with a rule decides automatic use. Tags belong to the
-network (saved on the controller, same in all terminals) and only players allowed to manage the Security Terminal
-may change them. Tags can be exported/imported as text and a default mod set can be created. This was made from
-scratch for this port.
+**Own addition of this port (not in SCC 1.7.3):** network tags (made from scratch).
+
+- The player can open Security Terminal -> Tags and create/remove/rename tags, set a rule (none/allow/never/keep N pieces/keep N tool uses/keep N% tool durability), add text entries (`+mod:id`, `+ore:name`, `+search:text`, `-...`), reorder (up/down/drag handle), save, export/import text, and load the default mod tag set.
+- Tags belong to the network (saved on controller) and the server checks Security Terminal management permission before changes; lengths/counts are limited.
+- The Storage Terminal shows collapsible tag headings (arrow/icon/name/line); click toggles collapse and the state is remembered per player. Item tooltip shows the rule that counts and tags that lost.
+- Tags with no rule are passed over; first matching tag in priority order with a rule decides automatic use. Tool wear is counted in uses across tools of the same kind; not enough allowed uses fails before taking anything.
+
+Not done: icon/colour picker in the editor; in-game 20k-item performance measurement (a unit-level measurement exists, see report).
 
 **Not planned:** integrations with mods that only exist in newer Minecraft versions.
 
