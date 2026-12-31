@@ -133,12 +133,7 @@ public final class BlueprintLayout {
             areaBottom(0, h) - 10,
             Math.max(0, rw - 4),
             true);
-        layout.label(
-            text.text("scc.gui.blueprint.summary", "12", "3", "45"),
-            6,
-            h - 16,
-            Math.max(10, w - 270),
-            true);
+        layout.label(text.text("scc.gui.blueprint.summary", "12", "3", "45"), 6, h - 16, Math.max(10, w - 270), true);
         layout.button("save", text.text("scc.gui.blueprint.save"), w - 254, h - 20, 90, 15, 67);
         layout.button("order", text.text("scc.gui.blueprint.order"), w - 162, h - 20, 104, 15, 81);
         layout.button("back", text.text("scc.gui.orderlist.back"), w - 56, h - 20, 50, 15, 46);

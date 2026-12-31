@@ -175,7 +175,8 @@ public final class BlueprintFiles {
                 throw new IOException("not an NBT file: " + e.getMessage());
             } catch (RuntimeException e) {
                 throw new IOException(
-                    "not an NBT file: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+                    "not an NBT file: " + (e.getMessage() == null ? e.getClass()
+                        .getSimpleName() : e.getMessage()));
             } finally {
                 input.close();
             }

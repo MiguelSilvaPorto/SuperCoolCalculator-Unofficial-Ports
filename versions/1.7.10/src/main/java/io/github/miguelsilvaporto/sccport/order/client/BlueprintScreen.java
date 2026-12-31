@@ -133,7 +133,8 @@ public final class BlueprintScreen extends GuiScreen {
         if (net.minecraft.client.Minecraft.getMinecraft() != null) {
             OrderListScreen list = new OrderListScreen(terminal);
             net.minecraft.client.Minecraft.getMinecraft()
-                .displayGuiScreen(new BlueprintScreen(list, terminal.terminalX(), terminal.terminalY(), terminal.terminalZ()));
+                .displayGuiScreen(
+                    new BlueprintScreen(list, terminal.terminalX(), terminal.terminalY(), terminal.terminalZ()));
         }
     }
 

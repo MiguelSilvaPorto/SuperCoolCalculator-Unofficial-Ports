@@ -52,7 +52,8 @@ public final class OrderClipboard {
         public String text(Translator translator) {
             String result = translator.format(key, args);
             if (unknown > 0) {
-                result = result + " " + translator.format("scc.gui.orderlist.clipboard.unknown", Integer.valueOf(unknown));
+                result = result + " "
+                    + translator.format("scc.gui.orderlist.clipboard.unknown", Integer.valueOf(unknown));
             }
             return result;
         }

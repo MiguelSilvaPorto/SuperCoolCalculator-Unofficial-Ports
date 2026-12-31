@@ -419,7 +419,13 @@ public final class OrderBookClient {
                 }
             }
         }
-        return send(x, y, z, OrderBookPayload.OP_STOCK, OrderBookPayload.stock(x, y, z, nonce, encoded).getData());
+        return send(
+            x,
+            y,
+            z,
+            OrderBookPayload.OP_STOCK,
+            OrderBookPayload.stock(x, y, z, nonce, encoded)
+                .getData());
     }
 
     public static void requestPreview(int x, int y, int z, String listId, int from, int count) {

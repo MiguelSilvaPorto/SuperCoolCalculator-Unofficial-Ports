@@ -349,7 +349,10 @@ public final class OrderBookServer {
             }
             NBTTagCompound item = new NBTTagCompound();
             item.setString("k", encoded);
-            item.setLong("n", entry.getValue().longValue());
+            item.setLong(
+                "n",
+                entry.getValue()
+                    .longValue());
             items.appendTag(item);
         }
         stock.setTag("items", items);

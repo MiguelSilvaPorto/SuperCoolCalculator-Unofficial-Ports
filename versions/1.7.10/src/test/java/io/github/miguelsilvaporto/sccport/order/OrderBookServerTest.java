@@ -22,6 +22,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.tileentity.TileEntityChest;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,8 +30,6 @@ import org.junit.jupiter.api.Test;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
-import net.minecraftforge.common.util.ForgeDirection;
-
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
@@ -664,9 +663,20 @@ class OrderBookServerTest {
         ItemKey key = item();
         TileEntityChest chest = new TileEntityChest();
         chest.setInventorySlotContents(0, OrderTestSupport.stack(key.getItem(), 6));
-        world.put(1, TY + 1, 0, new BlockStorageConnector(), ForgeDirection.UP.ordinal(),
+        world.put(
+            1,
+            TY + 1,
+            0,
+            new BlockStorageConnector(),
+            ForgeDirection.UP.ordinal(),
             new TileEntityStorageConnector(ForgeDirection.UP.ordinal()));
-        world.put(1, TY + 2, 0, net.minecraft.init.Blocks.air, 0, chest);
+        world.put(
+            1,
+            TY + 2,
+            0,
+            new SecurityTestSupport.TestBlock(net.minecraft.block.material.Material.air),
+            0,
+            chest);
         NetworkCache.clear();
         NetworkView view = NetworkCache.view(world, TX, TY, TZ);
         assertNotNull(view);

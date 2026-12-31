@@ -111,8 +111,19 @@ class OrderWindowLayoutTest {
                     for (WindowLayout.ButtonBox button : layout.buttons()) {
                         assertFalse(
                             button.cut,
-                            layout.name() + " [" + language + " " + screen[0] + "x" + screen[1] + "] cuts button '"
-                                + button.id + "': '" + button.shown + "' from '" + button.label + "'");
+                            layout.name() + " ["
+                                + language
+                                + " "
+                                + screen[0]
+                                + "x"
+                                + screen[1]
+                                + "] cuts button '"
+                                + button.id
+                                + "': '"
+                                + button.shown
+                                + "' from '"
+                                + button.label
+                                + "'");
                     }
                 }
             }
@@ -125,29 +136,48 @@ class OrderWindowLayoutTest {
         for (WindowLayout.Label label : layout.labels()) {
             assertTrue(
                 label.x >= 0 && label.y >= 0 && label.right() <= panelW && label.bottom() <= panelH,
-                where + "label outside the window: '" + label.full + "' at " + label.x + "," + label.y + " "
-                    + label.width + "x" + label.height);
+                where + "label outside the window: '"
+                    + label.full
+                    + "' at "
+                    + label.x
+                    + ","
+                    + label.y
+                    + " "
+                    + label.width
+                    + "x"
+                    + label.height);
             boxes.add(new Box(where + "label '" + label.full + "'", label.x, label.y, label.width, label.height));
         }
         for (WindowLayout.ButtonBox button : layout.buttons()) {
             assertTrue(
                 button.x >= 0 && button.y >= 0 && button.right() <= panelW && button.bottom() <= panelH,
-                where + "button outside the window: '" + button.id + "' at " + button.x + "," + button.y + " "
-                    + button.width + "x" + button.height);
-            boxes.add(
-                new Box(
-                    where + "button '" + button.id + "'",
-                    button.x,
-                    button.y,
-                    button.width,
-                    button.height));
+                where + "button outside the window: '"
+                    + button.id
+                    + "' at "
+                    + button.x
+                    + ","
+                    + button.y
+                    + " "
+                    + button.width
+                    + "x"
+                    + button.height);
+            boxes.add(new Box(where + "button '" + button.id + "'", button.x, button.y, button.width, button.height));
         }
         for (int i = 0; i < boxes.size(); i++) {
             for (int j = i + 1; j < boxes.size(); j++) {
                 assertFalse(
-                    boxes.get(i).overlaps(boxes.get(j)),
-                    boxes.get(i).name + " overlaps " + boxes.get(j).name + " at " + boxes.get(i).x + ","
-                        + boxes.get(i).y + " " + boxes.get(i).width + "x" + boxes.get(i).height);
+                    boxes.get(i)
+                        .overlaps(boxes.get(j)),
+                    boxes.get(i).name + " overlaps "
+                        + boxes.get(j).name
+                        + " at "
+                        + boxes.get(i).x
+                        + ","
+                        + boxes.get(i).y
+                        + " "
+                        + boxes.get(i).width
+                        + "x"
+                        + boxes.get(i).height);
             }
         }
     }
@@ -162,8 +192,14 @@ class OrderWindowLayoutTest {
             int nameWidth = OrderListLayout.nameWidth(left, panelW);
             assertTrue(
                 nameWidth >= font.of("Bancada") + 2,
-                "order list name column at " + screen[0] + "x" + screen[1] + " is only " + nameWidth
-                    + " px, not enough for 'Bancada' (" + font.of("Bancada") + " px)");
+                "order list name column at " + screen[0]
+                    + "x"
+                    + screen[1]
+                    + " is only "
+                    + nameWidth
+                    + " px, not enough for 'Bancada' ("
+                    + font.of("Bancada")
+                    + " px)");
             String clipped = TextFit.clip("Bancada de Trabalho", nameWidth, font).shown;
             assertTrue(
                 clipped.startsWith("Bancada"),
@@ -203,16 +239,28 @@ class OrderWindowLayoutTest {
                 assertTrue(rx < need && need < have && have < missing && missing < right);
                 assertTrue(
                     right - missing >= recipeWidth + 4,
-                    "blueprint Missing column at " + screen[0] + "x" + screen[1] + " [" + language
-                        + "] leaves only " + (right - missing) + " px for '" + noRecipe + "' (" + recipeWidth + " px)");
+                    "blueprint Missing column at " + screen[0]
+                        + "x"
+                        + screen[1]
+                        + " ["
+                        + language
+                        + "] leaves only "
+                        + (right - missing)
+                        + " px for '"
+                        + noRecipe
+                        + "' ("
+                        + recipeWidth
+                        + " px)");
                 int nameWidth = BlueprintLayout.nameWidth(left, panelW);
-                assertTrue(
-                    nameWidth >= 0,
-                    "negative name width at " + screen[0] + "x" + screen[1]);
+                assertTrue(nameWidth >= 0, "negative name width at " + screen[0] + "x" + screen[1]);
                 if (panelW >= 456) {
                     assertTrue(
                         nameWidth >= 65,
-                        "blueprint item name at " + screen[0] + "x" + screen[1] + " is only " + nameWidth
+                        "blueprint item name at " + screen[0]
+                            + "x"
+                            + screen[1]
+                            + " is only "
+                            + nameWidth
                             + " px; the old 74 px reserve cut it too early");
                 }
                 assertFalse(

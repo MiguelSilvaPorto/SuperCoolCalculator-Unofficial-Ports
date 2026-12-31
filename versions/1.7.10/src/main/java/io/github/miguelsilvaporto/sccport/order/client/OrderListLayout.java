@@ -153,12 +153,7 @@ public final class OrderListLayout {
             true);
         rightLabel(layout, text.text("scc.gui.orderlist.col.target"), amount, 38, metrics);
         rightLabel(layout, text.text("scc.gui.orderlist.col.stock"), stock, 38, metrics);
-        layout.label(
-            text.text("scc.gui.orderlist.col.state"),
-            status + 4,
-            38,
-            Math.max(10, stateTextWidth()),
-            false);
+        layout.label(text.text("scc.gui.orderlist.col.state"), status + 4, 38, Math.max(10, stateTextWidth()), false);
         layout.lines(text.text("scc.gui.orderlist.pickone"), rx + 4, 48, Math.max(10, rw - 8), 4);
 
         int listY = h - 78;
@@ -211,8 +206,7 @@ public final class OrderListLayout {
         int h = panelH;
         WindowLayout layout = new WindowLayout(populated ? "FarmWatchRows" : "FarmWatch", w, h, metrics);
         layout.label(text.text("scc.gui.watch.title"), 6, 4, Math.max(10, Math.min(180, w - 12)), true);
-        layout.label(text.text("scc.gui.watch.count", populated ? "1" : "0", "32"), 6, 22,
-            Math.max(10, w - 12), true);
+        layout.label(text.text("scc.gui.watch.count", populated ? "1" : "0", "32"), 6, 22, Math.max(10, w - 12), true);
         layout.button("watch.add", text.text("scc.gui.watch.add"), watchAddX(0, w), 19, 92, 14, 70);
         layout.button("watch.pinned", text.text("scc.gui.watch.pinned"), watchPinnedX(0, w), 19, 92, 14, 70);
         layout.button("watch.range", text.text("scc.gui.watch.range.hour"), watchRangeX(0, w), 19, 92, 14, 70);

@@ -113,8 +113,10 @@ class OrderRefreshTest {
         NBTTagCompound before = previewEvent(OrderBookClient.previewNonce(), 0, 0, "craft", 0L, 0L, 1L);
         OrderBookClient.receive(OrderBookSyncPayload.event(X, Y, Z, before));
         assertEquals("craft", stateOf(OrderBookClient.previewRow(0)));
-        assertEquals(0L, OrderBookClient.previewRow(0)
-            .have());
+        assertEquals(
+            0L,
+            OrderBookClient.previewRow(0)
+                .have());
 
         int next = OrderBookClient.previewNonce() + 1;
         OrderBookClient.requestPreview(X, Y, Z, "L1", 0, 1);
@@ -122,8 +124,10 @@ class OrderRefreshTest {
         NBTTagCompound after = previewEvent(next, 0, 0, "stocked", 6L, 0L, 0L);
         OrderBookClient.receive(OrderBookSyncPayload.event(X, Y, Z, after));
         assertEquals("stocked", stateOf(OrderBookClient.previewRow(0)));
-        assertEquals(6L, OrderBookClient.previewRow(0)
-            .have());
+        assertEquals(
+            6L,
+            OrderBookClient.previewRow(0)
+                .have());
         assertEquals(2, capture.sent, "both preview requests went to the server");
         assertTrue(key != null);
     }

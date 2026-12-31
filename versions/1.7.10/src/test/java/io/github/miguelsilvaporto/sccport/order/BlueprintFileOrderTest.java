@@ -120,15 +120,16 @@ class BlueprintFileOrderTest {
         List<OrderBook.Line> lines = new ArrayList<OrderBook.Line>();
         for (int i = 0; i < raw.tagCount(); i++) {
             NBTTagCompound line = raw.getCompoundTagAt(i);
-            ItemKey key = io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec
-                .decodeKey(line.getString("k"));
+            ItemKey key = io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.decodeKey(line.getString("k"));
             assertNotNull(key);
             lines.add(new OrderBook.Line(key, line.getLong("n")));
         }
         OrderBook book = new OrderBook();
         String id = book.put(new OrderBook.OrderList("", written.getString("name"), true, lines));
         assertNotNull(id, "the saved order list must fit the order book");
-        OrderBook.OrderList stored = OrderBook.OrderList.read(book.byId(id).write());
+        OrderBook.OrderList stored = OrderBook.OrderList.read(
+            book.byId(id)
+                .write());
         Map<ItemKey, Long> out = new LinkedHashMap<ItemKey, Long>();
         for (OrderBook.Line line : stored.lines()) {
             out.put(line.key(), Long.valueOf(line.amount()));
@@ -155,9 +156,7 @@ class BlueprintFileOrderTest {
 
         NBTTagCompound structure = structureRoot();
         NBTTagCompound sponge = spongeRoot();
-        NBTTagCompound legacy = legacyRoot(
-            new byte[] { 1, 0, 44, 5 },
-            new byte[] { 0x00, 0x03 });
+        NBTTagCompound legacy = legacyRoot(new byte[] { 1, 0, 44, 5 }, new byte[] { 0x00, 0x03 });
 
         for (boolean gzip : new boolean[] { true, false }) {
             String suffix = gzip ? ".nbt" : "-raw.nbt";
@@ -192,10 +191,7 @@ class BlueprintFileOrderTest {
         writeFile(big, legacyRoot(blocks, null), true);
         BlueprintMaterials.Result result = BlueprintFiles.read(big);
         assertEquals(500000L, result.blocks());
-        assertEquals(
-            Long.valueOf(500000L),
-            toOrderList(result)
-                .get(key("stone", 0)));
+        assertEquals(Long.valueOf(500000L), toOrderList(result).get(key("stone", 0)));
     }
 
     @Test
@@ -273,18 +269,13 @@ class BlueprintFileOrderTest {
         palette.setInteger("minecraft:stone", Integer.MAX_VALUE);
         NBTTagCompound schematic = new NBTTagCompound();
         schematic.setTag("Palette", palette);
-        schematic.setByteArray(
-            "BlockData",
-            new byte[] { (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, 0x07 });
+        schematic.setByteArray("BlockData", new byte[] { (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, 0x07 });
         NBTTagCompound root = new NBTTagCompound();
         root.setTag("Schematic", schematic);
         Path hugeId = dir.resolve("hugeid.schem");
         writeFile(hugeId, root, true);
         BlueprintMaterials.Result result = BlueprintFiles.read(hugeId);
-        assertEquals(
-            Long.valueOf(1L),
-            toOrderList(result)
-                .get(key("stone", 0)));
+        assertEquals(Long.valueOf(1L), toOrderList(result).get(key("stone", 0)));
 
         Path absurdLength = dir.resolve("absurd.nbt");
         ByteArrayOutputStream gz = new ByteArrayOutputStream();
