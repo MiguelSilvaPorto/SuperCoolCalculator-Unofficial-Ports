@@ -25,6 +25,15 @@ public final class ProcessingCalculatorLayout {
     public static final int MACHINE_X = 8;
     public static final int MACHINE_Y = 35;
     public static final int MACHINE_W = WIDTH - 16;
+    public static final int MACHINE_TEXT_W = MACHINE_W - 38;
+    public static final int DETECT_X = 180;
+    public static final int MANUAL_X = 196;
+    public static final int MACHINE_BTN_Y = 33;
+    public static final int MACHINE_BTN = 14;
+    public static final int DILATION_X = 176;
+    public static final int DILATION_Y = 60;
+    public static final int DILATION_W = 36;
+    public static final int DILATION_H = 12;
     public static final int STATUS_X = 8;
     public static final int STATUS_Y = 46;
     public static final int STATUS_W = 104;
@@ -81,6 +90,21 @@ public final class ProcessingCalculatorLayout {
     public static final int PRIORITY_LABEL_W = 62;
     public static final int PRIORITY_MINUS_X = 142;
     public static final int PRIORITY_PLUS_X = 156;
+
+    public static final int STATION_Y = 124;
+    public static final int STATION_H = 12;
+    public static final int STATION_ITEM_X = 8;
+    public static final int STATION_ITEM_W = 62;
+    public static final int STATION_EXTRA_X = 72;
+    public static final int STATION_EXTRA_W = 56;
+    public static final int STATION_MINUS_X = 130;
+    public static final int STATION_MINUS_W = 14;
+    public static final int STATION_VALUE_X = 146;
+    public static final int STATION_VALUE_W = 20;
+    public static final int STATION_PLUS_X = 168;
+    public static final int STATION_PLUS_W = 14;
+    public static final int STATION_SLOT_X = 184;
+    public static final int STATION_SLOT_W = 26;
 
     public static final int MESSAGE_X = 8;
     public static final int MESSAGE_Y = 138;
@@ -155,6 +179,12 @@ public final class ProcessingCalculatorLayout {
         public String batch = "";
         public String priority = "";
         public String message = "";
+        public String dilation = "";
+        public boolean station = false;
+        public String stationItem = "";
+        public String stationExtra = "";
+        public String stationValue = "";
+        public String stationSlot = "";
         public String[] actions = new String[3];
         public String[] toggles = new String[5];
         public String routingTitle = "";
@@ -183,7 +213,10 @@ public final class ProcessingCalculatorLayout {
             String label = i < state.tabLabels.length ? state.tabLabels[i] : text.text(TAB_KEYS[i]);
             layout.label(label, tabX(i, tabs) + 3, TAB_Y + 3, width - 6, true);
         }
-        layout.label(state.machine, MACHINE_X, MACHINE_Y, MACHINE_W, true);
+        layout.label(state.machine, MACHINE_X, MACHINE_Y, MACHINE_TEXT_W, true);
+        layout.button("detect", "", DETECT_X, MACHINE_BTN_Y, MACHINE_BTN, MACHINE_BTN);
+        layout.button("manual", "", MANUAL_X, MACHINE_BTN_Y, MACHINE_BTN, MACHINE_BTN);
+        layout.button("dilation", state.dilation, DILATION_X, DILATION_Y, DILATION_W, DILATION_H);
         layout.label(state.status, STATUS_X, STATUS_Y, STATUS_W, true);
         layout.label(state.page, PAGE_X, PAGE_Y, PAGE_W, true);
         layout.label(state.modules, MODULE_LABEL_X, MODULE_LABEL_Y, MODULE_LABEL_W, true);
@@ -198,12 +231,21 @@ public final class ProcessingCalculatorLayout {
         layout.button("reverse", state.toggles[3], REVERSE_X, TOGGLE_Y, REVERSE_W, TOGGLE_H);
         String repeat = state.toggles.length > 4 ? state.toggles[4] : text.text("scc_processing.gui.repeat");
         layout.button("repeat", repeat, REPEAT_X, TOGGLE_Y, REPEAT_W, TOGGLE_H);
-        layout.label(state.batch, BATCH_LABEL_X, BATCH_LABEL_Y, BATCH_LABEL_W, true);
-        layout.button("batch-", "-", BATCH_MINUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
-        layout.button("batch+", "+", BATCH_PLUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
-        layout.label(state.priority, PRIORITY_LABEL_X, PRIORITY_LABEL_Y, PRIORITY_LABEL_W, true);
-        layout.button("priority-", "-", PRIORITY_MINUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
-        layout.button("priority+", "+", PRIORITY_PLUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
+        if (state.station) {
+            layout.button("station-item", state.stationItem, STATION_ITEM_X, STATION_Y, STATION_ITEM_W, STATION_H);
+            layout.button("station-extra", state.stationExtra, STATION_EXTRA_X, STATION_Y, STATION_EXTRA_W, STATION_H);
+            layout.button("station-", "-", STATION_MINUS_X, STATION_Y, STATION_MINUS_W, STATION_H);
+            layout.label(state.stationValue, STATION_VALUE_X, STATION_Y + 2, STATION_VALUE_W, false);
+            layout.button("station+", "+", STATION_PLUS_X, STATION_Y, STATION_PLUS_W, STATION_H);
+            layout.button("station-slot", state.stationSlot, STATION_SLOT_X, STATION_Y, STATION_SLOT_W, STATION_H);
+        } else {
+            layout.label(state.batch, BATCH_LABEL_X, BATCH_LABEL_Y, BATCH_LABEL_W, true);
+            layout.button("batch-", "-", BATCH_MINUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
+            layout.button("batch+", "+", BATCH_PLUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
+            layout.label(state.priority, PRIORITY_LABEL_X, PRIORITY_LABEL_Y, PRIORITY_LABEL_W, true);
+            layout.button("priority-", "-", PRIORITY_MINUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
+            layout.button("priority+", "+", PRIORITY_PLUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
+        }
         layout.label(state.message, MESSAGE_X, MESSAGE_Y, MESSAGE_W, true);
         return layout;
     }

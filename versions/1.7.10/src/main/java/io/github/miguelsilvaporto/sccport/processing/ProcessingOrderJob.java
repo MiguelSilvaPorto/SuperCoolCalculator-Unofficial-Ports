@@ -289,7 +289,8 @@ public final class ProcessingOrderJob {
                     step.recipe.specialItem(),
                     step.recipe.gtEut(),
                     step.recipe.gtDuration(),
-                    step.recipe.gtSpecialValue());
+                    step.recipe.gtSpecialValue(),
+                    step.recipe.flow());
                 parts.add(
                     new Step(
                         true,

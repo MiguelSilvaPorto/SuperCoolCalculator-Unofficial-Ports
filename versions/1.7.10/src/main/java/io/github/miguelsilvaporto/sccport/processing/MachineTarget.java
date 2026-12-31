@@ -51,6 +51,14 @@ public interface MachineTarget {
     /** Machine type key (block id or category) matched against {@link TaughtRecipe#machineType()}. */
     String machineType();
 
+    /** Manual machine picker override, or null when the detected type stands. */
+    default String typeOverride() {
+        return null;
+    }
+
+    /** Sets the manual machine picker override on this fresh adapter. */
+    default void setTypeOverride(String value) {}
+
     /** False when the block/chunk is gone or the machine is broken. */
     boolean available();
 
@@ -104,6 +112,15 @@ public interface MachineTarget {
 
     /** Inserts up to {@code count} of a consumed ingredient; returns how many fit. */
     int insertIngredient(ItemKey key, int count);
+
+    /**
+     * Inserts into one explicit inventory slot when the target supports slot routing, as the
+     * own-recipe Ingredient slot option asks. Returns -1 when the target has no slot routing,
+     * 0 when the slot does not exist or does not take the item.
+     */
+    default int insertIngredientAt(int slot, ItemKey key, int count) {
+        return -1;
+    }
 
     /** Removes up to {@code count} of an ingredient from input slots; returns how many were removed. */
     int takeIngredient(ItemKey key, int count);

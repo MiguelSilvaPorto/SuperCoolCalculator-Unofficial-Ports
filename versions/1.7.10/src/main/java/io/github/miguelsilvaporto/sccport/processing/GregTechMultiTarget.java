@@ -51,6 +51,7 @@ public class GregTechMultiTarget implements StructuredTarget {
     private final MultiblockStructure structure;
     private final String problem;
     private final boolean orderedInputs;
+    private String typeOverride;
     private List<Object> availableMapsCache;
     protected Object activeBus;
 
@@ -175,6 +176,17 @@ public class GregTechMultiTarget implements StructuredTarget {
     @Override
     public String machineType() {
         return machineType;
+    }
+
+    @Override
+    public String typeOverride() {
+        return typeOverride;
+    }
+
+    @Override
+    public void setTypeOverride(String value) {
+        typeOverride = value == null || value.trim()
+            .isEmpty() ? null : value.trim();
     }
 
     private Object claimHost() {

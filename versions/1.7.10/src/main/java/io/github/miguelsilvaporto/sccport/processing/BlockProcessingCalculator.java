@@ -176,7 +176,7 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         }
         TileEntity tile = world.getTileEntity(x, y, z);
         if (tile instanceof TileEntityProcessingCalculator) {
-            return ((TileEntityProcessingCalculator) tile).isWorking() ? 15 : 0;
+            return ((TileEntityProcessingCalculator) tile).flowPower();
         }
         return 0;
     }

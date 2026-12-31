@@ -28,13 +28,17 @@ import io.github.miguelsilvaporto.sccport.processing.ProcessingActionMessage;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorLayout;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorMenu;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingClientState;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingDilation;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingModules;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingSettings;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTime;
 import io.github.miguelsilvaporto.sccport.processing.RecipeBook;
+import io.github.miguelsilvaporto.sccport.processing.RecipeNbt;
+import io.github.miguelsilvaporto.sccport.processing.TableStation;
 import io.github.miguelsilvaporto.sccport.processing.TaughtRecipe;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
@@ -84,6 +88,14 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private SccButton priorityMinus;
     private SccButton priorityPlus;
     private SccButton jeiButton;
+    private SccButton detectButton;
+    private SccButton manualButton;
+    private SccButton dilationButton;
+    private SccButton stationItemButton;
+    private SccButton stationExtraButton;
+    private SccButton stationMinusButton;
+    private SccButton stationPlusButton;
+    private SccButton stationSlotButton;
     private static final int[] ROUTE_KINDS = { SideModes.ITEMS, SideModes.FLUIDS };
     private static final String[] FACE_KEYS = { "scc_processing.face.down", "scc_processing.face.up",
         "scc_processing.face.north", "scc_processing.face.south", "scc_processing.face.west",
@@ -165,6 +177,73 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         }
         TileEntityProcessingCalculator tile = clientTile();
         return tile == null ? SccTier.BASIC : tile.tier();
+    }
+
+    private int stationKind() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.stationKind();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null ? TableStation.NONE : tile.stationKind();
+    }
+
+    private TableStation stationConfig() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.station();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null ? new TableStation() : tile.station();
+    }
+
+    private int dilationStep() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.dilation();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null ? 0 : tile.dilation();
+    }
+
+    private boolean chrononStarved() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.chrononStarved();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile != null && tile.chrononStarved();
+    }
+
+    private int chrononCost() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.chrononCost();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null ? 0 : tile.shownChrononCost();
+    }
+
+    private String manualMachine() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.manualMachine();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null || tile.manualMachine() == null ? "" : tile.manualMachine();
+    }
+
+    private String manualCategory() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.manualCategory();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null || tile.manualCategory() == null ? "" : tile.manualCategory();
+    }
+
+    private boolean manualPick() {
+        return !manualMachine().isEmpty() || !manualCategory().isEmpty();
     }
 
     private RecipeBook recipes() {
@@ -536,6 +615,56 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             new SccButton("", () -> sendAction(ProcessingActionMessage.TOGGLE_ALSO_JEI, 0, 0, 0)).icon("eye")
                 .bounds(guiLeft + 138, guiTop + 56, 16, 16));
 
+        detectButton = addButton(
+            new SccButton("", () -> sendAction(ProcessingActionMessage.DETECT_MACHINE, 0, 0, 0)).icon("search")
+                .bounds(
+                    guiLeft + ProcessingCalculatorLayout.DETECT_X,
+                    guiTop + ProcessingCalculatorLayout.MACHINE_BTN_Y,
+                    ProcessingCalculatorLayout.MACHINE_BTN,
+                    ProcessingCalculatorLayout.MACHINE_BTN));
+        manualButton = addButton(new SccButton("", () -> openMachinePicker()).icon("rename")
+            .bounds(
+                guiLeft + ProcessingCalculatorLayout.MANUAL_X,
+                guiTop + ProcessingCalculatorLayout.MACHINE_BTN_Y,
+                ProcessingCalculatorLayout.MACHINE_BTN,
+                ProcessingCalculatorLayout.MACHINE_BTN));
+        dilationButton = addButton(
+            new SccButton("", () -> sendAction(ProcessingActionMessage.CYCLE_DILATION, 1, 0, 0)).bounds(
+                guiLeft + ProcessingCalculatorLayout.DILATION_X,
+                guiTop + ProcessingCalculatorLayout.DILATION_Y,
+                ProcessingCalculatorLayout.DILATION_W,
+                ProcessingCalculatorLayout.DILATION_H));
+        stationItemButton = addButton(new SccButton("", () -> sendStationKey(0))
+            .bounds(
+                guiLeft + ProcessingCalculatorLayout.STATION_ITEM_X,
+                guiTop + ProcessingCalculatorLayout.STATION_Y,
+                ProcessingCalculatorLayout.STATION_ITEM_W,
+                ProcessingCalculatorLayout.STATION_H));
+        stationExtraButton = addButton(new SccButton("", () -> sendStationKey(1))
+            .bounds(
+                guiLeft + ProcessingCalculatorLayout.STATION_EXTRA_X,
+                guiTop + ProcessingCalculatorLayout.STATION_Y,
+                ProcessingCalculatorLayout.STATION_EXTRA_W,
+                ProcessingCalculatorLayout.STATION_H));
+        stationMinusButton = addButton(new SccButton("-", () -> sendStationAdjust(-1))
+            .bounds(
+                guiLeft + ProcessingCalculatorLayout.STATION_MINUS_X,
+                guiTop + ProcessingCalculatorLayout.STATION_Y,
+                ProcessingCalculatorLayout.STATION_MINUS_W,
+                ProcessingCalculatorLayout.STATION_H));
+        stationPlusButton = addButton(new SccButton("+", () -> sendStationAdjust(1))
+            .bounds(
+                guiLeft + ProcessingCalculatorLayout.STATION_PLUS_X,
+                guiTop + ProcessingCalculatorLayout.STATION_Y,
+                ProcessingCalculatorLayout.STATION_PLUS_W,
+                ProcessingCalculatorLayout.STATION_H));
+        stationSlotButton = addButton(
+            new SccButton("", () -> sendAction(ProcessingActionMessage.STATION_CYCLE_SLOT, 0, 0, 0)).bounds(
+                guiLeft + ProcessingCalculatorLayout.STATION_SLOT_X,
+                guiTop + ProcessingCalculatorLayout.STATION_Y,
+                ProcessingCalculatorLayout.STATION_SLOT_W,
+                ProcessingCalculatorLayout.STATION_H));
+
         for (int k = 0; k < ROUTE_KINDS.length; k++) {
             final int kind = ROUTE_KINDS[k];
             for (int f = 0; f < SideModes.FACES; f++) {
@@ -877,6 +1006,40 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 return;
             }
         }
+        if (tab == TAB_MAIN && mouseButton == 1) {
+            if (stationKind() != TableStation.NONE) {
+                if (inside(
+                    mouseX,
+                    mouseY,
+                    ProcessingCalculatorLayout.STATION_ITEM_X,
+                    ProcessingCalculatorLayout.STATION_Y,
+                    ProcessingCalculatorLayout.STATION_ITEM_W,
+                    ProcessingCalculatorLayout.STATION_H)) {
+                    clearStationKey(0);
+                    return;
+                }
+                if (stationKind() == TableStation.ANVIL && inside(
+                    mouseX,
+                    mouseY,
+                    ProcessingCalculatorLayout.STATION_EXTRA_X,
+                    ProcessingCalculatorLayout.STATION_Y,
+                    ProcessingCalculatorLayout.STATION_EXTRA_W,
+                    ProcessingCalculatorLayout.STATION_H)) {
+                    clearStationKey(1);
+                    return;
+                }
+            }
+            if (inside(
+                mouseX,
+                mouseY,
+                ProcessingCalculatorLayout.DILATION_X,
+                ProcessingCalculatorLayout.DILATION_Y,
+                ProcessingCalculatorLayout.DILATION_W,
+                ProcessingCalculatorLayout.DILATION_H)) {
+                sendAction(ProcessingActionMessage.CYCLE_DILATION, -1, 0, 0);
+                return;
+            }
+        }
         if (tab == TAB_PATTERN && mouseButton == 0) {
             int action = patternActionAt(mouseX, mouseY);
             if (action == 100) {
@@ -909,6 +1072,45 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             return;
         }
         super.mouseClicked(mouseX, mouseY, mouseButton);
+    }
+
+    private void openMachinePicker() {
+        if (mc == null) {
+            return;
+        }
+        mc.displayGuiScreen(
+            new MachinePickerScreen(this, menu.x(), menu.y(), menu.z(), manualMachine(), manualCategory()));
+    }
+
+    private void sendStationKey(int field) {
+        if (mc == null || mc.thePlayer == null) {
+            return;
+        }
+        ItemStack carried = mc.thePlayer.inventory.getItemStack();
+        if (carried == null || carried.getItem() == null || carried.stackSize <= 0) {
+            return;
+        }
+        ItemKey key = ItemKey.of(carried);
+        if (key == null) {
+            return;
+        }
+        ProcessingNetwork.sendStationItem(menu.x(), menu.y(), menu.z(), field, RecipeNbt.writeKey(key), mc.thePlayer);
+    }
+
+    private void sendStationAdjust(int direction) {
+        int flags = (isShiftKeyDown() ? 1 : 0) | (isCtrlKeyDown() ? 2 : 0);
+        sendAction(ProcessingActionMessage.STATION_ADJUST, direction, flags, 0);
+    }
+
+    private void clearStationKey(int field) {
+        if (mc == null || mc.thePlayer == null) {
+            return;
+        }
+        ProcessingNetwork.sendStationItem(menu.x(), menu.y(), menu.z(), field, null, mc.thePlayer);
+    }
+
+    private boolean inside(int mouseX, int mouseY, int x, int y, int w, int h) {
+        return mouseX >= guiLeft + x && mouseX < guiLeft + x + w && mouseY >= guiTop + y && mouseY < guiTop + y + h;
     }
 
     private void handleModuleClick(int index, int button) {
@@ -1162,12 +1364,73 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
         for (SccButton button : new SccButton[] { prevPage, nextPage, startButton, cancelButton, forgetButton,
             autoPullButton, autoDrainButton, lockButton, reverseButton, repeatButton, batchMinus, batchPlus,
-            priorityMinus, priorityPlus }) {
+            priorityMinus, priorityPlus, detectButton, manualButton, dilationButton, stationItemButton,
+            stationExtraButton, stationMinusButton, stationPlusButton, stationSlotButton }) {
             if (button != null) {
                 button.hidden(!main);
             }
         }
         jeiButton.hidden(tab != TAB_PATTERN);
+        boolean stationActive = stationKind() != TableStation.NONE;
+        boolean enchant = stationKind() == TableStation.ENCHANT;
+        boolean anvil = stationKind() == TableStation.ANVIL;
+        if (batchMinus != null) {
+            batchMinus.hidden(!main || stationActive);
+            batchPlus.hidden(!main || stationActive);
+            priorityMinus.hidden(!main || stationActive);
+            priorityPlus.hidden(!main || stationActive);
+        }
+        if (dilationButton != null) {
+            dilationButton.hidden(!main || tier() != SccTier.SINGULARITY);
+        }
+        if (detectButton != null) {
+            detectButton.describe(
+                tr("scc_processing.gui.detect"),
+                null,
+                tr("scc_processing.gui.detect.tip"));
+            manualButton.selected(manualPick());
+            manualButton.describe(
+                tr("scc_processing.gui.manual"),
+                manualPick() ? (manualCategory().isEmpty() ? manualMachine() : manualCategory()) : null,
+                tr("scc_processing.gui.manual.tip"));
+            int step = dilationStep();
+            String dilationState = step <= 0 ? tr("scc_processing.gui.off")
+                : tr("scc_processing.gui.dilation.state", Integer.valueOf(ProcessingDilation.factor(step)));
+            dilationButton.describe(
+                tr("scc_processing.gui.dilation"),
+                chrononStarved() ? tr("scc_processing.gui.dilation.starved") : dilationState,
+                tr("scc_processing.gui.dilation.tip", Integer.valueOf(chrononCost())));
+            stationItemButton.hidden(!main || !stationActive);
+            stationExtraButton.hidden(!main || !anvil);
+            stationMinusButton.hidden(!main || !stationActive);
+            stationPlusButton.hidden(!main || !stationActive);
+            stationSlotButton.hidden(!main || !enchant);
+            if (stationActive) {
+                TableStation st = stationConfig();
+                stationItemButton.describe(
+                    tr("scc_processing.gui.station.item"),
+                    st.item() == null ? null : displayKey(st.item()),
+                    tr("scc_processing.gui.station.item.tip"));
+                stationExtraButton.describe(
+                    tr("scc_processing.gui.station.extra"),
+                    st.extra() == null ? null : displayKey(st.extra()),
+                    tr("scc_processing.gui.station.extra.tip"));
+                stationMinusButton.describe(
+                    tr(enchant ? "scc_processing.gui.station.keep" : "scc_processing.gui.station.levels",
+                        Integer.valueOf(enchant ? st.keep() : st.maxLevels())),
+                    null,
+                    tr("scc_processing.gui.station.minus.tip"));
+                stationPlusButton.describe(
+                    tr(enchant ? "scc_processing.gui.station.keep" : "scc_processing.gui.station.levels",
+                        Integer.valueOf(enchant ? st.keep() : st.maxLevels())),
+                    null,
+                    tr(enchant ? "scc_processing.gui.station.keep.tip" : "scc_processing.gui.station.levels.tip"));
+                stationSlotButton.describe(
+                    tr("scc_processing.gui.station.slot"),
+                    tr("scc_processing.gui.station.slot." + st.slotMode()),
+                    tr("scc_processing.gui.station.slot.tip"));
+            }
+        }
 
         boolean routingTab = tab == TAB_ROUTING;
         boolean supplyTab = tab == TAB_SUPPLY;
@@ -1321,6 +1584,23 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             tr("scc_processing.gui.custom.jei"),
             tr(shown.alsoJei() ? "scc_processing.gui.custom.jei.on" : "scc_processing.gui.custom.jei.off"),
             tr("scc_processing.gui.custom.jei.tip"));
+    }
+
+    private static boolean stationStatusTakesArg(String key) {
+        return key.endsWith(".nexp") || key.endsWith(".done") || key.endsWith(".expensive")
+            || key.endsWith(".expensive_min") || key.endsWith(".repaired") || key.endsWith(".applied");
+    }
+
+    private String displayKey(ItemKey key) {
+        try {
+            ItemStack stack = key.toStack(1);
+            if (stack != null && stack.getItem() != null) {
+                return stack.getDisplayName();
+            }
+        } catch (Throwable ignored) {
+            // fall through
+        }
+        return key.toString();
     }
 
     private static String lockIcon(ProcessingSettings.LockMode mode) {
@@ -1480,8 +1760,19 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 machineText,
                 ProcessingCalculatorLayout.MACHINE_X,
                 ProcessingCalculatorLayout.MACHINE_Y,
-                ProcessingCalculatorLayout.MACHINE_W,
+                ProcessingCalculatorLayout.MACHINE_TEXT_W,
                 SccGui.TEXT);
+            if (tier() == SccTier.SINGULARITY) {
+                int step = dilationStep();
+                String dilationLabel = step <= 0 ? tr("scc_processing.gui.off")
+                    : tr("scc_processing.gui.dilation.short", Integer.valueOf(ProcessingDilation.factor(step)));
+                text().text(
+                    dilationLabel,
+                    ProcessingCalculatorLayout.DILATION_X + 2,
+                    ProcessingCalculatorLayout.DILATION_Y + 2,
+                    ProcessingCalculatorLayout.DILATION_W - 4,
+                    chrononStarved() ? SccGui.BAD : SccGui.TEXT);
+            }
 
             String status = statusName();
             String statusText = tr(statusKey(status));
@@ -1508,7 +1799,62 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             long delivered = delivered();
             String message = message();
             boolean failed = status.startsWith("FAILED") || status.equals("STORAGE_FULL");
-            if (!message.isEmpty() && showsReasonStatus(status)) {
+            int station = stationKind();
+            if (station != TableStation.NONE) {
+                TableStation st = stationConfig();
+                String itemLabel = st.item() == null ? tr("scc_processing.gui.station.item") : displayKey(st.item());
+                text().text(
+                    itemLabel,
+                    ProcessingCalculatorLayout.STATION_ITEM_X + 2,
+                    ProcessingCalculatorLayout.STATION_Y + 2,
+                    ProcessingCalculatorLayout.STATION_ITEM_W - 4,
+                    SccGui.TEXT);
+                if (station == TableStation.ANVIL) {
+                    String extraLabel = st.extra() == null ? tr("scc_processing.gui.station.extra")
+                        : displayKey(st.extra());
+                    text().text(
+                        extraLabel,
+                        ProcessingCalculatorLayout.STATION_EXTRA_X + 2,
+                        ProcessingCalculatorLayout.STATION_Y + 2,
+                        ProcessingCalculatorLayout.STATION_EXTRA_W - 4,
+                        SccGui.TEXT);
+                }
+                String value = station == TableStation.ENCHANT ? Integer.toString(st.keep())
+                    : Integer.toString(st.maxLevels());
+                text().text(
+                    value,
+                    ProcessingCalculatorLayout.STATION_VALUE_X,
+                    ProcessingCalculatorLayout.STATION_Y + 2,
+                    ProcessingCalculatorLayout.STATION_VALUE_W,
+                    SccGui.TEXT);
+                if (station == TableStation.ENCHANT) {
+                    text().text(
+                        tr("scc_processing.gui.station.slot." + st.slotMode()),
+                        ProcessingCalculatorLayout.STATION_SLOT_X + 2,
+                        ProcessingCalculatorLayout.STATION_Y + 2,
+                        ProcessingCalculatorLayout.STATION_SLOT_W - 4,
+                        SccGui.TEXT);
+                }
+                String stationKey = st.statusKey();
+                String stationStatus;
+                if (stationKey == null || stationKey.isEmpty()) {
+                    stationStatus = tr(
+                        station == TableStation.ENCHANT ? "scc_processing.station.enchant.idle"
+                            : "scc_processing.station.anvil.idle");
+                } else if (stationStatusTakesArg(stationKey)) {
+                    stationStatus = tr(stationKey, Integer.valueOf(st.statusArg()));
+                } else {
+                    stationStatus = tr(stationKey);
+                }
+                int stationColor = st.statusLevel() >= 2 ? SccGui.BAD
+                    : st.statusLevel() == 1 ? SccGui.GOOD : SccGui.MUTED;
+                text().text(
+                    stationStatus,
+                    ProcessingCalculatorLayout.MESSAGE_X,
+                    ProcessingCalculatorLayout.MESSAGE_Y,
+                    ProcessingCalculatorLayout.MESSAGE_W,
+                    stationColor);
+            } else if (!message.isEmpty() && showsReasonStatus(status)) {
                 text().text(
                     message,
                     ProcessingCalculatorLayout.MESSAGE_X,
@@ -1531,20 +1877,22 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     ProcessingCalculatorLayout.MESSAGE_W,
                     SccGui.ACCENT);
             }
-            String batch = tr("scc_processing.gui.batch", Integer.valueOf(shown.batchMultiplier()));
-            text().text(
-                batch,
-                ProcessingCalculatorLayout.BATCH_LABEL_X,
-                ProcessingCalculatorLayout.BATCH_LABEL_Y,
-                ProcessingCalculatorLayout.BATCH_LABEL_W,
-                SccGui.TEXT);
-            String priority = tr("scc_processing.gui.priority", Integer.valueOf(shown.priority()));
-            text().text(
-                priority,
-                ProcessingCalculatorLayout.PRIORITY_LABEL_X,
-                ProcessingCalculatorLayout.PRIORITY_LABEL_Y,
-                ProcessingCalculatorLayout.PRIORITY_LABEL_W,
-                SccGui.TEXT);
+            if (station == TableStation.NONE) {
+                String batch = tr("scc_processing.gui.batch", Integer.valueOf(shown.batchMultiplier()));
+                text().text(
+                    batch,
+                    ProcessingCalculatorLayout.BATCH_LABEL_X,
+                    ProcessingCalculatorLayout.BATCH_LABEL_Y,
+                    ProcessingCalculatorLayout.BATCH_LABEL_W,
+                    SccGui.TEXT);
+                String priority = tr("scc_processing.gui.priority", Integer.valueOf(shown.priority()));
+                text().text(
+                    priority,
+                    ProcessingCalculatorLayout.PRIORITY_LABEL_X,
+                    ProcessingCalculatorLayout.PRIORITY_LABEL_Y,
+                    ProcessingCalculatorLayout.PRIORITY_LABEL_W,
+                    SccGui.TEXT);
+            }
             text().text(
                 tr("scc_processing.gui.modules"),
                 ProcessingCalculatorLayout.MODULE_LABEL_X,

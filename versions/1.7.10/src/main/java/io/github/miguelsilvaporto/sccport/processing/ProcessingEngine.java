@@ -29,6 +29,7 @@ import net.minecraft.nbt.NBTTagList;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -66,6 +67,7 @@ public final class ProcessingEngine {
         WAITING_MACHINE,
         WAITING_BUSY,
         WAITING_REDSTONE,
+        WAITING_FLOW,
         WAITING_FOREIGN,
         WAITING_STALLED,
         WAITING_POWER,
@@ -258,6 +260,58 @@ public final class ProcessingEngine {
     private boolean foundAgain;
     /** Tools and special items the current machine lacks and the storage did not have. */
     private final Set<ItemKey> waitingTools = new LinkedHashSet<ItemKey>();
+    private FlowHost flowHost = FlowHost.NONE;
+    private final List<StagedItem> flowStaged = new ArrayList<StagedItem>();
+    private final Map<Integer, Map<ItemKey, Long>> ownedPortItems = new LinkedHashMap<Integer, Map<ItemKey, Long>>();
+    private final Map<Integer, Map<FluidKey, Long>> ownedPortFluids = new LinkedHashMap<Integer, Map<FluidKey, Long>>();
+    private final List<PlacedItem> flowPlacedThisSet = new ArrayList<PlacedItem>();
+    private final List<PlacedItem> flowLastPlaced = new ArrayList<PlacedItem>();
+    private final Set<Integer> spreadUsed = new LinkedHashSet<Integer>();
+    private long flowLastStart = Long.MIN_VALUE / 4;
+    private long flowLastWaveAt = 0L;
+    private long flowStuckSince = -1L;
+    private int flowDoneWave = 0;
+    private boolean flowFirePending;
+    private boolean flowHolding;
+    private int flowPower;
+    private long flowPowerUntil;
+
+    private static final class StagedItem {
+
+        final ItemKey key;
+        int count;
+        final RecipeFlow.Route route;
+
+        StagedItem(ItemKey key, int count, RecipeFlow.Route route) {
+            this.key = key;
+            this.count = count;
+            this.route = route;
+        }
+    }
+
+    private static final class PlacedItem {
+
+        /** -1 for the machine, otherwise the 0-based port index. */
+        final int port;
+        final ItemKey key;
+
+        PlacedItem(int port, ItemKey key) {
+            this.port = port;
+            this.key = key;
+        }
+    }
+
+    public void setFlowHost(FlowHost host) {
+        flowHost = host == null ? FlowHost.NONE : host;
+    }
+
+    public boolean hasStaged() {
+        return !flowStaged.isEmpty();
+    }
+
+    public boolean hasFlowState() {
+        return !flowStaged.isEmpty() || !ownedPortItems.isEmpty() || !ownedPortFluids.isEmpty();
+    }
 
     public ProcessingEngine(ItemStore storage) {
         if (storage == null) {
@@ -290,6 +344,441 @@ public final class ProcessingEngine {
 
     public void setSettings(ProcessingSettings value) {
         applySettings(value);
+    }
+
+    private RecipeFlow flow() {
+        return recipe == null ? RecipeFlow.NONE : recipe.flow();
+    }
+
+    private boolean flowRouted() {
+        RecipeFlow flow = flow();
+        return flow != null && flow.routed();
+    }
+
+    private boolean flowLocks() {
+        RecipeFlow flow = flow();
+        return flow != null && flow.routed() && flow.locks();
+    }
+
+    private int flowBatchLimit() {
+        RecipeFlow flow = flow();
+        if (flow == null || !flow.routed()) {
+            return 0;
+        }
+        return flow.batchCap();
+    }
+
+    private boolean flowGatePasses() {
+        RecipeFlow flow = flow();
+        if (flow == null || !flow.routed()) {
+            return true;
+        }
+        if (!flowStaged.isEmpty()) {
+            int next = Integer.MAX_VALUE;
+            for (StagedItem item : flowStaged) {
+                next = Math.min(next, item.route.wave());
+            }
+            status = Status.WAITING_FLOW;
+            message = Localized.key(
+                "scc_processing.msg.flow_wave",
+                Integer.valueOf(next + 1),
+                Integer.valueOf(flow.lastWave() + 1));
+            return false;
+        }
+        long now = flowHost.worldTime();
+        if (flow.cycle() > 0 && flowLastStart > Long.MIN_VALUE / 8 && now - flowLastStart < flow.cycle()) {
+            long seconds = (flow.cycle() - (now - flowLastStart) + 19L) / 20L;
+            status = Status.WAITING_FLOW;
+            message = Localized.key("scc_processing.msg.flow_cycle", Long.valueOf(Math.max(0L, seconds)));
+            return false;
+        }
+        if (flow.redstoneIn() != 0) {
+            boolean signal = flowHost.neighborRedstone();
+            if (flow.redstoneIn() == RecipeFlow.RS_IN_HIGH && !signal) {
+                status = Status.WAITING_REDSTONE;
+                message = Localized.key("scc_processing.msg.flow_rs_in");
+                return false;
+            }
+            if (flow.redstoneIn() == RecipeFlow.RS_IN_LOW && signal) {
+                status = Status.WAITING_REDSTONE;
+                message = Localized.key("scc_processing.msg.flow_rs_off");
+                return false;
+            }
+        }
+        if (flow.energy() > 0) {
+            long stored = flowHost.machineEnergyStored();
+            if (stored >= 0L && stored < flow.energy()) {
+                status = Status.WAITING_FLOW;
+                message = Localized.key(
+                    "scc_processing.msg.flow_energy",
+                    Long.valueOf(stored),
+                    Long.valueOf(flow.energy()));
+                return false;
+            }
+        }
+        if (flowHolding) {
+            status = Status.WAITING_FLOW;
+            message = Localized.key("scc_processing.msg.flow_held");
+            return false;
+        }
+        return true;
+    }
+
+    private void tickFlow() {
+        RecipeFlow flow = flow();
+        if (flow == null || !flow.routed()) {
+            return;
+        }
+        long now = flowHost.worldTime();
+        if (flowPower > 0 && (!flowHolding || now >= flowPowerUntil) && now >= flowPowerUntil) {
+            flowPower = 0;
+            flowHost.setFlowPower(0);
+        }
+        if (flowHolding && now >= flowPowerUntil) {
+            flowHolding = false;
+            flowPower = 0;
+            flowHost.setFlowPower(0);
+        }
+        if (!flowStaged.isEmpty() && phase != Phase.STOPPING) {
+            releaseFlowWaves(now);
+        }
+        if (flow.resultFrom() > 0 && runsSent > 0
+            && (phase == Phase.WAITING_OUTPUT || phase == Phase.CLEANUP)) {
+            collectFlowItemOutputs(true);
+        }
+    }
+
+    private void releaseFlowWaves(long now) {
+        RecipeFlow flow = flow();
+        if (flow == null || flowStaged.isEmpty()) {
+            return;
+        }
+        int nextWave = Integer.MAX_VALUE;
+        for (StagedItem item : flowStaged) {
+            nextWave = Math.min(nextWave, item.route.wave());
+        }
+        boolean time = now - flowLastWaveAt >= flow.waveDelay();
+        if (time && flow.waitEmpty() && nextWave > flowDoneWave && !flowPreviousGone()) {
+            time = flow.maxWait() > 0 && now - flowLastWaveAt >= flow.maxWait() * 20L;
+        }
+        if (!time) {
+            return;
+        }
+        List<PlacedItem> placed = new ArrayList<PlacedItem>();
+        List<PortPlacement> portLog = new ArrayList<PortPlacement>();
+        boolean done = true;
+        for (int i = 0; i < flowStaged.size();) {
+            StagedItem item = flowStaged.get(i);
+            if (item.route.wave() != nextWave) {
+                i++;
+                continue;
+            }
+            int accepted = flowInsertInto(
+                item.route.target(),
+                item.route.slot(),
+                item.key,
+                item.count,
+                placed,
+                portLog);
+            if (accepted > 0) {
+                item.count -= accepted;
+            }
+            if (item.count <= 0) {
+                flowStaged.remove(i);
+            } else {
+                done = false;
+                i++;
+            }
+        }
+        addPortOwned(portLog);
+        if (!placed.isEmpty()) {
+            syncCreditedRuns();
+            markDirtyQuietly();
+        }
+        if (done) {
+            if (nextWave != flowDoneWave) {
+                flowLastPlaced.clear();
+            }
+            flowLastPlaced.addAll(placed);
+            flowDoneWave = nextWave;
+            flowLastWaveAt = now;
+            flowStuckSince = -1L;
+            if (flowStaged.isEmpty() && flowFirePending) {
+                flowFirePending = false;
+                flowFire(flow, now);
+            }
+        } else {
+            if (flowStuckSince < 0L) {
+                flowStuckSince = now;
+            } else if (now - flowStuckSince > 1200L) {
+                dropFlowStaged();
+            }
+        }
+    }
+
+    private void markDirtyQuietly() {
+        // The bound tile marks itself dirty when the engine state changes; no world class here.
+    }
+
+    private boolean flowPreviousGone() {
+        for (PlacedItem placed : flowLastPlaced) {
+            if (placed.port < 0) {
+                if (machine != null && safeCountIngredient(machine, placed.key) > 0) {
+                    return false;
+                }
+            } else if (flowHost.countPortItem(placed.port, placed.key) > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void dropFlowStaged() {
+        for (StagedItem item : flowStaged) {
+            addPending(item.key, item.count);
+        }
+        flowStaged.clear();
+        flowFirePending = false;
+        flowStuckSince = -1L;
+    }
+
+    private void flowAfterSetPlaced() {
+        RecipeFlow flow = flow();
+        if (flow == null || !flow.routed()) {
+            return;
+        }
+        long now = flowHost.worldTime();
+        flowLastStart = now;
+        flowLastWaveAt = now;
+        flowDoneWave = 0;
+        flowStuckSince = -1L;
+        flowLastPlaced.clear();
+        flowLastPlaced.addAll(flowPlacedThisSet);
+        flowPlacedThisSet.clear();
+        spreadUsed.clear();
+        if (flowStaged.isEmpty()) {
+            flowFirePending = false;
+            flowFire(flow, now);
+        } else {
+            flowFirePending = true;
+        }
+    }
+
+    private void flowFire(RecipeFlow flow, long now) {
+        if (flow.redstoneOut() == RecipeFlow.RS_OUT_NONE) {
+            return;
+        }
+        flowHolding = flow.redstoneOut() == RecipeFlow.RS_OUT_HOLD;
+        flowPowerUntil = now + (flowHolding ? 6000L : 6L);
+        flowPower = 15;
+        flowHost.setFlowPower(15);
+    }
+
+    private void flowResultArrived() {
+        if (flowHolding || flowPower > 0) {
+            flowHolding = false;
+            flowPower = 0;
+            flowHost.setFlowPower(0);
+        }
+    }
+
+    private void recoverFlowOwned() {
+        if (!flowStaged.isEmpty()) {
+            for (StagedItem item : flowStaged) {
+                addPending(item.key, item.count);
+            }
+            flowStaged.clear();
+        }
+        for (Map.Entry<Integer, Map<ItemKey, Long>> port : ownedPortItems.entrySet()) {
+            int index = port.getKey()
+                .intValue();
+            for (Map.Entry<ItemKey, Long> entry : port.getValue()
+                .entrySet()) {
+                long want = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
+                if (want <= 0L) {
+                    continue;
+                }
+                FlowHost.ItemStackHolder holder = flowHost
+                    .extractPortItem(index, entry.getKey(), (int) Math.min(Integer.MAX_VALUE, want), false);
+                if (holder != null && holder.count() > 0) {
+                    addPending(entry.getKey(), holder.count());
+                }
+            }
+        }
+        ownedPortItems.clear();
+        for (Map.Entry<Integer, Map<FluidKey, Long>> port : ownedPortFluids.entrySet()) {
+            int index = port.getKey()
+                .intValue();
+            for (Map.Entry<FluidKey, Long> entry : port.getValue()
+                .entrySet()) {
+                long want = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
+                if (want <= 0L) {
+                    continue;
+                }
+                int drained = flowHost.drainPortFluid(
+                    index,
+                    entry.getKey(),
+                    (int) Math.min(Integer.MAX_VALUE, want),
+                    false);
+                if (drained > 0) {
+                    addPendingFluid(entry.getKey(), drained);
+                }
+            }
+        }
+        ownedPortFluids.clear();
+        flowPlacedThisSet.clear();
+        flowFirePending = false;
+        if (flowHolding || flowPower > 0) {
+            flowHolding = false;
+            flowPower = 0;
+            flowHost.setFlowPower(0);
+        }
+    }
+
+    private static final class PortPlacement {
+
+        final int port;
+        final ItemKey key;
+        final FluidKey fluid;
+        int count;
+
+        PortPlacement(int port, ItemKey key, int count) {
+            this.port = port;
+            this.key = key;
+            this.fluid = null;
+            this.count = count;
+        }
+
+        PortPlacement(int port, FluidKey fluid, int count) {
+            this.port = port;
+            this.key = null;
+            this.fluid = fluid;
+            this.count = count;
+        }
+    }
+
+    private void addPortOwned(List<PortPlacement> log) {
+        if (log == null || log.isEmpty()) {
+            return;
+        }
+        for (PortPlacement placement : log) {
+            if (placement.count <= 0) {
+                continue;
+            }
+            Integer port = Integer.valueOf(placement.port);
+            if (placement.key != null) {
+                Map<ItemKey, Long> map = ownedPortItems.get(port);
+                if (map == null) {
+                    map = new LinkedHashMap<ItemKey, Long>();
+                    ownedPortItems.put(port, map);
+                }
+                Long current = map.get(placement.key);
+                map.put(
+                    placement.key,
+                    Long.valueOf((current == null ? 0L : current.longValue()) + placement.count));
+            } else if (placement.fluid != null) {
+                Map<FluidKey, Long> map = ownedPortFluids.get(port);
+                if (map == null) {
+                    map = new LinkedHashMap<FluidKey, Long>();
+                    ownedPortFluids.put(port, map);
+                }
+                Long current = map.get(placement.fluid);
+                map.put(
+                    placement.fluid,
+                    Long.valueOf((current == null ? 0L : current.longValue()) + placement.count));
+            }
+        }
+        log.clear();
+    }
+
+    private void rollbackPortPlacements(List<PortPlacement> log) {
+        if (log == null || log.isEmpty()) {
+            return;
+        }
+        for (PortPlacement placement : log) {
+            if (placement.count <= 0) {
+                continue;
+            }
+            if (placement.key != null) {
+                FlowHost.ItemStackHolder holder = flowHost
+                    .extractPortItem(placement.port, placement.key, placement.count, false);
+                if (holder != null && holder.count() > 0) {
+                    addPending(placement.key, holder.count());
+                }
+            } else if (placement.fluid != null) {
+                int drained = flowHost.drainPortFluid(placement.port, placement.fluid, placement.count, false);
+                if (drained > 0) {
+                    addPendingFluid(placement.fluid, drained);
+                }
+            }
+        }
+        log.clear();
+    }
+
+    private int flowInsertInto(int target, int slot, ItemKey key, int count, List<PlacedItem> placed,
+        List<PortPlacement> portLog) {
+        if (key == null || count <= 0) {
+            return 0;
+        }
+        if (target == RecipeFlow.TARGET_MACHINE) {
+            int accepted;
+            if (slot >= 0) {
+                accepted = machine == null ? 0 : machine.insertIngredientAt(slot, key, count);
+                if (accepted < 0) {
+                    accepted = 0;
+                }
+            } else if (machine != null) {
+                accepted = insertIngredientFully(machine, key, count);
+            } else {
+                accepted = 0;
+            }
+            if (accepted > 0 && placed != null) {
+                placed.add(new PlacedItem(-1, key));
+            }
+            return accepted;
+        }
+        if (target == RecipeFlow.TARGET_SPREAD) {
+            int left = count;
+            int ports = flowHost.portCount();
+            for (int port = 0; port < ports && left > 0; port++) {
+                if (spreadUsed.contains(Integer.valueOf(port)) || !flowHost.portEmpty(port)) {
+                    continue;
+                }
+                if (!flowHost.portAcceptsItems(port)) {
+                    continue;
+                }
+                int accepted = flowHost.insertPortItem(port, -1, key, 1, false);
+                if (accepted > 0) {
+                    spreadUsed.add(Integer.valueOf(port));
+                    left -= accepted;
+                    if (placed != null) {
+                        placed.add(new PlacedItem(port, key));
+                    }
+                    if (portLog != null) {
+                        portLog.add(new PortPlacement(port, key, accepted));
+                    }
+                }
+            }
+            return count - left;
+        }
+        int port = target - 1;
+        if (port < 0 || port >= flowHost.portCount() || !flowHost.portAcceptsItems(port)) {
+            return 0;
+        }
+        int accepted = flowHost.insertPortItem(port, slot, key, count, false);
+        if (accepted > 0) {
+            if (placed != null) {
+                placed.add(new PlacedItem(port, key));
+            }
+            if (portLog != null) {
+                portLog.add(new PortPlacement(port, key, accepted));
+            }
+        }
+        return accepted;
     }
 
     public void setBatchMultiplier(int value) {
@@ -714,6 +1203,21 @@ public final class ProcessingEngine {
 
     private void clearTaskState() {
         foreignReport = "";
+        flowStaged.clear();
+        ownedPortItems.clear();
+        ownedPortFluids.clear();
+        flowPlacedThisSet.clear();
+        flowLastPlaced.clear();
+        spreadUsed.clear();
+        flowStuckSince = -1L;
+        flowDoneWave = 0;
+        flowFirePending = false;
+        flowHolding = false;
+        flowPower = 0;
+        flowPowerUntil = 0L;
+        flowLastStart = Long.MIN_VALUE / 4;
+        flowLastWaveAt = 0L;
+        flowHost.setFlowPower(0);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -983,6 +1487,9 @@ public final class ProcessingEngine {
         }
         if (machine != null && lingeringMachineId != null && !lingeringMachineId.isEmpty()) {
             adoptLingering(machine);
+        }
+        if (phase != Phase.STOPPING && recipe != null && phase != Phase.IDLE) {
+            tickFlow();
         }
         if (logicPaused && phase == Phase.PREPARE) {
             if (machine != null) {
@@ -1273,6 +1780,9 @@ public final class ProcessingEngine {
     }
 
     private boolean pipelineAllowed() {
+        if (flowLocks()) {
+            return false;
+        }
         ProcessingSettings.LockMode mode = lockMode();
         return mode == ProcessingSettings.LockMode.OFF
             || mode == ProcessingSettings.LockMode.REDSTONE && !currentPowered();
@@ -1312,6 +1822,9 @@ public final class ProcessingEngine {
         if (machine != null && redstoneBlocks()) {
             status = Status.WAITING_REDSTONE;
             message = "Redstone signal blocks the calculator";
+            return;
+        }
+        if (flowRouted() && !flowGatePasses()) {
             return;
         }
         Set<MachineTarget> tried = null;
@@ -1367,6 +1880,7 @@ public final class ProcessingEngine {
             }
             Prep prep = prepareBatch(machine);
             if (prep.result == PrepResult.OK) {
+                flowAfterSetPlaced();
                 phase = Phase.WAITING_OUTPUT;
                 status = Status.WAITING_OUTPUT;
                 message = "";
@@ -1721,6 +2235,9 @@ public final class ProcessingEngine {
             rollbackSetup(target, addedTools, addedSpecial);
             return Prep.of(PrepResult.FULL);
         }
+        if (flowRouted()) {
+            return prepareFlowBatch(target, addedTools, addedSpecial, remainingPlanned);
+        }
         int want = (int) Math.min(Math.max(1, batchSize()), Math.min(Integer.MAX_VALUE, remainingPlanned));
         if (want == 1 && recipe.fluidIngredients()
             .isEmpty()
@@ -1947,6 +2464,222 @@ public final class ProcessingEngine {
         }
         runOutputTaken = 0L;
         return Prep.ok();
+    }
+
+    /**
+     * Places one set of a routed recipe: every ingredient follows its own target, slot and
+     * wave, fluids follow their target, and the per-recipe batch cap limits the runs loaded at
+     * once. Nothing is lost: what cannot be placed comes straight back to storage.
+     */
+    private Prep prepareFlowBatch(MachineTarget target, List<ItemKey> addedTools, ItemKey addedSpecial,
+        long remainingPlanned) {
+        RecipeFlow flow = flow();
+        int cap = flowBatchLimit();
+        int want = cap > 0 ? (int) Math.min(cap, Math.min(Integer.MAX_VALUE, remainingPlanned))
+            : (int) Math.min(Math.max(1, batchSize()), Math.min(Integer.MAX_VALUE, remainingPlanned));
+        spreadUsed.clear();
+        int loaded = 0;
+        Map<ItemKey, Long> batchItems = null;
+        Map<FluidKey, Long> batchFluids = null;
+        for (int run = 0; run < want; run++) {
+            if (recipe.selfConsuming()) {
+                long seedNeed = recipe.seedPerRun();
+                long available = safeStorageCount(recipe.output());
+                if (available < seedNeed) {
+                    if (loaded == 0) {
+                        rollbackSetup(target, addedTools, addedSpecial);
+                        return Prep.missing(
+                            PrepResult.NO_SEED,
+                            recipe.output(),
+                            seedNeed - available,
+                            Localized.key("scc_processing.msg.needs_seed", describe(recipe.output())));
+                    }
+                    break;
+                }
+            }
+            Map<ItemKey, Long> runItems = null;
+            Map<FluidKey, Long> runFluids = null;
+            List<PortPlacement> runPorts = new ArrayList<PortPlacement>();
+            List<StagedItem> runStaged = new ArrayList<StagedItem>();
+            List<PlacedItem> runPlaced = new ArrayList<PlacedItem>();
+            Prep runFailure = null;
+            List<RecipeFluid> fluidList = recipe.fluidIngredients();
+            for (int fi = 0; fi < fluidList.size() && runFailure == null; fi++) {
+                RecipeFluid fluid = fluidList.get(fi);
+                FluidKey fluidKey = fluid.fluid();
+                int need = fluid.amount();
+                long drained = drainFluid(fluidKey, need);
+                if (drained < need) {
+                    if (drained > 0L) {
+                        addPendingFluid(fluidKey, drained);
+                    }
+                    runFailure = Prep.missing(
+                        PrepResult.MISSING_FLUID,
+                        null,
+                        need - drained,
+                        Localized.key("scc_processing.msg.missing_fluid", describeFluid(fluidKey)));
+                    break;
+                }
+                int fluidTarget = flow.fluidTarget(fi);
+                int accepted;
+                if (fluidTarget > 0) {
+                    accepted = flowHost.fillPortFluid(fluidTarget - 1, fluidKey, need, false);
+                    if (accepted > 0) {
+                        runPorts.add(new PortPlacement(fluidTarget - 1, fluidKey, accepted));
+                    }
+                } else {
+                    accepted = insertFluidFully(target, fluidKey, need);
+                    if (accepted > 0) {
+                        if (runFluids == null) {
+                            runFluids = new LinkedHashMap<FluidKey, Long>();
+                        }
+                        runFluids.put(fluidKey, Long.valueOf(accepted));
+                    }
+                }
+                if (accepted < need) {
+                    if (need - accepted > 0) {
+                        addPendingFluid(fluidKey, need - accepted);
+                    }
+                    runFailure = Prep.of(PrepResult.FULL);
+                    break;
+                }
+            }
+            if (runFailure == null) {
+                List<RecipeIngredient> ingredients = recipe.ingredients();
+                List<Integer> order = new ArrayList<Integer>();
+                for (int i = 0; i < ingredients.size(); i++) {
+                    RecipeIngredient ingredient = ingredients.get(i);
+                    if (ingredient != null && !ingredient.isTool()) {
+                        order.add(Integer.valueOf(i));
+                    }
+                }
+                if (recipe.reversed() || reverseInsertEnabled()) {
+                    Collections.reverse(order);
+                }
+                for (Integer index : order) {
+                    RecipeIngredient ingredient = ingredients.get(index.intValue());
+                    ItemKey key = ingredient.item();
+                    int need = ingredient.count();
+                    ItemStack got = extractQuietly(key, need);
+                    int moved = got == null ? 0 : Math.min(got.stackSize, need);
+                    if (moved < need) {
+                        if (moved > 0) {
+                            addPending(key, moved);
+                        }
+                        runFailure = recipe.selfConsuming() && key.equals(recipe.output())
+                            ? Prep.missing(
+                                PrepResult.NO_SEED,
+                                key,
+                                need - moved,
+                                Localized.key("scc_processing.msg.needs_seed", describe(key)))
+                            : Prep.missing(
+                                PrepResult.MISSING_INGREDIENT,
+                                key,
+                                need - moved,
+                                Localized.key(
+                                    "scc_processing.msg.missing_item_count",
+                                    Long.valueOf(need - moved),
+                                    describe(key)));
+                        break;
+                    }
+                    RecipeFlow.Route route = flow.route(index.intValue());
+                    int accepted;
+                    if (route.wave() > 0) {
+                        runStaged.add(new StagedItem(key, moved, route));
+                        accepted = moved;
+                    } else {
+                        accepted = flowInsertInto(route.target(), route.slot(), key, moved, runPlaced, runPorts);
+                        if (accepted > 0 && route.target() == RecipeFlow.TARGET_MACHINE) {
+                            if (runItems == null) {
+                                runItems = new LinkedHashMap<ItemKey, Long>();
+                            }
+                            Long current = runItems.get(key);
+                            runItems.put(
+                                key,
+                                Long.valueOf((current == null ? 0L : current.longValue()) + accepted));
+                        }
+                    }
+                    if (accepted < moved) {
+                        if (moved - accepted > 0) {
+                            addPending(key, moved - accepted);
+                        }
+                        runFailure = Prep.of(PrepResult.FULL);
+                        break;
+                    }
+                }
+            }
+            if (runFailure != null) {
+                if (runItems != null) {
+                    for (Map.Entry<ItemKey, Long> entry : runItems.entrySet()) {
+                        int back = safeTakeIngredient(target, entry.getKey(), toInt(entry.getValue()));
+                        if (back > 0) {
+                            addPending(entry.getKey(), back);
+                        }
+                    }
+                }
+                if (runFluids != null) {
+                    for (Map.Entry<FluidKey, Long> entry : runFluids.entrySet()) {
+                        int back = safeTakeFluid(target, entry.getKey(), toInt(entry.getValue()));
+                        if (back > 0) {
+                            addPendingFluid(entry.getKey(), back);
+                        }
+                    }
+                }
+                rollbackPortPlacements(runPorts);
+                if (loaded == 0) {
+                    rollbackSetup(target, addedTools, addedSpecial);
+                    return runFailure;
+                }
+                break;
+            }
+            if (runItems != null) {
+                if (batchItems == null) {
+                    batchItems = new LinkedHashMap<ItemKey, Long>();
+                }
+                for (Map.Entry<ItemKey, Long> entry : runItems.entrySet()) {
+                    addOwnerInput(entry.getKey(), entry.getValue().longValue());
+                    Long current = batchItems.get(entry.getKey());
+                    batchItems.put(
+                        entry.getKey(),
+                        Long.valueOf((current == null ? 0L : current.longValue()) + entry.getValue().longValue()));
+                }
+            }
+            if (runFluids != null) {
+                if (batchFluids == null) {
+                    batchFluids = new LinkedHashMap<FluidKey, Long>();
+                }
+                for (Map.Entry<FluidKey, Long> entry : runFluids.entrySet()) {
+                    addOwnerFluid(entry.getKey(), entry.getValue().longValue());
+                    Long current = batchFluids.get(entry.getKey());
+                    batchFluids.put(
+                        entry.getKey(),
+                        Long.valueOf((current == null ? 0L : current.longValue()) + entry.getValue().longValue()));
+                }
+            }
+            addPortOwned(runPorts);
+            flowStaged.addAll(runStaged);
+            flowPlacedThisSet.addAll(runPlaced);
+            loaded++;
+            runsSent++;
+        }
+        if (loaded == 0) {
+            rollbackSetup(target, addedTools, addedSpecial);
+            return Prep.of(PrepResult.FULL);
+        }
+        placedThisRun.clear();
+        if (batchItems != null) {
+            placedThisRun.putAll(batchItems);
+        }
+        placedFluidsThisRun.clear();
+        if (batchFluids != null) {
+            placedFluidsThisRun.putAll(batchFluids);
+        }
+        runOutputTaken = 0L;
+        return Prep.ok();
+    }
+
+    private static int toInt(Long value) {
+        return value == null ? 0 : (int) Math.min(Integer.MAX_VALUE, value.longValue());
     }
 
     /**
@@ -2411,7 +3144,9 @@ public final class ProcessingEngine {
         }
         long expectedMain = runsSent * (long) recipe.outputCount();
         long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
-        if (remainingMain > 0L && safeHasOutputItemContents(machine)) {
+        if (flowRouted() && flow().resultFrom() > 0) {
+            collectFlowItemOutputs(true);
+        } else if (remainingMain > 0L && safeHasOutputItemContents(machine)) {
             int want = (int) Math.min(Integer.MAX_VALUE, remainingMain);
             int got = safeTakeOutput(machine, recipe.output(), want);
             if (got > 0) {
@@ -2419,6 +3154,7 @@ public final class ProcessingEngine {
                 outputTakenUnits += got;
                 runOutputTaken += got;
                 pendingMainUnits += got;
+                flowResultArrived();
             }
         }
         boolean busy = safeBusy(machine);
@@ -2765,49 +3501,54 @@ public final class ProcessingEngine {
             return;
         }
         long expectedMain = runsSent * (long) recipe.outputCount();
-        long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
-        if (remainingMain > 0L && safeHasOutputItemContents(target)) {
-            int want = (int) Math.min(Integer.MAX_VALUE, remainingMain);
-            int got = safeTakeOutput(target, recipe.output(), want);
-            if (got > 0) {
-                addPending(recipe.output(), got);
-                outputTakenUnits += got;
-                runOutputTaken += got;
-                if (creditMain) {
-                    pendingMainUnits += got;
+        if (flowRouted() && flow().resultFrom() > 0) {
+            collectFlowItemOutputs(creditMain);
+        } else {
+            long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
+            if (remainingMain > 0L && safeHasOutputItemContents(target)) {
+                int want = (int) Math.min(Integer.MAX_VALUE, remainingMain);
+                int got = safeTakeOutput(target, recipe.output(), want);
+                if (got > 0) {
+                    addPending(recipe.output(), got);
+                    outputTakenUnits += got;
+                    runOutputTaken += got;
+                    if (creditMain) {
+                        pendingMainUnits += got;
+                    }
+                    flowResultArrived();
                 }
             }
-        }
-        if (!recipe.byproducts()
-            .isEmpty() && safeHasOutputItemContents(target)) {
-            Map<ItemKey, Integer> outputs = safeOutputContents(target);
-            for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
-                ItemKey key = entry.getKey();
-                Integer value = entry.getValue();
-                if (key == null || value == null
-                    || value.intValue() <= 0
-                    || (key.equals(recipe.output()) && outputTakenUnits < expectedMain)) {
-                    continue;
-                }
-                long limit = byproductLimit(key);
-                long haveTaken = collectedByproducts.get(key) == null ? 0L
-                    : collectedByproducts.get(key)
-                        .longValue();
-                long remaining = limit - haveTaken;
-                if (remaining <= 0L) {
-                    continue;
-                }
-                int want = (int) Math.min(value.intValue(), Math.min(Integer.MAX_VALUE, remaining));
-                int got = safeTakeOutput(target, key, want);
-                if (got > 0) {
-                    addPending(key, got);
-                    collectedByproducts.put(
-                        key,
-                        Long.valueOf(
-                            (collectedByproducts.get(key) == null ? 0L
-                                : collectedByproducts.get(key)
-                                    .longValue())
-                                + got));
+            if (!recipe.byproducts()
+                .isEmpty() && safeHasOutputItemContents(target)) {
+                Map<ItemKey, Integer> outputs = safeOutputContents(target);
+                for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
+                    ItemKey key = entry.getKey();
+                    Integer value = entry.getValue();
+                    if (key == null || value == null
+                        || value.intValue() <= 0
+                        || (key.equals(recipe.output()) && outputTakenUnits < expectedMain)) {
+                        continue;
+                    }
+                    long limit = byproductLimit(key);
+                    long haveTaken = collectedByproducts.get(key) == null ? 0L
+                        : collectedByproducts.get(key)
+                            .longValue();
+                    long remaining = limit - haveTaken;
+                    if (remaining <= 0L) {
+                        continue;
+                    }
+                    int want = (int) Math.min(value.intValue(), Math.min(Integer.MAX_VALUE, remaining));
+                    int got = safeTakeOutput(target, key, want);
+                    if (got > 0) {
+                        addPending(key, got);
+                        collectedByproducts.put(
+                            key,
+                            Long.valueOf(
+                                (collectedByproducts.get(key) == null ? 0L
+                                    : collectedByproducts.get(key)
+                                        .longValue())
+                                    + got));
+                    }
                 }
             }
         }
@@ -2844,6 +3585,63 @@ public final class ProcessingEngine {
                                     .longValue())
                                 + got));
                 }
+            }
+        }
+    }
+
+    private void collectFlowItemOutputs(boolean creditMain) {
+        RecipeFlow flow = flow();
+        if (flow == null || flow.resultFrom() <= 0) {
+            return;
+        }
+        int port = flow.resultFrom() - 1;
+        long expectedMain = runsSent * (long) recipe.outputCount();
+        long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
+        if (remainingMain > 0L) {
+            FlowHost.ItemStackHolder holder = flowHost.extractPortItem(
+                port,
+                recipe.output(),
+                (int) Math.min(Integer.MAX_VALUE, remainingMain),
+                false);
+            int got = holder == null ? 0 : holder.count();
+            if (got > 0) {
+                addPending(recipe.output(), got);
+                outputTakenUnits += got;
+                runOutputTaken += got;
+                if (creditMain) {
+                    pendingMainUnits += got;
+                }
+                flowResultArrived();
+            }
+        }
+        for (RecipeByproduct byproduct : recipe.byproducts()) {
+            if (byproduct == null || byproduct.item() == null) {
+                continue;
+            }
+            ItemKey key = byproduct.item();
+            long limit = byproductLimit(key);
+            long haveTaken = collectedByproducts.get(key) == null ? 0L
+                : collectedByproducts.get(key)
+                    .longValue();
+            long remaining = limit - haveTaken;
+            if (remaining <= 0L) {
+                continue;
+            }
+            FlowHost.ItemStackHolder holder = flowHost.extractPortItem(
+                port,
+                key,
+                (int) Math.min(Integer.MAX_VALUE, remaining),
+                false);
+            int got = holder == null ? 0 : holder.count();
+            if (got > 0) {
+                addPending(key, got);
+                collectedByproducts.put(
+                    key,
+                    Long.valueOf(
+                        (collectedByproducts.get(key) == null ? 0L
+                            : collectedByproducts.get(key)
+                                .longValue())
+                            + got));
             }
         }
     }
@@ -2914,7 +3712,8 @@ public final class ProcessingEngine {
             }
         }
 
-        boolean finalBatch = runsSent >= runsPlanned && outputTakenUnits >= runsPlanned * (long) recipe.outputCount();
+        boolean finalBatch = runsSent >= runsPlanned && outputTakenUnits >= runsPlanned * (long) recipe.outputCount()
+            && flowStaged.isEmpty();
         if (finalBatch && machine != null && !returnInsertedRealCircuits(machine)) {
             status = Status.RETURNING;
             return;
@@ -2934,6 +3733,9 @@ public final class ProcessingEngine {
                     return;
                 }
             }
+        if (finalBatch) {
+            recoverFlowOwned();
+        }
         if (!flushPending()) {
             status = Status.STORAGE_FULL;
             message = "";
@@ -4144,6 +4946,7 @@ public final class ProcessingEngine {
     // ---------------------------------------------------------------------------------------------
 
     private void tickStopping() {
+        recoverFlowOwned();
         if (machine != null) {
             boolean available = safeAvailable(machine);
             if (available) {
@@ -4554,6 +5357,64 @@ public final class ProcessingEngine {
         if (machineX != Integer.MIN_VALUE) {
             tag.setIntArray("machinePlace", new int[] { machineX, machineY, machineZ });
         }
+        NBTTagList stagedList = new NBTTagList();
+        for (StagedItem staged : flowStaged) {
+            if (staged == null || staged.key == null || staged.count <= 0) {
+                continue;
+            }
+            NBTTagCompound one = new NBTTagCompound();
+            one.setTag("key", RecipeNbt.writeKey(staged.key));
+            one.setInteger("count", staged.count);
+            one.setInteger("t", staged.route.target());
+            one.setInteger("s", staged.route.slot());
+            one.setInteger("w", staged.route.wave());
+            stagedList.appendTag(one);
+        }
+        if (stagedList.tagCount() > 0) {
+            tag.setTag("flowStaged", stagedList);
+        }
+        NBTTagList portItems = new NBTTagList();
+        for (Map.Entry<Integer, Map<ItemKey, Long>> port : ownedPortItems.entrySet()) {
+            for (Map.Entry<ItemKey, Long> entry : port.getValue()
+                .entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue()
+                        .longValue() <= 0L) {
+                    continue;
+                }
+                NBTTagCompound one = new NBTTagCompound();
+                one.setInteger("port", port.getKey()
+                    .intValue());
+                one.setTag("key", RecipeNbt.writeKey(entry.getKey()));
+                one.setLong("count", entry.getValue()
+                    .longValue());
+                portItems.appendTag(one);
+            }
+        }
+        if (portItems.tagCount() > 0) {
+            tag.setTag("flowPortItems", portItems);
+        }
+        NBTTagList portFluids = new NBTTagList();
+        for (Map.Entry<Integer, Map<FluidKey, Long>> port : ownedPortFluids.entrySet()) {
+            for (Map.Entry<FluidKey, Long> entry : port.getValue()
+                .entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue()
+                        .longValue() <= 0L) {
+                    continue;
+                }
+                NBTTagCompound one = new NBTTagCompound();
+                one.setInteger("port", port.getKey()
+                    .intValue());
+                one.setTag("fluid", RecipeNbt.writeFluidKey(entry.getKey()));
+                one.setLong("count", entry.getValue()
+                    .longValue());
+                portFluids.appendTag(one);
+            }
+        }
+        if (portFluids.tagCount() > 0) {
+            tag.setTag("flowPortFluids", portFluids);
+        }
         return tag;
     }
 
@@ -4713,6 +5574,59 @@ public final class ProcessingEngine {
         lastProgress = -1;
         progressSameTicks = 0;
         lastStallReason = "";
+        flowStaged.clear();
+        NBTTagList stagedList = tag.getTagList("flowStaged", 10);
+        for (int i = 0; i < stagedList.tagCount() && i < 4096; i++) {
+            NBTTagCompound one = stagedList.getCompoundTagAt(i);
+            if (one == null) {
+                continue;
+            }
+            ItemKey stagedKey = RecipeNbt.readKey(one.getCompoundTag("key"));
+            int count = one.getInteger("count");
+            if (stagedKey != null && count > 0) {
+                flowStaged.add(
+                    new StagedItem(
+                        stagedKey,
+                        count,
+                        new RecipeFlow.Route(one.getInteger("t"), one.getInteger("s"), one.getInteger("w"))));
+            }
+        }
+        ownedPortItems.clear();
+        NBTTagList portItems = tag.getTagList("flowPortItems", 10);
+        for (int i = 0; i < portItems.tagCount() && i < 4096; i++) {
+            NBTTagCompound one = portItems.getCompoundTagAt(i);
+            ItemKey portItemKey = RecipeNbt.readKey(one.getCompoundTag("key"));
+            long count = one.getLong("count");
+            if (portItemKey == null || count <= 0L) {
+                continue;
+            }
+            Integer port = Integer.valueOf(Math.max(0, one.getInteger("port")));
+            Map<ItemKey, Long> map = ownedPortItems.get(port);
+            if (map == null) {
+                map = new LinkedHashMap<ItemKey, Long>();
+                ownedPortItems.put(port, map);
+            }
+            Long current = map.get(portItemKey);
+            map.put(portItemKey, Long.valueOf((current == null ? 0L : current.longValue()) + count));
+        }
+        ownedPortFluids.clear();
+        NBTTagList portFluids = tag.getTagList("flowPortFluids", 10);
+        for (int i = 0; i < portFluids.tagCount() && i < 4096; i++) {
+            NBTTagCompound one = portFluids.getCompoundTagAt(i);
+            FluidKey portFluidKey = RecipeNbt.readFluidKey(one.getCompoundTag("fluid"));
+            long count = one.getLong("count");
+            if (portFluidKey == null || count <= 0L) {
+                continue;
+            }
+            Integer port = Integer.valueOf(Math.max(0, one.getInteger("port")));
+            Map<FluidKey, Long> map = ownedPortFluids.get(port);
+            if (map == null) {
+                map = new LinkedHashMap<FluidKey, Long>();
+                ownedPortFluids.put(port, map);
+            }
+            Long current = map.get(portFluidKey);
+            map.put(portFluidKey, Long.valueOf((current == null ? 0L : current.longValue()) + count));
+        }
     }
 
     // ---------------------------------------------------------------------------------------------

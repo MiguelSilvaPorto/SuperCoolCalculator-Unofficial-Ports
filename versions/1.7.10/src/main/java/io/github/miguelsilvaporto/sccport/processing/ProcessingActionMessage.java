@@ -42,6 +42,12 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int TOGGLE_FUEL_FLUID = 22;
     public static final int SET_SIDE = 23;
     public static final int TOGGLE_REPEAT = 24;
+    public static final int TOGGLE_OWN_BOOK = 25;
+    public static final int LINK_PORT = 26;
+    public static final int DETECT_MACHINE = 27;
+    public static final int CYCLE_DILATION = 28;
+    public static final int STATION_ADJUST = 29;
+    public static final int STATION_CYCLE_SLOT = 30;
 
     private int x;
     private int y;
@@ -204,6 +210,24 @@ public final class ProcessingActionMessage implements IMessage {
                 settings.setAlsoJei(!settings.alsoJei());
                 changed = true;
                 break;
+            case TOGGLE_OWN_BOOK:
+                settings.setOwnBook(!settings.ownBook());
+                changed = true;
+                break;
+            case DETECT_MACHINE:
+                tile.wake();
+                tile.markSettingsChanged();
+                changed = true;
+                break;
+            case CYCLE_DILATION:
+                changed = tile.cycleDilation(a >= 0 ? 1 : -1);
+                break;
+            case STATION_ADJUST:
+                changed = tile.adjustStation(a >= 0 ? 1 : -1, (b & 1) != 0, (b & 2) != 0);
+                break;
+            case STATION_CYCLE_SLOT:
+                changed = tile.cycleStationSlot();
+                break;
             case INSTALL_MODULE:
                 changed = tile.installModule(a);
                 break;
@@ -349,6 +373,15 @@ public final class ProcessingActionMessage implements IMessage {
                 } else if (message.action == CANCEL_TASK && calculator.hasExternalTask()) {
                     changed = ProcessingOrders.cancelAtCalculator(world, message.x, message.y, message.z);
                     message.applyTo(calculator);
+                } else if (message.action == LINK_PORT) {
+                    String error = calculator.togglePort(message.a, message.b, message.c);
+                    if (error != null) {
+                        player.addChatMessage(
+                            new net.minecraft.util.ChatComponentTranslation(
+                                "scc_processing.msg.ports." + error));
+                    } else {
+                        changed = true;
+                    }
                 } else {
                     changed = message.applyTo(calculator);
                 }

@@ -1227,7 +1227,7 @@ public final class CraftPlanner {
                     boolean detour = soleInput != null && isUnpackDetour(recipe)
                         && addedAmount(trial.missingItems, baseMissing, soleInput) > 0L;
                     Quality quality = quality(trial, baseMissing, baseMissingFluids, detour)
-                        .withRank(rules.recipeRank(key, recipe));
+                        .withRank(rankWithFlow(recipe, rules.recipeRank(key, recipe)));
                     trial.path.remove(key);
                     if (bestQuality == null || quality.betterThan(bestQuality)) {
                         bestState = trial;
@@ -3281,6 +3281,22 @@ public final class CraftPlanner {
         static Failure cycle(ItemKey repeatedKey) {
             return new Failure(null, true, repeatedKey);
         }
+    }
+
+    private static int rankWithFlow(CraftRecipe recipe, int rank) {
+        if (recipe == null || recipe.getFlow() == null || recipe.getFlow()
+            .priority() == 0) {
+            return rank;
+        }
+        long adjusted = (long) rank - (30L + 3L * recipe.getFlow()
+            .priority());
+        if (adjusted < Integer.MIN_VALUE) {
+            return Integer.MIN_VALUE;
+        }
+        if (adjusted > Integer.MAX_VALUE) {
+            return Integer.MAX_VALUE;
+        }
+        return (int) adjusted;
     }
 
     private static final class Quality {

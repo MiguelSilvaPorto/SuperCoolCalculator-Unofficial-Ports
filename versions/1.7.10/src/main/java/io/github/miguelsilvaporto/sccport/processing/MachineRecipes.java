@@ -90,7 +90,8 @@ public final class MachineRecipes {
                 recipe.circuitGhostable(),
                 recipe.gtEut(),
                 recipe.gtDuration())
-            .withByproducts(byproducts, null);
+            .withByproducts(byproducts, null)
+            .withFlow(recipe.flow());
     }
 
     /**
@@ -214,7 +215,9 @@ public final class MachineRecipes {
             circuit,
             special,
             recipe.getGtEut(),
-            recipe.getGtDuration());
+            recipe.getGtDuration(),
+            0,
+            recipe.getFlow());
     }
 
     /**

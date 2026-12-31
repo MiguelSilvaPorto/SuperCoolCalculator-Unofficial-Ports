@@ -29,11 +29,15 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.processing.CustomFlowDraft;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeDraft;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeFluids;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeMenu;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingActionMessage;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingClientState;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingSettings;
+import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
 import io.github.miguelsilvaporto.sccport.processing.RecipeBook;
 import io.github.miguelsilvaporto.sccport.processing.RecipeByproduct;
 import io.github.miguelsilvaporto.sccport.processing.RecipeFluid;
@@ -71,6 +75,7 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
 
     private final CustomRecipeMenu menu;
     private final CustomRecipeDraft draft = new CustomRecipeDraft();
+    private final CustomFlowDraft flowDraft = new CustomFlowDraft();
     private final List<Integer> tabSlots = new ArrayList<Integer>();
     private int selectedSlot;
     private int inPage;
@@ -79,6 +84,10 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
     private String feedback = "";
     private SccButton pageButton;
     private SccButton recipePageButton;
+    private SccButton bookButton;
+    private SccButton jeiButton;
+    private SccButton reverseButton;
+    private SccButton flowButton;
 
     public CustomRecipeScreen(CustomRecipeMenu menu, InventoryPlayer inventory) {
         super(menu);
@@ -94,6 +103,7 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
         }
         requestedX = Integer.MIN_VALUE;
         draft.load(recipeAt(selectedSlot));
+        flowDraft.load(draft.flow());
     }
 
     /** Called by the calculator window before it asks the server to open the editor. */
@@ -228,6 +238,71 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             }
         }).icon("check"));
         save.describe(tr("scc_processing.gui.custom.save"), null, tr("scc_processing.gui.custom.save.tip"));
+        bookButton = rail(new SccButton("", new Runnable() {
+
+            @Override
+            public void run() {
+                saveIfDirty();
+                ProcessingNetwork.sendAction(
+                    menu.x(),
+                    menu.y(),
+                    menu.z(),
+                    ProcessingActionMessage.TOGGLE_OWN_BOOK,
+                    0,
+                    0,
+                    0);
+                dismiss();
+            }
+        }).icon("link"));
+        bookButton.describe(
+            tr("scc_processing.gui.custom.book"),
+            tr(viewOwnBook() ? "scc_processing.gui.custom.book.own" : "scc_processing.gui.custom.book.shared"),
+            tr("scc_processing.gui.custom.book.tip"));
+        jeiButton = rail(new SccButton("", new Runnable() {
+
+            @Override
+            public void run() {
+                saveIfDirty();
+                ProcessingNetwork.sendAction(
+                    menu.x(),
+                    menu.y(),
+                    menu.z(),
+                    ProcessingActionMessage.TOGGLE_ALSO_JEI,
+                    0,
+                    0,
+                    0);
+                dismiss();
+            }
+        }).icon("lock", viewAlsoJei()));
+        jeiButton.describe(
+            tr("scc_processing.gui.custom.jei"),
+            tr(viewAlsoJei() ? "scc_processing.gui.custom.jei.on" : "scc_processing.gui.custom.jei.off"),
+            tr("scc_processing.gui.custom.jei.tip"));
+        reverseButton = rail(new SccButton("", new Runnable() {
+
+            @Override
+            public void run() {
+                draft.setReversed(!draft.reversed());
+                dirty = true;
+                feedback = "";
+                buildButtons();
+            }
+        }).icon("reverse_order").selected(draft.reversed()));
+        reverseButton.describe(
+            tr("scc_processing.gui.custom.reverse"),
+            tr(draft.reversed() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+            tr("scc_processing.gui.custom.reverse.tip"));
+        flowButton = rail(new SccButton("", new Runnable() {
+
+            @Override
+            public void run() {
+                openFlow();
+            }
+        }).icon("beams").selected(flowMarks()));
+        flowButton.describe(
+            tr("scc_processing.gui.custom.flow"),
+            flowMarks() ? tr("scc_processing.gui.custom.flow.on") : tr("scc_processing.gui.custom.flow.off"),
+            tr("scc_processing.gui.custom.flow.tip"));
         SccButton clear = rail(new SccButton("", new Runnable() {
 
             @Override
@@ -308,6 +383,7 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
         inPage = 0;
         tabPage = slot / VISIBLE_TABS;
         draft.load(recipeAt(slot));
+        flowDraft.load(draft.flow());
         feedback = "";
         buildButtons();
     }
@@ -320,8 +396,138 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
 
     private void clearDraft() {
         draft.clear();
+        flowDraft.reset();
         dirty = true;
         feedback = tr("scc_processing.gui.custom.unsaved");
+    }
+
+    private void dismiss() {
+        feedback = "";
+    }
+
+    private ProcessingSettings viewSettings() {
+        ProcessingClientState.Snapshot state = snapshot();
+        return state == null ? null : state.settings();
+    }
+
+    private boolean viewOwnBook() {
+        ProcessingSettings shown = viewSettings();
+        return shown != null && shown.ownBook();
+    }
+
+    private boolean viewAlsoJei() {
+        ProcessingSettings shown = viewSettings();
+        return shown != null && shown.alsoJei();
+    }
+
+    private boolean[] flowUsedSet() {
+        boolean[] used = new boolean[RecipeFlow.MAX_INPUTS];
+        for (int i = 0; i < RecipeFlow.MAX_INPUTS; i++) {
+            used[i] = draft.ingredient(i) != null;
+        }
+        return used;
+    }
+
+    private boolean flowMarks() {
+        return flowDraft.anySet(flowUsedSet());
+    }
+
+    public CustomFlowDraft flowDraft() {
+        return flowDraft;
+    }
+
+    public ItemKey inputKey(int index) {
+        return draft.ingredient(index);
+    }
+
+    public int inputCount(int index) {
+        return draft.ingredientCount(index);
+    }
+
+    public boolean inputKeep(int index) {
+        return draft.ingredientKept(index);
+    }
+
+    public FluidKey fluidOfField(int index) {
+        return draft.fluidKey(index);
+    }
+
+    public ItemKey mainOutput() {
+        return draft.mainItem();
+    }
+
+    public int selectedSlot() {
+        return selectedSlot;
+    }
+
+    public List<int[]> clientPorts() {
+        ProcessingClientState.Snapshot state = snapshot();
+        return state == null ? java.util.Collections.<int[]>emptyList() : state.ports();
+    }
+
+    public TileEntityProcessingCalculator blockEntity() {
+        return clientTile();
+    }
+
+    public int menuX() {
+        return menu.x();
+    }
+
+    public int menuY() {
+        return menu.y();
+    }
+
+    public int menuZ() {
+        return menu.z();
+    }
+
+    public String machineIconBlock() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null && state.targetBlock() != null && !state.targetBlock()
+            .isEmpty()) {
+            return state.targetBlock();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null ? "" : tile.targetBlockName();
+    }
+
+    public void markFlowDirty() {
+        draft.setFlow(flowDraft.build(usedInputList(), usedFluidList()));
+        dirty = true;
+        feedback = "";
+    }
+
+    private List<Integer> usedInputList() {
+        List<Integer> used = new ArrayList<Integer>();
+        for (int i = 0; i < RecipeFlow.MAX_INPUTS; i++) {
+            if (draft.ingredient(i) != null) {
+                used.add(Integer.valueOf(i));
+            }
+        }
+        return used;
+    }
+
+    private List<Integer> usedFluidList() {
+        List<Integer> used = new ArrayList<Integer>();
+        for (int i = 0; i < RecipeFlow.MAX_FLUIDS; i++) {
+            if (draft.fluidKey(i) != null) {
+                used.add(Integer.valueOf(i));
+            }
+        }
+        return used;
+    }
+
+    private void openFlow() {
+        if (mc == null) {
+            return;
+        }
+        draft.setFlow(flowDraft.build(usedInputList(), usedFluidList()));
+        mc.displayGuiScreen(new CustomFlowScreen(this));
+    }
+
+    /** Called when the flow window closes: keep its changes in the draft and the server payload. */
+    public void flowWindowClosed() {
+        markFlowDirty();
     }
 
     private void save() {
@@ -633,6 +839,10 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
                 color = SccGui.TEXT;
             } else if (draft.isEmpty()) {
                 status = tr("scc_processing.gui.custom.empty");
+            } else if (draft.flow()
+                .routed()) {
+                status = tr("scc_processing.gui.custom.flow.summary", flowSummary(draft.flow()));
+                color = SccGui.ACCENT;
             } else {
                 status = tr(
                     "scc_processing.gui.custom.slots",
@@ -669,14 +879,16 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
                 if (recipe == null) {
                     lines.add("\u00a77" + tr("scc_processing.gui.custom.tab.empty", Integer.valueOf(tab + 1)));
                 } else {
-                    ItemStack out = recipe.output()
-                        .toStack(1);
+                    String title = recipe.flow() != null && !recipe.flow()
+                        .name()
+                        .isEmpty() ? recipe.flow()
+                            .name()
+                            : outputName(recipe.output());
                     lines.add(
                         "\u00a7f" + tr(
                             "scc_processing.gui.custom.tab",
                             Integer.valueOf(tab + 1),
-                            out == null ? recipe.output()
-                                .toString() : out.getDisplayName()));
+                            title));
                 }
                 drawTooltip(lines, mouseX, mouseY);
                 return;
@@ -786,6 +998,55 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             lines.add("\u00a78" + tr("scc_processing.gui.custom.clearfield"));
         }
         return lines;
+    }
+
+    private static String outputName(ItemKey key) {
+        ItemStack out = key == null ? null : key.toStack(1);
+        return out == null ? String.valueOf(key) : out.getDisplayName();
+    }
+
+    private String flowSummary(RecipeFlow flow) {
+        List<String> parts = new ArrayList<String>();
+        if (flow.lastWave() > 0) {
+            parts.add(tr("scc_processing.gui.custom.flow.waves", Integer.valueOf(flow.lastWave() + 1)));
+        }
+        int linked = 0;
+        for (int i = 0; i < RecipeFlow.MAX_INPUTS; i++) {
+            RecipeFlow.Route route = flow.route(i);
+            if (route.target() > 0) {
+                linked++;
+            }
+        }
+        for (int i = 0; i < RecipeFlow.MAX_FLUIDS; i++) {
+            if (flow.fluidTarget(i) > 0) {
+                linked++;
+            }
+        }
+        if (flow.hasSpread()) {
+            parts.add(tr("scc_processing.gui.custom.flow.spread"));
+        } else if (linked > 0) {
+            parts.add(tr("scc_processing.gui.custom.flow.linked", Integer.valueOf(linked)));
+        }
+        if (flow.redstoneOut() > 0) {
+            parts.add(tr("scc_processing.gui.custom.flow.rsout", tr("scc_processing.gui.flow.rsout." + flow.redstoneOut())));
+        }
+        if (flow.redstoneIn() > 0) {
+            parts.add(tr("scc_processing.gui.custom.flow.rsin", tr("scc_processing.gui.flow.rsin." + flow.redstoneIn())));
+        }
+        if (flow.resultFrom() > 0) {
+            parts.add("\u2192 #" + flow.resultFrom());
+        }
+        if (parts.isEmpty()) {
+            return tr("scc_processing.gui.custom.flow.custom");
+        }
+        StringBuilder joined = new StringBuilder();
+        for (String part : parts) {
+            if (joined.length() > 0) {
+                joined.append(", ");
+            }
+            joined.append(part);
+        }
+        return joined.toString();
     }
 
     private static String formatChance(int chance) {

@@ -17,6 +17,7 @@ import java.util.Set;
 
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
@@ -50,6 +51,7 @@ public final class TaughtRecipe {
     private final long selfPerRun;
     private final long netGain;
     private final long seedPerRun;
+    private final RecipeFlow flow;
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients) {
@@ -106,6 +108,28 @@ public final class TaughtRecipe {
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         List<RecipeFluid> fluidOutputs, boolean reversed, ItemKey circuit, ItemKey specialItem, int gtEut,
         int gtDuration, int gtSpecialValue) {
+        this(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            circuit,
+            specialItem,
+            gtEut,
+            gtDuration,
+            gtSpecialValue,
+            null);
+    }
+
+    public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
+        List<RecipeFluid> fluidOutputs, boolean reversed, ItemKey circuit, ItemKey specialItem, int gtEut,
+        int gtDuration, int gtSpecialValue, RecipeFlow flow) {
         if (id == null || id.trim()
             .isEmpty()) {
             id = "recipe";
@@ -181,6 +205,7 @@ public final class TaughtRecipe {
         this.gtEut = gtEut;
         this.gtDuration = gtDuration;
         this.gtSpecialValue = gtSpecialValue;
+        this.flow = flow == null ? RecipeFlow.NONE : flow;
         Map<ItemKey, Long> consumedMap = new LinkedHashMap<ItemKey, Long>();
         Set<ItemKey> tools = new LinkedHashSet<ItemKey>();
         for (RecipeIngredient ingredient : copy) {
@@ -281,6 +306,54 @@ public final class TaughtRecipe {
     /** The programmed circuit required by this recipe, or null when it needs none. */
     public ItemKey circuit() {
         return circuit;
+    }
+
+    /** Flow and target options of this recipe; never null. */
+    public RecipeFlow flow() {
+        return flow;
+    }
+
+    /** The same recipe carrying other flow options. */
+    public TaughtRecipe withFlow(RecipeFlow other) {
+        if (other == null || other.equals(flow)) {
+            return this;
+        }
+        return new TaughtRecipe(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            circuit,
+            specialItem,
+            gtEut,
+            gtDuration,
+            gtSpecialValue,
+            other);
+    }
+
+    /** A copy under another network identity, keeping every ingredient and option. */
+    public TaughtRecipe withIdentity(String newId, String newMachineType) {
+        return new TaughtRecipe(
+            newId,
+            newMachineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            circuit,
+            specialItem,
+            gtEut,
+            gtDuration,
+            gtSpecialValue,
+            flow);
     }
 
     /** True when a selectable GregTech circuit slot can provide this recipe's circuit. */

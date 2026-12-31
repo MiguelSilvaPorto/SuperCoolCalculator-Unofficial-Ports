@@ -93,6 +93,7 @@ public final class ProcessingSettings {
     private int fuelFluidKeep = 1000;
     private int modules = 0;
     private boolean alsoJei = false;
+    private boolean ownBook = false;
     private boolean fuelItem = true;
     private boolean fuelFluid = false;
     private final SideModes sides = new SideModes();
@@ -229,6 +230,14 @@ public final class ProcessingSettings {
         return hasModule(MODULE_SUPPLY);
     }
 
+    public boolean ownBook() {
+        return ownBook;
+    }
+
+    public void setOwnBook(boolean value) {
+        ownBook = value;
+    }
+
     public boolean alsoJei() {
         return alsoJei;
     }
@@ -280,6 +289,7 @@ public final class ProcessingSettings {
         fuelFluidKeep = 1000;
         modules = 0;
         alsoJei = false;
+        ownBook = false;
         fuelItem = true;
         fuelFluid = false;
         for (int kind = 0; kind < SideModes.TYPES; kind++) {
@@ -303,6 +313,7 @@ public final class ProcessingSettings {
             && fuelFluidKeep == 1000
             && modules == 0
             && !alsoJei
+            && !ownBook
             && fuelItem
             && !fuelFluid
             && !sidesManual();
@@ -331,6 +342,7 @@ public final class ProcessingSettings {
         tag.setInteger("fuelFluidKeep", fuelFluidKeep);
         tag.setInteger("modules", modules);
         tag.setBoolean("alsoJei", alsoJei);
+        tag.setBoolean("ownBook", ownBook);
         tag.setBoolean("fuelItem", fuelItem);
         tag.setBoolean("fuelFluid", fuelFluid);
         sides.writeToNBT(tag, "sides");
@@ -375,6 +387,9 @@ public final class ProcessingSettings {
         }
         if (tag.hasKey("alsoJei")) {
             alsoJei = tag.getBoolean("alsoJei");
+        }
+        if (tag.hasKey("ownBook")) {
+            ownBook = tag.getBoolean("ownBook");
         }
         if (tag.hasKey("fuelItem")) {
             fuelItem = tag.getBoolean("fuelItem");

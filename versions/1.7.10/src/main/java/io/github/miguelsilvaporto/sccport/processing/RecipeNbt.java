@@ -214,6 +214,13 @@ public final class RecipeNbt {
         if (recipe.gtSpecialValue() != 0) {
             tag.setInteger("gtSpecialValue", recipe.gtSpecialValue());
         }
+        if (recipe.flow() != null && !recipe.flow()
+            .isDefault()) {
+            tag.setTag(
+                "flow",
+                recipe.flow()
+                    .writeToNBT());
+        }
         return tag;
     }
 
@@ -348,6 +355,10 @@ public final class RecipeNbt {
         int gtEut = tag.hasKey("gtEut") ? tag.getInteger("gtEut") : -1;
         int gtDuration = tag.hasKey("gtDuration") ? tag.getInteger("gtDuration") : -1;
         int gtSpecialValue = tag.hasKey("gtSpecialValue") ? tag.getInteger("gtSpecialValue") : 0;
+        io.github.miguelsilvaporto.sccport.craft.RecipeFlow flow = tag.hasKey("flow", 10)
+            ? io.github.miguelsilvaporto.sccport.craft.RecipeFlow
+                .readFromNBT(tag.getCompoundTag("flow"))
+            : io.github.miguelsilvaporto.sccport.craft.RecipeFlow.NONE;
         try {
             return new TaughtRecipe(
                 tag.getString("id"),
@@ -363,7 +374,8 @@ public final class RecipeNbt {
                 special,
                 gtEut,
                 gtDuration,
-                gtSpecialValue);
+                gtSpecialValue,
+                flow);
         } catch (RuntimeException e) {
             return null;
         }

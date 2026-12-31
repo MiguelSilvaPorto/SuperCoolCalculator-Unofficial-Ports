@@ -35,6 +35,8 @@ public final class CraftRecipe {
     private final int gtDuration;
     private final Map<ItemKey, Long> byproducts;
     private final Map<FluidKey, Long> chanceFluidOutputs;
+    /** Per-recipe flow options (custom recipes); default NONE for every other recipe. */
+    private RecipeFlow flow = RecipeFlow.NONE;
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients) {
         this(output, ingredients, null, null, null, null, null, null, null, null, false, -1, -1);
@@ -416,7 +418,7 @@ public final class CraftRecipe {
      * planner never promises these; the machine step needs them to empty the output instead of calling them foreign.
      */
     public CraftRecipe withByproducts(Map<ItemKey, Long> items, Map<FluidKey, Long> chanceFluids) {
-        return new CraftRecipe(
+        CraftRecipe copy = new CraftRecipe(
             output,
             ingredients,
             leftovers,
@@ -432,6 +434,38 @@ public final class CraftRecipe {
             gtDuration,
             items,
             chanceFluids);
+        copy.flow = flow;
+        return copy;
+    }
+
+    /** The same recipe carrying per-recipe flow options (custom recipes). */
+    public CraftRecipe withFlow(RecipeFlow other) {
+        if (other == null || other.equals(flow)) {
+            return this;
+        }
+        CraftRecipe copy = new CraftRecipe(
+            output,
+            ingredients,
+            leftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            id,
+            circuit,
+            specialItem,
+            circuitFree,
+            gtEut,
+            gtDuration,
+            byproducts,
+            chanceFluidOutputs);
+        copy.flow = other;
+        return copy;
+    }
+
+    /** Flow options of this recipe; never null. */
+    public RecipeFlow getFlow() {
+        return flow;
     }
 
     /** Most of every other item one run may leave in the machine's output; never promised. */

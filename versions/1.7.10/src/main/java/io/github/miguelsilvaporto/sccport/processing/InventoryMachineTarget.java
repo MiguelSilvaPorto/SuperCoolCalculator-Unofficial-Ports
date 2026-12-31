@@ -56,6 +56,7 @@ public class InventoryMachineTarget implements MachineTarget {
     protected final Object host;
     protected final String id;
     protected final String machineType;
+    private String typeOverride;
     protected final IInventory inventory;
     protected int[] inputSlots;
     protected int[] toolSlots;
@@ -285,7 +286,19 @@ public class InventoryMachineTarget implements MachineTarget {
 
     @Override
     public String machineType() {
-        return machineType;
+        return typeOverride == null || typeOverride.trim()
+            .isEmpty() ? machineType : typeOverride;
+    }
+
+    @Override
+    public String typeOverride() {
+        return typeOverride;
+    }
+
+    @Override
+    public void setTypeOverride(String value) {
+        typeOverride = value == null || value.trim()
+            .isEmpty() ? null : value.trim();
     }
 
     @Override
@@ -515,6 +528,55 @@ public class InventoryMachineTarget implements MachineTarget {
             remaining -= put;
         }
         return accepted;
+    }
+
+    @Override
+    public int insertIngredientAt(int slot, ItemKey key, int count) {
+        if (key == null || count <= 0 || slot < 0) {
+            return 0;
+        }
+        boolean allowed = false;
+        for (int at : inputSlots) {
+            if (at == slot) {
+                allowed = true;
+                break;
+            }
+        }
+        if (!allowed) {
+            return 0;
+        }
+        ItemStack current = stack(slot);
+        boolean empty = !valid(current);
+        if (!empty && !key.matches(current)) {
+            return 0;
+        }
+        int limit = Math.min(slotLimit(slot), maxStack(key));
+        if (limit <= 0) {
+            return 0;
+        }
+        int have = empty ? 0 : current.stackSize;
+        int put = Math.min(count, limit - have);
+        if (put <= 0) {
+            return 0;
+        }
+        ItemStack offered;
+        if (empty) {
+            offered = key.toStack(put);
+            if (checkSlotValidity && !validSlot(slot, offered)) {
+                return 0;
+            }
+        } else {
+            offered = current.copy();
+            offered.stackSize = have + put;
+        }
+        if (!canInsertOnFaces(slot, offered, inputFaces) || !acceptsInput(slot, key, put)) {
+            return 0;
+        }
+        if (!set(slot, offered)) {
+            return 0;
+        }
+        putIn(slot, key);
+        return put;
     }
 
     @Override

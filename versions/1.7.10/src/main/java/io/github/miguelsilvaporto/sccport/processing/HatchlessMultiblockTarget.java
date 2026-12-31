@@ -49,6 +49,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
     private final int fuelSlot;
     private Object activeHost;
     private final Object claimKey;
+    private String typeOverride;
 
     private HatchlessMultiblockTarget(Object touchedTile, Object host, Kind kind, String id, String machineType,
         Object recipeMap, int[] inputSlots, int[] outputSlots, int fuelSlot, Object claimKey) {
@@ -252,6 +253,17 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
     @Override
     public String machineType() {
         return machineType;
+    }
+
+    @Override
+    public String typeOverride() {
+        return typeOverride;
+    }
+
+    @Override
+    public void setTypeOverride(String value) {
+        typeOverride = value == null || value.trim()
+            .isEmpty() ? null : value.trim();
     }
 
     /** The tile entity in the world: the master block, or the one that carries the GregTech meta tile. */

@@ -53,9 +53,17 @@ public final class ProcessingClientState {
         private final int facing;
         private final String targetBlock;
         private final String machineType;
+        private final int dilation;
+        private final boolean chrononStarved;
+        private final int chrononCost;
+        private final String manualMachine;
+        private final String manualCategory;
+        private final TableStation station;
+        private final int stationKind;
         private final String structureBlock;
         private final String structureState;
         private final List<StructurePart> structureParts;
+        private final List<int[]> ports;
         private final RecipeBook visibleRecipes;
         private final int activeSlot;
         private final boolean working;
@@ -84,6 +92,15 @@ public final class ProcessingClientState {
             this.facing = copy.getInteger("facing");
             this.targetBlock = copy.getString("targetBlock");
             this.machineType = copy.getString("machineType");
+            this.dilation = copy.getInteger("dilation");
+            this.chrononStarved = copy.getBoolean("chrononStarved");
+            this.chrononCost = copy.getInteger("chrononCost");
+            this.manualMachine = copy.getString("manualMachine");
+            this.manualCategory = copy.getString("manualCategory");
+            this.station = copy.hasKey("station", 10)
+                ? TableStation.readFromNBT(copy.getCompoundTag("station"))
+                : new TableStation();
+            this.stationKind = copy.getInteger("stationKind");
             this.structureBlock = copy.getString("structureBlock");
             this.structureState = copy.getString("structureState");
             List<StructurePart> parts = new ArrayList<StructurePart>();
@@ -106,6 +123,18 @@ public final class ProcessingClientState {
                         one.getBoolean("crafting")));
             }
             this.structureParts = Collections.unmodifiableList(parts);
+            List<int[]> portList = new ArrayList<int[]>();
+            NBTTagList portTags = copy.getTagList("ports", 10);
+            for (int i = 0; i < portTags.tagCount() && i < 16; i++) {
+                NBTTagCompound one = portTags.getCompoundTagAt(i);
+                if (one == null) {
+                    continue;
+                }
+                portList.add(
+                    new int[] { one.getInteger("x"), one.getInteger("y"), one.getInteger("z"),
+                        one.getInteger("face"), one.getInteger("mode") });
+            }
+            this.ports = Collections.unmodifiableList(portList);
             this.visibleRecipes = new RecipeBook();
             if (copy.hasKey("recipes", 9)) {
                 NBTTagCompound holder = new NBTTagCompound();
@@ -148,6 +177,34 @@ public final class ProcessingClientState {
             return machineType;
         }
 
+        public int dilation() {
+            return dilation;
+        }
+
+        public boolean chrononStarved() {
+            return chrononStarved;
+        }
+
+        public int chrononCost() {
+            return chrononCost;
+        }
+
+        public String manualMachine() {
+            return manualMachine == null ? "" : manualMachine;
+        }
+
+        public String manualCategory() {
+            return manualCategory == null ? "" : manualCategory;
+        }
+
+        public TableStation station() {
+            return station == null ? new TableStation() : station;
+        }
+
+        public int stationKind() {
+            return stationKind;
+        }
+
         public String structureBlock() {
             return structureBlock == null ? "" : structureBlock;
         }
@@ -158,6 +215,11 @@ public final class ProcessingClientState {
 
         public List<StructurePart> structureParts() {
             return structureParts == null ? Collections.<StructurePart>emptyList() : structureParts;
+        }
+
+        /** Linked port offsets and modes: {dx, dy, dz, face, mode}; mode 1 input, 2 output, 4 fuel. */
+        public List<int[]> ports() {
+            return ports == null ? Collections.<int[]>emptyList() : ports;
         }
 
         public RecipeBook recipes() {
