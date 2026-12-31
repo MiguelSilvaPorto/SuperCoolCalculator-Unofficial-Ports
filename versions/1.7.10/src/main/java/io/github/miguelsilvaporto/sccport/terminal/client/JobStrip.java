@@ -15,14 +15,11 @@ import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
-
-import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -406,38 +403,38 @@ public final class JobStrip {
             Job job = jobs.get(i);
             int color = colorOf(job.state);
             ItemStack stack = job.item.toStack(1);
-            if (itemRender != null && textureManager != null) {
-                boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-                RenderHelper.enableGUIStandardItemLighting();
-                GL11.glEnable(GL11.GL_DEPTH_TEST);
-                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-                itemRender.zLevel = 200.0F;
-                itemRender.renderItemAndEffectIntoGUI(font, textureManager, stack, cellX + 1, cellY + 1);
-                itemRender.zLevel = 0.0F;
-                RenderHelper.disableStandardItemLighting();
-                if (depth) {
-                    GL11.glEnable(GL11.GL_DEPTH_TEST);
-                } else {
-                    GL11.glDisable(GL11.GL_DEPTH_TEST);
-                }
-                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            }
+            SccGui.item(itemRender, font, textureManager, stack, cellX + 1, cellY + 1);
             SccGui.count(font, cellX, cellY, TerminalNumbers.shortNumber(job.count), true);
-            boolean hover = over(mouseX, mouseY, i);
+            final boolean hover = over(mouseX, mouseY, i);
             if (hover) {
-                SccGui.rect(cellX + 1, cellY + 1, cellX + 17, cellY + 17, SccGui.ITEM_VEIL);
+                SccGui.aboveItem(new Runnable() {
+
+                    @Override
+                    public void run() {
+                        SccGui.rect(cellX + 1, cellY + 1, cellX + 17, cellY + 17, SccGui.ITEM_VEIL);
+                    }
+                });
             }
-            SccGui.rect(cellX + 1, cellY + 1, cellX + 17, cellY + 2, color);
-            if (!job.queued && !job.finished && job.crafts > 0L) {
-                int width = (int) Math.max(0L, Math.min(16L, 16L * job.done / job.crafts));
-                SccGui.rect(cellX + 1, cellY + 15, cellX + 17, cellY + 17, SccGui.PLATE_BG);
-                if (width > 0) {
-                    SccGui.rect(cellX + 1, cellY + 15, cellX + 1 + width, cellY + 17, color);
+            final int cellX0 = cellX;
+            final int cellY0 = cellY;
+            final int color0 = color;
+            SccGui.aboveItem(new Runnable() {
+
+                @Override
+                public void run() {
+                    SccGui.rect(cellX0 + 1, cellY0 + 1, cellX0 + 17, cellY0 + 2, color0);
+                    if (!job.queued && !job.finished && job.crafts > 0L) {
+                        int width = (int) Math.max(0L, Math.min(16L, 16L * job.done / job.crafts));
+                        SccGui.rect(cellX0 + 1, cellY0 + 15, cellX0 + 17, cellY0 + 17, SccGui.PLATE_BG);
+                        if (width > 0) {
+                            SccGui.rect(cellX0 + 1, cellY0 + 15, cellX0 + 1 + width, cellY0 + 17, color0);
+                        }
+                    } else if (job.finished) {
+                        SccGui.rect(cellX0 + 1, cellY0 + 15, cellX0 + 17, cellY0 + 17, SccGui.PLATE_GOOD);
+                        SccGui.rect(cellX0 + 1, cellY0 + 15, cellX0 + 17, cellY0 + 16, color0);
+                    }
                 }
-            } else if (job.finished) {
-                SccGui.rect(cellX + 1, cellY + 15, cellX + 17, cellY + 17, SccGui.PLATE_GOOD);
-                SccGui.rect(cellX + 1, cellY + 15, cellX + 17, cellY + 16, color);
-            }
+            });
         }
     }
 

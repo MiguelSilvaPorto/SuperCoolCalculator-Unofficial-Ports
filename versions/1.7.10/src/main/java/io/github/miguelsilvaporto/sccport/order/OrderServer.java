@@ -10,7 +10,6 @@ package io.github.miguelsilvaporto.sccport.order;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -538,8 +537,7 @@ public final class OrderServer {
                 sendPlan(player, encodeBoundedOrFallback(OrderPlanData.busy(nonce, targetKey, amount)));
                 return;
             }
-            liveStock = Collections
-                .unmodifiableMap(OrderReservations.stockForPlanning(world, network, network.list()));
+            liveStock = Collections.unmodifiableMap(OrderReservations.stockForPlanning(world, network, network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
             rules = ControllerRules.recipeRules(world, network);
@@ -711,8 +709,7 @@ public final class OrderServer {
                 PENDING_ORDERS.add(new PendingOrder(player, message, network, EPOCH.get()));
                 return;
             }
-            liveStock = Collections
-                .unmodifiableMap(OrderReservations.stockForPlanning(world, network, network.list()));
+            liveStock = Collections.unmodifiableMap(OrderReservations.stockForPlanning(world, network, network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
             rules = ControllerRules.recipeRules(world, network);
@@ -818,7 +815,8 @@ public final class OrderServer {
                         return;
                     }
                     OrderQueue.Outcome queued = OrderQueue.available(world)
-                        ? OrderQueue.submit(world, queueRequest(player, network, x, y, z, targetKey, amount, plan), plan)
+                        ? OrderQueue
+                            .submit(world, queueRequest(player, network, x, y, z, targetKey, amount, plan), plan)
                         : OrderQueue.Outcome.UNAVAILABLE;
                     if (queued != OrderQueue.Outcome.UNAVAILABLE) {
                         if (queued == OrderQueue.Outcome.FULL) {

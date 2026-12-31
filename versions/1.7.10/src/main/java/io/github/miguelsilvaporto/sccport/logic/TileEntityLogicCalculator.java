@@ -1553,8 +1553,7 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         }
         try {
             for (OrderQueue.Entry entry : OrderQueue.entries(worldObj)) {
-                if (entry != null && item != null && item.equals(entry.target())
-                    && entry.matches(worldObj, view)) {
+                if (entry != null && item != null && item.equals(entry.target()) && entry.matches(worldObj, view)) {
                     total = satAdd(total, entry.amount());
                 }
             }
@@ -1739,8 +1738,9 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
             request.amount = (int) Math.max(1L, Math.min(1000000L, craftPlan.getTargetAmount()));
             EntityPlayerMP owner = ownerPlayer();
             request.ownerName = owner == null ? "" : owner.getCommandSenderName();
-            request.ownerId = owner == null ? "" : owner.getUniqueID()
-                .toString();
+            request.ownerId = owner == null ? ""
+                : owner.getUniqueID()
+                    .toString();
             request.origin = "logic";
             request.plan = craftPlan;
             request.view = view;

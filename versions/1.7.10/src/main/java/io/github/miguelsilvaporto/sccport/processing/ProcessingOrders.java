@@ -166,17 +166,7 @@ public final class ProcessingOrders {
 
     public static ProcessingOrderJob startWithId(World world, int anchorX, int anchorY, int anchorZ, String playerName,
         CraftPlan plan, int patienceTicks, String origin, long id, String rule) {
-        return startInternal(
-            world,
-            anchorX,
-            anchorY,
-            anchorZ,
-            playerName,
-            plan,
-            patienceTicks,
-            origin,
-            id,
-            rule);
+        return startInternal(world, anchorX, anchorY, anchorZ, playerName, plan, patienceTicks, origin, id, rule);
     }
 
     private static ProcessingOrderJob startInternal(World world, int anchorX, int anchorY, int anchorZ,

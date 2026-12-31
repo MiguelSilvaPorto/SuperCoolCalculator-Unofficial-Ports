@@ -36,9 +36,9 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
-import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.order.OrderQueue;
@@ -762,8 +762,7 @@ public final class StandingOrders {
             rule.ratio.put(key, Double.valueOf((double) consumed / Math.max(1L, created)));
             boolean machineStep = hasMachineStep(plan);
             boolean accepted = false;
-            if (OrderQueue.available(world)
-                && (machineStep || CrafterOrderRouting.hasWorkingCrafter(world, view))) {
+            if (OrderQueue.available(world) && (machineStep || CrafterOrderRouting.hasWorkingCrafter(world, view))) {
                 OrderQueue.Request request = new OrderQueue.Request();
                 request.x = controller.xCoord;
                 request.y = controller.yCoord;
@@ -772,8 +771,9 @@ public final class StandingOrders {
                 request.target = outputKey;
                 request.amount = (int) Math.max(1L, Math.min(1000000L, plan.getTargetAmount()));
                 request.ownerName = controller.ownerName();
-                request.ownerId = controller.owner() == null ? "" : controller.owner()
-                    .toString();
+                request.ownerId = controller.owner() == null ? ""
+                    : controller.owner()
+                        .toString();
                 request.origin = "standing";
                 request.rule = rule.id;
                 request.plan = plan;
@@ -831,8 +831,7 @@ public final class StandingOrders {
             rule.total += created;
             context.stock.clear();
             context.stock.putAll(
-                io.github.miguelsilvaporto.sccport.order.OrderReservations
-                    .stockForPlanning(world, view, view.list()));
+                io.github.miguelsilvaporto.sccport.order.OrderReservations.stockForPlanning(world, view, view.list()));
             return;
         }
         rule.status = idle;

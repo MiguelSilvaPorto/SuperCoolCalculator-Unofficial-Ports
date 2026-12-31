@@ -9,7 +9,6 @@ package io.github.miguelsilvaporto.sccport.parts;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,10 +27,10 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.jobs.JobActivity;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
-import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.order.OrderChoices;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderMaxPlanner;
@@ -347,8 +346,7 @@ public final class RequesterOrders {
         final FluidStore fluids;
         try {
             stock = Collections.unmodifiableMap(
-                io.github.miguelsilvaporto.sccport.order.OrderReservations
-                    .stockForPlanning(world, view, view.list()));
+                io.github.miguelsilvaporto.sccport.order.OrderReservations.stockForPlanning(world, view, view.list()));
             fluids = new TransferFluidStore(new NetworkFluids(view)).snapshot();
         } catch (Throwable ignored) {
             row.state = "norecipe";
@@ -487,8 +485,9 @@ public final class RequesterOrders {
                 request.amount = (int) Math.min(amount, OrderLimits.MAX_AMOUNT);
                 EntityPlayer owner = tile.ownerPlayer();
                 request.ownerName = owner == null ? "" : owner.getCommandSenderName();
-                request.ownerId = tile.owner() == null ? "" : tile.owner()
-                    .toString();
+                request.ownerId = tile.owner() == null ? ""
+                    : tile.owner()
+                        .toString();
                 request.origin = "requester";
                 request.quiet = quiet;
                 request.plan = plan;

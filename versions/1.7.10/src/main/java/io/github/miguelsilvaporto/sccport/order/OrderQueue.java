@@ -16,8 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -497,7 +495,8 @@ public final class OrderQueue {
             }
         }
         for (ProcessingOrderJob job : ProcessingOrders.jobs(world)) {
-            if (job != null && !job.isFinished() && !job.isQueued()
+            if (job != null && !job.isFinished()
+                && !job.isQueued()
                 && ("standing".equals(job.origin()) || !job.rule()
                     .isEmpty())
                 && matches(view, job)) {
@@ -521,7 +520,8 @@ public final class OrderQueue {
             }
         }
         for (ProcessingOrderJob job : ProcessingOrders.jobs(world)) {
-            if (job != null && !job.isFinished() && !job.isQueued()
+            if (job != null && !job.isFinished()
+                && !job.isQueued()
                 && ("standing".equals(job.origin()) || !job.rule()
                     .isEmpty())) {
                 count++;
@@ -584,7 +584,8 @@ public final class OrderQueue {
             }
         }
         for (Entry entry : store.waiting) {
-            if (!entry.paused && !"missing".equals(entry.state) && !"failed".equals(entry.state)
+            if (!entry.paused && !"missing".equals(entry.state)
+                && !"failed".equals(entry.state)
                 && entry.matches(world, view)) {
                 used++;
             }
@@ -639,7 +640,8 @@ public final class OrderQueue {
         if (plan == null || !plan.isPossible()) {
             return Outcome.FAILED;
         }
-        NetworkView view = request.view != null ? request.view : NetworkCache.view(world, request.x, request.y, request.z);
+        NetworkView view = request.view != null ? request.view
+            : NetworkCache.view(world, request.x, request.y, request.z);
         if (view == null || view.sites()
             .isEmpty()) {
             return Outcome.UNAVAILABLE;
@@ -658,7 +660,8 @@ public final class OrderQueue {
         }
         boolean machine = hasMachineStep(plan);
         boolean canStart = !queuedForView && admits(world, view, store)
-            && (!standing || standingAdmits(world, view, store)) && engineCanStart(world, view, plan);
+            && (!standing || standingAdmits(world, view, store))
+            && engineCanStart(world, view, plan);
         if (canStart) {
             Entry entry = new Entry(JobIds.next(), request, plan);
             request.assignedId = entry.id;
@@ -676,7 +679,8 @@ public final class OrderQueue {
             return Outcome.QUEUED;
         }
         if (standing) {
-            if (queuedForView(store, world, view) >= MAX_QUEUE || standingQueued(store, world, view) >= MAX_STANDING_QUEUED) {
+            if (queuedForView(store, world, view) >= MAX_QUEUE
+                || standingQueued(store, world, view) >= MAX_STANDING_QUEUED) {
                 return Outcome.FULL;
             }
         } else if (queuedForView(store, world, view) >= MAX_QUEUE) {
@@ -758,7 +762,15 @@ public final class OrderQueue {
         if (tile == null) {
             return false;
         }
-        if (!tile.startPlanJob(plan, entry.ownerName, entry.id, entry.origin, entry.rule, entry.quiet, entry.born, entry.ownerId)) {
+        if (!tile.startPlanJob(
+            plan,
+            entry.ownerName,
+            entry.id,
+            entry.origin,
+            entry.rule,
+            entry.quiet,
+            entry.born,
+            entry.ownerId)) {
             return false;
         }
         remove(data.store, entry);
@@ -1004,7 +1016,8 @@ public final class OrderQueue {
                 && (!CrafterPower.powered(world, view) || CrafterNetwork.freeCrafter(world, view) == null)) {
                 continue;
             }
-            if (entry.machine && ProcessingOrders.activeCount(ProcessingOrders.jobs(world)) >= ProcessingOrders.ADMISSION_LIMIT) {
+            if (entry.machine
+                && ProcessingOrders.activeCount(ProcessingOrders.jobs(world)) >= ProcessingOrders.ADMISSION_LIMIT) {
                 continue;
             }
             CraftPlan plan = plan(world, view, entry);
@@ -1022,7 +1035,8 @@ public final class OrderQueue {
                 continue;
             }
             entry.machine = hasMachineStep(plan);
-            if (entry.machine && ProcessingOrders.activeCount(ProcessingOrders.jobs(world)) >= ProcessingOrders.ADMISSION_LIMIT) {
+            if (entry.machine
+                && ProcessingOrders.activeCount(ProcessingOrders.jobs(world)) >= ProcessingOrders.ADMISSION_LIMIT) {
                 continue;
             }
             if (start(world, data, entry, plan, view)) {

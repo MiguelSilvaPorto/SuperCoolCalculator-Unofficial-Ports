@@ -175,8 +175,7 @@ public final class LogicOrders {
         final List<LogicPlan.RouteEntry> routes;
         try {
             liveStock = Collections.unmodifiableMap(
-                io.github.miguelsilvaporto.sccport.order.OrderReservations
-                    .stockForPlanning(world, view, view.list()));
+                io.github.miguelsilvaporto.sccport.order.OrderReservations.stockForPlanning(world, view, view.list()));
             liveFluids = fluidSnapshot(view);
             machines = NetworkMachines.scan(world, view);
             base = machines.source(preparer);

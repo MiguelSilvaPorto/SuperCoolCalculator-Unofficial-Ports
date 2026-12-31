@@ -30,8 +30,11 @@ public final class OrderReservations {
                 if (entry.getKey() != null && entry.getValue() != null
                     && entry.getValue()
                         .longValue() > 0L) {
-                    stock.put(entry.getKey(), Long.valueOf(entry.getValue()
-                        .longValue()));
+                    stock.put(
+                        entry.getKey(),
+                        Long.valueOf(
+                            entry.getValue()
+                                .longValue()));
                 }
             }
         }
@@ -54,8 +57,10 @@ public final class OrderReservations {
                         }
                         long left = stock.containsKey(taken.getKey()) ? stock.get(taken.getKey())
                             .longValue() : 0L;
-                        long remain = Math.max(0L, left - taken.getValue()
-                            .longValue());
+                        long remain = Math.max(
+                            0L,
+                            left - taken.getValue()
+                                .longValue());
                         if (remain <= 0L) {
                             stock.remove(taken.getKey());
                         } else {

@@ -14,7 +14,6 @@ import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.Item;
@@ -960,15 +959,7 @@ public final class JobsPanel {
         if (itemRender == null || mc == null) {
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        itemRender.zLevel = 200.0F;
-        itemRender.renderItemAndEffectIntoGUI(fontRenderer(), mc.getTextureManager(), stack, x, y);
-        itemRender.zLevel = 0.0F;
-        RenderHelper.disableStandardItemLighting();
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        SccGui.item(itemRender, fontRenderer(), mc.getTextureManager(), stack, x, y);
     }
 
     private static FontRenderer fontRenderer() {
@@ -1088,43 +1079,63 @@ public final class JobsPanel {
         drawItem(job.item.toStack(1), left + 6, rowY + 5);
         int textX = left + 28;
         int room = buttonsX - 6 - textX;
-        String eta = job.queued ? "" : etaShort(job);
-        int etaWidth = eta.isEmpty() ? 0 : font.getStringWidth(eta);
-        String title = ClientLanguage.grouped(job.count) + "x " + displayName(job.item);
-        drawString(font, font.trimStringToWidth(title, Math.max(0, room - etaWidth - 6)), textX, rowY + 4, SccGui.TEXT);
-        if (etaWidth > 0) {
-            drawString(
-                font,
-                eta,
-                textX + room - etaWidth,
-                rowY + 4,
-                JobStrip.etaTimed(job.eta) ? SccGui.ACCENT : SccGui.MUTED);
-        }
-        drawState(job, textX, rowY + 14);
-        String status = statusText(job, queuedPosition);
-        String owner = job.owner == null || job.owner.isEmpty() || job.parent != 0L ? "" : job.owner;
-        int ownerWidth = owner.isEmpty() ? 0 : Math.min(font.getStringWidth(owner), room / 3);
-        drawString(
-            font,
-            font.trimStringToWidth(status, Math.max(0, room - 14 - ownerWidth - 6)),
-            textX + 14,
-            rowY + 16,
-            color);
-        if (ownerWidth > 0) {
-            drawString(
-                font,
-                font.trimStringToWidth(owner, ownerWidth),
-                textX + room - ownerWidth,
-                rowY + 16,
-                SccGui.MUTED);
-        }
-        if (!job.queued) {
-            int barRight = buttonsX - 34;
-            StarFx.glassBar(textX, rowY + 27, Math.max(1, barRight - textX), 5, job.progress, color & 0xFFFFFF);
-            String percent = Math.round(job.progress * 100.0F) + "%";
-            drawString(font, percent, buttonsX - 30, rowY + 26, SccGui.MUTED);
-        }
-        renderRowButtons(font, job, rowY, mouseX, mouseY);
+        final String eta = job.queued ? "" : etaShort(job);
+        final int etaWidth = eta.isEmpty() ? 0 : font.getStringWidth(eta);
+        final String title = ClientLanguage.grouped(job.count) + "x " + displayName(job.item);
+        final int rowTextX = textX;
+        final int rowRoom = room;
+        final int rowColor = color;
+        final String status = statusText(job, queuedPosition);
+        final String owner = job.owner == null || job.owner.isEmpty() || job.parent != 0L ? "" : job.owner;
+        final int ownerWidth = owner.isEmpty() ? 0 : Math.min(font.getStringWidth(owner), room / 3);
+        final int barRight = buttonsX - 34;
+        SccGui.aboveItem(new Runnable() {
+
+            @Override
+            public void run() {
+                drawString(
+                    font,
+                    font.trimStringToWidth(title, Math.max(0, rowRoom - etaWidth - 6)),
+                    rowTextX,
+                    rowY + 4,
+                    SccGui.TEXT);
+                if (etaWidth > 0) {
+                    drawString(
+                        font,
+                        eta,
+                        rowTextX + rowRoom - etaWidth,
+                        rowY + 4,
+                        JobStrip.etaTimed(job.eta) ? SccGui.ACCENT : SccGui.MUTED);
+                }
+                drawState(job, rowTextX, rowY + 14);
+                drawString(
+                    font,
+                    font.trimStringToWidth(status, Math.max(0, rowRoom - 14 - ownerWidth - 6)),
+                    rowTextX + 14,
+                    rowY + 16,
+                    rowColor);
+                if (ownerWidth > 0) {
+                    drawString(
+                        font,
+                        font.trimStringToWidth(owner, ownerWidth),
+                        rowTextX + rowRoom - ownerWidth,
+                        rowY + 16,
+                        SccGui.MUTED);
+                }
+                if (!job.queued) {
+                    StarFx.glassBar(
+                        rowTextX,
+                        rowY + 27,
+                        Math.max(1, barRight - rowTextX),
+                        5,
+                        job.progress,
+                        rowColor & 0xFFFFFF);
+                    String percent = Math.round(job.progress * 100.0F) + "%";
+                    drawString(font, percent, barRight + 4, rowY + 26, SccGui.MUTED);
+                }
+                renderRowButtons(font, job, rowY, mouseX, mouseY);
+            }
+        });
         if (rowHover) {
             List<String> tip = new ArrayList<String>();
             tip.add(EnumChatFormatting.AQUA + title);
@@ -1265,21 +1276,42 @@ public final class JobsPanel {
             if (key != null) {
                 drawItem(key.toStack(1), left + 4, cursor + 5);
             }
-            int textX = left + 26;
-            if (selected != null) {
-                drawState(selected, textX, cursor + 3);
-            }
-            String stateText = current.gone ? tr("scc.gui.jobs.detail.gone")
-                : (selected != null ? statusText(selected, 0) : tr("scc.msg.job.reason." + state));
-            drawString(font, font.trimStringToWidth(stateText, right - textX - 20), textX + 14, cursor + 5, color);
+            final int headerY = cursor;
+            final int textX = left + 26;
+            final Job headerJob = selected;
+            final String headerState = state;
+            final int headerColor = color;
+            SccGui.aboveItem(new Runnable() {
+
+                @Override
+                public void run() {
+                    if (headerJob != null) {
+                        drawState(headerJob, textX, headerY + 3);
+                    }
+                    String stateText = current.gone ? tr("scc.gui.jobs.detail.gone")
+                        : (headerJob != null ? statusText(headerJob, 0) : tr("scc.msg.job.reason." + headerState));
+                    drawString(
+                        font,
+                        font.trimStringToWidth(stateText, right - textX - 20),
+                        textX + 14,
+                        headerY + 5,
+                        headerColor);
+                }
+            });
             String stepText = tr(
                 "scc.gui.jobs.detail.step",
                 Integer.valueOf(current.step),
                 Integer.valueOf(current.steps));
-            float progress = selected != null ? selected.progress : (archived ? finishedShare(current) : 0.0F);
-            int barRight = right - 40;
-            StarFx.glassBar(textX, cursor + 17, Math.max(1, barRight - textX), 6, progress, color & 0xFFFFFF);
-            drawString(font, Math.round(progress * 100.0F) + "%", barRight + 4, cursor + 16, SccGui.MUTED);
+            final float progress = selected != null ? selected.progress : (archived ? finishedShare(current) : 0.0F);
+            final int barRight = right - 40;
+            SccGui.aboveItem(new Runnable() {
+
+                @Override
+                public void run() {
+                    StarFx.glassBar(textX, headerY + 17, Math.max(1, barRight - textX), 6, progress, headerColor);
+                    drawString(font, Math.round(progress * 100.0F) + "%", barRight + 4, headerY + 16, SccGui.MUTED);
+                }
+            });
             StringBuilder meta = new StringBuilder(stepText);
             String eta = selected == null ? null : JobStrip.etaText(selected.eta, selected.state, selected.hint);
             if (eta != null && !selected.eta.startsWith("w")) {

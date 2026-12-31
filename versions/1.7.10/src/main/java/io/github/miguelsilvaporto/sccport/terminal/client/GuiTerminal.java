@@ -2037,7 +2037,6 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         boolean drawPins = pinRows() > 0;
         boolean drawRecent = recentRows() > 0;
         if (drawGrid || drawPins || drawRecent) {
-            boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
             RenderHelper.enableGUIStandardItemLighting();
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
@@ -2080,10 +2079,6 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             itemRender.zLevel = 0.0F;
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             RenderHelper.disableStandardItemLighting();
-            // Everything drawn over the items needs the depth test off.
-            if (depthWasEnabled) {
-                GL11.glDisable(GL11.GL_DEPTH_TEST);
-            }
             long now = System.currentTimeMillis();
             int localMouseX = mouseX - guiLeft;
             int localMouseY = mouseY - guiTop;
@@ -2121,12 +2116,11 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                     }
                     float flash = flashes.intensity(entry.getKey(), now);
                     if (flash > 0.0F) {
-                        SccGui.rect(
-                            x + 1,
-                            y + 1,
-                            x + 17,
-                            y + 17,
-                            SccGui.argb(0xFFFFFF, 0.35F * TerminalFlashes.STRENGTH * flash));
+                        final int flashX = x;
+                        final int flashY = y;
+                        final int flashColor = SccGui.argb(0xFFFFFF, 0.35F * TerminalFlashes.STRENGTH * flash);
+                        SccGui
+                            .aboveItem(() -> SccGui.rect(flashX + 1, flashY + 1, flashX + 17, flashY + 17, flashColor));
                     }
                     if (entry.getCount() > 1L) {
                         int color = SccGui.blend(SccGui.COUNT_TEXT, SccGui.FLASH_TO, TerminalFlashes.STRENGTH * flash);
@@ -2140,9 +2134,6 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                         }
                     }
                 }
-            }
-            if (depthWasEnabled) {
-                GL11.glEnable(GL11.GL_DEPTH_TEST);
             }
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }

@@ -23,9 +23,16 @@ class OrderAfterFinishTest {
         OrderQueueTestSupport support = new OrderQueueTestSupport().start();
         try {
             support.requestOrder(support.chestItem, 20);
-            assertEquals(OrderResultData.Kind.ORDERED, support.lastResult().getKind());
+            assertEquals(
+                OrderResultData.Kind.ORDERED,
+                support.lastResult()
+                    .getKind());
             support.tickCrafter(5000);
-            assertEquals(0, support.crafter().busySlots(), "the finished job no longer holds the slot");
+            assertEquals(
+                0,
+                support.crafter()
+                    .busySlots(),
+                "the finished job no longer holds the slot");
             assertEquals(20L, support.count(support.chestItem));
 
             CraftPlan plan = OrderPlanning.planCraft(
@@ -48,14 +55,21 @@ class OrderAfterFinishTest {
             support.requestOrder(support.chestItem, 8);
             assertEquals(
                 OrderResultData.Kind.ORDERED,
-                support.lastResult().getKind(),
+                support.lastResult()
+                    .getKind(),
                 "the order after the finished one is accepted");
-            assertEquals(1, support.crafter().busySlots());
+            assertEquals(
+                1,
+                support.crafter()
+                    .busySlots());
             support.tickCrafter(5000);
             assertEquals(28L, support.count(support.chestItem));
 
             support.requestOrder(support.table, 8);
-            assertEquals(OrderResultData.Kind.ORDERED, support.lastResult().getKind());
+            assertEquals(
+                OrderResultData.Kind.ORDERED,
+                support.lastResult()
+                    .getKind());
             support.tickCrafter(5000);
             assertEquals(8L, support.count(support.table));
         } finally {

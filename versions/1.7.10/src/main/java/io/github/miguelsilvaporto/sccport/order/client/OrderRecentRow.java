@@ -69,15 +69,17 @@ public final class OrderRecentRow {
 
     public static void renderOverlay(FontRenderer font, int x, int y, int columns, List<OrderRecentLine> lines,
         int mouseX, int mouseY) {
-        int shown = shown(columns, lines);
-        for (int i = 0; i < shown; i++) {
-            int slotX = x + i * CELL;
-            SccGui.rect(slotX + 1, y + 1, slotX + CELL - 1, y + 2, SccGui.MUTED);
-            if (mouseX >= slotX && mouseX < slotX + CELL && mouseY >= y && mouseY < y + CELL) {
-                SccGui.rect(slotX + 1, y + 1, slotX + CELL - 1, y + CELL - 1, SccGui.GRID_HOVER);
+        final int shown = shown(columns, lines);
+        SccGui.aboveItem(() -> {
+            for (int i = 0; i < shown; i++) {
+                int slotX = x + i * CELL;
+                SccGui.rect(slotX + 1, y + 1, slotX + CELL - 1, y + 2, SccGui.MUTED);
+                if (mouseX >= slotX && mouseX < slotX + CELL && mouseY >= y && mouseY < y + CELL) {
+                    SccGui.rect(slotX + 1, y + 1, slotX + CELL - 1, y + CELL - 1, SccGui.GRID_HOVER);
+                }
             }
-        }
-        SccGui.rect(x, y + CELL - 1, x + columns * CELL, y + CELL, SccGui.WELL_HI);
+            SccGui.rect(x, y + CELL - 1, x + columns * CELL, y + CELL, SccGui.WELL_HI);
+        });
     }
 
     public static List<String> tooltip(OrderRecentLine line) {

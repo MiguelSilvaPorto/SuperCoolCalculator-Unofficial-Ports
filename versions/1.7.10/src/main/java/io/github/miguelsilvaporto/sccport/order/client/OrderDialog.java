@@ -505,7 +505,7 @@ public final class OrderDialog {
             int slotX = left + (i % cols) * OrderDialogModel.COST_CELL;
             int slotY = top + (i / cols) * OrderDialogModel.COST_CELL;
             String count = TerminalNumbers.shortNumber(material.getTotal());
-            SccGui.count(font, slotX, slotY, count, true);
+            SccGui.countAt(font, slotX, slotY, count, true, SccGui.COUNT_TEXT, SccGui.DIALOG_ITEM_Z);
         }
         if (model.getCostTotalRows() > rows) {
             SccGui.verticalScrollbar(

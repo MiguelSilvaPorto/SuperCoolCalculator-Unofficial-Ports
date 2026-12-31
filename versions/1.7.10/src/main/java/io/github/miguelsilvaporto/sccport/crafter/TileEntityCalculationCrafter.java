@@ -310,8 +310,8 @@ public class TileEntityCalculationCrafter extends TileEntity {
         return startPlanJob(plan, playerName, owner, "order", "", false, 0L, "");
     }
 
-    public boolean startPlanJob(io.github.miguelsilvaporto.sccport.craft.CraftPlan plan, String playerName,
-        long owner, String origin, String rule, boolean quiet, long born, String playerId) {
+    public boolean startPlanJob(io.github.miguelsilvaporto.sccport.craft.CraftPlan plan, String playerName, long owner,
+        String origin, String rule, boolean quiet, long born, String playerId) {
         if (plan == null || !plan.isPossible() || plan.getTargetKey() == null) {
             return false;
         }

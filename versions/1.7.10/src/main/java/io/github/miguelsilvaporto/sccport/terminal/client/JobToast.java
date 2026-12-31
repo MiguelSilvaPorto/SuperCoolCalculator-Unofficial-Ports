@@ -185,9 +185,15 @@ public final class JobToast {
         String title = (shown.getCount() > 1L ? ClientLanguage.grouped(shown.getCount()) + "x " : "") + name;
         String keyText = "[" + (KEY.getKeyCode() == Keyboard.KEY_NONE ? "?" : Keyboard.getKeyName(KEY.getKeyCode()))
             + "]";
-        int keyWidth = font.getStringWidth(keyText);
-        font.drawString(font.trimStringToWidth(title, 166 - keyWidth - 4), x + 30, y + 7, SccGui.TEXT);
-        font.drawString(keyText, x + W - 4 - keyWidth, y + 7, SccGui.MUTED);
+        final int keyWidth = font.getStringWidth(keyText);
+        final String shownTitle = font.trimStringToWidth(title, 166 - keyWidth - 4);
+        final FontRenderer toastFont = font;
+        final int toastX = x;
+        final int toastY = y;
+        SccGui.aboveItem(() -> {
+            toastFont.drawString(shownTitle, toastX + 30, toastY + 7, SccGui.TEXT);
+            toastFont.drawString(keyText, toastX + W - 4 - keyWidth, toastY + 7, SccGui.MUTED);
+        });
         String line;
         if (shown.isFailed()) {
             String status = shown.getStatus();
@@ -206,7 +212,9 @@ public final class JobToast {
         } else {
             line = I18n.format("scc.toast.job.done", ClientLanguage.grouped(shown.getSteps()));
         }
-        font.drawString(font.trimStringToWidth(line, 164), x + 30, y + 18, color);
+        final String shownLine = font.trimStringToWidth(line, 164);
+        final int lineColor = color;
+        SccGui.aboveItem(() -> toastFont.drawString(shownLine, toastX + 30, toastY + 18, lineColor));
     }
 
     static String duration(long millis) {

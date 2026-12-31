@@ -11,12 +11,16 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockChest;
+import net.minecraft.block.material.Material;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.NetHandlerPlayServer;
-import net.minecraft.network.play.server.S2FPacketSetSlot;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.world.World;
 import net.minecraft.world.storage.MapStorage;
@@ -40,6 +44,11 @@ import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.jobs.JobActivity;
 import io.github.miguelsilvaporto.sccport.jobs.JobEndLog;
+import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.processing.InventoryMachineTarget;
+import io.github.miguelsilvaporto.sccport.processing.MachineTarget;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
+import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakePlayer;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakeWorld;
@@ -53,6 +62,15 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 final class OrderQueueTestSupport {
 
     private static final UUID OWNER = UUID.fromString("80000000-0000-0000-0000-000000000042");
+    static final String MACHINE_TYPE = "scc_queue_test:machine";
+
+    static {
+        try {
+            TileEntity.addMapping(TileEntityCalculationCrafter.class, "scc_queue_test_crafter");
+        } catch (IllegalArgumentException alreadyMapped) {
+            // Another test registered the mapping first.
+        }
+    }
 
     static final class CaptureNetwork extends SimpleNetworkWrapper {
 
@@ -79,6 +97,12 @@ final class OrderQueueTestSupport {
     final Item chestItem;
     final Item table;
     final Item stick;
+    Item machineInput;
+    Item machineOutput;
+    int machineOutputCount;
+    TestMachineTile machineTile;
+    TestProcessingCalculator machineCalculator;
+    final List<int[]> crafterSites = new ArrayList<int[]>();
     final Map<ItemKey, List<CraftRecipe>> recipes = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
     FakePlayer player;
     ContainerTerminal container;
@@ -157,6 +181,37 @@ final class OrderQueueTestSupport {
         return preparer;
     }
 
+    void addMachineRecipe(Item input, Item output, int outputCount) {
+        this.machineInput = input;
+        this.machineOutput = output;
+        this.machineOutputCount = outputCount;
+        CraftRecipe recipe = CraftRecipe.machine(
+            OrderTestSupport.stack(output, outputCount),
+            MACHINE_TYPE,
+            Collections.<Ingredient>emptyList(),
+            Collections.singletonList(Ingredient.of(OrderTestSupport.stack(input, 1))));
+        recipes.put(ItemKey.of(OrderTestSupport.stack(output, 1)), Collections.singletonList(recipe));
+    }
+
+    void installMachine() {
+        if (machineInput == null || machineOutput == null) {
+            throw new IllegalStateException("addMachineRecipe first");
+        }
+        machineTile = new TestMachineTile(machineInput, machineOutput, machineOutputCount);
+        MachineTarget target = new InventoryMachineTarget(
+            machineTile,
+            "scc_queue_test:machine:1",
+            MACHINE_TYPE,
+            machineTile,
+            new int[] { 0 },
+            new int[0],
+            new int[] { 1 });
+        world.put(1, 64, 3, new Block(Material.iron) {}, 0, machineTile);
+        machineCalculator = new TestProcessingCalculator(target);
+        world.put(1, 64, 2, new BlockProcessingCalculator(SccTier.BASIC), 0, machineCalculator);
+        invalidate();
+    }
+
     OrderQueueTestSupport start() throws Exception {
         oldConfig = ControllerConfig.get();
         oldConfig = oldConfig.copy();
@@ -181,14 +236,20 @@ final class OrderQueueTestSupport {
 
         Field storageField = World.class.getDeclaredField("perWorldStorage");
         storageField.setAccessible(true);
-        SecurityTestSupport.UNSAFE.putObject(
-            world,
-            SecurityTestSupport.UNSAFE.objectFieldOffset(storageField),
-            new MapStorage(null));
+        SecurityTestSupport.UNSAFE
+            .putObject(world, SecurityTestSupport.UNSAFE.objectFieldOffset(storageField), new MapStorage(null));
         world.put(2, 64, 0, new BlockStorageTerminal(), 0, new TileEntityStorageTerminal());
         world.put(1, 64, 0, new BlockCable(), BlockCable.META_CABLE, new TileEntityCable(true));
         world.put(0, 64, 0, new BlockStorageConnector(), 4, new TileEntityStorageConnector(4));
-        world.put(1, 64, 1, new BlockCalculationCrafter(SccTier.BASIC), 0, new TileEntityCalculationCrafter(SccTier.BASIC));
+        world.put(
+            1,
+            64,
+            1,
+            new BlockCalculationCrafter(SccTier.BASIC),
+            0,
+            new TileEntityCalculationCrafter(SccTier.BASIC));
+        crafterSites.clear();
+        crafterSites.add(new int[] { 1, 1 });
         set(controller, "online", Boolean.TRUE);
         world.put(1, 64, -1, new BlockCalculatorController(), 0, controller);
         world.put(-1, 64, 0, new BlockChest(0) {}, 0, chest);
@@ -276,21 +337,40 @@ final class OrderQueueTestSupport {
     }
 
     void placeCrafter(SccTier tier) {
-        world.put(
-            1,
-            64,
-            1,
-            new BlockCalculationCrafter(tier),
-            0,
-            new TileEntityCalculationCrafter(tier));
+        placeCrafterAt(1, 1, tier);
+    }
+
+    void placeCrafterAt(int x, int z, SccTier tier) {
+        world.put(x, 64, z, new BlockCalculationCrafter(tier), 0, new TileEntityCalculationCrafter(tier));
+        for (int[] site : crafterSites) {
+            if (site[0] == x && site[1] == z) {
+                return;
+            }
+        }
+        crafterSites.add(new int[] { x, z });
     }
 
     void breakCrafter() {
-        net.minecraft.block.Block block = world.getBlock(1, 64, 1);
+        breakCrafterAt(1, 1);
+    }
+
+    void breakCrafterAt(int x, int z) {
+        Block block = world.getBlock(x, 64, z);
         if (block instanceof BlockCalculationCrafter) {
-            block.breakBlock(world, 1, 64, 1, block, world.getBlockMetadata(1, 64, 1));
+            block.breakBlock(world, x, 64, z, block, world.getBlockMetadata(x, 64, z));
         }
-        world.remove(1, 64, 1);
+        world.remove(x, 64, z);
+    }
+
+    List<TileEntityCalculationCrafter> crafters() {
+        List<TileEntityCalculationCrafter> result = new ArrayList<TileEntityCalculationCrafter>();
+        for (int[] site : crafterSites) {
+            TileEntity tile = world.getTileEntity(site[0], 64, site[1]);
+            if (tile instanceof TileEntityCalculationCrafter) {
+                result.add((TileEntityCalculationCrafter) tile);
+            }
+        }
+        return result;
     }
 
     void setOnline(boolean value) throws Exception {
@@ -324,7 +404,7 @@ final class OrderQueueTestSupport {
 
     void tickCrafter(int ticks) {
         TileEntityCalculationCrafter tile = crafter();
-        if (tile == null) {
+        if (tile == null || !world.blockExists(1, 64, 1)) {
             return;
         }
         for (int i = 0; i < ticks && tile.isBusy(); i++) {
@@ -337,8 +417,143 @@ final class OrderQueueTestSupport {
         for (int i = 0; i < ticks; i++) {
             world.time++;
             OrderQueue.tickWorld(world);
-            tickCrafter(1);
+            for (int[] site : crafterSites) {
+                TileEntity tile = world.getTileEntity(site[0], 64, site[1]);
+                if (tile instanceof TileEntityCalculationCrafter && world.blockExists(site[0], 64, site[1])) {
+                    TileEntityCalculationCrafter crafter = (TileEntityCalculationCrafter) tile;
+                    if (crafter.isBusy()) {
+                        crafter.updateEntity();
+                    }
+                }
+            }
+            if (machineTile != null) {
+                ProcessingOrders.tickWorld(world);
+                machineTile.work();
+            }
             OrderServer.tickServer();
+        }
+    }
+
+    static final class TestProcessingCalculator extends TileEntityProcessingCalculator {
+
+        private final MachineTarget target;
+
+        TestProcessingCalculator(MachineTarget target) {
+            super(SccTier.BASIC);
+            this.target = target;
+        }
+
+        @Override
+        public MachineTarget machineInFront() {
+            return target;
+        }
+    }
+
+    static final class TestMachineTile extends TileEntity implements IInventory {
+
+        final ItemStack[] slots = new ItemStack[2];
+        final Item input;
+        final Item output;
+        final int outputCount;
+
+        TestMachineTile(Item input, Item output, int outputCount) {
+            this.input = input;
+            this.output = output;
+            this.outputCount = outputCount;
+        }
+
+        void work() {
+            ItemStack in = slots[0];
+            if (in == null || in.getItem() != input) {
+                return;
+            }
+            ItemStack out = slots[1];
+            if (out != null && out.getItem() != output) {
+                return;
+            }
+            int total = (out == null ? 0 : out.stackSize) + outputCount;
+            if (total > 64) {
+                return;
+            }
+            if (out == null) {
+                slots[1] = new ItemStack(output, outputCount);
+            } else {
+                out.stackSize = total;
+            }
+            if (--in.stackSize <= 0) {
+                slots[0] = null;
+            }
+        }
+
+        @Override
+        public int getSizeInventory() {
+            return slots.length;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return slot >= 0 && slot < slots.length ? slots[slot] : null;
+        }
+
+        @Override
+        public ItemStack decrStackSize(int slot, int count) {
+            ItemStack current = getStackInSlot(slot);
+            if (current == null) {
+                return null;
+            }
+            if (current.stackSize <= count) {
+                slots[slot] = null;
+                return current;
+            }
+            return current.splitStack(count);
+        }
+
+        @Override
+        public ItemStack getStackInSlotOnClosing(int slot) {
+            ItemStack stack = getStackInSlot(slot);
+            slots[slot] = null;
+            return stack;
+        }
+
+        @Override
+        public void setInventorySlotContents(int slot, ItemStack stack) {
+            if (slot >= 0 && slot < slots.length) {
+                slots[slot] = stack;
+            }
+        }
+
+        @Override
+        public String getInventoryName() {
+            return "scc_queue_test_machine";
+        }
+
+        @Override
+        public boolean hasCustomInventoryName() {
+            return false;
+        }
+
+        @Override
+        public int getInventoryStackLimit() {
+            return 64;
+        }
+
+        @Override
+        public void markDirty() {}
+
+        @Override
+        public boolean isUseableByPlayer(EntityPlayer player) {
+            return true;
+        }
+
+        @Override
+        public void openInventory() {}
+
+        @Override
+        public void closeInventory() {}
+
+        @Override
+        public boolean isItemValidForSlot(int slot, ItemStack stack) {
+            return slot == 0 && stack != null && stack.getItem() == input;
         }
     }
 }
