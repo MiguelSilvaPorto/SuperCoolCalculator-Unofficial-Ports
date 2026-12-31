@@ -40,7 +40,8 @@ Later: fluids from real tanks, wireless terminals, machine recipes.
 **Not planned:** integrations with mods that only exist in newer Minecraft versions.
 
 Versions newer than 1.7.3 are not followed: the original author asked ports to stay at 1.7.3 or older. This changes only if
-the author agrees.
+the author agrees. Own ideas may be added, made from scratch. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Fixed rules
 
 - MIT license, keeping the original notice.
