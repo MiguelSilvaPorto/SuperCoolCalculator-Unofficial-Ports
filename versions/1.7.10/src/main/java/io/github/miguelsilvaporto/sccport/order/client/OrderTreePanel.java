@@ -254,12 +254,10 @@ public final class OrderTreePanel {
         choicePending = true;
     }
 
-    private void pickIngredient(OrderTreeModel.OptionEntry entry) {
+    private void pickIngredient(OrderTreeModel.OptionEntry entry, ItemKey requestItem, String ingredientKey) {
         if (entry == null || model.getTarget() == null) {
             return;
         }
-        ItemKey requestItem = model.optionRequestItem();
-        String ingredientKey = model.optionIngredientKey();
         if (requestItem == null || ingredientKey == null) {
             return;
         }
@@ -327,9 +325,12 @@ public final class OrderTreePanel {
             return true;
         }
         if (model.optionMenuOpen()) {
+            // The click closes the menu, and with it goes the answer to what was being chosen for.
+            ItemKey requestItem = model.optionRequestItem();
+            String ingredientKey = model.optionIngredientKey();
             OrderTreeModel.OptionEntry entry = model.clickOptions(mouseX, mouseY);
             if (entry != null) {
-                pickIngredient(entry);
+                pickIngredient(entry, requestItem, ingredientKey);
             }
             return true;
         }

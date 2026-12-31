@@ -167,6 +167,19 @@ class OrderTreeTest {
         assertEquals(8L, root.getChildren().get(0).getAmount() + root.getChildren().get(1).getAmount());
         assertEquals(OrderTreeData.NodeKind.STORAGE, root.getChildren().get(0).getKind());
 
+        // A kind chosen by the player stays, also when there is none of it: made if possible, else missing.
+        ItemKey birch = ItemKey.of(OrderTestSupport.stack(planks, 1, 2));
+        RecipeChoices fixed = RecipeChoices.NONE
+            .withIngredient(made.getIngredientKey(), RecipeChoices.IngredientChoice.item(birch));
+        Map<ItemKey, Long> oakOnly = stock(OrderTestSupport.stack(planks, 64, 0));
+        OrderTreeData.Node chosen = planTree(stack(chest, 1), 1, oakOnly, source, fixed).getRoot()
+            .getChildren()
+            .get(0);
+        assertEquals(birch, chosen.getItem());
+        assertEquals(8L, chosen.getAmount());
+        assertTrue(chosen.isFixedIngredient());
+        assertEquals(OrderTreeData.NodeKind.MISSING, chosen.getChildren().get(0).getKind(), "the log for it");
+
         // Nothing at all: red, not "comes out of storage".
         root = planTree(stack(chest, 1), 1, stock(stack(chest, 1)), source, RecipeChoices.NONE).getRoot();
         OrderTreeData.Node last = root.getChildren().get(0);
