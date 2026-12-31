@@ -33,7 +33,14 @@ public final class MachinePickerOptions {
         }
     }
 
+    private static final String INSCRIBER = "appliedenergistics2:tile.BlockInscriber";
+
     private MachinePickerOptions() {}
+
+    /** The registry answers a name it does not know with air, so it has to be asked for the name itself. */
+    private static boolean exists(String name) {
+        return Block.blockRegistry.containsKey(name);
+    }
 
     /** All known categories, including custom machine blocks with a tile entity. */
     public static List<String> categories() {
@@ -54,6 +61,11 @@ public final class MachinePickerOptions {
         Map<String, Entry> byKey = new LinkedHashMap<String, Entry>();
         for (String category : categories()) {
             String machine = guessMachineBlock(category);
+            if (TaughtRecipe.ANY_MACHINE.equals(category)
+                || machine.isEmpty() && Ae2InscriberTarget.MACHINE_TYPE.equals(category)) {
+                // Nothing to choose: no machine at all, or one of a mod that is not here.
+                continue;
+            }
             byKey.put(machine + "\t" + category, new Entry(machine, category));
         }
         try {
@@ -93,12 +105,12 @@ public final class MachinePickerOptions {
             return "minecraft:furnace";
         }
         if (Ae2InscriberTarget.MACHINE_TYPE.equals(category)) {
-            return "appliedenergistics2:tile.BlockInscriber";
+            return exists(INSCRIBER) ? INSCRIBER : "";
         }
         int at = category.indexOf('@');
         String base = at >= 0 ? category.substring(0, at) : category;
         try {
-            if (Block.blockRegistry.getObject(base) instanceof Block) {
+            if (exists(base)) {
                 return base;
             }
         } catch (Throwable ignored) {
@@ -151,7 +163,7 @@ public final class MachinePickerOptions {
             }
         }
         try {
-            return Block.blockRegistry.getObject(base) instanceof Block;
+            return exists(base);
         } catch (Throwable ignored) {
             return false;
         }

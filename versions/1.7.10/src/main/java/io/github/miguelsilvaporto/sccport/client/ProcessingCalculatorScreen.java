@@ -519,6 +519,17 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             ProcessingCalculatorLayout.ICON);
     }
 
+    /** The tabs above the window need their room too. */
+    @Override
+    public int wantedGuiScale() {
+        ySize = IMAGE_H + ProcessingCalculatorLayout.TAB_UP;
+        try {
+            return super.wantedGuiScale();
+        } finally {
+            ySize = IMAGE_H;
+        }
+    }
+
     @Override
     public void initGui() {
         super.initGui();
@@ -1331,10 +1342,10 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             for (int row = 0; row < PATTERN_ROWS; row++) {
                 int index = patternScroll + row;
                 int y = top + ProcessingCalculatorLayout.PATTERN_ROW_Y + row * 20;
-                SccGui.inset(left + 8, y, 120, 18);
                 if (index >= used.size()) {
                     continue;
                 }
+                SccGui.inset(left + 8, y, 120, 18);
                 int slot = used.get(index)
                     .intValue();
                 TaughtRecipe recipe = book == null ? null : book.get(slot);

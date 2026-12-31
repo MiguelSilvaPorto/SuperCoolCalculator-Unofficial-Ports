@@ -212,24 +212,28 @@ public final class MachinePickerScreen extends GuiScreen {
         super.handleMouseInput();
     }
 
-    private String displayName(MachinePickerOptions.Entry entry) {
-        if (entry.machine.isEmpty()) {
-            return entry.category;
+    /** The machine as an item, or null when only its kind of recipe is known. */
+    private static net.minecraft.item.ItemStack icon(MachinePickerOptions.Entry entry) {
+        net.minecraft.item.Item item = null;
+        if (!entry.machine.isEmpty()) {
+            // Some blocks, such as the brewing stand, are held as an item of the same name.
+            item = (net.minecraft.item.Item) net.minecraft.item.Item.itemRegistry.getObject(entry.machine);
+            if (item == null) {
+                item = net.minecraft.item.Item
+                    .getItemFromBlock(net.minecraft.block.Block.getBlockFromName(entry.machine));
+            }
         }
+        return item == null ? null : new net.minecraft.item.ItemStack(item);
+    }
+
+    private String displayName(MachinePickerOptions.Entry entry) {
         try {
-            Object block = net.minecraft.block.Block.blockRegistry.getObject(entry.machine);
-            if (block instanceof net.minecraft.block.Block) {
-                String localized = ((net.minecraft.block.Block) block).getLocalizedName();
-                if (localized != null && !localized.isEmpty()) {
-                    return localized;
-                }
+            net.minecraft.item.ItemStack stack = icon(entry);
+            if (stack != null) {
+                return stack.getDisplayName();
             }
-            Object item = net.minecraft.item.Item.itemRegistry.getObject(entry.machine);
-            if (item instanceof net.minecraft.item.Item) {
-                return new net.minecraft.item.ItemStack((net.minecraft.item.Item) item, 1, 0).getDisplayName();
-            }
-        } catch (Throwable ignored) {
-            // fall back to the registry name
+        } catch (RuntimeException ignored) {
+            // A foreign item that cannot name itself is shown by the name of its recipes.
         }
         return entry.category;
     }
@@ -271,6 +275,10 @@ public final class MachinePickerScreen extends GuiScreen {
                 SccGui.rect(left + 5, rowY, left + panelW - 5, rowY + ROW, SccGui.ROW_SELECTED);
             }
             SccGui.slot(left + 6, rowY + 2);
+            net.minecraft.item.ItemStack stack = icon(entry);
+            if (stack != null) {
+                SccGui.item(itemRender, fontRendererObj, mc.getTextureManager(), stack, left + 7, rowY + 3);
+            }
             SccGui.clippedText(
                 fontRendererObj,
                 displayName(entry),
