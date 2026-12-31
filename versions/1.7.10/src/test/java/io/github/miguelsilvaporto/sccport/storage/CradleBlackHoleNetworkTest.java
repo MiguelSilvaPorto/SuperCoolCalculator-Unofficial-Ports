@@ -24,12 +24,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
-import io.github.miguelsilvaporto.sccport.cradle.CradleTestItems;
 import io.github.miguelsilvaporto.sccport.cradle.CradleBalance;
 import io.github.miguelsilvaporto.sccport.cradle.CradleConfig;
-import io.github.miguelsilvaporto.sccport.cradle.CradleItems;
 import io.github.miguelsilvaporto.sccport.cradle.CradleCore;
+import io.github.miguelsilvaporto.sccport.cradle.CradleItems;
 import io.github.miguelsilvaporto.sccport.cradle.CradleNetwork;
+import io.github.miguelsilvaporto.sccport.cradle.CradleTestItems;
 import io.github.miguelsilvaporto.sccport.cradle.CradleWorld;
 import io.github.miguelsilvaporto.sccport.cradle.Stage;
 import io.github.miguelsilvaporto.sccport.forge.ForgeMaterials;
@@ -90,7 +90,10 @@ class CradleBlackHoleNetworkTest {
         storage.getCable(0, 0, 0)
             .addPart(ForgeDirection.EAST.ordinal(), new ConnectorState());
         NetworkView view = NetworkScanner.scan(storage, 0, 0, 0);
-        assertEquals(1, view.storages().size());
+        assertEquals(
+            1,
+            view.storages()
+                .size());
         return new NetworkCradleWorld(view);
     }
 
@@ -239,14 +242,15 @@ class CradleBlackHoleNetworkTest {
         two.getCable(0, 0, 0)
             .addPart(ForgeDirection.WEST.ordinal(), new ConnectorState());
         NetworkView twoView = NetworkScanner.scan(two, 0, 0, 0);
-        assertEquals(2, twoView.storages().size());
+        assertEquals(
+            2,
+            twoView.storages()
+                .size());
         NetworkCradleWorld twoWorld = new NetworkCradleWorld(twoView);
         CradleCore twoCore = blackHole(twoWorld, food);
         tick(twoWorld, twoCore, 400);
         assertEquals(0, chestItem(leftChest, food) + chestItem(rightChest, food));
-        assertEquals(
-            8,
-            chestItem(leftChest, ForgeMaterials.CHRONON) + chestItem(rightChest, ForgeMaterials.CHRONON));
+        assertEquals(8, chestItem(leftChest, ForgeMaterials.CHRONON) + chestItem(rightChest, ForgeMaterials.CHRONON));
         assertEquals(320L, twoWorld.extracted(food));
         assertConserved(twoWorld, twoCore, food, 320, 8);
 
@@ -310,9 +314,7 @@ class CradleBlackHoleNetworkTest {
         tick(fuelWorld, fuelCore, 20);
         assertEquals(1, fuelCore.getStack(CradleCore.SLOT_MATTER).stackSize);
         assertEquals(3, chestItem(chest, ForgeMaterials.SUN_CORE));
-        assertEquals(
-            "pulled|" + CradleItems.id(ForgeMaterials.SUN_CORE),
-            fuelCore.keepNote());
+        assertEquals("pulled|" + CradleItems.id(ForgeMaterials.SUN_CORE), fuelCore.keepNote());
     }
 
     @Test
@@ -439,7 +441,6 @@ class CradleBlackHoleNetworkTest {
                 .isOnline());
         assertTrue(CradleNetwork.online(realWorld, java.util.Collections.singletonList(view)));
     }
-
 
     @Test
     void thousandsOfRandomFillEmptyMergeBreakSaveLoadStepsNeverLoseOrDouble() {
@@ -736,11 +737,11 @@ class CradleBlackHoleNetworkTest {
                 food += count;
             } else if (entry.getKey()
                 .equals(otherKey)) {
-                other += count;
-            } else if (entry.getKey()
-                .equals(chrononKey)) {
-                    chronon += count;
-                }
+                    other += count;
+                } else if (entry.getKey()
+                    .equals(chrononKey)) {
+                        chronon += count;
+                    }
         }
         for (int i = 0; i < chests.length; i++) {
             if (!present[i] || chests[i] == null) {

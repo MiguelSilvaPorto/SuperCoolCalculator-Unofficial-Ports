@@ -3,6 +3,8 @@ package io.github.miguelsilvaporto.sccport.storage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.util.Collections;
 import java.util.List;
 
@@ -43,10 +45,14 @@ class NetworkItemLookupPerformanceTest {
             CradleNetwork.extractItems(views, missing, 20, owner);
             CradleNetwork.countItems(views, missing, owner);
         }
-        assertEquals(kinds, view.list().size());
+        assertEquals(
+            kinds,
+            view.list()
+                .size());
 
         int ticks = 400;
-        long start = System.nanoTime();
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        long start = threads.getCurrentThreadCpuTime();
         for (int tick = 0; tick < ticks; tick++) {
             view.advanceRefresh(100 + tick);
             for (int cradle = 0; cradle < 8; cradle++) {
@@ -54,9 +60,11 @@ class NetworkItemLookupPerformanceTest {
                 CradleNetwork.countItems(views, missing, owner);
             }
         }
-        long nanos = System.nanoTime() - start;
+        long nanos = threads.getCurrentThreadCpuTime() - start;
         double perTickMs = nanos / 1_000_000.0D / ticks;
-        System.out.println(kinds + " kinds, 8 cradles extract+count: " + perTickMs + " ms/tick");
-        assertTrue(perTickMs < 0.25D, "8 cradles with " + kinds + " kinds cost " + perTickMs + " ms/tick");
+        System.out.println(kinds + " kinds, 8 cradles extract+count: " + perTickMs + " ms CPU/tick");
+        assertTrue(
+            perTickMs < 0.25D,
+            "8 cradles with " + kinds + " kinds cost " + perTickMs + " ms CPU/tick");
     }
 }

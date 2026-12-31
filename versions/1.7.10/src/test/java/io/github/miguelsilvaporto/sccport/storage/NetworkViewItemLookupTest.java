@@ -86,10 +86,7 @@ class NetworkViewItemLookupTest {
         assertNull(remainder);
         assertEquals(9L, f.view.countItem(f.item));
         Map<ItemKey, Long> listed = f.view.list();
-        assertEquals(
-            2,
-            listed.size(),
-            "two damage variants are listed and counted together by item");
+        assertEquals(2, listed.size(), "two damage variants are listed and counted together by item");
 
         ItemStack taken = f.view.extractItem(f.item, 20, false);
         assertNotNull(taken);
@@ -100,7 +97,10 @@ class NetworkViewItemLookupTest {
         assertNotNull(rest);
         assertEquals(6, rest.stackSize);
         assertEquals(0L, f.view.countItem(f.item));
-        assertEquals(0, f.view.list().size());
+        assertEquals(
+            0,
+            f.view.list()
+                .size());
 
         f.view.insert(TestItems.stack(f.item, 4, 7), false);
         assertEquals(4L, f.view.countItem(f.item));

@@ -155,8 +155,11 @@ public final class NetworkView implements ItemStore {
 
     private final Map<ItemKey, Long> snapshot = new LinkedHashMap<ItemKey, Long>();
     private final Map<ItemKey, Long> readOnlySnapshot = Collections.unmodifiableMap(snapshot);
-    /** Keys of each item in snapshot order, so a lookup by item never walks the whole stock. */
-    private final Map<Item, List<ItemKey>> keysByItem = new HashMap<Item, List<ItemKey>>();
+    /**
+     * Keys of each item in snapshot order, built on the first item lookup and kept current while
+     * present. A single-variant item stores its key directly; a list appears only for variants.
+     */
+    private Map<Item, Object> keysByItem;
     private long version;
     private boolean snapshotBuilt;
     private boolean sourcesBuilt;
@@ -529,13 +532,19 @@ public final class NetworkView implements ItemStore {
             return 0L;
         }
         refillSnapshotForRead();
-        List<ItemKey> keys = keysByItem.get(item);
-        if (keys == null || keys.isEmpty()) {
+        ensureItemIndex();
+        Object entry = keysByItem.get(item);
+        if (entry == null) {
             return 0L;
         }
+        if (entry instanceof ItemKey) {
+            Long count = snapshot.get(entry);
+            return count == null ? 0L : count.longValue();
+        }
+        List<?> keys = (List<?>) entry;
         long total = 0L;
         for (int i = 0; i < keys.size(); i++) {
-            Long count = snapshot.get(keys.get(i));
+            Long count = snapshot.get((ItemKey) keys.get(i));
             if (count != null && count.longValue() > 0L) {
                 total += count.longValue();
             }
@@ -552,16 +561,21 @@ public final class NetworkView implements ItemStore {
             return null;
         }
         refillSnapshotForRead();
-        List<ItemKey> keys = keysByItem.get(item);
-        if (keys == null || keys.isEmpty()) {
+        ensureItemIndex();
+        Object entry = keysByItem.get(item);
+        if (entry == null) {
             return null;
         }
-        if (keys.size() == 1) {
-            return extract(keys.get(0), amount, simulate);
+        if (entry instanceof ItemKey) {
+            return extract((ItemKey) entry, amount, simulate);
         }
-        ItemKey[] candidates = keys.toArray(new ItemKey[keys.size()]);
+        List<?> keys = (List<?>) entry;
+        if (keys.size() == 1) {
+            return extract((ItemKey) keys.get(0), amount, simulate);
+        }
+        Object[] candidates = keys.toArray();
         for (int i = 0; i < candidates.length; i++) {
-            ItemStack got = extract(candidates[i], amount, simulate);
+            ItemStack got = extract((ItemKey) candidates[i], amount, simulate);
             if (got != null && got.stackSize > 0) {
                 return got;
             }
@@ -2401,34 +2415,80 @@ public final class NetworkView implements ItemStore {
 
     private void clearSnapshot() {
         snapshot.clear();
-        keysByItem.clear();
+        keysByItem = null;
+    }
+
+    private void ensureItemIndex() {
+        if (keysByItem != null) {
+            return;
+        }
+        keysByItem = new HashMap<Item, Object>();
+        for (ItemKey key : snapshot.keySet()) {
+            addKeyToIndex(key);
+        }
     }
 
     private void indexKey(ItemKey key) {
+        if (keysByItem == null) {
+            return;
+        }
+        addKeyToIndex(key);
+    }
+
+    private void addKeyToIndex(ItemKey key) {
         Item item = key.getItem();
         if (item == null) {
             return;
         }
-        List<ItemKey> keys = keysByItem.get(item);
-        if (keys == null) {
-            keys = new ArrayList<ItemKey>(1);
-            keysByItem.put(item, keys);
+        Object existing = keysByItem.get(item);
+        if (existing == null) {
+            keysByItem.put(item, key);
+            return;
         }
-        keys.add(key);
+        if (existing instanceof ItemKey) {
+            List<ItemKey> keys = new ArrayList<ItemKey>(2);
+            keys.add((ItemKey) existing);
+            keys.add(key);
+            keysByItem.put(item, keys);
+            return;
+        }
+        addToList(existing, key);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void addToList(Object existing, ItemKey key) {
+        ((List<ItemKey>) existing).add(key);
     }
 
     private void unindexKey(ItemKey key) {
+        if (keysByItem == null) {
+            return;
+        }
         Item item = key.getItem();
         if (item == null) {
             return;
         }
-        List<ItemKey> keys = keysByItem.get(item);
-        if (keys == null) {
+        Object existing = keysByItem.get(item);
+        if (existing == null) {
             return;
         }
+        if (existing instanceof ItemKey) {
+            if (existing.equals(key)) {
+                keysByItem.remove(item);
+            }
+            return;
+        }
+        removeFromList(existing, key, item);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void removeFromList(Object existing, ItemKey key, Item item) {
+        List<ItemKey> keys = (List<ItemKey>) existing;
         keys.remove(key);
         if (keys.isEmpty()) {
             keysByItem.remove(item);
+        } else if (keys.size() == 1) {
+            keysByItem.put(item, keys.get(0));
         }
     }
 
