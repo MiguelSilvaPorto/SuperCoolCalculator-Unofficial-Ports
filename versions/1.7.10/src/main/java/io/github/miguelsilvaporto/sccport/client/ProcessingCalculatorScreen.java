@@ -1781,8 +1781,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 SccGui.TEXT);
             if (tier() == SccTier.SINGULARITY) {
                 int step = dilationStep();
-                String dilationLabel = step <= 0 ? tr("scc_processing.gui.off")
-                    : tr("scc_processing.gui.dilation.short", Integer.valueOf(ProcessingDilation.factor(step)));
+                String dilationLabel = tr(
+                    "scc_processing.gui.dilation.short",
+                    Integer.valueOf(ProcessingDilation.factor(step)));
                 text().text(
                     dilationLabel,
                     ProcessingCalculatorLayout.DILATION_X + 2,

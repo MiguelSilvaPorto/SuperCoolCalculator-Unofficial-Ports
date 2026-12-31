@@ -444,6 +444,13 @@ class WindowLayoutTest {
         station.stationSlot = text.text("scc_processing.gui.station.slot.0");
         station.message = text.text("scc_processing.station.enchant.idle");
         layouts.add(ProcessingCalculatorLayout.main(font, text, station, "ProcessingCalculatorStation"));
+        ProcessingCalculatorLayout.State anvil = processingState(text);
+        anvil.station = true;
+        anvil.stationItem = station.stationItem;
+        anvil.stationExtra = station.stationExtra;
+        anvil.stationValue = "39";
+        anvil.message = text.text("scc_processing.station.anvil.idle");
+        layouts.add(ProcessingCalculatorLayout.main(font, text, anvil, "ProcessingCalculatorAnvil"));
         ProcessingCalculatorLayout.State routing = processingState(text);
         routing.routingTitle = text.text("scc_processing.gui.routing.title");
         routing.routingItems = text.text("scc_processing.gui.routing.items");

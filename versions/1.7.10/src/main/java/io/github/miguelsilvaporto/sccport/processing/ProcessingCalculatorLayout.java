@@ -45,7 +45,7 @@ public final class ProcessingCalculatorLayout {
     public static final int PAGE_W = 78;
 
     public static final int MODULE_LABEL_X = 118;
-    public static final int MODULE_LABEL_Y = 62;
+    public static final int MODULE_LABEL_Y = 64;
     public static final int MODULE_LABEL_W = 54;
     public static final int MODULE_SLOT_X = 118;
     public static final int MODULE_SLOT_Y = 45;
@@ -94,17 +94,18 @@ public final class ProcessingCalculatorLayout {
     public static final int STATION_Y = 124;
     public static final int STATION_H = 12;
     public static final int STATION_ITEM_X = 8;
-    public static final int STATION_ITEM_W = 62;
-    public static final int STATION_EXTRA_X = 72;
-    public static final int STATION_EXTRA_W = 56;
-    public static final int STATION_MINUS_X = 130;
+    public static final int STATION_ITEM_W = 75;
+    public static final int STATION_EXTRA_X = 85;
+    public static final int STATION_EXTRA_W = 69;
+    public static final int STATION_MINUS_X = 156;
     public static final int STATION_MINUS_W = 14;
-    public static final int STATION_VALUE_X = 146;
+    public static final int STATION_VALUE_X = 172;
     public static final int STATION_VALUE_W = 20;
-    public static final int STATION_PLUS_X = 168;
+    public static final int STATION_PLUS_X = 194;
     public static final int STATION_PLUS_W = 14;
-    public static final int STATION_SLOT_X = 184;
-    public static final int STATION_SLOT_W = 26;
+    /** The option of an enchanting table stands where an anvil has its second item. */
+    public static final int STATION_SLOT_X = STATION_EXTRA_X;
+    public static final int STATION_SLOT_W = STATION_EXTRA_W;
 
     public static final int MESSAGE_X = 8;
     public static final int MESSAGE_Y = 138;
@@ -238,11 +239,14 @@ public final class ProcessingCalculatorLayout {
         layout.button("repeat", repeat, REPEAT_X, TOGGLE_Y, REPEAT_W, TOGGLE_H);
         if (state.station) {
             layout.button("station-item", state.stationItem, STATION_ITEM_X, STATION_Y, STATION_ITEM_W, STATION_H);
-            layout.button("station-extra", state.stationExtra, STATION_EXTRA_X, STATION_Y, STATION_EXTRA_W, STATION_H);
+            if (state.stationSlot.isEmpty()) {
+                layout.button("station-extra", state.stationExtra, STATION_EXTRA_X, STATION_Y, STATION_EXTRA_W, STATION_H);
+            } else {
+                layout.button("station-slot", state.stationSlot, STATION_SLOT_X, STATION_Y, STATION_SLOT_W, STATION_H);
+            }
             layout.button("station-", "-", STATION_MINUS_X, STATION_Y, STATION_MINUS_W, STATION_H);
             layout.label(state.stationValue, STATION_VALUE_X, STATION_Y + 2, STATION_VALUE_W, false);
             layout.button("station+", "+", STATION_PLUS_X, STATION_Y, STATION_PLUS_W, STATION_H);
-            layout.button("station-slot", state.stationSlot, STATION_SLOT_X, STATION_Y, STATION_SLOT_W, STATION_H);
         } else {
             layout.label(state.batch, BATCH_LABEL_X, BATCH_LABEL_Y, BATCH_LABEL_W, true);
             layout.button("batch-", "-", BATCH_MINUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
