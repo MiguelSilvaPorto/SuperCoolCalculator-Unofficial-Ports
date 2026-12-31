@@ -304,7 +304,7 @@ public final class Gauntlet {
             return false;
         }
         LiftedBlockEntity entity = new LiftedBlockEntity(world, x, y, z, block, meta, drops, player);
-        entity.setHeld(true);
+        entity.setHolder(player);
         if (!world.spawnEntityInWorld(entity)) {
             GravityNotices.refuse(player, "scc.gauntlet.no.claim");
             return false;
@@ -344,15 +344,7 @@ public final class Gauntlet {
             release(player, 0.0D, 0.0D, 0.0D);
             return;
         }
-        Vec3 eye = eye(player);
-        Vec3 look = player.getLookVec();
-        double reach = Gadgets.GAUNTLET_HOLD + entity.width / 2.0F;
-        double x = eye.xCoord + look.xCoord * reach;
-        double y = eye.yCoord + look.yCoord * reach - entity.height / 2.0F;
-        double z = eye.zCoord + look.zCoord * reach;
-        if (free(entity, x, y, z)) {
-            entity.setPosition(x, y + entity.yOffset - entity.ySize, z);
-        }
+        carry(entity, player);
         entity.motionX = 0.0D;
         entity.motionY = 0.0D;
         entity.motionZ = 0.0D;
@@ -379,6 +371,50 @@ public final class Gauntlet {
         }
     }
 
+    /**
+     * Puts the load where the player looks. Where something is in the way it comes nearer or rests on the ground: the
+     * original leaves it behind there, and it was lost as soon as the player walked on. The client asks the same for
+     * the block in its own hand, so that it follows the view at once.
+     */
+    static void carry(Entity entity, EntityPlayer player) {
+        World world = entity.worldObj;
+        Vec3 eye = Vec3.createVectorHelper(
+            player.posX,
+            player.boundingBox.minY + (world.isRemote ? 1.62F : player.getEyeHeight()),
+            player.posZ);
+        Vec3 look = player.getLookVec();
+        double half = entity.height / 2.0F;
+        double reach = Gadgets.GAUNTLET_HOLD + entity.width / 2.0F;
+        double farX = eye.xCoord + look.xCoord * reach;
+        double farY = eye.yCoord + look.yCoord * reach;
+        double farZ = eye.zCoord + look.zCoord * reach;
+        if (loaded(world, farX, farY, farZ)) {
+            // Never to the other side of a wall or of the ground.
+            MovingObjectPosition hit = world
+                .func_147447_a(copy(eye), Vec3.createVectorHelper(farX, farY, farZ), false, true, false);
+            if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
+                reach = Math.min(reach, eye.distanceTo(hit.hitVec));
+            }
+        }
+        for (double at = reach; at >= 0.3D; at -= 0.1D) {
+            double x = eye.xCoord + look.xCoord * at;
+            double y = eye.yCoord + look.yCoord * at - half;
+            double z = eye.zCoord + look.zCoord * at;
+            if (!loaded(world, x, y, z)) {
+                continue;
+            }
+            double top = obstacle(entity, x, y, z);
+            if (top > y && top - y <= half + 0.05D) {
+                y = top + 0.001D;
+                top = obstacle(entity, x, y, z);
+            }
+            if (top == Double.NEGATIVE_INFINITY) {
+                entity.setPosition(x, y + entity.yOffset - entity.ySize, z);
+                return;
+            }
+        }
+    }
+
     private static double distanceSq(EntityPlayer player, Entity entity) {
         double dx = entity.posX - player.posX;
         double dy = entity.boundingBox.minY - player.boundingBox.minY;
@@ -391,16 +427,23 @@ public final class Gauntlet {
         return !entity.isDead && entity.worldObj.getEntityByID(entity.getEntityId()) == entity;
     }
 
-    private static boolean free(Entity entity, double x, double y, double z) {
+    private static boolean loaded(World world, double x, double y, double z) {
         int blockY = Math.max(0, Math.min(255, MathHelper.floor_double(y)));
-        if (!entity.worldObj.blockExists(MathHelper.floor_double(x), blockY, MathHelper.floor_double(z))) {
-            return false;
-        }
+        return world.blockExists(MathHelper.floor_double(x), blockY, MathHelper.floor_double(z));
+    }
+
+    /**
+     * @return the upper edge of what is in the way there, or minus infinity when the place is free. Even a hair's
+     *         breadth counts: whatever is let go inside the ground falls through it.
+     */
+    private static double obstacle(Entity entity, double x, double y, double z) {
         AxisAlignedBB box = entity.boundingBox
-            .getOffsetBoundingBox(x - entity.posX, y - entity.boundingBox.minY, z - entity.posZ)
-            .contract(0.01D, 0.01D, 0.01D);
-        return entity.worldObj.getCollidingBoundingBoxes(entity, box)
-            .isEmpty();
+            .getOffsetBoundingBox(x - entity.posX, y - entity.boundingBox.minY, z - entity.posZ);
+        double top = Double.NEGATIVE_INFINITY;
+        for (Object each : entity.worldObj.getCollidingBoundingBoxes(entity, box)) {
+            top = Math.max(top, ((AxisAlignedBB) each).maxY);
+        }
+        return top;
     }
 
     private static void throwHeld(EntityPlayer player) {
@@ -429,7 +472,7 @@ public final class Gauntlet {
         }
         Entity entity = held.entity;
         if (entity instanceof LiftedBlockEntity) {
-            ((LiftedBlockEntity) entity).setHeld(false);
+            ((LiftedBlockEntity) entity).setHolder(null);
         }
         entity.motionX = motionX;
         entity.motionY = motionY;

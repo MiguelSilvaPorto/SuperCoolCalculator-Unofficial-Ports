@@ -291,12 +291,13 @@ class GauntletTest {
         run(3);
         LiftedBlockEntity block = world.all(LiftedBlockEntity.class)
             .get(0);
-        double z = block.posZ;
+        double before = block.posZ;
         world.set(0, 65, 3, GravityTestWorld.STONE);
         world.set(0, 65, 4, GravityTestWorld.STONE);
         player.setPosition(0.5D, 64.0D, 1.5D);
         run(3);
-        assertEquals(z, block.posZ, 0.001D);
+        double z = block.posZ;
+        assertTrue(z + 0.49D <= 3.0D && z > 2.3D, "in front of the wall: " + z);
         world.setBlockToAir(0, 65, 3);
         world.setBlockToAir(0, 65, 4);
         world.unloaded.add("0/0");
@@ -304,7 +305,48 @@ class GauntletTest {
         assertEquals(z, block.posZ, 0.001D);
         world.unloaded.clear();
         run(1);
-        assertEquals(z + 1.0D, block.posZ, 0.001D);
+        assertEquals(before + 1.0D, block.posZ, 0.001D);
+    }
+
+    @Test
+    void lookingDownTheBlockRestsOnTheGroundAndNeverFallsThroughIt() {
+        for (int pitch = 0; pitch <= 90; pitch += 3) {
+            world = GravityTestWorld.create();
+            world.floor(63, 14);
+            player = world.player("Ana", 0.5D, 64.0D, 0.5D);
+            player.hold(GravityTestWorld.full(GravityTestWorld.GAUNTLET));
+            glove = player.getCurrentEquippedItem();
+            assertTrue(liftDirt());
+            LiftedBlockEntity block = world.all(LiftedBlockEntity.class)
+                .get(0);
+            player.rotationPitch = pitch;
+            run(3);
+            assertTrue(block.boundingBox.minY >= 64.0D, "pitch " + pitch + ": " + block.boundingBox.minY);
+            // The player walks on, looking at the ground all the time.
+            for (int step = 0; step < 40; step++) {
+                player.setPosition(0.5D, 64.0D, 0.5D - step * 0.25D);
+                run(1);
+            }
+            assertTrue(Gauntlet.holding(player), "pitch " + pitch + ": left behind");
+            Gauntlet.release(player, 0.0D, 0.0D, 0.0D);
+            run(100);
+            assertEquals(1, world.placed(GravityTestWorld.DIRT), "pitch " + pitch + ": placed on the ground");
+            Gauntlet.clear();
+            Gadgets.clear();
+        }
+    }
+
+    @Test
+    void aQuickTurnTakesTheBlockAlong() {
+        assertTrue(liftDirt());
+        LiftedBlockEntity block = world.all(LiftedBlockEntity.class)
+            .get(0);
+        for (int turn = 0; turn < 40; turn++) {
+            player.rotationYaw = turn % 2 == 0 ? 180.0F : 0.0F;
+            run(1);
+            assertEquals(turn % 2 == 0 ? 0.5D - 3.09D : 0.5D + 3.09D, block.posZ, 0.001D);
+        }
+        assertTrue(Gauntlet.holding(player));
     }
 
     @Test

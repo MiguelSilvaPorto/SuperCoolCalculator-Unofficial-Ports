@@ -53,6 +53,8 @@ public class LiftedBlockEntity extends Entity implements IEntityAdditionalSpawnD
         super(world);
         setSize(0.98F, 0.98F);
         preventEntitySpawning = true;
+        // The picture runs ahead of the box while the player turns quickly; it must not vanish then.
+        ignoreFrustumCheck = true;
     }
 
     LiftedBlockEntity(World world, int x, int y, int z, Block block, int meta, List<ItemStack> drops,
@@ -73,16 +75,16 @@ public class LiftedBlockEntity extends Entity implements IEntityAdditionalSpawnD
 
     @Override
     protected void entityInit() {
-        dataWatcher.addObject(HELD, Byte.valueOf((byte) 0));
+        dataWatcher.addObject(HELD, Integer.valueOf(0));
     }
 
     /** Only while a player holds it; never saved, so it falls after a restart. */
-    void setHeld(boolean held) {
-        dataWatcher.updateObject(HELD, Byte.valueOf((byte) (held ? 1 : 0)));
+    void setHolder(EntityPlayer holder) {
+        dataWatcher.updateObject(HELD, Integer.valueOf(holder == null ? 0 : holder.getEntityId() + 1));
     }
 
     boolean held() {
-        return dataWatcher.getWatchableObjectByte(HELD) != 0;
+        return dataWatcher.getWatchableObjectInt(HELD) != 0;
     }
 
     public Block block() {
@@ -178,8 +180,15 @@ public class LiftedBlockEntity extends Entity implements IEntityAdditionalSpawnD
         drops.clear();
     }
 
-    /** The server moves it; the client only smooths the steps. */
+    /** The server moves it; the client smooths the steps and lets a held block follow the view without waiting. */
     private void followServer() {
+        if (held()) {
+            Entity holder = worldObj.getEntityByID(dataWatcher.getWatchableObjectInt(HELD) - 1);
+            if (holder instanceof EntityPlayer) {
+                Gauntlet.carry(this, (EntityPlayer) holder);
+                return;
+            }
+        }
         if (steps > 0) {
             setPosition(
                 posX + (targetX - posX) / steps,
