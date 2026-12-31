@@ -39,7 +39,11 @@ public final class StationXp {
             return false;
         }
         String lower = name.toLowerCase(Locale.ROOT);
-        return lower.contains("xp") || lower.contains("experience");
+        // Not every name with "xp" in it: explosives have that too.
+        return lower.contains("experience") || lower.contains("xpjuice")
+            || lower.matches("(.*[^a-z])?xp([^a-z].*)?")
+            || lower.equals("liquidxp")
+            || lower.equals("fluidxp");
     }
 
     /** Every registered fluid that is liquid experience. */

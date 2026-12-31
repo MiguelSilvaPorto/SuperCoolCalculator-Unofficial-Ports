@@ -41,6 +41,7 @@ import com.mojang.authlib.GameProfile;
 import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
@@ -96,6 +97,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     private transient long logicHoldUntil;
     private transient int flowPower;
     private transient long flowPowerUntil;
+    /** Machines that already got their extra time in this tick: two calculators do not add up. */
+    private static final Map<TileEntity, Long> DILATED = new java.util.WeakHashMap<TileEntity, Long>();
     private int dilation;
     private int chrononCredit;
     private boolean chrononStarved;
@@ -542,7 +545,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 }
             }
         }
-        container.tableInventory.setInventorySlotContents(0, null);
+        // The slot is left alone from here on: every change of it makes the table roll other levels.
         if (option < 0) {
             boolean anyLevel = levels[0] > 0 || levels[1] > 0 || levels[2] > 0;
             if (!anyLevel) {
@@ -594,7 +597,6 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             stationCooldown = 100;
             return;
         }
-        container.tableInventory.setInventorySlotContents(0, itemStack);
         int oldLevel = player.experienceLevel;
         float oldProgress = player.experience;
         player.experienceLevel = level;
@@ -883,7 +885,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 return;
             }
             finishAnvil(
-                applyAnvil(player, left, right, st.maxLevels()),
+                tryAnvil(player, left, right, st.maxLevels()),
                 left,
                 right,
                 "scc_processing.station.anvil.repaired");
@@ -932,7 +934,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 return;
             }
             finishAnvil(
-                applyAnvil(player, left, right, st.maxLevels()),
+                tryAnvil(player, left, right, st.maxLevels()),
                 left,
                 right,
                 "scc_processing.station.anvil.applied");
@@ -988,11 +990,23 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 return;
             }
             finishAnvil(
-                applyAnvil(player, left, right, st.maxLevels()),
+                tryAnvil(player, left, right, st.maxLevels()),
                 left,
                 right,
                 "scc_processing.station.anvil.applied");
         }
+    }
+
+    /** A mod's repair rule may fail in the middle; the items are then still in our hands. */
+    private AnvilProcess tryAnvil(EntityPlayer player, ItemStack left, ItemStack right, int maxLevels) {
+        try {
+            return applyAnvil(player, left, right, maxLevels);
+        } catch (RuntimeException e) {
+            SccLog.warning(SccLog.Part.PROCESSING, "An anvil could not work on an item", e);
+        } catch (LinkageError e) {
+            SccLog.warning(SccLog.Part.PROCESSING, "An anvil could not work on an item", e);
+        }
+        return AnvilProcess.fail("scc_processing.station.error", 2, 0);
     }
 
     private void finishAnvil(AnvilProcess process, ItemStack inputLeft, ItemStack inputRight, String successKey) {
@@ -1098,7 +1112,10 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             return;
         }
         TileEntity machine = worldObj.getTileEntity(tx, ty, tz);
-        if (machine == null || machine == this || machine instanceof TileEntityProcessingCalculator) {
+        // Only while there is work, as in the original: Chronon is too dear for a machine that stands still.
+        if (machine == null || machine == this
+            || machine instanceof TileEntityProcessingCalculator
+            || !engine.isActive() && !externalActive) {
             chrononStarved = false;
             return;
         }
@@ -1107,9 +1124,12 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             chrononStarved = false;
             return;
         }
-        if (!payChronon(dilation)) {
+        Long last = DILATED.get(machine);
+        long now = worldObj.getTotalWorldTime();
+        if (last != null && last.longValue() == now || !payChronon(dilation)) {
             return;
         }
+        DILATED.put(machine, Long.valueOf(now));
         for (int i = 0; i < extra; i++) {
             try {
                 machine.updateEntity();

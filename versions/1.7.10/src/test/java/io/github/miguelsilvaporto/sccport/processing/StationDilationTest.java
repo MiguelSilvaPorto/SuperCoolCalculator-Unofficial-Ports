@@ -132,6 +132,10 @@ class StationDilationTest {
         assertTrue(StationXp.isExperienceName("xpjuice"));
         assertTrue(StationXp.isExperienceName("liquid_experience"));
         assertTrue(StationXp.isExperienceName("LiquidXP"));
+        assertTrue(StationXp.isExperienceName("fluid.xp"));
+        for (String other : new String[] { "explosive", "liquid_explosive", "molten.expandite", "nitroexplosive" }) {
+            assertFalse(StationXp.isExperienceName(other), other);
+        }
         assertFalse(StationXp.isExperienceName("water"));
         assertFalse(StationXp.isExperienceName(null));
     }
