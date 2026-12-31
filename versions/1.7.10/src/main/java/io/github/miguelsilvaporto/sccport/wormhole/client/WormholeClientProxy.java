@@ -22,6 +22,7 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
 import io.github.miguelsilvaporto.sccport.wormhole.ContainerWormholeGate;
 import io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate;
 import io.github.miguelsilvaporto.sccport.wormhole.WormholeCommonProxy;
@@ -37,6 +38,8 @@ public class WormholeClientProxy extends WormholeCommonProxy {
 
     @Override
     public void preInit() {
+        BlockWormholeGate.renderId = RenderingRegistry.getNextAvailableRenderId();
+        RenderingRegistry.registerBlockHandler(new WormholeGateRenderer(BlockWormholeGate.renderId));
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityWormholeGate.class, new WormholeRiftRenderer());
         RenderingRegistry.registerEntityRenderingHandler(WormholePortalEntity.class, new WormholePortalRenderer());
         FMLCommonHandler.instance()

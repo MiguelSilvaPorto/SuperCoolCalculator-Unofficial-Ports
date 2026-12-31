@@ -28,7 +28,9 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.CableBoxes;
 import io.github.miguelsilvaporto.sccport.block.CableWires;
 import io.github.miguelsilvaporto.sccport.client.FacadeXray;
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlockAccess;
 import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLight;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.parts.BlockRedstoneEmitter;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
@@ -95,11 +97,28 @@ public class BlockJobAccelerator extends SettingsBlockContainer {
 
     @Override
     public int getRenderBlockPass() {
-        return 0;
+        return 1;
+    }
+
+    @Override
+    public boolean canRenderInPass(int pass) {
+        return pass == 0 || pass == 1;
     }
 
     @Override
     public int getLightOpacity() {
+        return 0;
+    }
+
+    @Override
+    public int getLightOpacity(IBlockAccess world, int x, int y, int z) {
+        TileEntity tile = FacadeBlockAccess.tileAt(world, x, y, z);
+        if (tile instanceof FacadeHost) {
+            FacadeHost host = (FacadeHost) tile;
+            if (host.hasFacade()) {
+                return FacadeLight.opacity(world, x, y, z, host.facadeBlock());
+            }
+        }
         return 0;
     }
 
@@ -155,7 +174,7 @@ public class BlockJobAccelerator extends SettingsBlockContainer {
     @SideOnly(Side.CLIENT)
     @Override
     public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
-        TileEntity tile = world.getTileEntity(x, y, z);
+        TileEntity tile = FacadeBlockAccess.tileAt(world, x, y, z);
         if (tile instanceof FacadeHost && !FacadeXray.hidesFacade()) {
             FacadeHost host = (FacadeHost) tile;
             if (host.hasFacade()) {

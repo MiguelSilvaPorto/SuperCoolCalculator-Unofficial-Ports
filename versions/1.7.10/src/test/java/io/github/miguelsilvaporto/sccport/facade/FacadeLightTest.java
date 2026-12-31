@@ -33,12 +33,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
+import io.github.miguelsilvaporto.sccport.accelerator.TileEntityJobAccelerator;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockCableCovered;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.parts.PartWrenchLogic;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakePlayer;
+import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
+import io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate;
 import sun.misc.Unsafe;
 
 class FacadeLightTest {
@@ -533,6 +537,165 @@ class FacadeLightTest {
         assertEquals(13, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
         assertEquals(12, world.getSavedLightValue(EnumSkyBlock.Block, 1, 64, 0));
         assertEquals(1, world.lightChecks, "loading a covered tile refreshes its light once");
+    }
+
+    @Test
+    void jobAcceleratorFacadeLightFollowsGlassAndStone() {
+        LightWorld world = newWorld();
+        placeFloorAndSource(world);
+        BlockJobAccelerator hostBlock = (BlockJobAccelerator) register(new BlockJobAccelerator(), "job");
+        world.setBlock(0, 64, 0, hostBlock, 0, 3);
+        TileEntityJobAccelerator tile = (TileEntityJobAccelerator) world.getTileEntity(0, 64, 0);
+        assertNotNull(tile);
+        assertEquals(0, hostBlock.getLightOpacity());
+
+        assertTrue(tile.setFacade(glass, 0));
+        assertEquals(0, hostBlock.getLightOpacity(world, 0, 64, 0));
+        assertEquals(64, world.getHeightValue(0, 0));
+        assertEquals(15, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(13, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
+        assertEquals(12, world.getSavedLightValue(EnumSkyBlock.Block, 1, 64, 0));
+
+        assertTrue(tile.setFacade(stone, 0));
+        assertEquals(15, hostBlock.getLightOpacity(world, 0, 64, 0));
+        assertEquals(65, world.getHeightValue(0, 0));
+        assertEquals(0, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(0, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
+        assertEquals(10, world.getSavedLightValue(EnumSkyBlock.Block, 1, 64, 0));
+
+        tile.clearFacade();
+        assertEquals(0, hostBlock.getLightOpacity(world, 0, 64, 0));
+        assertEquals(64, world.getHeightValue(0, 0));
+        assertEquals(15, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(13, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
+        assertEquals(12, world.getSavedLightValue(EnumSkyBlock.Block, 1, 64, 0));
+
+        assertTrue(tile.setFacade(stone, 0));
+        world.getBlock(0, 64, 0).onBlockExploded(world, 0, 64, 0, null);
+        assertTrue(world.getBlock(0, 64, 0).getMaterial() == Material.air);
+        assertEquals(64, world.getHeightValue(0, 0));
+        assertEquals(15, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(13, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
+    }
+
+    @Test
+    void wormholeGateFacadeLightFollowsGlassAndStone() {
+        LightWorld world = newWorld();
+        placeFloorAndSource(world);
+        BlockWormholeGate hostBlock = (BlockWormholeGate) register(new BlockWormholeGate(), "gate");
+        world.setBlock(0, 64, 0, hostBlock, 0, 3);
+        TileEntityWormholeGate tile = (TileEntityWormholeGate) world.getTileEntity(0, 64, 0);
+        assertNotNull(tile);
+        assertTrue(tile.setFacade(glass, 0));
+        assertEquals(0, hostBlock.getLightOpacity(world, 0, 64, 0));
+        assertEquals(64, world.getHeightValue(0, 0));
+        assertEquals(15, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(13, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
+        assertEquals(12, world.getSavedLightValue(EnumSkyBlock.Block, 1, 64, 0));
+
+        assertTrue(tile.setFacade(stone, 0));
+        assertEquals(15, hostBlock.getLightOpacity(world, 0, 64, 0));
+        assertEquals(65, world.getHeightValue(0, 0));
+        assertEquals(0, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(0, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
+        assertEquals(10, world.getSavedLightValue(EnumSkyBlock.Block, 1, 64, 0));
+
+        tile.clearFacade();
+        assertEquals(15, hostBlock.getLightOpacity(world, 0, 64, 0));
+        assertEquals(65, world.getHeightValue(0, 0));
+        assertEquals(0, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+
+        tile.setFacade(stone, 0);
+        world.getBlock(0, 64, 0).onBlockExploded(world, 0, 64, 0, null);
+        assertTrue(world.getBlock(0, 64, 0).getMaterial() == Material.air);
+        assertEquals(64, world.getHeightValue(0, 0));
+        assertEquals(15, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(13, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
+    }
+
+    @Test
+    void reloadingAHostFacadeRepairsDarkOrOldLightOnce() {
+        LightWorld gateWorld = newWorld();
+        placeFloorAndSource(gateWorld);
+        BlockWormholeGate gateBlock = (BlockWormholeGate) register(new BlockWormholeGate(), "gate_load");
+        gateWorld.setBlock(0, 64, 0, gateBlock, 0, 3);
+        TileEntityWormholeGate gate = (TileEntityWormholeGate) gateWorld.getTileEntity(0, 64, 0);
+        assertNotNull(gate);
+        assertTrue(gate.setFacade(glass, 0));
+        Chunk gateChunk = gateWorld.chunkAt(0, 0);
+        gateChunk.heightMap[0] = 65;
+        gateChunk.setLightValue(EnumSkyBlock.Sky, 0, 64, 0, 0);
+        gateChunk.setLightValue(EnumSkyBlock.Block, 0, 64, 0, 0);
+        gateChunk.setLightValue(EnumSkyBlock.Sky, 1, 64, 0, 0);
+        gateChunk.setLightValue(EnumSkyBlock.Block, 1, 64, 0, 0);
+        gateWorld.lightChecks = 0;
+        gate.validate();
+        assertEquals(64, gateWorld.getHeightValue(0, 0));
+        assertEquals(15, gateWorld.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(13, gateWorld.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
+        assertEquals(12, gateWorld.getSavedLightValue(EnumSkyBlock.Block, 1, 64, 0));
+        assertEquals(1, gateWorld.lightChecks);
+
+        LightWorld acceleratorWorld = newWorld();
+        placeFloorAndSource(acceleratorWorld);
+        BlockJobAccelerator acceleratorBlock = (BlockJobAccelerator) register(
+            new BlockJobAccelerator(),
+            "job_load");
+        acceleratorWorld.setBlock(0, 64, 0, acceleratorBlock, 0, 3);
+        TileEntityJobAccelerator accelerator = (TileEntityJobAccelerator) acceleratorWorld.getTileEntity(0, 64, 0);
+        assertNotNull(accelerator);
+        assertTrue(accelerator.setFacade(stone, 0));
+        Chunk acceleratorChunk = acceleratorWorld.chunkAt(0, 0);
+        acceleratorChunk.heightMap[0] = 64;
+        acceleratorChunk.setLightValue(EnumSkyBlock.Sky, 0, 64, 0, 15);
+        acceleratorChunk.setLightValue(EnumSkyBlock.Block, 0, 64, 0, 13);
+        acceleratorChunk.setLightValue(EnumSkyBlock.Sky, 1, 64, 0, 15);
+        acceleratorChunk.setLightValue(EnumSkyBlock.Block, 1, 64, 0, 12);
+        acceleratorWorld.lightChecks = 0;
+        accelerator.validate();
+        assertEquals(65, acceleratorWorld.getHeightValue(0, 0));
+        assertEquals(0, acceleratorWorld.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(0, acceleratorWorld.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
+        assertEquals(1, acceleratorWorld.lightChecks);
+    }
+
+    @Test
+    void wrenchingAHostFacadeUpdatesHeightMapAndLight() {
+        LightWorld gateWorld = newWorld();
+        placeFloorAndSource(gateWorld);
+        BlockWormholeGate gateBlock = (BlockWormholeGate) register(new BlockWormholeGate(), "gate_wrench");
+        gateWorld.setBlock(0, 64, 0, gateBlock, 0, 3);
+        TileEntityWormholeGate gate = (TileEntityWormholeGate) gateWorld.getTileEntity(0, 64, 0);
+        assertNotNull(gate);
+        assertTrue(gate.setFacade(glass, 0));
+        assertEquals(64, gateWorld.getHeightValue(0, 0));
+        FakePlayer player = FakePlayer.create(gateWorld, "Builder", "00000000-0000-0000-0000-000000000103", false);
+        assertTrue(PartWrenchLogic.dismantle(gateWorld, 0, 64, 0, player));
+        assertEquals(gateBlock, gateWorld.getBlock(0, 64, 0));
+        assertEquals(65, gateWorld.getHeightValue(0, 0));
+        assertEquals(0, gateWorld.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+
+        LightWorld acceleratorWorld = newWorld();
+        placeFloorAndSource(acceleratorWorld);
+        BlockJobAccelerator acceleratorBlock = (BlockJobAccelerator) register(
+            new BlockJobAccelerator(),
+            "job_wrench");
+        acceleratorWorld.setBlock(0, 64, 0, acceleratorBlock, 0, 3);
+        TileEntityJobAccelerator accelerator = (TileEntityJobAccelerator) acceleratorWorld
+            .getTileEntity(0, 64, 0);
+        assertNotNull(accelerator);
+        assertTrue(accelerator.setFacade(stone, 0));
+        assertEquals(65, acceleratorWorld.getHeightValue(0, 0));
+        FakePlayer builder = FakePlayer.create(
+            acceleratorWorld,
+            "Builder",
+            "00000000-0000-0000-0000-000000000104",
+            false);
+        assertTrue(PartWrenchLogic.dismantle(acceleratorWorld, 0, 64, 0, builder));
+        assertEquals(acceleratorBlock, acceleratorWorld.getBlock(0, 64, 0));
+        assertEquals(64, acceleratorWorld.getHeightValue(0, 0));
+        assertEquals(15, acceleratorWorld.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
+        assertEquals(13, acceleratorWorld.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
     }
 
     private TileEntityCable placeCableAt(LightWorld world, int x, int y, int z) {

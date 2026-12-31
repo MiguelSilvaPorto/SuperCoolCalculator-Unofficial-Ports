@@ -16,6 +16,8 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -24,7 +26,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
+import io.github.miguelsilvaporto.sccport.accelerator.TileEntityJobAccelerator;
+import io.github.miguelsilvaporto.sccport.accelerator.client.AcceleratorRenderer;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockCableCovered;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
@@ -32,8 +38,11 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
 import io.github.miguelsilvaporto.sccport.client.RenderPass;
+import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakeWorld;
+import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
+import io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 
@@ -406,6 +415,94 @@ class FacadeRenderPassTest {
         int[] connectorResult = renderWithThrowingWorld(connector, 1);
         assertEquals(0, connectorResult[0]);
         assertEquals(0, connectorResult[1]);
+    }
+
+    private static ISimpleBlockRenderingHandler hostRenderer(Block host) throws Exception {
+        if (host instanceof BlockJobAccelerator) {
+            return new AcceleratorRenderer(0);
+        }
+        Class<?> type = Class.forName("io.github.miguelsilvaporto.sccport.wormhole.client.WormholeGateRenderer");
+        return (ISimpleBlockRenderingHandler) type.getConstructor(int.class)
+            .newInstance(Integer.valueOf(0));
+    }
+
+    private static int[] renderHost(FakeWorld world, Block block, int pass) throws Exception {
+        setForgePass(pass);
+        Tessellator tessellator = Tessellator.instance;
+        resetTessellator();
+        tessellator.startDrawingQuads();
+        try {
+            boolean drawn = hostRenderer(block)
+                .renderWorldBlock(world, 0, 64, 0, block, 0, new RenderBlocks(world));
+            int vertices = vertexCount(tessellator);
+            assertTrue(drawn || vertices == 0, "renderWorldBlock returned true without drawing");
+            return new int[] { drawn ? 1 : 0, vertices };
+        } finally {
+            resetTessellator();
+        }
+    }
+
+    @Test
+    void hostFacadesRenderInTheirPassesAndUncoveredHostsDoNotPayInPassOne() throws Exception {
+        IIconRegister iconRegister = new IIconRegister() {
+
+            @Override
+            public IIcon registerIcon(String name) {
+                return ICON;
+            }
+        };
+        for (int kind = 0; kind < 2; kind++) {
+            Block host;
+            TileEntity tile;
+            if (kind == 0) {
+                BlockJobAccelerator accelerator = (BlockJobAccelerator) register(
+                    new BlockJobAccelerator(),
+                    "job_host");
+                accelerator.registerBlockIcons(iconRegister);
+                host = accelerator;
+                tile = new TileEntityJobAccelerator();
+            } else {
+                BlockWormholeGate gate = (BlockWormholeGate) register(new BlockWormholeGate(), "gate_host");
+                gate.registerBlockIcons(iconRegister);
+                host = gate;
+                tile = new TileEntityWormholeGate();
+            }
+            assertEquals(1, host.getRenderBlockPass());
+            assertTrue(host.canRenderInPass(0));
+            assertTrue(host.canRenderInPass(1));
+            assertFalse(host.canRenderInPass(2));
+
+            FakeWorld plain = FakeWorld.create();
+            plain.put(0, 64, 0, host, 0, tile);
+            int[] plainZero = renderHost(plain, host, 0);
+            assertEquals(1, plainZero[0], "body draws in pass 0 without a facade");
+            assertTrue(plainZero[1] > 0);
+            int[] plainOne = renderHost(plain, host, 1);
+            assertEquals(0, plainOne[0], "no facade means nothing in pass 1");
+            assertEquals(0, plainOne[1]);
+
+            FakeWorld stained = FakeWorld.create();
+            TileEntity stainedTile = kind == 0 ? new TileEntityJobAccelerator() : new TileEntityWormholeGate();
+            stained.put(0, 64, 0, host, 0, stainedTile);
+            assertTrue(((FacadeHost) stainedTile).setFacade(pass1, 0));
+            int[] stainedZero = renderHost(stained, host, 0);
+            assertEquals(0, stainedZero[0], "pass 1 facade draws nothing in pass 0");
+            assertEquals(0, stainedZero[1]);
+            int[] stainedOne = renderHost(stained, host, 1);
+            assertEquals(1, stainedOne[0]);
+            assertTrue(stainedOne[1] >= 24);
+
+            FakeWorld glassWorld = FakeWorld.create();
+            TileEntity glassTile = kind == 0 ? new TileEntityJobAccelerator() : new TileEntityWormholeGate();
+            glassWorld.put(0, 64, 0, host, 0, glassTile);
+            assertTrue(((FacadeHost) glassTile).setFacade(pass0, 0));
+            int[] glassZero = renderHost(glassWorld, host, 0);
+            assertEquals(1, glassZero[0]);
+            assertTrue(glassZero[1] >= 24);
+            int[] glassOne = renderHost(glassWorld, host, 1);
+            assertEquals(0, glassOne[0]);
+            assertEquals(0, glassOne[1]);
+        }
     }
 
     @Test

@@ -28,7 +28,7 @@ public final class FacadeLight {
         }
         try {
             int value = facade.getLightOpacity(FacadeBlockAccess.of(world), x, y, z);
-            return Math.max(0, value);
+            return Math.min(15, Math.max(0, value));
         } catch (RuntimeException | LinkageError ignored) {
             return 0;
         }
