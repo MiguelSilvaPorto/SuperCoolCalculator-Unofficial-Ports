@@ -2073,6 +2073,9 @@ public final class CraftPlanner {
         if (key == null) {
             return Collections.emptyList();
         }
+        if (choices.isBase(key)) {
+            return Collections.emptyList();
+        }
         List<CraftRecipe> cached = choiceRecipeCache.get(key);
         if (cached != null) {
             return cached;

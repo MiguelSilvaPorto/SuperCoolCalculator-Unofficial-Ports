@@ -130,6 +130,39 @@ class OrderChoicesTest {
     }
 
     @Test
+    void baseChoicesSurviveNbtRoundTripAndCountTowardTheLimit() {
+        MapCodec codec = new MapCodec();
+        ItemKey base = codec.register(OrderTestSupport.stack(new Item(), 1));
+        OrderChoicesData data = new OrderChoicesData(OrderChoicesData.DATA_NAME, codec);
+        data.setBase("player-a", base, true);
+        assertTrue(
+            data.choices("player-a")
+                .isBase(base));
+        NBTTagCompound tag = new NBTTagCompound();
+        data.writeToNBT(tag);
+        OrderChoicesData loaded = new OrderChoicesData(OrderChoicesData.DATA_NAME, codec);
+        loaded.readFromNBT(tag);
+        assertTrue(
+            loaded.choices("player-a")
+                .isBase(base));
+        loaded.setBase("player-a", base, false);
+        assertFalse(
+            loaded.choices("player-a")
+                .hasChoices());
+        Map<ItemKey, String> many = new LinkedHashMap<ItemKey, String>();
+        java.util.Set<ItemKey> bases = new java.util.LinkedHashSet<ItemKey>();
+        for (int i = 0; i <= OrderChoicesData.MAX_CHOICES_PER_PLAYER; i++) {
+            bases.add(ItemKey.of(OrderTestSupport.stack(new Item(), 1, i)));
+        }
+        RecipeChoices tooMany = new RecipeChoices(many, Collections.<String, RecipeChoices.IngredientChoice>emptyMap(), bases);
+        data.setChoices("player", tooMany);
+        assertFalse(
+            data.choices("player")
+                .hasChoices(),
+            "base choices count toward the player limit");
+    }
+
+    @Test
     void malformedPersistedChoicesAreSkippedWithoutLosingTheValidOnes() {
         MapCodec codec = new MapCodec();
         ItemKey target = codec.register(OrderTestSupport.stack(new Item(), 1));

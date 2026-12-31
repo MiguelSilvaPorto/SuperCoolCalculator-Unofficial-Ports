@@ -31,6 +31,7 @@ public final class CalculatorNetwork {
         created.registerMessage(CalculatorActionMessage.Handler.class, CalculatorActionMessage.class, 1, Side.SERVER);
         created.registerMessage(CalculatorAnswerMessage.Handler.class, CalculatorAnswerMessage.class, 2, Side.CLIENT);
         created.registerMessage(OrderCraftableHandler.class, OrderCraftableMessage.class, 3, Side.CLIENT);
+        created.registerMessage(CalculatorChoiceMessage.Handler.class, CalculatorChoiceMessage.class, 4, Side.SERVER);
         channel = created;
     }
 

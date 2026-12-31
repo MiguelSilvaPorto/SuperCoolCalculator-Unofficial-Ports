@@ -125,6 +125,45 @@ class CalculatorMessageTest {
     }
 
     @Test
+    void choiceMessageRoundTripsAndRejectsBadValues() {
+        Item item = CalculatorTestSupport.registeredItem();
+        ItemStack stack = CalculatorTestSupport.tagged(item, 1, "k", "v");
+        ByteBuf buf = Unpooled.buffer();
+        CalculatorChoiceMessage out = CalculatorChoiceMessage.cycleRecipe(stack);
+        assertTrue(out.isValid());
+        out.toBytes(buf);
+        CalculatorChoiceMessage in = new CalculatorChoiceMessage();
+        in.fromBytes(buf);
+        assertTrue(in.isValid());
+        assertEquals(CalculatorChoiceMessage.OP_CYCLE_RECIPE, in.getOperation());
+        ItemStack target = in.getTargetStack();
+        assertNotNull(target);
+        assertEquals(item, target.getItem());
+        assertEquals("v", target.stackTagCompound.getString("k"));
+        assertEquals(CalculatorChoiceMessage.OP_TOGGLE_BASE, CalculatorChoiceMessage.toggleBase(stack).getOperation());
+        assertFalse(
+            CalculatorChoiceMessage.toggleBase(new ItemStack(new Item()))
+                .isValid());
+        assertFalse(CalculatorChoiceMessage.cycleRecipe(null).isValid());
+        ByteBuf badOp = Unpooled.buffer();
+        out.toBytes(badOp);
+        badOp.setByte(0, 99);
+        CalculatorChoiceMessage badOpIn = new CalculatorChoiceMessage();
+        badOpIn.fromBytes(badOp);
+        assertFalse(badOpIn.isValid());
+        ByteBuf trailing = Unpooled.buffer();
+        out.toBytes(trailing);
+        trailing.writeByte(1);
+        CalculatorChoiceMessage trailingIn = new CalculatorChoiceMessage();
+        trailingIn.fromBytes(trailing);
+        assertFalse(trailingIn.isValid());
+        ByteBuf empty = Unpooled.buffer();
+        CalculatorChoiceMessage emptyIn = new CalculatorChoiceMessage();
+        emptyIn.fromBytes(empty);
+        assertFalse(emptyIn.isValid());
+    }
+
+    @Test
     void answerMessageRoundTripsAndRejectsBadLengths() {
         byte[] data = new byte[] { 1, 2, 3, 4 };
         ByteBuf buf = Unpooled.buffer();

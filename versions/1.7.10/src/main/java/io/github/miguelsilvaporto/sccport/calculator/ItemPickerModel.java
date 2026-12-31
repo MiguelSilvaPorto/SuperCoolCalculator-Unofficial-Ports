@@ -8,7 +8,6 @@ package io.github.miguelsilvaporto.sccport.calculator;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Predicate;
 
 import net.minecraft.item.Item;

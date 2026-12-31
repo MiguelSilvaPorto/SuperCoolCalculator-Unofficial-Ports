@@ -284,6 +284,28 @@ class CalculatorPlannerTest {
     }
 
     @Test
+    void baseChoiceStopsCraftingAndLooksLikeTheBaseList() {
+        Item out = CalculatorTestSupport.item();
+        Item middle = CalculatorTestSupport.item();
+        Item base = CalculatorTestSupport.item();
+        CalculatorTestSupport.TestRecipeSource source = new CalculatorTestSupport.TestRecipeSource();
+        source.add(recipe(stack(middle, 1), stack(base, 1)));
+        source.add(recipe(stack(out, 1), stack(middle, 1)));
+        RecipeChoices baseChoice = RecipeChoices.NONE.withBase(ItemKey.of(stack(middle, 1)), true);
+        CalculatorAnswerData data = CalculatorPlanner.plan(11, stack(out, 1), 5L, source, baseChoice);
+        assertEquals(5L, amountOf(data.getBaseResources(), stack(middle, 1)));
+        assertEquals(0L, amountOf(data.getBaseResources(), stack(base, 1)));
+        OrderTreeData.Node root = data.getRoot();
+        assertNotNull(root);
+        assertEquals(1, root.getChildren().size());
+        OrderTreeData.Node middleNode = root.getChildren().get(0);
+        assertEquals(OrderTreeData.NodeKind.MISSING, middleNode.getKind());
+        assertNull(middleNode.getRecipeId());
+        assertTrue(middleNode.getChildren().isEmpty());
+        assertEquals(5L, middleNode.getAmount());
+    }
+
+    @Test
     void fixedChoicesAreHonouredByTheCalculatorTree() {
         Item out = CalculatorTestSupport.item();
         Item baseA = CalculatorTestSupport.item();

@@ -177,7 +177,7 @@ public final class OrderTreeBuilder {
         if (item == null) {
             return null;
         }
-        if (nodes >= OrderLimits.MAX_TREE_NODES) {
+        if (nodes >= OrderLimits.MAX_TREE_NODES || choices.isBase(item)) {
             return leaf(
                 item,
                 safeAmount,

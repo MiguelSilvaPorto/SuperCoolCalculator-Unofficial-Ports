@@ -12,6 +12,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorActionMessage;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorAnswerData;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorChoiceMessage;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorAnswerMessage;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorCodec;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorLimits;
@@ -75,6 +76,17 @@ public final class CalculatorClientState {
 
     public static void action(byte operation) {
         CalculatorNetwork.sendToServer(CalculatorActionMessage.of(operation), ClientNetwork.player());
+    }
+
+    /** Sends a server-checked recipe cycle or base toggle for one item. */
+    public static void choice(byte operation, ItemStack item) {
+        if (item == null) {
+            return;
+        }
+        CalculatorNetwork.sendToServer(
+            operation == CalculatorChoiceMessage.OP_TOGGLE_BASE ? CalculatorChoiceMessage.toggleBase(item)
+                : CalculatorChoiceMessage.cycleRecipe(item),
+            ClientNetwork.player());
     }
 
     /** Decodes and checks one answer before handing it to the open screen. */

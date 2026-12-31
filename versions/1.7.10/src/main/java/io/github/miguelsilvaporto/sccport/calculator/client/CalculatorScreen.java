@@ -28,6 +28,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorActionMessage;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorAnswerData;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorChoiceMessage;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorCopy;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorInventory;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorModel;
@@ -651,6 +652,15 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
         int index = hoveredListRow(mouseX, mouseY);
         if (index >= 0) {
             Row row = rows.get(index);
+            ItemKey key = row.itemKey();
+            if (key != null && button == 1) {
+                applyChoice(CalculatorChoiceMessage.OP_CYCLE_RECIPE, key);
+                return;
+            }
+            if (key != null && button == 0 && isShiftKeyDown()) {
+                applyChoice(CalculatorChoiceMessage.OP_TOGGLE_BASE, key);
+                return;
+            }
             boolean ctrl = isCtrlKeyDown();
             if (row.type == RowType.TREE && row.treeRow != null) {
                 OrderTreeData.Node node = row.treeRow.node();
@@ -663,7 +673,6 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
                 }
                 return;
             }
-            ItemKey key = row.itemKey();
             if (key != null && (ctrl || row.type == RowType.ITEM && model.getMode() == CalculatorModel.MODE_BASE)) {
                 setTarget(key);
                 return;
@@ -671,6 +680,17 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             return;
         }
         super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private void applyChoice(byte operation, ItemKey key) {
+        if (key == null) {
+            return;
+        }
+        CalculatorClientState.choice(operation, key.toStack(1));
+        pendingNonce = 0;
+        inFlightTarget = null;
+        requestDue = -1L;
+        requestNow();
     }
 
     private boolean overAmountField(int mouseX, int mouseY) {

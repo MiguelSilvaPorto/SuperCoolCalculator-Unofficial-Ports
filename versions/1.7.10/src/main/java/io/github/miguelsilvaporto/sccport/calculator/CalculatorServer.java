@@ -19,6 +19,7 @@ import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgress;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgressMessage;
@@ -139,6 +140,19 @@ public final class CalculatorServer {
         }
     }
 
+    /** Queues an item choice from the packet thread; the server tick runs it. */
+    public static void enqueueChoice(final EntityPlayerMP player, final CalculatorChoiceMessage message) {
+        if (player != null && message != null) {
+            REQUESTS.add(new Runnable() {
+
+                @Override
+                public void run() {
+                    handleChoice(player, message);
+                }
+            });
+        }
+    }
+
     /** Queues an action from the packet thread; the server tick runs it. */
     public static void enqueueAction(final EntityPlayerMP player, final CalculatorActionMessage message) {
         if (player != null && message != null) {
@@ -244,6 +258,43 @@ public final class CalculatorServer {
         types.add(FurnaceMachineTarget.TYPE);
         types.add(Ae2InscriberTarget.MACHINE_TYPE);
         return MachineRecipeSource.lazy(preparer, types, Collections.<TaughtRecipe>emptyList());
+    }
+
+    static void handleChoice(final EntityPlayerMP player, final CalculatorChoiceMessage message) {
+        if (!isOnline(player) || message == null || !message.isValid()) {
+            return;
+        }
+        ItemStack target = message.getTargetStack();
+        if (target == null || target.getItem() == null) {
+            return;
+        }
+        ItemKey key = ItemKey.of(target);
+        if (key == null) {
+            return;
+        }
+        long now = player.worldObj == null ? 0L : player.worldObj.getTotalWorldTime();
+        if (!ACTION_LIMIT.allow(player, now)) {
+            return;
+        }
+        RecipePreparer preparer = RecipePreparer.current();
+        String stateKey = OrderKeys.stateKey(preparer);
+        if (stateKey != null || preparer == null) {
+            return;
+        }
+        RecipeSource source = calculatorSource(preparer);
+        RecipeChoices current = OrderChoices.choicesFor(player);
+        RecipeChoices updated;
+        if (message.getOperation() == CalculatorChoiceMessage.OP_TOGGLE_BASE) {
+            updated = CalculatorChoices.toggleBase(current, key);
+        } else if (message.getOperation() == CalculatorChoiceMessage.OP_CYCLE_RECIPE) {
+            updated = CalculatorChoices.cycleRecipe(source, current, key);
+        } else {
+            return;
+        }
+        if (updated == current || !io.github.miguelsilvaporto.sccport.order.OrderChoicesData.fitsLimit(updated)) {
+            return;
+        }
+        OrderChoices.saveAndNotify(player, updated, Collections.<OrderChoiceRules.Dropped>emptyList());
     }
 
     static void handleAction(final EntityPlayerMP player, final CalculatorActionMessage message) {
