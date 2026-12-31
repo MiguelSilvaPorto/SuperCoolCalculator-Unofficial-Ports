@@ -594,7 +594,29 @@ public class ProvaFabricaCircuito {
             }
             if (field != null) {
                 try {
-                    field.set(target, value);
+                    Object boxed = value;
+                    if (value == null) {
+                        boxed = null;
+                    } else {
+                        Class<?> fieldType = field.getType();
+                        if (fieldType.isPrimitive()) {
+                            Class<?> wrapper = wrapper(fieldType);
+                            if (wrapper != fieldType && wrapper.isInstance(value)) {
+                                boxed = value;
+                            } else if (fieldType == Byte.TYPE && value instanceof Number) {
+                                boxed = Byte.valueOf(((Number) value).byteValue());
+                            } else if (fieldType == Integer.TYPE && value instanceof Number) {
+                                boxed = Integer.valueOf(((Number) value).intValue());
+                            } else if (fieldType == Short.TYPE && value instanceof Number) {
+                                boxed = Short.valueOf(((Number) value).shortValue());
+                            } else if (fieldType == Long.TYPE && value instanceof Number) {
+                                boxed = Long.valueOf(((Number) value).longValue());
+                            } else if (fieldType == Boolean.TYPE && value instanceof Boolean) {
+                                boxed = value;
+                            }
+                        }
+                    }
+                    field.set(target, boxed);
                     return true;
                 } catch (Throwable error) {
                     callFail("escrita " + context + "." + name, error);
