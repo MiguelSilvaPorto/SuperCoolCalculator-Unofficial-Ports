@@ -19,6 +19,7 @@ import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 
 /** Finds the item under the mouse and tells whether a text field is taking the keys. */
 @SideOnly(Side.CLIENT)
@@ -27,11 +28,21 @@ final class CalculatorHover {
     private CalculatorHover() {}
 
     static ItemStack hovered(GuiScreen gui, int mouseX, int mouseY) {
-        ItemStack slot = slotStack(gui);
-        if (slot != null) {
-            return slot;
+        ItemStack nei = neiStack(mouseX, mouseY);
+        if (nei != null) {
+            return nei;
         }
-        return neiStack(mouseX, mouseY);
+        if (gui instanceof ItemUnderMouse) {
+            try {
+                ItemStack custom = ((ItemUnderMouse) gui).itemUnderMouse(mouseX, mouseY);
+                if (custom != null && custom.getItem() != null) {
+                    return custom.copy();
+                }
+            } catch (Throwable ignored) {
+                // A screen with unusual state: fall back to the vanilla slot.
+            }
+        }
+        return slotStack(gui);
     }
 
     private static ItemStack slotStack(GuiScreen gui) {

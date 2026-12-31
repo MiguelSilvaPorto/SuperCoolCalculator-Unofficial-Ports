@@ -753,6 +753,25 @@ public final class OrderDialogModel {
         return list;
     }
 
+    /** Item of a cost-grid cell under the mouse, or null. */
+    public ItemKey materialAt(int mouseX, int mouseY) {
+        if (!open || !isOverCostGrid(mouseX, mouseY)) {
+            return null;
+        }
+        List<OrderPlanData.Material> materials = getMaterials();
+        if (materials.isEmpty()) {
+            return null;
+        }
+        int relX = (mouseX - (x + 8)) / COST_CELL;
+        int relY = (mouseY - (y + COST_TOP)) / COST_CELL;
+        if (relX < 0 || relX >= costCols || relY < 0 || relY >= costRows) {
+            return null;
+        }
+        int index = costScroll * costCols + relY * costCols + relX;
+        return index >= 0 && index < materials.size() ? materials.get(index)
+            .getItem() : null;
+    }
+
     /** Item of a missing cost-grid cell under the mouse, or null; opens the tree focused on it. */
     public ItemKey missingAt(int mouseX, int mouseY) {
         if (!open || !isOverCostGrid(mouseX, mouseY)) {

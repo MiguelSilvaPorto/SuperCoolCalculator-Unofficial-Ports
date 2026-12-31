@@ -28,6 +28,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
@@ -51,7 +52,7 @@ import io.github.miguelsilvaporto.sccport.tools.ToolsNetwork;
 
 /** Read-only scanner window with item/fluid grid, search, sort and remember tabs. */
 @SideOnly(Side.CLIENT)
-public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
+public final class GuiScanner extends SccContainerScreen<ToolsMenu> implements ItemUnderMouse {
 
     public static final int PANEL_W = 184;
     public static final int PANEL_H = 168;
@@ -511,6 +512,15 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
         ITEM_RENDER.zLevel = 0.0F;
         RenderHelper.disableStandardItemLighting();
         GL11.glDisable(GL11.GL_LIGHTING);
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        Entry entry = hoveredEntry(mouseX, mouseY);
+        if (entry == null || entry.item == null || entry.item.getItem() == null) {
+            return null;
+        }
+        return entry.item.copy();
     }
 
     private Entry hoveredEntry(int mouseX, int mouseY) {

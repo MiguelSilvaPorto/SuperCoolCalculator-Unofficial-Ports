@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorConfig;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorContainer;
@@ -40,7 +41,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 
 @SideOnly(Side.CLIENT)
-public final class GuiStellarDistributor extends SccContainerScreen<DistributorContainer> {
+public final class GuiStellarDistributor extends SccContainerScreen<DistributorContainer> implements ItemUnderMouse {
 
     private static final int STAGE_X = 88;
     private static final int STAGE_Y = 18;
@@ -552,6 +553,33 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
             int y = y1 + (y2 - y1) * i / steps;
             SccGui.rect(x, y, x + 1, y + 1, rgb);
         }
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        if (tile == null) {
+            return null;
+        }
+        int row = rowAt(mouseX, mouseY);
+        int index = scroll + row;
+        if (row >= 0 && index >= 0 && index < tile.shown()
+            .size()) {
+            DistributorRow entry = tile.shown()
+                .get(index);
+            ItemStack icon = DistributorIcons.stack(entry.blockName, entry.meta);
+            return icon != null && icon.getItem() != null ? icon : null;
+        }
+        if (mouseX >= guiLeft + STAGE_X && mouseX < guiLeft + STAGE_X + STAGE_W
+            && mouseY >= guiTop + STAGE_Y
+            && mouseY < guiTop + STAGE_Y + STAGE_H) {
+            List<DistributorRow> rows = tile.shown();
+            if (!rows.isEmpty()) {
+                DistributorRow first = rows.get(0);
+                ItemStack icon = DistributorIcons.stack(first.blockName, first.meta);
+                return icon != null && icon.getItem() != null ? icon : null;
+            }
+        }
+        return null;
     }
 
     private void drawStatus(int left, int top) {

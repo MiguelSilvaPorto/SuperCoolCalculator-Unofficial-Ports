@@ -25,6 +25,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.terminal.ItemCountText;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
@@ -43,7 +44,7 @@ import io.github.miguelsilvaporto.sccport.transfer.TransferSettings;
 import io.github.miguelsilvaporto.sccport.transfer.TransferTier;
 
 @SideOnly(Side.CLIENT)
-public final class TransferCalculatorScreen extends SccContainerScreen<TransferCalculatorMenu> {
+public final class TransferCalculatorScreen extends SccContainerScreen<TransferCalculatorMenu> implements ItemUnderMouse {
 
     private static final int IMAGE_W = 176;
     private static final int IMAGE_H = 230;
@@ -881,6 +882,21 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
             return SccGui.BAD;
         }
         return SccGui.MUTED;
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        if (sidesOpen) {
+            return null;
+        }
+        int slot = filterAt(mouseX, mouseY);
+        TransferSettings current = settings();
+        if (slot < 0 || current == null) {
+            return null;
+        }
+        FilterList list = page == 1 ? current.exportList() : current.importList();
+        ItemStack stack = list.getFilter(slot);
+        return stack != null && stack.getItem() != null ? stack.copy() : null;
     }
 
     private int filterAt(int mouseX, int mouseY) {

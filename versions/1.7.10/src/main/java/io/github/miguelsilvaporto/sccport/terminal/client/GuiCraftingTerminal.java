@@ -22,6 +22,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingTerminalLayout;
@@ -32,7 +33,7 @@ import io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwo
 
 /** Crafting Terminal window: the storage terminal plus the shared 3x3 grid and result slot. */
 @SideOnly(Side.CLIENT)
-public class GuiCraftingTerminal extends GuiTerminal {
+public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
 
     private final ItemStack[] grid = new ItemStack[CraftingGridState.SLOTS];
     private ItemStack result;
@@ -98,6 +99,24 @@ public class GuiCraftingTerminal extends GuiTerminal {
 
     private int gridSlotAt(int mouseX, int mouseY) {
         return CraftingTerminalLayout.slotAt(localX(mouseX), localY(mouseY), cols(), rows());
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        if (orderDialog.isOpen()) {
+            return orderDialog.itemUnderMouse(mouseX, mouseY);
+        }
+        if (modalOpen()) {
+            return null;
+        }
+        if (overResult(mouseX, mouseY) && result != null && result.getItem() != null) {
+            return result.copy();
+        }
+        int slot = gridSlotAt(mouseX, mouseY);
+        if (slot >= 0 && slot < grid.length && grid[slot] != null && grid[slot].getItem() != null) {
+            return grid[slot].copy();
+        }
+        return super.itemUnderMouse(mouseX, mouseY);
     }
 
     @Override
