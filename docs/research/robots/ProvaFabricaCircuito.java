@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.ConcurrentModificationException;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -58,7 +59,10 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.craft.ToolDetail;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.processing.EuMachine;
+import io.github.miguelsilvaporto.sccport.processing.GregTechMultiTarget;
 import io.github.miguelsilvaporto.sccport.processing.GregTechRecipeReader;
 import io.github.miguelsilvaporto.sccport.processing.GregTechRecipes;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipe;
@@ -198,6 +202,9 @@ public class ProvaFabricaCircuito {
     private static int chestBY;
     private static int chestBZ;
     private static final List<int[]> tanks = new ArrayList<int[]>();
+    private static final List<int[]> powerTargets = new ArrayList<int[]>();
+    private static final List<PendingStructure> pendingStructures = new ArrayList<PendingStructure>();
+    private static boolean generatorLogged;
 
     private static RecipePreparer preparer;
     private static Map<ItemKey, Long> rawStock;
@@ -249,12 +256,31 @@ public class ProvaFabricaCircuito {
         boolean skipped;
         ProcessingOrderJob job;
         int lastStep = -1;
-        int lastUseCount = -1;
-        String lastUseSignature = "";
-        String lastMessage = "";
+        String lastWorkSignature = "";
+        String lastJobState = "";
+        String lastPrintedLine = "";
         long lastMoveTick;
-        long lastMarker;
         long cancelRequestedTick = -1L;
+        final Map<String, Integer> progressHigh = new LinkedHashMap<String, Integer>();
+    }
+
+    private static final class PendingStructure {
+
+        final TileEntity controller;
+        final String what;
+        final int cx;
+        final int cy;
+        final int cz;
+        int tries;
+        long nextTick;
+
+        PendingStructure(TileEntity controller, String what, int cx, int cy, int cz) {
+            this.controller = controller;
+            this.what = what;
+            this.cx = cx;
+            this.cy = cy;
+            this.cz = cz;
+        }
     }
 
     private static final class MachineSpec {
@@ -722,8 +748,48 @@ public class ProvaFabricaCircuito {
         }
         if (!ok) {
             falhar("gerador mal configurado em " + x + "," + y + "," + z);
+        } else if (!generatorLogged) {
+            generatorLogged = true;
+            diz(
+                "GERADOR_CAMPOS " + selectedFields(meta) + " | tile " + selectedFields(tile) + " | saiuV="
+                    + quietCall(tile, "getOutputVoltage") + " saiuA=" + quietCall(tile, "getOutputAmperage"));
         }
         return ok;
+    }
+
+    private static String selectedFields(Object target) {
+        StringBuilder builder = new StringBuilder();
+        if (target == null) {
+            return "?";
+        }
+        Class<?> type = target.getClass();
+        int levels = 0;
+        while (type != null && type != Object.class && levels++ < 5) {
+            for (Field field : type.getDeclaredFields()) {
+                String lower = field.getName()
+                    .toLowerCase(java.util.Locale.ROOT);
+                if (!lower.contains("volt") && !lower.contains("amp") && !lower.contains("produc")
+                    && !lower.contains("tier") && !lower.contains("energ") && !lower.contains("output")) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    if (builder.length() > 0) {
+                        builder.append(',');
+                    }
+                    builder.append(field.getName())
+                        .append('=')
+                        .append(field.get(target));
+                } catch (Throwable ignored) {
+                    // private or optional field
+                }
+                if (builder.length() >= 240) {
+                    return builder.toString();
+                }
+            }
+            type = type.getSuperclass();
+        }
+        return builder.toString();
     }
 
     private static ItemStack debugGenerator() {
@@ -872,6 +938,8 @@ public class ProvaFabricaCircuito {
                 return;
             }
             int added = 0;
+            int errors = 0;
+            String firstError = "";
             for (String materialName : new String[] { "Steel", "Iron", "WroughtIron" }) {
                 Object material;
                 try {
@@ -881,8 +949,18 @@ public class ProvaFabricaCircuito {
                 }
                 for (int id : new int[] { 10, 12, 16, 18, 20, 22, 26, 32, 34, 46 }) {
                     try {
-                        Object result = getTool.invoke(instance, Integer.valueOf(id), Long.valueOf(1L), material, material, null);
+                        Object result = getTool.invoke(
+                            instance,
+                            Integer.valueOf(id),
+                            Integer.valueOf(1),
+                            material,
+                            material,
+                            null);
                         if (!(result instanceof ItemStack)) {
+                            errors++;
+                            if (firstError.isEmpty()) {
+                                firstError = "resultado nulo " + materialName + " id=" + id;
+                            }
                             continue;
                         }
                         ItemStack stack = ((ItemStack) result).copy();
@@ -892,12 +970,18 @@ public class ProvaFabricaCircuito {
                             stock.put(key, Long.valueOf(100000L));
                             added++;
                         }
-                    } catch (Throwable ignored) {
-                        // optional tool material
+                    } catch (Throwable error) {
+                        errors++;
+                        if (firstError.isEmpty()) {
+                            firstError = error.getClass()
+                                .getSimpleName() + " " + materialName + " id=" + id + " " + error.getMessage();
+                        }
                     }
                 }
             }
-            diz("FERRAMENTAS estoque adicionou=" + added);
+            diz(
+                "FERRAMENTAS estoque adicionou=" + added
+                    + (errors > 0 ? " erros=" + errors + " primeiro=" + firstError : ""));
         } catch (Throwable error) {
             callFail("ferramentas do jogador", error);
         }
@@ -1229,7 +1313,9 @@ public class ProvaFabricaCircuito {
                                         .size()
                                     + " chancesItens="
                                     + chanceOutputsOf(plan)
-                                        .size());
+                                        .size()
+                                    + " ferramentas="
+                                    + planTools(plan, 130));
                         }
                         answer.tasks.add(task);
                     }
@@ -1278,6 +1364,30 @@ public class ProvaFabricaCircuito {
                     builder.append(", ");
                 }
                 builder.append(String.valueOf(value));
+                if (builder.length() >= limit) {
+                    builder.append("...");
+                    break;
+                }
+            }
+        }
+        return builder.toString();
+    }
+
+    private static String planTools(CraftPlan plan, int limit) {
+        StringBuilder builder = new StringBuilder();
+        if (plan != null) {
+            for (ToolDetail detail : plan.getToolDetails()) {
+                if (detail == null || detail.getTool() == null) {
+                    continue;
+                }
+                if (builder.length() > 0) {
+                    builder.append(", ");
+                }
+                builder.append(detail.getToolsCrafted() > 0L ? "feita " : "estoque ")
+                    .append(describeKey(detail.getTool()))
+                    .append(" ")
+                    .append(detail.getUsesNeeded())
+                    .append("u");
                 if (builder.length() >= limit) {
                     builder.append("...");
                     break;
@@ -1454,6 +1564,7 @@ public class ProvaFabricaCircuito {
                 }
             }
         }
+        powerTargets.clear();
         int x = START_X;
         for (String type : needed) {
             String suffix = suffixFor(type);
@@ -1620,6 +1731,7 @@ public class ProvaFabricaCircuito {
             return;
         }
         setFrontFacing(tile, ForgeDirection.NORTH);
+        powerTargets.add(new int[] { x, BASE_Y, Z_MACHINE });
         setGenerator(x, BASE_Y - 1, Z_MACHINE, VOLTAGES[tier]);
     }
 
@@ -1664,6 +1776,7 @@ public class ProvaFabricaCircuito {
             setFrontFacing(controller, ForgeDirection.SOUTH);
             forceStructure(controller, "alto-forno", cx, cy, cz);
         }
+        powerTargets.add(new int[] { cx, cy, cz - 2 });
         setGenerator(cx, cy - 1, cz - 2, VOLTAGES[3]);
     }
 
@@ -1708,6 +1821,7 @@ public class ProvaFabricaCircuito {
             setFrontFacing(controller, ForgeDirection.SOUTH);
             forceStructure(controller, "freezer", cx, cy, cz);
         }
+        powerTargets.add(new int[] { cx, cy - 1, cz - 2 });
         setGenerator(cx, cy - 2, cz - 2, VOLTAGES[3]);
     }
 
@@ -1725,7 +1839,258 @@ public class ProvaFabricaCircuito {
         if (Boolean.TRUE.equals(result)) {
             diz("CERTO estrutura " + what + " formada em " + cx + "," + cy + "," + cz);
         } else {
-            diz("AVISO estrutura " + what + " ainda nao formada em " + cx + "," + cy + "," + cz);
+            PendingStructure pending = new PendingStructure(controller, what, cx, cy, cz);
+            pending.nextTick = tick + 20L;
+            pendingStructures.add(pending);
+            diz(
+                "AVISO estrutura " + what + " ainda nao formada em " + cx + "," + cy + "," + cz
+                    + "; esperando para conferir de novo");
+        }
+    }
+
+    private static void tickStructures() {
+        if (pendingStructures.isEmpty() || world == null) {
+            return;
+        }
+        for (int i = pendingStructures.size() - 1; i >= 0; i--) {
+            PendingStructure pending = pendingStructures.get(i);
+            if (tick < pending.nextTick) {
+                continue;
+            }
+            Object meta = quietCall(pending.controller, "getMetaTileEntity");
+            Object result = meta == null ? null : quietCall(meta, "checkStructure", Boolean.TRUE, pending.controller);
+            if (Boolean.TRUE.equals(result)) {
+                diz(
+                    "CERTO estrutura " + pending.what + " formada em " + pending.cx + "," + pending.cy + "," + pending.cz
+                        + " apos " + pending.tries + " conferencias");
+                pendingStructures.remove(i);
+                continue;
+            }
+            pending.tries++;
+            if (pending.tries >= 10) {
+                diz(
+                    "AVISO estrutura " + pending.what + " ainda nao formada em " + pending.cx + "," + pending.cy + ","
+                        + pending.cz + " motivo=" + structureReason(pending) + " check=" + result);
+                dumpStructureBlocks(pending);
+                pendingStructures.remove(i);
+            } else {
+                pending.nextTick = tick + 20L;
+            }
+        }
+    }
+
+    private static String structureReason(PendingStructure pending) {
+        StringBuilder builder = new StringBuilder();
+        try {
+            GregTechMultiTarget target = GregTechMultiTarget.wrap(pending.controller, "estrutura");
+            if (target != null) {
+                builder.append("mod=")
+                    .append(Localized.translate(target.structureStateKey()));
+                String stall = target.stallReason(null);
+                if (stall != null && !stall.isEmpty()) {
+                    builder.append(" parada=")
+                        .append(Localized.translate(stall));
+                }
+            }
+        } catch (Throwable error) {
+            callFail("motivo da estrutura", error);
+        }
+        Object meta = quietCall(pending.controller, "getMetaTileEntity");
+        if (meta != null) {
+            builder.append(" mMachine=")
+                .append(quietField(meta, "mMachine"))
+                .append(" mUpdate=")
+                .append(quietField(meta, "mUpdate"))
+                .append(" changed=")
+                .append(quietField(meta, "mStructureChanged"))
+                .append(" busses=")
+                .append(collectionSize(quietField(meta, "mInputBusses")))
+                .append("/")
+                .append(collectionSize(quietField(meta, "mOutputBusses")))
+                .append(" hatches=")
+                .append(collectionSize(quietField(meta, "mInputHatches")))
+                .append("/")
+                .append(collectionSize(quietField(meta, "mOutputHatches")))
+                .append("/")
+                .append(collectionSize(quietField(meta, "mEnergyHatches")))
+                .append("/")
+                .append(collectionSize(quietField(meta, "mMaintenanceHatches")))
+                .append("/")
+                .append(collectionSize(quietField(meta, "mMufflerHatches")));
+            try {
+                for (Method method : meta.getClass()
+                    .getMethods()) {
+                    if (method.getParameterTypes().length != 0) {
+                        continue;
+                    }
+                    String name = method.getName()
+                        .toLowerCase(java.util.Locale.ROOT);
+                    if (!name.contains("error") && !name.contains("reason") && !name.contains("problem")
+                        && !name.contains("structure")) {
+                        continue;
+                    }
+                    Class<?> type = method.getReturnType();
+                    if (type != String.class && type != Boolean.TYPE && type != Integer.TYPE) {
+                        continue;
+                    }
+                    try {
+                        method.setAccessible(true);
+                        Object value = method.invoke(meta);
+                        if (value != null && !String.valueOf(value)
+                            .isEmpty()) {
+                            builder.append(' ')
+                                .append(method.getName())
+                                .append('=')
+                                .append(value);
+                        }
+                    } catch (Throwable ignored) {
+                        // optional method
+                    }
+                }
+            } catch (Throwable ignored) {
+                // optional method list
+            }
+        }
+        return builder.toString();
+    }
+
+    private static void dumpStructureBlocks(PendingStructure pending) {
+        try {
+            for (int y = pending.cy; y <= pending.cy + 3; y++) {
+                StringBuilder builder = new StringBuilder("  ESTRUTURA y=" + y + ":");
+                for (int z = pending.cz - 2; z <= pending.cz; z++) {
+                    for (int x = pending.cx - 1; x <= pending.cx + 1; x++) {
+                        Block block = world.getBlock(x, y, z);
+                        String name = block == null ? "?"
+                            : String.valueOf(Block.blockRegistry.getNameForObject(block));
+                        int colon = name.indexOf(':');
+                        if (colon >= 0 && colon + 1 < name.length()) {
+                            name = name.substring(colon + 1);
+                        }
+                        builder.append(' ')
+                            .append(x - pending.cx)
+                            .append(',')
+                            .append(z - pending.cz)
+                            .append('=')
+                            .append(name)
+                            .append('#')
+                            .append(world.getBlockMetadata(x, y, z));
+                    }
+                }
+                diz(builder.toString());
+            }
+        } catch (Throwable error) {
+            callFail("blocos da estrutura", error);
+        }
+    }
+
+    private static int collectionSize(Object value) {
+        return value instanceof java.util.Collection ? ((java.util.Collection<?>) value).size() : -1;
+    }
+
+    private static Object quietField(Object target, String name) {
+        Field field = quietFieldObject(target, name);
+        if (field == null) {
+            return null;
+        }
+        try {
+            return field.get(target);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Field quietFieldObject(Object target, String name) {
+        if (target == null) {
+            return null;
+        }
+        Class<?> type = target.getClass();
+        while (type != null && type != Object.class) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field;
+            } catch (NoSuchFieldException ignored) {
+                type = type.getSuperclass();
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static Object quietCall(Object target, String name, Object... args) {
+        if (target == null) {
+            return null;
+        }
+        int count = args == null ? 0 : args.length;
+        try {
+            for (Method method : target.getClass()
+                .getMethods()) {
+                if (!method.getName()
+                    .equals(name) || method.getParameterTypes().length != count) {
+                    continue;
+                }
+                Class<?>[] params = method.getParameterTypes();
+                boolean compatible = true;
+                for (int i = 0; i < count; i++) {
+                    Object arg = args[i];
+                    Class<?> param = params[i];
+                    if (arg == null) {
+                        if (param.isPrimitive()) {
+                            compatible = false;
+                            break;
+                        }
+                    } else if (!param.isInstance(arg) && !wrapper(param)
+                        .isInstance(arg)) {
+                        compatible = false;
+                        break;
+                    }
+                }
+                if (!compatible) {
+                    continue;
+                }
+                method.setAccessible(true);
+                return method.invoke(target, args);
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    private static void powerMachines() {
+        if (world == null || powerTargets.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < powerTargets.size(); i++) {
+            int[] position = powerTargets.get(i);
+            TileEntity tile = world.getTileEntity(position[0], position[1], position[2]);
+            if (tile == null) {
+                continue;
+            }
+            try {
+                EuMachine machine = EuMachine.Reflective.wrap(tile);
+                long voltage = machine.maxVoltage();
+                long amperage = machine.maxAmperage();
+                if (voltage <= 0L || amperage <= 0L) {
+                    continue;
+                }
+                long taken = machine.injectAmperes(voltage, amperage);
+                if (taken <= 0L) {
+                    for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS) {
+                        taken = new EuMachine.Reflective(tile, direction).injectAmperes(voltage, amperage);
+                        if (taken > 0L) {
+                            break;
+                        }
+                    }
+                }
+            } catch (Throwable error) {
+                if (!activityWarned) {
+                    activityWarned = true;
+                    callFail("alimentar maquina", error);
+                }
+            }
         }
     }
 
@@ -1772,7 +2137,19 @@ public class ProvaFabricaCircuito {
         for (Map.Entry<ItemKey, Long> entry : rawNeed.entrySet()) {
             long need = entry.getValue() == null ? 0L : entry.getValue().longValue();
             if (need > 0L) {
-                long withMargin = need <= (Long.MAX_VALUE - 1024L) / 4L ? need * 4L + 1024L : Long.MAX_VALUE;
+                int limit = 64;
+                try {
+                    ItemStack sample = entry.getKey()
+                        .toStack(1);
+                    if (sample != null && sample.getItem() != null) {
+                        limit = Math.max(1, Math.min(64, sample.getItem()
+                            .getItemStackLimit(sample)));
+                    }
+                } catch (Throwable ignored) {
+                    // keep the default stack limit
+                }
+                long withMargin = limit <= 1 ? Math.min(Long.MAX_VALUE, need + 16L)
+                    : need <= (Long.MAX_VALUE - 1024L) / 4L ? need * 4L + 1024L : Long.MAX_VALUE;
                 addCount(stock, entry.getKey(), withMargin);
             }
         }
@@ -1952,28 +2329,9 @@ public class ProvaFabricaCircuito {
         return moved;
     }
 
-    private static void logPlanSteps(PlanTask task) {
-        int i = 0;
-        for (CraftStep step : task.plan.getSteps()) {
-            i++;
-            CraftRecipe r = step.getRecipe();
-            diz(
-                "DETALHE " + task.label + " " + i + "/" + task.plan.getSteps().size() + " x" + step.getTimes()
-                    + " out=" + describeKey(r.getOutputKey()) + " maq=" + (r.isMachineRecipe() ? r.getMachineType() : "mesa")
-                    + " eut=" + r.getGtEut() + " dur=" + r.getGtDuration() + " ing=" + r.getIngredients().size()
-                    + " tools=" + r.getTools().size() + " fluidos=" + describeFluidMap(r.getFluidInputs(), 80)
-                    + " outFluidos=" + describeFluidMap(r.getFluidOutputs(), 60));
-        }
-    }
-
     private static void printPlanResult(PlanResult result) {
         for (String line : result.lines) {
             diz(line);
-        }
-        for (PlanTask task : result.tasks) {
-            if (task.plan != null && task.plan.isPossible()) {
-                logPlanSteps(task);
-            }
         }
         if (result.error != null) {
             falhar("planejamento: " + result.error);
@@ -2061,9 +2419,10 @@ public class ProvaFabricaCircuito {
             task.stateText = "executando";
             task.lastStep = -1;
             task.lastMoveTick = tick;
-            task.lastUseCount = -1;
-            task.lastUseSignature = "";
-            task.lastMessage = "";
+            task.lastWorkSignature = "";
+            task.lastJobState = "";
+            task.lastPrintedLine = "";
+            task.progressHigh.clear();
             task.cancelRequestedTick = -1L;
             diz(
                 "PEDIDO " + task.label + " iniciado id=" + task.job.id()
@@ -2089,40 +2448,40 @@ public class ProvaFabricaCircuito {
         }
         int index = task.job.stepIndex();
         List<CraftStep> steps = task.plan.getSteps();
+        String line;
         if (index < 0 || index >= steps.size()) {
-            if (force) {
-                diz(
-                    "PASSO " + task.label + " indice=" + index + "/" + steps.size() + " concluido=" + task.job.isFinished());
+            if (!force) {
+                return;
             }
-            return;
-        }
-        CraftStep step = steps.get(index);
-        String what = step.getRecipe()
-            .isMachineRecipe() ? step.getRecipe()
-                .getMachineType() : "mesa";
-        String output = describeKey(
-            step.getRecipe()
-                .getOutputKey());
-        List<ProcessingOrderJob.MachineUseView> uses = task.job.stepMachineUses(index);
-        StringBuilder useText = new StringBuilder();
-        for (ProcessingOrderJob.MachineUseView use : uses) {
-            if (useText.length() > 0) {
-                useText.append(" | ");
+            line = "PASSO " + task.label + " indice=" + index + "/" + steps.size() + " concluido="
+                + task.job.isFinished();
+        } else {
+            CraftStep step = steps.get(index);
+            String what = step.getRecipe()
+                .isMachineRecipe() ? step.getRecipe()
+                    .getMachineType() : "mesa";
+            String output = describeKey(
+                step.getRecipe()
+                    .getOutputKey());
+            List<ProcessingOrderJob.MachineUseView> uses = task.job.stepMachineUses(index);
+            StringBuilder useText = new StringBuilder();
+            for (ProcessingOrderJob.MachineUseView use : uses) {
+                if (useText.length() > 0) {
+                    useText.append(" | ");
+                }
+                useText.append(use.machineName)
+                    .append(" ")
+                    .append(use.recipeId)
+                    .append(" ")
+                    .append(use.runsDone)
+                    .append("/")
+                    .append(use.runsPlanned)
+                    .append(" ")
+                    .append(use.status)
+                    .append(" calc=")
+                    .append(use.place);
             }
-            useText.append(use.machineName)
-                .append(" ")
-                .append(use.recipeId)
-                .append(" ")
-                .append(use.runsDone)
-                .append("/")
-                .append(use.runsPlanned)
-                .append(" ")
-                .append(use.status)
-                .append(" calc=")
-                .append(use.place);
-        }
-        diz(
-            "PASSO " + task.label + " " + (index + 1) + "/" + steps.size()
+            line = "PASSO " + task.label + " " + (index + 1) + "/" + steps.size()
                 + " vezes="
                 + step.getTimes()
                 + " saida="
@@ -2140,74 +2499,85 @@ public class ProvaFabricaCircuito {
                 + " esperaMaquina="
                 + task.job.isWaitingForMachine()
                 + " msg="
-                + task.job.message());
+                + task.job.message();
+        }
+        if (!force && line.equals(task.lastPrintedLine)) {
+            return;
+        }
+        task.lastPrintedLine = line;
+        diz(line);
     }
 
-    private static long progressMarker(ProcessingOrderJob job) {
-        if (job == null) {
-            return 0L;
-        }
-        long marker = job.stepIndex() * 1000003L + job.delivered();
-        for (ProcessingOrderJob.MachineUseView use : job.machineUses()) {
-            marker = marker * 31L + use.stepIndex * 7L + use.runsDone * 13L + use.status.hashCode();
-        }
-        return marker * 31L + activityMarker();
-    }
-
-    /** Sums the visible progress of every processing calculator machine, without side effects. */
-    private static long activityMarker() {
-        long marker = 0L;
-        if (world == null) {
-            return 0L;
-        }
-        try {
-            for (Object object : world.loadedTileEntityList) {
-                if (!(object instanceof TileEntityProcessingCalculator)) {
-                    continue;
-                }
-                try {
-                    MachineTarget target = ((TileEntityProcessingCalculator) object).machineInFront();
-                    if (target == null) {
-                        continue;
-                    }
-                    marker = marker * 31L + target.progress() * 3L + (target.busy() ? 7L : 0L)
-                        + (target.running() ? 11L : 0L);
-                } catch (Throwable error) {
-                    if (!activityWarned) {
-                        activityWarned = true;
-                        callFail("progresso da maquina na calculadora", error);
-                    }
-                }
-            }
-        } catch (Throwable error) {
-            if (!activityWarned) {
-                activityWarned = true;
-                callFail("listar maquinas no marcador de atividade", error);
-            }
-            return marker;
-        }
-        return marker;
-    }
-
-    private static String useSignature(ProcessingOrderJob job) {
+    private static String workSignature(ProcessingOrderJob job) {
         if (job == null) {
             return "";
         }
         StringBuilder builder = new StringBuilder();
+        builder.append(job.stepIndex())
+            .append('|')
+            .append(job.delivered())
+            .append('|');
         for (ProcessingOrderJob.MachineUseView use : job.machineUses()) {
             builder.append(use.stepIndex)
+                .append('@')
+                .append(use.calculatorX)
+                .append(',')
+                .append(use.calculatorY)
+                .append(',')
+                .append(use.calculatorZ)
                 .append(':')
                 .append(use.machineName)
                 .append(':')
                 .append(use.runsDone)
                 .append('/')
                 .append(use.runsPlanned)
-                .append(':')
-                .append(use.status)
                 .append(';');
         }
         return builder.toString();
     }
+
+    private static boolean machineProgressMoved(PlanTask task, ProcessingOrderJob job) {
+        if (world == null || task == null || job == null) {
+            return false;
+        }
+        boolean moved = false;
+        for (ProcessingOrderJob.MachineUseView use : job.machineUses()) {
+            if (use.calculatorX == Integer.MIN_VALUE || use.calculatorY == Integer.MIN_VALUE
+                || use.calculatorZ == Integer.MIN_VALUE) {
+                continue;
+            }
+            TileEntity tile = world.getTileEntity(use.calculatorX, use.calculatorY, use.calculatorZ);
+            if (!(tile instanceof TileEntityProcessingCalculator)) {
+                continue;
+            }
+            MachineTarget target;
+            try {
+                target = ((TileEntityProcessingCalculator) tile).machineInFront();
+            } catch (Throwable ignored) {
+                continue;
+            }
+            if (target == null) {
+                continue;
+            }
+            int progress;
+            try {
+                progress = target.progress();
+            } catch (Throwable ignored) {
+                continue;
+            }
+            if (progress <= 0) {
+                continue;
+            }
+            String key = use.calculatorX + "," + use.calculatorY + "," + use.calculatorZ;
+            Integer high = task.progressHigh.get(key);
+            if (high == null || progress > high.intValue()) {
+                task.progressHigh.put(key, Integer.valueOf(progress));
+                moved = true;
+            }
+        }
+        return moved;
+    }
+
 
     private static void tickTasks() {
         if (currentTask == null) {
@@ -2222,39 +2592,26 @@ public class ProvaFabricaCircuito {
             return;
         }
         try {
-            if (tick - orderStartedTick < 400 && (tick - orderStartedTick) % 5 == 0) {
-                diagnoseRuntime("T" + (tick - orderStartedTick));
-            }
-            if (tick - orderStartedTick >= 400) {
-                diz("DIAG fim do diagnostico curto");
-                finish("diag");
-                return;
-            }
             int stepIndex = job.stepIndex();
-            String signature = useSignature(job);
-            String message = job.message();
-            long marker = progressMarker(job);
-            if (stepIndex != task.lastStep) {
+            String work = workSignature(job);
+            if (stepIndex != task.lastStep || !work.equals(task.lastWorkSignature)) {
                 task.lastStep = stepIndex;
+                task.lastWorkSignature = work;
+                task.progressHigh.clear();
                 task.lastMoveTick = tick;
-                logStep(task, true);
-            } else if (!signature.equals(task.lastUseSignature) || !message.equals(task.lastMessage)) {
-                if (!signature.equals(task.lastUseSignature)) {
-                    task.lastMoveTick = tick;
-                }
-                if (!message.equals(task.lastMessage)) {
-                    task.lastMoveTick = tick;
-                }
-                task.lastUseSignature = signature;
-                task.lastMessage = message;
                 logStep(task, false);
-            } else {
-                task.lastUseSignature = signature;
-                task.lastMessage = message;
             }
-            if (marker != task.lastMarker) {
-                task.lastMarker = marker;
+            if (machineProgressMoved(task, job)) {
                 task.lastMoveTick = tick;
+            }
+            String jobState = job.state()
+                .name();
+            if (!jobState.equals(task.lastJobState)) {
+                boolean hadState = !task.lastJobState.isEmpty();
+                task.lastJobState = jobState;
+                if (hadState && !"RUNNING".equals(jobState)) {
+                    logStep(task, false);
+                }
             }
             if (job.isFinished()) {
                 task.finished = true;
@@ -2296,7 +2653,7 @@ public class ProvaFabricaCircuito {
                 return;
             }
             if (tick - task.lastMoveTick >= STALL_TICKS) {
-                diagnostics(task, marker);
+                diagnostics(task);
                 try {
                     ProcessingOrders.cancelAll(world);
                 } catch (Throwable error) {
@@ -2320,83 +2677,23 @@ public class ProvaFabricaCircuito {
         }
     }
 
-    private static void diagnoseRuntime(String tag) {
-        try {
-            if (world == null) {
-                return;
-            }
-            List<Object> tiles = new ArrayList<Object>(world.loadedTileEntityList);
-            for (Object object : tiles) {
-                if (!(object instanceof TileEntityProcessingCalculator)) {
-                    continue;
-                }
-                TileEntityProcessingCalculator calc = (TileEntityProcessingCalculator) object;
-                MachineTarget target;
-                try {
-                    target = calc.machineInFront();
-                } catch (Throwable error) {
-                    continue;
-                }
-                if (target == null) {
-                    continue;
-                }
-                if (!String.valueOf(target.machineType()).contains("arcfurnace")) {
-                    continue;
-                }
-                diz(
-                    "DIAG " + tag + " calc=" + calc.xCoord + "," + calc.yCoord + "," + calc.zCoord + " tipo="
-                        + target.machineType() + " status=" + calc.engine().status() + " msg=" + calc.engine().message()
-                        + " volt=" + target.voltage() + " ligada=" + target.powered() + " disp=" + target.available()
-                        + " ocupada=" + target.busy() + " rodando=" + target.running() + " prog=" + target.progress()
-                        + "/" + target.maxProgress() + " stall=" + target.stallReason(null) + " guardado="
-                        + describeItemIntMap(target.storedItemContents()) + " saida=" + describeItemIntMap(target.outputContents())
-                        + " fIn=" + describeFluidIntMap(target.inputFluids()) + " fOut=" + describeFluidIntMap(target.outputFluids()));
-                TileEntity machine = world.getTileEntity(calc.xCoord, BASE_Y, Z_MACHINE);
-                if (machine != null) {
-                    Object meta = callNamed("meta arco", machine, "getMetaTileEntity");
-                    Object map = meta == FAILED || meta == null ? null : callNamed("mapa arco", meta, "getRecipeMap");
-                    diz(
-                        "  MAQUINA_TILE " + machine.getClass().getSimpleName() + " meta="
-                            + (meta instanceof Object ? meta.getClass().getSimpleName() : String.valueOf(meta))
-                            + " V=" + callNamed("V maq", machine, "getInputVoltage") + " A="
-                            + callNamed("A maq", machine, "getInputAmperage") + " EU="
-                            + callNamed("EU maq", machine, "getStoredEU") + "/" + callNamed("EUcap maq", machine, "getEUCapacity")
-                            + " outV=" + callNamed("outV maq", machine, "getOutputVoltage") + " outA="
-                            + callNamed("outA maq", machine, "getOutputAmperage") + " mapaAmp="
-                            + (map == null ? "?" : callNamed("A mapa", map, "getAmperage"))
-                            + " progTime=" + (meta == FAILED || meta == null ? "?" : fieldNamed("prog", meta, "mProgresstime"))
-                            + " maxProg=" + (meta == FAILED || meta == null ? "?" : fieldNamed("maxprog", meta, "mMaxProgresstime"))
-                            + " mEUt=" + (meta == FAILED || meta == null ? "?" : fieldNamed("meut", meta, "mEUt"))
-                            + " lastRec=" + (meta == FAILED || meta == null ? "?" : fieldNamed("lastrec", meta, "mLastRecipe"))
-                            + " outputBlocked=" + (meta == FAILED || meta == null ? "?" : fieldNamed("outblk", meta, "mOutputBlocked")));
-                    Object last = meta == FAILED || meta == null ? null : fieldNamed("lastrec2", meta, "mLastRecipe");
-                    if (last != null && last != FAILED) {
-                        diz(
-                            "    RECEITA_ATUAL " + last.getClass().getSimpleName() + " mEUt=" + fieldNamed("r eut", last, "mEUt")
-                                + " dur=" + fieldNamed("r dur", last, "mDuration") + " special="
-                                + fieldNamed("r spec", last, "mSpecialValue"));
-                    }
-                }
-                TileEntity generator = world.getTileEntity(calc.xCoord, BASE_Y - 1, Z_MACHINE);
-                if (generator != null) {
-                    Object gmeta = callNamed("meta ger", generator, "getMetaTileEntity");
-                    diz(
-                        "  GERADOR " + generator.getClass().getSimpleName() + " meta="
-                            + (gmeta == FAILED || gmeta == null ? "?" : gmeta.getClass().getSimpleName()) + " V="
-                            + (gmeta == FAILED || gmeta == null ? "?" : fieldNamed("ger V", gmeta, "voltage")) + " A="
-                            + (gmeta == FAILED || gmeta == null ? "?" : fieldNamed("ger A", gmeta, "amperage")) + " prod="
-                            + (gmeta == FAILED || gmeta == null ? "?" : fieldNamed("ger prod", gmeta, "isProducing"))
-                            + " tileV=" + callNamed("ger tileV", generator, "getOutputVoltage") + " tileA="
-                            + callNamed("ger tileA", generator, "getOutputAmperage"));
-                }
-                return;
-            }
-        } catch (Throwable error) {
-            callFail("diagnostico em tempo real", error);
+    private static List<Object> snapshotTiles() {
+        if (world == null) {
+            return new ArrayList<Object>();
         }
+        for (int attempt = 0; attempt < 10; attempt++) {
+            try {
+                return new ArrayList<Object>(world.loadedTileEntityList);
+            } catch (ConcurrentModificationException ignored) {
+                // the world list changed while it was copied; try again
+            } catch (RuntimeException ignored) {
+                // same, keep the diagnostics alive
+            }
+        }
+        return new ArrayList<Object>();
     }
 
-    private static void diagnostics(PlanTask task, long marker) {
+    private static void diagnostics(PlanTask task) {
         ProcessingOrderJob job = task.job;
         diz(
             "SEM_MOVIMENTO pedido=" + task.label + " ticks=" + (tick - task.lastMoveTick) + " estado="
@@ -2439,7 +2736,60 @@ public class ProvaFabricaCircuito {
         for (int[] tank : tanks) {
             dumpTank(tank[0], tank[1], tank[2]);
         }
+        dumpTank(3, BASE_Y + 1, Z_CABLE);
+        dumpNetwork();
         dumpPower();
+    }
+
+    private static void dumpNetwork() {
+        try {
+            NetworkCache.invalidate(world);
+            NetworkView view = NetworkCache.view(world, anchorX, anchorY, anchorZ);
+            if (view == null) {
+                diz("  REDE ausente");
+                return;
+            }
+            view.keepFresh(ProvaFabricaCircuito.class);
+            view.readMissing();
+            Map<ItemKey, Long> items = view.list();
+            StringBuilder builder = new StringBuilder();
+            for (Map.Entry<ItemKey, Long> entry : items.entrySet()) {
+                if (builder.length() > 0) {
+                    builder.append(", ");
+                }
+                builder.append(entry.getValue())
+                    .append("x ")
+                    .append(describeKey(entry.getKey()));
+                if (builder.length() >= 280) {
+                    builder.append("...");
+                    break;
+                }
+            }
+            diz("  REDE itens tipos=" + items.size() + " {" + builder + "}");
+            NetworkFluids fluids = new NetworkFluids(view);
+            StringBuilder fluidText = new StringBuilder();
+            for (Map.Entry<TerminalFluidKey, Long> entry : fluids.list()
+                .entrySet()) {
+                if (fluidText.length() > 0) {
+                    fluidText.append(", ");
+                }
+                fluidText.append(entry.getValue())
+                    .append("mB ")
+                    .append(
+                        entry.getKey()
+                            .getFluid() == null ? "?"
+                                : entry.getKey()
+                                    .getFluid()
+                                    .getName());
+                if (fluidText.length() >= 200) {
+                    fluidText.append("...");
+                    break;
+                }
+            }
+            diz("  REDE fluidos {" + fluidText + "}");
+        } catch (Throwable error) {
+            callFail("conteudo da rede no diagnostico", error);
+        }
     }
 
     private static void dumpMachines(ProcessingOrderJob job) {
@@ -2448,7 +2798,7 @@ public class ProvaFabricaCircuito {
         }
         int shown = 0;
         try {
-            for (Object object : new ArrayList<Object>(world.loadedTileEntityList)) {
+            for (Object object : snapshotTiles()) {
                 if (!(object instanceof TileEntityProcessingCalculator)) {
                     continue;
                 }
@@ -2512,12 +2862,54 @@ public class ProvaFabricaCircuito {
                 diz(
                     "    FLUIDOS entrada=" + describeFluidIntMap(target.inputFluids()) + " saida="
                         + describeFluidIntMap(target.outputFluids()));
+                TileEntity machineTile = world.getTileEntity(
+                    calculator.xCoord,
+                    calculator.yCoord,
+                    calculator.zCoord - 1);
+                if (machineTile != null) {
+                    Object meta = quietCall(machineTile, "getMetaTileEntity");
+                    Object map = meta == null ? null : quietCall(meta, "getRecipeMap");
+                    diz(
+                        "    MAQUINA_ESTADO " + machineTile.getClass()
+                            .getSimpleName() + " meta="
+                            + (meta == null ? "?"
+                                : meta.getClass()
+                                    .getSimpleName())
+                            + " V=" + quietCall(machineTile, "getInputVoltage") + " A="
+                            + quietCall(machineTile, "getInputAmperage") + " EU="
+                            + quietCall(machineTile, "getStoredEU") + "/"
+                            + quietCall(machineTile, "getEUCapacity") + " mapaAmp="
+                            + (map == null ? "?" : quietCall(map, "getAmperage")) + " progTime="
+                            + (meta == null ? "?" : quietField(meta, "mProgresstime")) + " maxProg="
+                            + (meta == null ? "?" : quietField(meta, "mMaxProgresstime")) + " mEUt="
+                            + (meta == null ? "?" : quietField(meta, "mEUt")) + " outputBlocked="
+                            + (meta == null ? "?" : quietField(meta, "mOutputBlocked")));
+                }
+                TileEntity generatorTile = world.getTileEntity(
+                    calculator.xCoord,
+                    calculator.yCoord - 1,
+                    calculator.zCoord - 1);
+                if (generatorTile != null) {
+                    Object generatorMeta = quietCall(generatorTile, "getMetaTileEntity");
+                    String generatorName = generatorMeta == null ? ""
+                        : generatorMeta.getClass()
+                            .getSimpleName();
+                    if (generatorName.contains("Generator")) {
+                        diz(
+                            "    GERADOR " + generatorName + " V="
+                                + (generatorMeta == null ? "?" : quietField(generatorMeta, "voltage")) + " A="
+                                + (generatorMeta == null ? "?" : quietField(generatorMeta, "amperage")) + " produzindo="
+                                + (generatorMeta == null ? "?" : quietField(generatorMeta, "isProducing")) + " saiuV="
+                                + quietCall(generatorTile, "getOutputVoltage") + " saiuA="
+                                + quietCall(generatorTile, "getOutputAmperage"));
+                    }
+                }
                 if (recipe != null) {
                     String refusal = target.refusal(recipe);
                     String stall = target.stallReason(recipe);
-                    if ((refusal != null && !refusal.isEmpty()) || (stall != null && !stall.isEmpty())) {
-                        diz("    RECUSA=" + refusal + " PARADA=" + stall);
-                    }
+                    diz(
+                        "    RECUSA=" + Localized.translate(refusal == null ? "" : refusal) + " PARADA="
+                            + Localized.translate(stall == null ? "" : stall));
                 }
                 shown++;
                 if (shown >= 40) {
@@ -2661,9 +3053,6 @@ public class ProvaFabricaCircuito {
             printPlanResult(result);
             tasks = result.tasks;
             buildMachineSpecs();
-            for (MachineSpec spec : machineSpecs) {
-                diz("ESTACAO x=" + spec.x + " tipo=" + spec.type + " tier=" + spec.tier + " V=" + VOLTAGES[spec.tier] + " suffix=" + spec.suffix);
-            }
             phase = 30;
             phaseStartedNanos = now();
             settleTicks = 0;
@@ -2791,7 +3180,7 @@ public class ProvaFabricaCircuito {
         // Items and fluids still inside machines are part of the accounting and must be empty.
         int nonEmptyMachines = 0;
         try {
-            for (Object object : new ArrayList<Object>(world.loadedTileEntityList)) {
+            for (Object object : snapshotTiles()) {
                 if (!(object instanceof TileEntityProcessingCalculator)) {
                     continue;
                 }
@@ -3010,6 +3399,8 @@ public class ProvaFabricaCircuito {
         }
         try {
             tick++;
+            powerMachines();
+            tickStructures();
             if (phase == 0) {
                 if (server == null) {
                     server = MinecraftServer.getServer();
@@ -3202,6 +3593,9 @@ public class ProvaFabricaCircuito {
         tasks = new ArrayList<PlanTask>();
         machineSpecs = new ArrayList<MachineSpec>();
         tanks.clear();
+        powerTargets.clear();
+        pendingStructures.clear();
+        generatorLogged = false;
         currentTask = null;
         planningDone = false;
         planningCancel = false;
