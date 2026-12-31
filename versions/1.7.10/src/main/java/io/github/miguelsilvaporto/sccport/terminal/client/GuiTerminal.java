@@ -248,6 +248,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         }
         buildTabs();
         updateFilterButton();
+        syncAvailable();
         rebuildView();
         OrderRecentClient.request(terminalX, terminalY, terminalZ);
         if (!availableRequested) {
@@ -1653,13 +1654,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             craftableRevision = CraftableClient.revision();
             reloadCraftable(false);
         }
-        if (availableRevision != AvailableClient.revision()) {
-            availableRevision = AvailableClient.revision();
-            if (preferences.isOnlyAvailableCraftable()
-                || preferences.isShowCraftable() && !machineOnly.equals(machineOnlyKeys())) {
-                reloadCraftable(false);
-            }
-        }
+        syncAvailable();
         if (recentRevision != OrderRecentClient.revision()) {
             recentRevision = OrderRecentClient.revision();
             rebuildView();
@@ -1712,6 +1707,19 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         }
         AvailableClient.forget(terminalX, terminalY, terminalZ);
         super.onGuiClosed();
+    }
+
+    /** Reloads the craftable list when a new available set arrived, keeping entries that stay in place. */
+    private void syncAvailable() {
+        int revision = AvailableClient.revision();
+        if (availableRevision == revision) {
+            return;
+        }
+        availableRevision = revision;
+        if (preferences.isOnlyAvailableCraftable()
+            || preferences.isShowCraftable() && !machineOnly.equals(machineOnlyKeys())) {
+            reloadCraftable(false);
+        }
     }
 
     /** Sends the pending NEI search sync before the terminal is hidden or closed, as the original did. */
