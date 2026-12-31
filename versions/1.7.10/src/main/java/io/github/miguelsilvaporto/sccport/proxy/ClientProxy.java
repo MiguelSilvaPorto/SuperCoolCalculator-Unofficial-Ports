@@ -43,6 +43,7 @@ import io.github.miguelsilvaporto.sccport.forge.client.GuiStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarForge;
 import io.github.miguelsilvaporto.sccport.forge.client.StarForgeRenderer;
 import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderBookSyncPayload;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
@@ -65,6 +66,7 @@ import io.github.miguelsilvaporto.sccport.order.OrderTreeMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderWire;
 import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
+import io.github.miguelsilvaporto.sccport.order.client.OrderBookClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderTreeClientState;
@@ -379,6 +381,21 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleOrderBookSync(final OrderBookSyncPayload message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderBookClient.receive(message);
+                } catch (RuntimeException e) {
+                    SccPort.LOG.warn("Ignoring invalid order book update", e);
+                }
+            }
+        });
+    }
+
+    @Override
     public void handleOrderIngredient(final OrderIngredientMessage message) {
         onClientThread(new Runnable() {
 
@@ -451,6 +468,7 @@ public class ClientProxy extends CommonProxy {
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         CraftableClient.clear();
         AvailableClient.clear();
+        OrderBookClient.reset();
         OrderRecentClient.clear();
         OrderTreeClientState.clear();
         RecipeProgressHud.STATE.clear();

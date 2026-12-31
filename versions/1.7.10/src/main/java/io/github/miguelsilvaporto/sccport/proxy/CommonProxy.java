@@ -8,6 +8,7 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerSyncMessage;
 import io.github.miguelsilvaporto.sccport.forge.Forge;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderBookSyncPayload;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
@@ -58,6 +59,9 @@ public class CommonProxy {
     public void handleOrderRecipes(OrderRecipesMessage message) {}
 
     public void handleOrderIngredient(OrderIngredientMessage message) {}
+
+    /** Client side order list / farm watch update; the server proxy ignores packets. */
+    public void handleOrderBookSync(OrderBookSyncPayload message) {}
 
     public void handleTerminalFluidList(TerminalFluidListMessage message) {}
 

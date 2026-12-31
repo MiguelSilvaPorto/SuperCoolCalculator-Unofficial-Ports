@@ -20,6 +20,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
@@ -37,6 +38,8 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.craft.AutoCompress;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
+import io.github.miguelsilvaporto.sccport.order.OrderBook;
+import io.github.miguelsilvaporto.sccport.order.StockWatch;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -63,6 +66,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     private final ControllerEnergy energy = new ControllerEnergy();
     private final RecipeRules recipeRules = new RecipeRules();
     private final StandingOrders standingOrders = new StandingOrders();
+    private final OrderBook orderBook = new OrderBook();
+    private final StockWatch stockWatch = new StockWatch();
     private final Set<UUID> viewers = new LinkedHashSet<UUID>();
     private UUID owner;
     private String ownerName = "";
@@ -131,6 +136,16 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         return standingOrders;
     }
 
+    /** Order lists saved on this controller and shared by every terminal of the network. */
+    public OrderBook orderBook() {
+        return orderBook;
+    }
+
+    /** Farm watch histories saved on this controller. */
+    public StockWatch stockWatch() {
+        return stockWatch;
+    }
+
     @Override
     public NBTTagCompound captureSettings() {
         NBTTagCompound tag = new NBTTagCompound();
@@ -149,6 +164,18 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (upgradePriority != null && !upgradePriority.isEmpty()) {
             tag.setString("UpgradePriority", upgradePriority);
         }
+        if (!orderBook.isEmpty()) {
+            NBTTagList lists = orderBook.write();
+            tag.setTag("orderlists", lists);
+            NBTTagCompound counter = new NBTTagCompound();
+            orderBook.save(counter);
+            tag.setInteger("orderlistnext", counter.getInteger("orderlistnext"));
+        }
+        if (!stockWatch.isEmpty()) {
+            NBTTagCompound watchTag = new NBTTagCompound();
+            stockWatch.save(watchTag);
+            tag.setTag("stockwatch", watchTag.getTag("stockwatch"));
+        }
         return tag.hasNoTags() ? null : tag;
     }
 
@@ -160,6 +187,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         standingOrders.loadEncoded(tag.getString("rules"));
         recipeRules.loadFrom(RecipeRules.decode(tag.getString("reciperules")));
         upgradePriority = tag.getString("UpgradePriority");
+        orderBook.load(tag);
+        stockWatch.load(tag);
         markDirty();
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidate(worldObj);
@@ -417,6 +446,12 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             }
             if (worldObj.getTotalWorldTime() % BILL_EVERY == 0L) {
                 bill();
+                if (!stockWatch.isEmpty()) {
+                    NetworkView watchView = networkView();
+                    if (watchView != null && stockWatch.tick(worldObj, watchView)) {
+                        markDirty();
+                    }
+                }
             }
         } catch (Throwable ignored) {
             // A controller must never crash the server tick because of a foreign block entity.
@@ -1479,6 +1514,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (!recipeRules.isEmpty()) {
             tag.setString("reciperules", recipeRules.encode());
         }
+        orderBook.save(tag);
+        stockWatch.save(tag);
         String imported = recipeRules.importedText();
         if (!imported.isEmpty()) {
             tag.setString("rrimported", imported);
@@ -1527,6 +1564,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (tag.hasKey("rrimported")) {
             recipeRules.readImported(tag.getString("rrimported"));
         }
+        orderBook.load(tag);
+        stockWatch.load(tag);
         if (tag.hasKey("UpgradeRun")) {
             run = UpgradeRun.load(
                 tag.getCompoundTag("UpgradeRun"),

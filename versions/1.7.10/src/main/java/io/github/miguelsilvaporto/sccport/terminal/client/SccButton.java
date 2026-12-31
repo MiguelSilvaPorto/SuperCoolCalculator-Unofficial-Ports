@@ -106,6 +106,11 @@ public final class SccButton {
         return this;
     }
 
+    public SccButton tooltip(String line) {
+        return tipLines(
+            line == null || line.isEmpty() ? Collections.<String>emptyList() : Collections.singletonList(line));
+    }
+
     public SccButton describe(String title, String state, String help) {
         List<String> lines = new ArrayList<String>(3);
         lines.add(EnumChatFormatting.WHITE + (title == null ? "" : title));

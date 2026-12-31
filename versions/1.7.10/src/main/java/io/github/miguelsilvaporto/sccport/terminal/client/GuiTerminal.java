@@ -36,9 +36,11 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentLine;
 import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
+import io.github.miguelsilvaporto.sccport.order.client.BlueprintScreen;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderDialog;
+import io.github.miguelsilvaporto.sccport.order.client.OrderListScreen;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentRow;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -637,6 +639,33 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         return index >= 0 && index < cells().size() ? index : -1;
     }
 
+    public int terminalX() {
+        return terminalX;
+    }
+
+    public int terminalY() {
+        return terminalY;
+    }
+
+    public int terminalZ() {
+        return terminalZ;
+    }
+
+    /** Live stock of the terminal network for the blueprint and order list previews. */
+    public Map<ItemKey, Long> stockSnapshot() {
+        return Collections.unmodifiableMap(stock);
+    }
+
+    /** The terminal's pinned items, the 1.7.10 counterpart of JEI bookmarks for imports. */
+    public List<ItemKey> pinnedItems() {
+        return pins.decoded();
+    }
+
+    /** Opens the normal order dialog for an item chosen in the order list. */
+    public void openOrderFromList(ItemKey key, long presetAmount) {
+        openOrderDialog(key, presetAmount);
+    }
+
     private long stockFor(ItemKey key) {
         if (key == null || stock == null) {
             return 0L;
@@ -918,6 +947,22 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             .help(I18n.format("scc.gui.terminal.bar.scale.tip"))
             .keepOpen());
         entries.add(TerminalBar.reserved("jobs"));
+        entries.add(TerminalBar.entry("lists", "orders", I18n.format("scc.gui.orderlist.tab"), new Runnable() {
+
+            @Override
+            public void run() {
+                OrderListScreen.open(GuiTerminal.this);
+            }
+        })
+            .help(I18n.format("scc.gui.orderlist.tab.tip")));
+        entries.add(TerminalBar.entry("blueprint", "layout", I18n.format("scc.gui.blueprint.open"), new Runnable() {
+
+            @Override
+            public void run() {
+                BlueprintScreen.openFromTerminal(GuiTerminal.this);
+            }
+        })
+            .help(I18n.format("scc.gui.blueprint.open.tip")));
         bar.layout(
             entries,
             fontRendererObj,
