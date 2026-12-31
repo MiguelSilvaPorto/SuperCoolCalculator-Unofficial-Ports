@@ -110,7 +110,7 @@ public class ProvaFabricaCircuito {
     private static final int START_X = 14;
     private static final long RECIPE_WAIT_NANOS = 6L * 60L * 1_000_000_000L;
     private static final long PLAN_TIMEOUT_NANOS = 300L * 1_000_000_000L;
-    private static final long HARD_LIMIT_NANOS = 28L * 60L * 1_000_000_000L;
+    private static final long HARD_LIMIT_NANOS = 5L * 60L * 1_000_000_000L;
     private static final long STALL_TICKS = 20L * 60L;
     private static final long CANCEL_WAIT_TICKS = 20L * 30L;
     private static final long THIRD_ORDER_RESERVE_NANOS = 90L * 1_000_000_000L;
@@ -2510,6 +2510,10 @@ public class ProvaFabricaCircuito {
                 + task.job.currentTarget()
                 + " execucoes="
                 + useText
+                + " feitas="
+                + stepDone(task.job, index)
+                + "/"
+                + step.getTimes()
                 + " esperaMaquina="
                 + task.job.isWaitingForMachine()
                 + " msg="
@@ -2531,6 +2535,15 @@ public class ProvaFabricaCircuito {
             .append('|')
             .append(job.delivered())
             .append('|');
+        Object progress = fieldNamed("progresso do pedido", job, "stepRunsDone");
+        if (progress instanceof long[]) {
+            long[] done = (long[]) progress;
+            for (int i = 0; i < done.length; i++) {
+                builder.append(done[i])
+                    .append(',');
+            }
+        }
+        builder.append('|');
         for (ProcessingOrderJob.MachineUseView use : job.machineUses()) {
             builder.append(use.stepIndex)
                 .append('@')
@@ -2548,6 +2561,18 @@ public class ProvaFabricaCircuito {
                 .append(';');
         }
         return builder.toString();
+    }
+
+    private static long stepDone(ProcessingOrderJob job, int index) {
+        if (job == null || index < 0) {
+            return 0L;
+        }
+        Object progress = fieldNamed("progresso do pedido", job, "stepRunsDone");
+        if (progress instanceof long[]) {
+            long[] done = (long[]) progress;
+            return index < done.length ? done[index] : 0L;
+        }
+        return 0L;
     }
 
     private static boolean machineProgressMoved(PlanTask task, ProcessingOrderJob job) {
@@ -3499,7 +3524,7 @@ public class ProvaFabricaCircuito {
                     world = server == null ? null : server.worldServerForDimension(0);
                 }
                 if (now() - startNanos > HARD_LIMIT_NANOS) {
-                    falhar("limite duro de 20 minutos atingido antes de comecar");
+                    falhar("limite duro de " + (HARD_LIMIT_NANOS / 60_000_000_000L) + " minutos atingido antes de comecar");
                     diz("FIM falhas=" + falhas);
                     finish("limite");
                     return;
@@ -3543,7 +3568,7 @@ public class ProvaFabricaCircuito {
                         callFail("cancelar no limite duro", error);
                     }
                 }
-                falhar("limite duro de 20 minutos atingido");
+                falhar("limite duro de " + (HARD_LIMIT_NANOS / 60_000_000_000L) + " minutos atingido");
                 finish("limite");
                 return;
             }
