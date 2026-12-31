@@ -83,7 +83,7 @@ import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /** Client-only screen of the storage terminal, styled like the original 1.7.3 terminal. */
 @SideOnly(Side.CLIENT)
-public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
+public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implements TerminalScreens.Tracked {
 
     private static final int SEARCH_X = TerminalLayout.SEARCH_X;
     private static final int SEARCH_Y = TerminalLayout.SEARCH_Y;
@@ -175,9 +175,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private boolean draggingScrollbar;
     private long neiSyncAt;
     private boolean lastSearchDirty;
-    private boolean openSound;
-    private boolean closeSound;
-    private boolean initialized;
+    private final TerminalLifecycle lifecycle = new TerminalLifecycle();
 
     private boolean resizing;
     private int resizeFromRows;
@@ -240,12 +238,12 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     @Override
     public void initGui() {
         super.initGui();
-        if (!initialized) {
-            initialized = true;
+        TerminalScreens.opened(this);
+        boolean first = lifecycle.onInitGui();
+        if (first) {
             searchField.blur();
         }
-        if (!openSound) {
-            openSound = true;
+        if (lifecycle.consumeOpenSound()) {
             SccSounds.terminalOpen();
         }
         buildTabs();
@@ -1685,10 +1683,23 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     public void onGuiClosed() {
+        Object openContainer = mc == null || mc.thePlayer == null ? null : mc.thePlayer.openContainer;
+        TerminalLifecycle.CloseResult result = lifecycle
+            .onGuiClosed(TerminalScreens.replacedByChild(container, openContainer));
+        if (result == TerminalLifecycle.CloseResult.IGNORED) {
+            return;
+        }
+        if (result == TerminalLifecycle.CloseResult.SUSPENDED) {
+            searchField.remember();
+            flushNeiSync();
+            return;
+        }
+        TerminalScreens.closed(this);
         readingState.closed();
         holeDialog.close();
         orderDialog.close();
         searchField.remember();
+        flushNeiSync();
         if (lastSearchDirty) {
             if (preferences.isRememberSearch()) {
                 preferences.setLastSearch(searchField.getText());
@@ -1696,12 +1707,21 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             TerminalClientConfig.save();
             lastSearchDirty = false;
         }
-        if (!closeSound) {
-            closeSound = true;
+        if (lifecycle.consumeCloseSound()) {
             SccSounds.terminalClose();
         }
         AvailableClient.forget(terminalX, terminalY, terminalZ);
         super.onGuiClosed();
+    }
+
+    /** Sends the pending NEI search sync before the terminal is hidden or closed, as the original did. */
+    private void flushNeiSync() {
+        if (neiSyncAt > 0L) {
+            neiSyncAt = 0L;
+            if (preferences.isNeiSync() && NeiSearch.available()) {
+                NeiSearch.sync(searchField.getText());
+            }
+        }
     }
 
     private static void beginOverlay() {

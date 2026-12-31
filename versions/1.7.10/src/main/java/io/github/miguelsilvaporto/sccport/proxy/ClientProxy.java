@@ -90,6 +90,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.NetCheckScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.NetworkHum;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
+import io.github.miguelsilvaporto.sccport.terminal.client.TerminalScreens;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidClientState;
@@ -494,6 +495,7 @@ public class ClientProxy extends CommonProxy {
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         CraftableClient.clear();
         AvailableClient.clear();
+        TerminalScreens.clear();
         OrderRecentClient.clear();
         OrderTreeClientState.clear();
         RecipeProgressHud.STATE.clear();
@@ -517,10 +519,16 @@ public class ClientProxy extends CommonProxy {
 
     private static GuiTerminal activeTerminal(int x, int y, int z) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc == null || mc.thePlayer == null || !(mc.currentScreen instanceof GuiTerminal)) {
+        if (mc == null || mc.thePlayer == null) {
             return null;
         }
-        GuiTerminal gui = (GuiTerminal) mc.currentScreen;
-        return gui.matchesTerminal(x, y, z) ? gui : null;
+        if (mc.currentScreen instanceof GuiTerminal) {
+            GuiTerminal gui = (GuiTerminal) mc.currentScreen;
+            if (gui.matchesTerminal(x, y, z)) {
+                return gui;
+            }
+        }
+        TerminalScreens.Tracked tracked = TerminalScreens.behind(x, y, z);
+        return tracked instanceof GuiTerminal ? (GuiTerminal) tracked : null;
     }
 }
