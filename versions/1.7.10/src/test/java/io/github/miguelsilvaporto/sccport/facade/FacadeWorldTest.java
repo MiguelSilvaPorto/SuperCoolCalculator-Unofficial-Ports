@@ -411,7 +411,8 @@ class FacadeWorldTest {
         Block glassCovered = glassWorld.getBlock(0, 64, 0);
         assertNotSame(opaqueCovered, glassCovered, "glass needs a clear covered block, not the opaque one");
         assertFalse(glassCovered.isOpaqueCube());
-        assertEquals(15, glassCovered.getLightOpacity());
+        assertEquals(0, glassCovered.getLightOpacity());
+        assertEquals(0, glassCovered.getLightOpacity(glassWorld, 0, 64, 0));
         assertTrue(glassCovered.isSideSolid(glassWorld, 0, 64, 0, ForgeDirection.UP));
         assertEquals(1.0F, glassCovered.getAmbientOcclusionLightValue(), 0.0001F);
         assertTrue(

@@ -381,7 +381,7 @@ public final class SecurityTestSupport {
             super(null, null, null, null);
         }
 
-        public static FakePlayer create(FakeWorld world, String name, String uuid, boolean operator) {
+        public static FakePlayer create(World world, String name, String uuid, boolean operator) {
             try {
                 FakePlayer player = (FakePlayer) UNSAFE.allocateInstance(FakePlayer.class);
                 player.name = name;
