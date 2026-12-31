@@ -19,10 +19,12 @@ import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+import io.github.miguelsilvaporto.sccport.cradle.CradleTestItems;
 import io.github.miguelsilvaporto.sccport.cradle.CradleBalance;
 import io.github.miguelsilvaporto.sccport.cradle.CradleConfig;
 import io.github.miguelsilvaporto.sccport.cradle.CradleItems;
@@ -40,8 +42,15 @@ import io.github.miguelsilvaporto.sccport.vault.TileEntityItemVault;
  */
 class CradleBlackHoleNetworkTest {
 
+    private static Item registeredFood;
     private ControllerConfig savedConfig;
     private Item food;
+
+    @BeforeAll
+    static void registerNetworkItems() {
+        registeredFood = CradleTestItems.create("cradle_test:network_food");
+        CradleTestItems.register(ForgeMaterials.CHRONON, "cradle_test:chronon");
+    }
 
     @BeforeEach
     void saveConfig() {
@@ -54,7 +63,7 @@ class CradleBlackHoleNetworkTest {
         config.setCradleHoleMerges(1000);
         config.setCradleRange(64);
         ControllerConfig.setGlobal(config);
-        food = ForgeMaterials.SUN_CORE;
+        food = registeredFood;
     }
 
     @AfterEach

@@ -15,20 +15,32 @@ import cpw.mods.fml.common.registry.RegistryDelegate;
  * Dedicated headless test items registered in the 1.7.10 registry so ItemStack NBT and cradle
  * filter ids round-trip without touching the shared ForgeMaterials items.
  */
-final class CradleTestItems {
+public final class CradleTestItems {
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(32000);
 
     private CradleTestItems() {}
 
-    static synchronized Item create(String name) {
+    public static synchronized Item create(String name) {
         Item item = new Item().setUnlocalizedName(name.replace(':', '_'))
             .setMaxStackSize(64);
+        registerItem(item, name);
+        return item;
+    }
+
+    /** Registers an item made elsewhere so ItemStack NBT keeps its id and name. */
+    public static synchronized void register(Item item, String name) {
+        if (item != null && name != null && !name.isEmpty()) {
+            registerItem(item, name);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void registerItem(Item item, String name) {
         try {
             RegistryNamespaced registry = Item.itemRegistry;
             Field objectsField = RegistrySimple.class.getDeclaredField("registryObjects");
             objectsField.setAccessible(true);
-            @SuppressWarnings("unchecked")
             Map<String, Item> objects = (Map<String, Item>) objectsField.get(registry);
             objects.put(name, item);
 
@@ -43,9 +55,8 @@ final class CradleTestItems {
                 .getDeclaredField("name");
             nameField.setAccessible(true);
             nameField.set(delegate, name);
-            return item;
         } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("Could not create cradle test item " + name, e);
+            throw new RuntimeException("Could not register cradle test item " + name, e);
         }
     }
 }
