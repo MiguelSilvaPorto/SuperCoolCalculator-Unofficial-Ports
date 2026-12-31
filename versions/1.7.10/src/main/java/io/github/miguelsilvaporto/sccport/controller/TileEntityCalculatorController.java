@@ -1879,4 +1879,11 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     public int getMaxEnergyStored(ForgeDirection from) {
         return getMaxEnergyStored();
     }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
+    }
 }

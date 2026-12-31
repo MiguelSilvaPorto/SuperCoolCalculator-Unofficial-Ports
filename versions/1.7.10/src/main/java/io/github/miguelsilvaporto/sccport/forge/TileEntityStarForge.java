@@ -1002,4 +1002,11 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
     public double getMaxRenderDistanceSquared() {
         return 96.0D * 96.0D;
     }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
+    }
 }

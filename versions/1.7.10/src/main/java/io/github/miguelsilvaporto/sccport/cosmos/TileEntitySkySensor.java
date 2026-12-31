@@ -240,4 +240,11 @@ public class TileEntitySkySensor extends TileEntity implements BlockSettingsHost
             readFromNBT(packet.func_148857_g());
         }
     }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
+    }
 }
