@@ -408,7 +408,6 @@ def report(result_commit, left_commit, right_commit):
         "commands",
         "settings",
         "texts",
-        "source_strings",
     ]
 
     problems = []
