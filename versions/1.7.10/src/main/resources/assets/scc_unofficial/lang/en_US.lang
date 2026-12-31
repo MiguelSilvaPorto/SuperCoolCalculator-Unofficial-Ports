@@ -606,13 +606,9 @@ scc.help.setting.meteorsAvoidClaims=Do meteors avoid claimed chunks and protecte
 scc.help.setting.meteorShowers=Is every new moon night (see meteorShowerEvery) an announced meteor shower?
 scc.help.setting.meteorShowerEvery=Meteor showers: every how many new moon nights one comes (1 = every new moon, every 8 days).
 scc.help.setting.meteorShowerMeteors=Meteor showers: real meteors per player in a shower night (0 = only shooting stars in the sky).
-scc.help.setting.littleStarLightBlocks=Does the Little Star place invisible light blocks in dark places? Off = it only glows on the client.
 scc.help.setting.chronoSkipCost=Chrono Dial: Chronon per skipped night (always day) or skipped day (always night). 0 = free.
 scc.help.setting.chronoHoldCost=Chrono Dial: Chronon per day the fixed time of day is held. 0 = free.
 scc.help.setting.chronoWeatherCost=Chrono Dial: Chronon per weather change. 0 = free.
-scc.help.setting.orbitMagicResistPerStrength=Magic Ward satellite: percent less magic damage per strength (one satellite = 1).
-scc.help.setting.orbitMagicResistCap=Magic Ward satellite: highest magic damage reduction in percent.
-scc.help.setting.orbitVisualsEnabled=Orbit Formation: show the orbiting satellites to everyone? Off hides the animation for all players (the effects stay).
 scc.cmd.security.usage=Usage: /scc trust <player> [rights] | /scc untrust <player> | /scc rights
 scc.jei.facade=Two ways to a facade. Four iron nuggets around any full block, vanilla or modded, give four facades that look like that block. Four iron nuggets around an empty middle give four blank facades - craft a blank one together with any block and it takes that block's look, one for one. A blank facade can be stamped once; an already stamped one is not accepted, so a facade is never repainted with the old block lost. Put one on a cable with right-click and the cable vanishes into the wall - it keeps a full block's shape, blocks light like a wall, and neighbouring blocks connect to it. The network keeps running underneath. The wrench takes the facade off again with shift + right-click.
 scc.help.cmd.meteor=Sends a meteor down.
