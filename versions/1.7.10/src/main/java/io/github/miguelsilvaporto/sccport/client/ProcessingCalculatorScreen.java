@@ -116,6 +116,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     public ProcessingCalculatorScreen(ProcessingCalculatorMenu menu, InventoryPlayer inventory) {
         super(menu);
         this.menu = menu;
+        this.machineTierTab = new MachineTierTab(menu.x(), menu.y(), menu.z());
         this.xSize = IMAGE_W;
         this.ySize = IMAGE_H;
         this.titleLabelX = 8;
