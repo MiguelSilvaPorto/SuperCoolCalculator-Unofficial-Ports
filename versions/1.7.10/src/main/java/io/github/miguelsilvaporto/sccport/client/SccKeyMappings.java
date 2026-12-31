@@ -26,10 +26,16 @@ public final class SccKeyMappings {
     public static final KeyBinding OPEN = new KeyBinding("key.scc.open", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding SEARCH = new KeyBinding("key.scc.search", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding WIRELESS = new KeyBinding("key.scc.wireless", Keyboard.KEY_NONE, CATEGORY);
-    public static final KeyBinding WIRELESS_CRAFTING = new KeyBinding("key.scc.wireless_crafting", Keyboard.KEY_NONE, CATEGORY);
+    public static final KeyBinding WIRELESS_CRAFTING = new KeyBinding(
+        "key.scc.wireless_crafting",
+        Keyboard.KEY_NONE,
+        CATEGORY);
     public static final KeyBinding WRENCH_MENU = new KeyBinding("key.scc.wrench_menu", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding SETTINGS = new KeyBinding("key.scc.settings", Keyboard.KEY_NONE, CATEGORY);
-    public static final KeyBinding TOGGLE_ANIMATIONS = new KeyBinding("key.scc.toggle_animations", Keyboard.KEY_NONE, CATEGORY);
+    public static final KeyBinding TOGGLE_ANIMATIONS = new KeyBinding(
+        "key.scc.toggle_animations",
+        Keyboard.KEY_NONE,
+        CATEGORY);
     public static final KeyBinding TOGGLE_SOUNDS = new KeyBinding("key.scc.toggle_sounds", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding TOGGLE_MAGNET = new KeyBinding("key.scc.toggle_magnet", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding POCKET = new KeyBinding("key.scc.pocket", Keyboard.KEY_G, CATEGORY);

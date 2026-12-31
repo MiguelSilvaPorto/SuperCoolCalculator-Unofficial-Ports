@@ -33,10 +33,8 @@ final class SccHelp {
         { "order", "/scc order <item> [amount]", "/scc order minecraft:iron_ingot 64", "all" },
         { "reloadconfig", "/scc reloadconfig", "/scc reloadconfig", "op" },
         { "orbitvisuals", "/scc orbitvisuals [on|off|status]", "/scc orbitvisuals off", "op" },
-        { "doctor", "/scc doctor", "/scc doctor", "op" },
-        { "selftest", "/scc selftest", "/scc selftest", "op" },
-        { "unstick", "/scc unstick", "/scc unstick", "op" },
-        { "drain", "/scc drain [chunks]", "/scc drain 4", "op" },
+        { "doctor", "/scc doctor", "/scc doctor", "op" }, { "selftest", "/scc selftest", "/scc selftest", "op" },
+        { "unstick", "/scc unstick", "/scc unstick", "op" }, { "drain", "/scc drain [chunks]", "/scc drain 4", "op" },
         { "profile", "/scc profile [on|off|reset]", "/scc profile on", "op" } };
 
     private SccHelp() {}
