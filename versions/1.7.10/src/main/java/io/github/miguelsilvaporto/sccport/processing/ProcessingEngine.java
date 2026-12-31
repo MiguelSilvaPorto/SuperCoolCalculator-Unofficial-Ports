@@ -1817,7 +1817,7 @@ public final class ProcessingEngine {
         }
         if (windingDown) {
             runsPlanned = runsSent;
-            if (outputTakenUnits >= runsSent * (long) recipe.outputCount()) {
+            if (mainOutputsTaken(runsSent)) {
                 phase = Phase.CLEANUP;
                 tickCleanup();
             } else {
@@ -1963,7 +1963,7 @@ public final class ProcessingEngine {
                 continue;
             }
             if (prep.result == PrepResult.MISSING_TOOL) {
-                if (runsSent > 0 && (hasLoadedWork() || outputTakenUnits < runsSent * (long) recipe.outputCount())) {
+                if (runsSent > 0 && (hasLoadedWork() || !mainOutputsTaken(runsSent))) {
                     // A tool for a later batch went missing while this task already owns a
                     // machine; keep the order and report instead of losing what is loaded.
                     status = Status.WAITING_STALLED;
@@ -2038,6 +2038,8 @@ public final class ProcessingEngine {
     private boolean hasLoadedWork() {
         return ownedInputsCount() > 0 || ownedFluidsCount() > 0
             || outputTakenUnits > 0
+            || pendingMainFluidUnits > 0L
+            || fluidOutputFlushedUnits > 0L
             || !ownedTools.isEmpty()
             || insertedSpecial != null;
     }
@@ -3126,6 +3128,50 @@ public final class ProcessingEngine {
             && !recipe.selfConsuming();
     }
 
+    /** Main output units of one run: items for an item recipe, main fluid mB for a fluid-only one. */
+    private long mainUnitsPerRun() {
+        if (recipe == null) {
+            return 0L;
+        }
+        if (recipe.fluidOnly()) {
+            return Math.max(0L, recipe.mainFluidAmount());
+        }
+        return Math.max(0L, recipe.outputCount());
+    }
+
+    /**
+     * Main output units already taken from the machine. For a fluid-only recipe the main
+     * output is the fluid in the pending returns plus the part already flushed to storage.
+     */
+    private long mainUnitsTaken() {
+        if (recipe == null) {
+            return 0L;
+        }
+        if (recipe.fluidOnly()) {
+            return pendingMainFluidUnits + fluidOutputFlushedUnits;
+        }
+        return outputTakenUnits;
+    }
+
+    private long expectedMainUnits(long runs) {
+        long perRun = mainUnitsPerRun();
+        if (runs <= 0L || perRun <= 0L) {
+            return 0L;
+        }
+        if (runs > Long.MAX_VALUE / perRun) {
+            return Long.MAX_VALUE;
+        }
+        return runs * perRun;
+    }
+
+    private long remainingMainUnits(long runs) {
+        return Math.max(0L, expectedMainUnits(runs) - mainUnitsTaken());
+    }
+
+    private boolean mainOutputsTaken(long runs) {
+        return mainUnitsTaken() >= expectedMainUnits(runs);
+    }
+
     /**
      * After a restart another machine of the same kind may stand there, because the old one was broken while the order
      * slept. Then nothing of the run is left, and waiting for its result would never end.
@@ -3140,7 +3186,7 @@ public final class ProcessingEngine {
             || !ownedInputs.isEmpty()
             || !ownedFluids.isEmpty()
             || insertedSpecial != null
-            || outputTakenUnits >= runsSent * (long) recipe.outputCount()
+            || mainOutputsTaken(runsSent)
             || safeHasStoredItemContents(machine)
             || safeHasOutputItemContents(machine)
             || safeHasInputFluidContents(machine)
@@ -3159,8 +3205,7 @@ public final class ProcessingEngine {
         if (windingDown) {
             runsPlanned = runsSent;
         }
-        long expectedMain = runsSent * (long) recipe.outputCount();
-        long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
+        long remainingMain = remainingMainUnits(runsSent);
         if (flowRouted() && flow().resultFrom() > 0) {
             collectFlowItemOutputs(true);
         } else if (remainingMain > 0L && safeHasOutputItemContents(machine)) {
@@ -3205,7 +3250,7 @@ public final class ProcessingEngine {
         } else if (!foreignReport.isEmpty()) {
             foreignReport = "";
         }
-        boolean outputsComplete = outputTakenUnits >= expectedMain;
+        boolean outputsComplete = mainOutputsTaken(runsSent);
         if (outputsComplete && !working) {
             phase = Phase.CLEANUP;
             status = Status.PULLING;
@@ -3274,7 +3319,7 @@ public final class ProcessingEngine {
             }
         }
         if (safeHasOutputItemContents(target)) {
-            long mainRemaining = Math.max(0L, runsSent * (long) recipe.outputCount() - outputTakenUnits);
+            long mainRemaining = remainingMainUnits(runsSent);
             for (Map.Entry<ItemKey, Integer> entry : safeOutputContents(target).entrySet()) {
                 ItemKey key = entry.getKey();
                 Integer value = entry.getValue();
@@ -3366,8 +3411,7 @@ public final class ProcessingEngine {
             foreignReport = "";
         }
 
-        long expectedMain = runsSent * (long) recipe.outputCount();
-        boolean outputsComplete = outputTakenUnits >= expectedMain;
+        boolean outputsComplete = mainOutputsTaken(runsSent);
 
         if (outputsComplete && !working) {
             phase = Phase.CLEANUP;
@@ -3517,11 +3561,11 @@ public final class ProcessingEngine {
         if (target == null || recipe == null) {
             return;
         }
-        long expectedMain = runsSent * (long) recipe.outputCount();
+        long expectedMain = expectedMainUnits(runsSent);
         if (flowRouted() && flow().resultFrom() > 0) {
             collectFlowItemOutputs(creditMain);
         } else {
-            long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
+            long remainingMain = remainingMainUnits(runsSent);
             if (remainingMain > 0L && safeHasOutputItemContents(target)) {
                 int want = (int) Math.min(Integer.MAX_VALUE, remainingMain);
                 int got = safeTakeOutput(target, recipe.output(), want);
@@ -3751,8 +3795,7 @@ public final class ProcessingEngine {
             }
         }
 
-        boolean finalBatch = runsSent >= runsPlanned && outputTakenUnits >= runsPlanned * (long) recipe.outputCount()
-            && flowStaged.isEmpty();
+        boolean finalBatch = runsSent >= runsPlanned && mainOutputsTaken(runsPlanned) && flowStaged.isEmpty();
         if (finalBatch && machine != null && !returnInsertedRealCircuits(machine)) {
             status = Status.RETURNING;
             return;
@@ -3805,7 +3848,11 @@ public final class ProcessingEngine {
         if (ownedInputs.isEmpty() && ownedFluids.isEmpty()) {
             return;
         }
-        long runs = runsSent - outputTakenUnits / Math.max(1, recipe.outputCount());
+        long perRun = mainUnitsPerRun();
+        if (perRun <= 0L) {
+            return;
+        }
+        long runs = runsSent - mainUnitsTaken() / perRun;
         for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
             .entrySet()) {
             Long owned = ownedInputs.get(entry.getKey());
@@ -4401,7 +4448,7 @@ public final class ProcessingEngine {
         }
         if (safeHasOutputItemContents(target)) {
             Map<ItemKey, Integer> outputs = safeOutputContents(target);
-            long mainRemaining = Math.max(0L, runsSent * (long) recipe.outputCount() - outputTakenUnits);
+            long mainRemaining = remainingMainUnits(runsSent);
             for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
                 ItemKey key = entry.getKey();
                 Integer value = entry.getValue();
