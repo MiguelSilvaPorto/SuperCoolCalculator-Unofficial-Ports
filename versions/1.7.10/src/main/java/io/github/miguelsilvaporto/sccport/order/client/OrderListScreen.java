@@ -462,7 +462,7 @@ public final class OrderListScreen extends GuiScreen {
             public void run() {
                 openPicker(true);
             }
-        }).bounds(left + 154, top + 19, 92, 14)
+        }).bounds(OrderListLayout.watchAddX(left, panelW), top + 19, 92, 14)
             .icon("add")
             .tooltip(I18n.format("scc.gui.watch.add.tip", Integer.valueOf(StockWatch.MAX)));
         add.active(watches.size() < StockWatch.MAX);
@@ -473,7 +473,7 @@ public final class OrderListScreen extends GuiScreen {
             public void run() {
                 watchPinned();
             }
-        }).bounds(left + 248, top + 19, 92, 14)
+        }).bounds(OrderListLayout.watchPinnedX(left, panelW), top + 19, 92, 14)
             .icon("eye")
             .tooltip(I18n.format("scc.gui.watch.pinned.tip"));
         pinned.active(
@@ -489,7 +489,7 @@ public final class OrderListScreen extends GuiScreen {
                     longRange = !longRange;
                     rebuildButtons();
                 }
-            }).bounds(left + 342, top + 19, 92, 14)
+            }).bounds(OrderListLayout.watchRangeX(left, panelW), top + 19, 92, 14)
                 .icon("chart");
         range.describe(
             I18n.format("scc.gui.watch.range"),
@@ -846,10 +846,11 @@ public final class OrderListScreen extends GuiScreen {
 
     private void watchPinned() {
         commitEdits();
+        List<ItemKey> pinned = parent.pinnedItems();
         int added = 0;
         int room = StockWatch.MAX - OrderBookClient.watches()
             .size();
-        for (ItemKey key : parent.pinnedItems()) {
+        for (ItemKey key : pinned) {
             if (added >= room) {
                 break;
             }
@@ -858,8 +859,9 @@ public final class OrderListScreen extends GuiScreen {
                 added++;
             }
         }
-        status = added > 0 ? I18n.format("scc.gui.watch.pinned.done", Integer.valueOf(added))
-            : I18n.format("scc.msg.watch.full", Integer.valueOf(StockWatch.MAX));
+        String key = OrderFormat.pinnedStatusKey(pinned.size(), room, added);
+        status = "scc.msg.watch.full".equals(key) ? I18n.format(key, Integer.valueOf(StockWatch.MAX))
+            : "scc.gui.watch.pinned.done".equals(key) ? I18n.format(key, Integer.valueOf(added)) : I18n.format(key);
         statusColor = added > 0 ? SccGui.GOOD : SccGui.WARN;
         rebuildButtons();
     }
@@ -1065,25 +1067,18 @@ public final class OrderListScreen extends GuiScreen {
     }
 
     private void showClip(NBTTagCompound clip) {
-        String result = clip.getString("r");
-        int lines = clip.getInteger("n");
-        int dropped = clip.getInteger("dropped");
-        if ("none".equals(result)) {
-            status = I18n.format("scc.gui.orderlist.clipboard.none");
-            statusColor = SccGui.WARN;
-        } else if ("done".equals(result)) {
-            status = I18n.format("scc.gui.orderlist.clipboard.imported", Integer.valueOf(lines), Integer.valueOf(0));
-            statusColor = SccGui.GOOD;
-        } else if ("cut".equals(result)) {
-            status = I18n.format("scc.gui.orderlist.clipboard.cut", Integer.valueOf(lines), Integer.valueOf(dropped));
-            statusColor = SccGui.WARN;
-        } else if ("full".equals(result)) {
-            status = I18n.format("scc.msg.orderlist.full", Integer.valueOf(OrderBook.MAX_LISTS));
-            statusColor = SccGui.WARN;
-        } else if ("imported".equals(result)) {
-            status = I18n.format("scc.gui.orderlist.clipboard.imported", Integer.valueOf(lines), Integer.valueOf(0));
-            statusColor = SccGui.GOOD;
+        OrderClipboard.Notice notice = OrderClipboard.read(clip);
+        if (notice == null) {
+            return;
         }
+        status = notice.text(new OrderClipboard.Translator() {
+
+            @Override
+            public String format(String key, Object... args) {
+                return I18n.format(key, args);
+            }
+        });
+        statusColor = notice.good() ? SccGui.GOOD : SccGui.WARN;
     }
 
     private void showStatus(NBTTagCompound event) {
@@ -1571,7 +1566,7 @@ public final class OrderListScreen extends GuiScreen {
                     displayName(line.key()),
                     rx + 21,
                     rowY + 5,
-                    amountLeft - rx - 23,
+                    OrderListLayout.nameWidth(left, panelW),
                     overName ? SccGui.ACCENT : SccGui.TEXT);
                 int fieldX = colAmount() - 44;
                 OrderBookClient.PreviewRow preview = OrderBookClient.previewRow(index);
@@ -1628,9 +1623,15 @@ public final class OrderListScreen extends GuiScreen {
                             break;
                     }
                 }
-                SccGui.clippedText(fontRendererObj, stateText, colStatus() + 4, rowY + 5, 80, stateColor);
+                SccGui.clippedText(
+                    fontRendererObj,
+                    stateText,
+                    colStatus() + 4,
+                    rowY + 5,
+                    OrderListLayout.stateTextWidth(),
+                    stateColor);
                 if (preview != null && mouseX >= colStatus()
-                    && mouseX < colStatus() + 88
+                    && mouseX < colStatus() + OrderListLayout.STATE_W
                     && mouseY >= rowY
                     && mouseY < rowY + OrderListLayout.ROW_H) {
                     tip = rowTip(line.key(), preview);

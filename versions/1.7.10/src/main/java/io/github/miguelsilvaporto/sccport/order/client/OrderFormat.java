@@ -57,4 +57,18 @@ public final class OrderFormat {
         }
         return I18n.format("scc.gui.watch.rate", shortNumber(ratePerHour));
     }
+
+    /** Status line key after trying to watch the pinned terminal items. */
+    public static String pinnedStatusKey(int pinnedCount, int room, int added) {
+        if (pinnedCount <= 0) {
+            return "scc.gui.watch.pinned.none";
+        }
+        if (room <= 0) {
+            return "scc.msg.watch.full";
+        }
+        if (added <= 0) {
+            return "scc.gui.watch.pinned.already";
+        }
+        return "scc.gui.watch.pinned.done";
+    }
 }

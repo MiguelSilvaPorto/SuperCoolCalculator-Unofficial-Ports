@@ -2,12 +2,16 @@ package io.github.miguelsilvaporto.sccport.order;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+
+import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.order.client.OrderBookClient;
+import io.github.miguelsilvaporto.sccport.order.client.OrderClipboard;
 import io.github.miguelsilvaporto.sccport.order.client.OrderFormat;
 import io.github.miguelsilvaporto.sccport.order.client.StockChart;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -58,5 +62,55 @@ class OrderListFormatTest {
         assertNull(StockChart.range(watch, true), "all unknown points have no range");
         assertNull(StockChart.range(null, false));
         assertEquals(0, StockChart.series(null, false).length);
+    }
+
+    @Test
+    void watchPinnedWithoutPinsSaysSoInsteadOfTheFullWatchText() {
+        assertEquals("scc.gui.watch.pinned.none", OrderFormat.pinnedStatusKey(0, 32, 0));
+        assertEquals("scc.msg.watch.full", OrderFormat.pinnedStatusKey(3, 0, 0));
+        assertEquals("scc.gui.watch.pinned.already", OrderFormat.pinnedStatusKey(3, 29, 0));
+        assertEquals("scc.gui.watch.pinned.done", OrderFormat.pinnedStatusKey(3, 29, 2));
+    }
+
+    @Test
+    void clipboardImportReportsLinesThatWereNotUnderstood() {
+        NBTTagCompound clip = new NBTTagCompound();
+        clip.setString("r", "imported");
+        clip.setInteger("n", 2);
+        clip.setInteger("dropped", 0);
+        clip.setInteger("unknown", 3);
+        OrderClipboard.Notice notice = OrderClipboard.read(clip);
+        assertEquals("scc.gui.orderlist.clipboard.imported", notice.key());
+        assertEquals(3, notice.unknown());
+        String text = notice.text(new OrderClipboard.Translator() {
+
+            @Override
+            public String format(String key, Object... args) {
+                if (args == null || args.length == 0) {
+                    return key;
+                }
+                StringBuilder out = new StringBuilder(key);
+                for (Object arg : args) {
+                    out.append('|')
+                        .append(arg);
+                }
+                return out.toString();
+            }
+        });
+        assertTrue(text.contains("scc.gui.orderlist.clipboard.unknown|3"), text);
+        assertTrue(text.contains("scc.gui.orderlist.clipboard.imported|2|0"), text);
+        NBTTagCompound clean = new NBTTagCompound();
+        clean.setString("r", "done");
+        clean.setInteger("n", 1);
+        clean.setInteger("unknown", 0);
+        String without = OrderClipboard.read(clean)
+            .text(new OrderClipboard.Translator() {
+
+                @Override
+                public String format(String key, Object... args) {
+                    return key;
+                }
+            });
+        assertTrue(!without.contains("unknown"), without);
     }
 }

@@ -874,7 +874,7 @@ public final class BlueprintScreen extends GuiScreen {
                 displayName(row.key),
                 rx + 21,
                 rowY + 5,
-                Math.max(30, colNeed() - 74 - rx - 21),
+                BlueprintLayout.nameWidth(left, panelW),
                 SccGui.TEXT);
             drawRight(OrderFormat.shortNumber(row.need), colNeed(), rowY + 5, SccGui.TEXT);
             drawRight(
