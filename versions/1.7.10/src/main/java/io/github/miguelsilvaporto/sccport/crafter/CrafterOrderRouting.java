@@ -90,14 +90,44 @@ public final class CrafterOrderRouting {
     }
 
     public static boolean lacksCrafter(NetworkView network, CraftPlan plan) {
-        World world = null;
+        World world = worldOf(network);
+        return world != null && lacksCrafter(world, network, plan);
+    }
+
+    public static World worldOf(NetworkView network) {
         for (NetworkView.Site site : network.sites()) {
             if (site.worldKey() instanceof World) {
-                world = (World) site.worldKey();
-                break;
+                return (World) site.worldKey();
             }
         }
-        return world != null && lacksCrafter(world, network, plan);
+        return null;
+    }
+
+    /**
+     * Hands table work to the queue, where a crafter does it in its own time. Returns the number of the order,
+     * 0 when the queue is full, or -1 when this plan needs no crafter or there is no queue.
+     */
+    public static long queue(World world, NetworkView network, int x, int y, int z,
+        io.github.miguelsilvaporto.sccport.storage.ItemKey target, long amount, String origin, boolean quiet,
+        CraftPlan plan) {
+        if (!needsCrafter(plan) || !io.github.miguelsilvaporto.sccport.order.OrderQueue.available(world)) {
+            return -1L;
+        }
+        io.github.miguelsilvaporto.sccport.order.OrderQueue.Request request = new io.github.miguelsilvaporto.sccport.order.OrderQueue.Request();
+        request.x = x;
+        request.y = y;
+        request.z = z;
+        request.networkKey = io.github.miguelsilvaporto.sccport.processing.WorldOrderHost.networkKeyOf(network);
+        request.target = target;
+        request.amount = (int) Math.max(1L, Math.min(1000000L, amount));
+        request.ownerName = "";
+        request.ownerId = "";
+        request.origin = origin;
+        request.quiet = quiet;
+        request.plan = plan;
+        request.view = network;
+        io.github.miguelsilvaporto.sccport.order.OrderQueue.Outcome outcome = io.github.miguelsilvaporto.sccport.order.OrderQueue.submit(world, request, plan);
+        return outcome == io.github.miguelsilvaporto.sccport.order.OrderQueue.Outcome.STARTED || outcome == io.github.miguelsilvaporto.sccport.order.OrderQueue.Outcome.QUEUED ? request.assignedId : 0L;
     }
 
     /** Pure decision over a known crafter list; unit tests call this directly. */

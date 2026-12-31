@@ -198,6 +198,22 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
     }
 
     @Override
+    public java.util.function.BooleanSupplier queue(ItemKey key, int amount, boolean quiet, CraftPlan plan) {
+        World world = world();
+        NetworkView current = world == null || world.isRemote ? null : view();
+        if (current == null || io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
+            .lacksCrafter(world, current, plan)) {
+            return null;
+        }
+        long id = io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
+            .queue(world, current, tile.xCoord, tile.yCoord, tile.zCoord, key, amount, "transfer", quiet, plan);
+        return id < 0L ? null : () -> {
+            NetworkView live = view();
+            return id > 0L && live != null && io.github.miguelsilvaporto.sccport.order.OrderQueue.alive(world, live, id);
+        };
+    }
+
+    @Override
     public ExecutionResult execute(CraftPlan plan) {
         World world = world();
         if (world == null || world.isRemote || tile == null || plan == null) {

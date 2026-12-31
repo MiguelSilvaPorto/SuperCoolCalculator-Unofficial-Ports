@@ -47,6 +47,8 @@ class TransferOrdersTest {
         boolean terminal = true;
         boolean failExecution;
         boolean throwOnExecute;
+        java.util.function.BooleanSupplier crafter;
+        int executed;
 
         @Override
         public long now() {
@@ -74,7 +76,13 @@ class TransferOrdersTest {
         }
 
         @Override
+        public java.util.function.BooleanSupplier queue(ItemKey key, int amount, boolean quiet, CraftPlan plan) {
+            return crafter;
+        }
+
+        @Override
         public ExecutionResult execute(CraftPlan plan) {
+            executed++;
             if (throwOnExecute) {
                 throw new IllegalStateException("execution failure");
             }
@@ -190,6 +198,34 @@ class TransferOrdersTest {
             assertTrue(orders.isInFlight(key));
         } finally {
             worker.close();
+        }
+    }
+
+    @Test
+    void tableWorkWaitsForTheCrafterAndIsNotOrderedTwice() throws Exception {
+        final OrderWorker worker = new OrderWorker("transfer-order-crafter", 1);
+        try {
+            Backend backend = new Backend();
+            ItemKey key = ItemKey.of(targetWithRecipe(backend, stackable(), stackable()));
+            final boolean[] working = { true };
+            backend.crafter = () -> working[0];
+            TransferOrders orders = new TransferOrders(worker);
+            assertTrue(orders.request(key, 1, false, backend));
+            awaitCompletion(worker);
+            orders.tick();
+            assertEquals(0, backend.executed, "nothing is made on the spot");
+            assertEquals(1, backend.ordered.size());
+            backend.now = 5000L;
+            orders.prune(backend.now);
+            assertFalse(orders.request(key, 1, false, backend), "the crafter still works on it");
+            working[0] = false;
+            assertTrue(orders.request(key, 1, false, backend));
+            awaitCompletion(worker);
+            orders.tick();
+            assertEquals(1, backend.failed.size(), "a full queue refuses");
+            assertEquals(0, backend.executed);
+        } finally {
+            worker.shutdown();
         }
     }
 

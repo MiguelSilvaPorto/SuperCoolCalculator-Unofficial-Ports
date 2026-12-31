@@ -88,6 +88,15 @@ public final class ControllerJoin {
         private final Map<ItemKey, Long> epochs = new ConcurrentHashMap<ItemKey, Long>();
         private final Map<ItemKey, Autocrafting.CraftProbe> failures = new ConcurrentHashMap<ItemKey, Autocrafting.CraftProbe>();
         private final AtomicLong nextToken = new AtomicLong();
+        /** Orders that a Calculation Crafter works on. */
+        private final Map<ItemKey, java.util.function.BooleanSupplier> queued = new ConcurrentHashMap<ItemKey, java.util.function.BooleanSupplier>();
+
+        synchronized void finishQueued(ItemKey item, long token, java.util.function.BooleanSupplier working) {
+            if (isCurrent(item, token)) {
+                states.put(item, Autocrafting.OrderState.RUNNING);
+                queued.put(item, working);
+            }
+        }
 
         synchronized Autocrafting.OrderState get(ItemKey item) {
             if (item == null) {
@@ -102,6 +111,13 @@ public final class ControllerJoin {
                 && (epoch == null || epoch.longValue() != OrderServer.sessionEpoch())) {
                 clearLocked(item);
                 return Autocrafting.OrderState.NONE;
+            }
+            java.util.function.BooleanSupplier working = state == Autocrafting.OrderState.RUNNING ? queued.get(item)
+                : null;
+            if (working != null && !working.getAsBoolean()) {
+                queued.remove(item);
+                states.put(item, Autocrafting.OrderState.DONE);
+                return Autocrafting.OrderState.DONE;
             }
             return state;
         }
@@ -182,6 +198,7 @@ public final class ControllerJoin {
             states.remove(item);
             tokens.remove(item);
             epochs.remove(item);
+            queued.remove(item);
         }
     }
 
@@ -803,6 +820,37 @@ public final class ControllerJoin {
                 && io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.lacksCrafter((NetworkView) items, plan)) {
                 states.finishFailed(item, token);
                 return;
+            }
+            if (items instanceof NetworkView && !((NetworkView) items).sites()
+                .isEmpty()) {
+                final NetworkView network = (NetworkView) items;
+                final World world = io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.worldOf(network);
+                NetworkView.Site site = network.sites()
+                    .iterator()
+                    .next();
+                final long id = world == null ? -1L
+                    : io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.queue(
+                        world,
+                        network,
+                        site.x(),
+                        site.y(),
+                        site.z(),
+                        item,
+                        plan.getTargetAmount(),
+                        "controller",
+                        true,
+                        plan);
+                if (id > 0L) {
+                    states.finishQueued(
+                        item,
+                        token,
+                        () -> io.github.miguelsilvaporto.sccport.order.OrderQueue.alive(world, network, id));
+                    return;
+                }
+                if (id == 0L) {
+                    states.finishFailed(item, token);
+                    return;
+                }
             }
             ExecutionResult result = null;
             try {
