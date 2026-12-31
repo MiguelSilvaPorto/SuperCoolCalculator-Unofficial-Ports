@@ -225,7 +225,7 @@ class TransferOrdersTest {
             assertEquals(1, backend.failed.size(), "a full queue refuses");
             assertEquals(0, backend.executed);
         } finally {
-            worker.shutdown();
+            worker.close();
         }
     }
 
