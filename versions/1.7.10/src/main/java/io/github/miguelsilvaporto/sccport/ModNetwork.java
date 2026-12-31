@@ -22,11 +22,21 @@ public final class ModNetwork {
 
     private ModNetwork() {}
 
-    public static void init() {
-        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_connector");
-        channel.registerMessage(ConnectorActionMessage.Handler.class, ConnectorActionMessage.class, 0, Side.SERVER);
-        channel.registerMessage(ConnectorInfoMessage.Handler.class, ConnectorInfoMessage.class, 1, Side.CLIENT);
-    }
+     public static void init() {
+         channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_connector");
+         channel.registerMessage(ConnectorActionMessage.Handler.class, ConnectorActionMessage.class, 0, Side.SERVER);
+         channel.registerMessage(ConnectorInfoMessage.Handler.class, ConnectorInfoMessage.class, 1, Side.CLIENT);
+         channel.registerMessage(
+             io.github.miguelsilvaporto.sccport.tier.MachineTierMessage.Handler.class,
+             io.github.miguelsilvaporto.sccport.tier.MachineTierMessage.class,
+             2,
+             Side.SERVER);
+         channel.registerMessage(
+             io.github.miguelsilvaporto.sccport.sky.LensUpgradeMessage.Handler.class,
+             io.github.miguelsilvaporto.sccport.sky.LensUpgradeMessage.class,
+             3,
+             Side.SERVER);
+     }
 
     public static void sendAction(int x, int y, int z, int encodedSide, int action, int value, String text) {
         if (channel != null) {
@@ -35,9 +45,28 @@ public final class ModNetwork {
         }
     }
 
-    public static void sendInfo(EntityPlayerMP player, ConnectorInfoMessage message) {
-        if (channel != null && player != null && message != null) {
-            channel.sendTo(message, player);
-        }
-    }
-}
+     public static void sendInfo(EntityPlayerMP player, ConnectorInfoMessage message) {
+         if (channel != null && player != null && message != null) {
+             channel.sendTo(message, player);
+         }
+     }
+
+     public static void sendMachineTierUpgrade(int x, int y, int z, int targetOrdinal) {
+         if (channel != null) {
+            channel.sendToServer(
+                new io.github.miguelsilvaporto.sccport.tier.MachineTierMessage(
+                    x,
+                    y,
+                    z,
+                    io.github.miguelsilvaporto.sccport.tier.MachineTierMessage.ACTION_UPGRADE,
+                    targetOrdinal));
+         }
+     }
+
+     public static void sendLensUpgrade(int x, int y, int z, int targetOrdinal) {
+         if (channel != null) {
+            channel.sendToServer(
+                new io.github.miguelsilvaporto.sccport.sky.LensUpgradeMessage(x, y, z, targetOrdinal));
+         }
+     }
+ }

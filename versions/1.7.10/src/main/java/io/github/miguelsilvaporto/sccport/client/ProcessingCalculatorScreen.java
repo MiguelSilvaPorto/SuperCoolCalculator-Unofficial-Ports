@@ -40,6 +40,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierUpgrades;
+import io.github.miguelsilvaporto.sccport.tier.client.MachineTierTab;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 
 @SideOnly(Side.CLIENT)
@@ -62,6 +63,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private static final int INFO_ROWS = 7;
 
     private final ProcessingCalculatorMenu menu;
+    private final MachineTierTab machineTierTab;
     private final ProcessingSettings fallback = new ProcessingSettings();
     private int page;
     private int selectedSlot = -1;
@@ -851,6 +853,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (machineTierTab != null && machineTierTab.mouseClicked(guiLeft, guiTop, mouseX, mouseY, mouseButton)) {
+            return;
+        }
         if (mouseButton == 0) {
             int clickedTab = tabIndexAt(mouseX, mouseY);
             if (clickedTab >= 0) {
@@ -1670,6 +1675,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
     @Override
     protected void drawOverlay(int mouseX, int mouseY) {
+        if (machineTierTab != null) {
+            machineTierTab.draw(this, fontRendererObj, guiLeft, guiTop, mouseX, mouseY);
+        }
         if (!modalOpen()) {
             if (tab == TAB_MAIN) {
                 String status = statusName();
