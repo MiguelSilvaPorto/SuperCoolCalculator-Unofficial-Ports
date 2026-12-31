@@ -386,6 +386,7 @@ public final class TaughtRecipe {
         }
         return result;
     }
+
     public long consumedPerRun(ItemKey key) {
         if (key == null) {
             return 0L;
