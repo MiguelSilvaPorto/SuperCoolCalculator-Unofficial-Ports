@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -140,6 +141,7 @@ class WirelessWindowsLayoutTest {
         for (String language : new String[] { "en_US", "pt_BR" }) {
             Map<String, String> lang = lang(language);
             String title = lang.get("block.scc.wireless_transmitter");
+            assertNotNull(title, "transmitter title key is missing in " + language);
             String badge = substitute(lang.get("scc.gui.tx.distance"), "999.999");
             assertTrue(
                 FONT.of(title) + FONT.of(badge) <= panelW - 16,

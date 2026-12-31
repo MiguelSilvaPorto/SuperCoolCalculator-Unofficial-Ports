@@ -3,6 +3,7 @@ tile.wall_terminal.name=Terminal Panel
 tile.wall_crafting_terminal.name=Crafting Terminal Panel
 tile.network_antenna.name=Network Antenna
 tile.wireless_transmitter.name=Wireless Transmitter
+block.scc.wireless_transmitter=Wireless Transmitter
 tile.wireless_receiver.name=Wireless Receiver
 tile.storage_monitor.name=Storage Monitor
 tile.crafting_monitor.name=Crafting Monitor

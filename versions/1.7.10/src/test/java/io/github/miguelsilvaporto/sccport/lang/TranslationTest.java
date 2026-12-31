@@ -777,6 +777,7 @@ class TranslationTest {
         if (!(candidate.startsWith("scc.") || candidate.startsWith("scc_processing.")
             || candidate.startsWith("scc_order.")
             || candidate.startsWith("scc_parts.")
+            || candidate.startsWith("block.")
             || candidate.startsWith("tile.")
             || candidate.startsWith("item.")
             || candidate.startsWith("container.")
