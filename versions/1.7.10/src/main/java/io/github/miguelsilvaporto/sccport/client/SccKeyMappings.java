@@ -34,11 +34,13 @@ public final class SccKeyMappings {
         Keyboard.KEY_NONE,
         CATEGORY);
     public static final KeyBinding TOGGLE_SOUNDS = new KeyBinding("key.scc.toggle_sounds", Keyboard.KEY_NONE, CATEGORY);
+    public static final KeyBinding WRENCH_MENU = new KeyBinding("key.scc.wrench_menu", Keyboard.KEY_NONE, CATEGORY);
 
     private SccKeyMappings() {}
 
     public static void init() {
         ClientRegistry.registerKeyBinding(TOGGLE_ANIMATIONS);
         ClientRegistry.registerKeyBinding(TOGGLE_SOUNDS);
+        ClientRegistry.registerKeyBinding(WRENCH_MENU);
     }
 }

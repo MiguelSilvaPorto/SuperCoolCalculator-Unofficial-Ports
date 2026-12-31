@@ -14,6 +14,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.parts.ItemWrench;
+import io.github.miguelsilvaporto.sccport.parts.client.WrenchRadialScreen;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalClientConfig;
 
@@ -42,6 +44,19 @@ public final class SccKeyHandler {
             TerminalClientConfig.save();
             announce(mc, "scc.settings.sounds", value);
         }
+        while (consume(SccKeyMappings.WRENCH_MENU)) {
+            if (mc.currentScreen == null && isHoldingWrench(mc)) {
+                mc.displayGuiScreen(new WrenchRadialScreen());
+            }
+        }
+    }
+
+    static boolean isHoldingWrench(Minecraft mc) {
+        if (mc == null || mc.thePlayer == null) {
+            return false;
+        }
+        net.minecraft.item.ItemStack held = mc.thePlayer.getCurrentEquippedItem();
+        return held != null && held.getItem() instanceof ItemWrench;
     }
 
     static boolean toggleAnimations(TerminalPreferences prefs) {

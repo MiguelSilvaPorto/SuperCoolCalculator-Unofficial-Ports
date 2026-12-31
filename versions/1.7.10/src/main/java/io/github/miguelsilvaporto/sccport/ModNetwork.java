@@ -18,7 +18,7 @@ public final class ModNetwork {
     public static final int ACTION_SET_FILTER_READS = 7;
     public static final int ACTION_DRAIN = 8;
 
-    private static SimpleNetworkWrapper channel;
+    public static SimpleNetworkWrapper channel;
 
     private ModNetwork() {}
 
@@ -26,6 +26,11 @@ public final class ModNetwork {
         channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_connector");
         channel.registerMessage(ConnectorActionMessage.Handler.class, ConnectorActionMessage.class, 0, Side.SERVER);
         channel.registerMessage(ConnectorInfoMessage.Handler.class, ConnectorInfoMessage.class, 1, Side.CLIENT);
+        channel.registerMessage(
+            io.github.miguelsilvaporto.sccport.parts.WrenchModeMessage.Handler.class,
+            io.github.miguelsilvaporto.sccport.parts.WrenchModeMessage.class,
+            2,
+            Side.SERVER);
     }
 
     public static void sendAction(int x, int y, int z, int encodedSide, int action, int value, String text) {
