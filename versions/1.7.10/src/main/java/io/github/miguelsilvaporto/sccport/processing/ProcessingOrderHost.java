@@ -176,5 +176,8 @@ public interface ProcessingOrderHost {
     default void progressJob(int x, int y, int z, long etaTicks, int stepMachines,
         List<ProcessingOrderJob.MachineUseView> machines) {}
 
+    /** What the machine of this calculator is making, for the picture in its window. */
+    default void progressRecipe(int x, int y, int z, TaughtRecipe recipe) {}
+
     void clearProgress(int x, int y, int z);
 }

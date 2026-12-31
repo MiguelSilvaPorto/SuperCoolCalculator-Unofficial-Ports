@@ -301,6 +301,14 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     }
 
     @Override
+    public void progressRecipe(int x, int y, int z, TaughtRecipe recipe) {
+        TileEntity tile = world == null || !world.blockExists(x, y, z) ? null : world.getTileEntity(x, y, z);
+        if (tile instanceof TileEntityProcessingCalculator) {
+            ((TileEntityProcessingCalculator) tile).setExternalRecipe(recipe);
+        }
+    }
+
+    @Override
     public void clearProgress(int x, int y, int z) {
         if (world == null || !world.blockExists(x, y, z)) {
             return;

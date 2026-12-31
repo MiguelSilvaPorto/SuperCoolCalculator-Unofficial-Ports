@@ -77,6 +77,8 @@ public final class ProcessingClientState {
         private final int stepMachines;
         private final String machineLines;
         private final String recipeId;
+        private final io.github.miguelsilvaporto.sccport.storage.ItemKey making;
+        private final List<io.github.miguelsilvaporto.sccport.storage.ItemKey> goingIn = new java.util.ArrayList<io.github.miguelsilvaporto.sccport.storage.ItemKey>();
         private final int revision;
         private final int fuelInside;
         private final long feInside;
@@ -156,6 +158,14 @@ public final class ProcessingClientState {
             this.stepMachines = copy.getInteger("stepMachines");
             this.machineLines = copy.getString("machineLines");
             this.recipeId = copy.getString("recipeId");
+            this.making = RecipeNbt.readKey(copy.getCompoundTag("making"));
+            net.minecraft.nbt.NBTTagList going = copy.getTagList("goingIn", 10);
+            for (int i = 0; i < Math.min(6, going.tagCount()); i++) {
+                io.github.miguelsilvaporto.sccport.storage.ItemKey key = RecipeNbt.readKey(going.getCompoundTagAt(i));
+                if (key != null) {
+                    this.goingIn.add(key);
+                }
+            }
             this.revision = copy.getInteger("revision");
             this.fuelInside = copy.hasKey("fuelInside") ? copy.getInteger("fuelInside") : -1;
             this.feInside = copy.getLong("feInside");
@@ -287,6 +297,15 @@ public final class ProcessingClientState {
 
         public String machineLines() {
             return machineLines == null ? "" : machineLines;
+        }
+
+        /** Product of the machine now, or null while it stands still. */
+        public io.github.miguelsilvaporto.sccport.storage.ItemKey making() {
+            return making;
+        }
+
+        public List<io.github.miguelsilvaporto.sccport.storage.ItemKey> goingIn() {
+            return goingIn;
         }
 
         public String recipeId() {

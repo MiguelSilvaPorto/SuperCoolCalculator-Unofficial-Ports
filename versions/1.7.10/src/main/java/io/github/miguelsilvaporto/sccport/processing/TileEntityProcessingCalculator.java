@@ -104,6 +104,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     private long externalEtaTicks = -1L;
     private int externalStepMachines;
     private String externalMachineLines = "";
+    private TaughtRecipe externalRecipe;
     private transient long logicHoldUntil;
     private transient int flowPower;
     private transient long flowPowerUntil;
@@ -1731,6 +1732,13 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         markDirty();
     }
 
+    public void setExternalRecipe(TaughtRecipe recipe) {
+        if (externalRecipe != recipe) {
+            externalRecipe = recipe;
+            syncRevision++;
+        }
+    }
+
     public long externalEtaTicks() {
         return externalEtaTicks;
     }
@@ -1762,6 +1770,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         externalEtaTicks = -1L;
         externalStepMachines = 0;
         externalMachineLines = "";
+        externalRecipe = null;
         syncRevision++;
         markDirty();
         if (!engine.isActive()) {
@@ -2816,6 +2825,23 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         boolean external = externalActive && !engine.isActive();
         tag.setInteger("activeSlot", external ? -1 : activeSlot);
         tag.setBoolean("working", isWorking());
+        TaughtRecipe making = external ? externalRecipe : engine.isActive() ? engine.recipe() : null;
+        if (making != null) {
+            // Only what the window draws: the product and the first few things that go in.
+            tag.setTag("making", RecipeNbt.writeKey(making.output()));
+            NBTTagList going = new NBTTagList();
+            for (int i = 0; i < Math.min(
+                6,
+                making.ingredients()
+                    .size()); i++) {
+                going.appendTag(
+                    RecipeNbt.writeKey(
+                        making.ingredients()
+                            .get(i)
+                            .item()));
+            }
+            tag.setTag("goingIn", going);
+        }
         if (external) {
             tag.setString("status", externalStatus);
             tag.setString("message", externalMessage);

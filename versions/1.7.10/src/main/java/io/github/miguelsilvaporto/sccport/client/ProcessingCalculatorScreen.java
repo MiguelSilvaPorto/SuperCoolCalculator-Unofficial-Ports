@@ -1261,10 +1261,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             return;
         }
         ProcessingClientState.Snapshot state = snapshot();
-        RecipeBook book = recipes();
-        TaughtRecipe job = state == null || book == null || state.activeSlot() < 0 ? null : book.get(state.activeSlot());
-        int inputs = job == null ? 0
-            : job.ingredients()
+        int inputs = state == null ? 0
+            : state.goingIn()
                 .size();
         for (int i = 0; i < 3; i++) {
             float along = (part + i / 3.0F) % 1.0F;
@@ -1273,9 +1271,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 StarFx.disc(at, in, 1, StarFx.argb(rgb, Math.min(1.0F, Math.min(along, 1.0F - along) * 10.0F)));
             } else {
                 smallIcon(
-                    job.ingredients()
+                    state.goingIn()
                         .get((int) ((round + i) % inputs))
-                        .item()
                         .toStack(1),
                     at,
                     in);
@@ -1285,10 +1282,14 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         for (int i = 1; i <= 8 && at - i * 2 >= from; i++) {
             SccGui.rect(at - i * 2, out, at - i * 2 + 2, out + 1, StarFx.argb(green, 0.5F * (1.0F - i / 8.0F)));
         }
-        if (job == null) {
+        if (state == null || state.making() == null) {
             StarFx.disc(at, out, 2, 0xFFB8F0C4);
         } else {
-            smallIcon(recipeIcon(job), at, out);
+            smallIcon(
+                state.making()
+                    .toStack(1),
+                at,
+                out);
         }
     }
 

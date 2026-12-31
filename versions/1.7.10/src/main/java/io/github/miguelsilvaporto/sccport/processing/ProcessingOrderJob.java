@@ -3112,6 +3112,11 @@ public final class ProcessingOrderJob {
                     use.calcZ,
                     etaTicks,
                     stepMachines == null ? Collections.<MachineUseView>emptyList() : stepMachines);
+                try {
+                    host.progressRecipe(use.calcX, use.calcY, use.calcZ, steps.get(use.stepIndex).recipe);
+                } catch (RuntimeException failed) {
+                    SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", failed);
+                }
             }
         } else if (waiting != null) {
             reportTo(
