@@ -6,12 +6,14 @@
  */
 package io.github.miguelsilvaporto.sccport.cosmos.client;
 
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.Vec3;
 
 import org.lwjgl.opengl.GL11;
 
@@ -20,9 +22,13 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.cosmos.CosmosContent;
 import io.github.miguelsilvaporto.sccport.cosmos.MeteorEntity;
 
-/** Bright falling block with a tapering additive trail; no shaders, pure Tessellator. */
+/** Bright falling block with a full cube, camera-facing glow and a 3D additive trail; pure Tessellator. */
 @SideOnly(Side.CLIENT)
 public class CosmosMeteorRenderer extends Render {
+
+    private static final int FULL_BRIGHTNESS = 0xF000F0;
+    private static final float TRAIL_LENGTH = 28.0F;
+    private static final float INNER_TRAIL_LENGTH = 16.8F;
 
     @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
@@ -35,108 +41,221 @@ public class CosmosMeteorRenderer extends Render {
         if (alpha <= 0.0F) {
             return;
         }
-        int mode = meteor.mode();
-        float r = 1.0F;
-        float g = mode == MeteorEntity.CATCH ? 0.82F : (mode == MeteorEntity.BURN ? 0.62F : 0.76F);
-        float b = mode == MeteorEntity.CATCH ? 1.0F : (mode == MeteorEntity.BURN ? 0.52F : 0.38F);
-        double px = x;
-        double py = y + 1.5D;
-        double pz = z;
+        float savedLightX = OpenGlHelper.lastBrightnessX;
+        float savedLightY = OpenGlHelper.lastBrightnessY;
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-        GL11.glDepthMask(false);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        try {
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+            GL11.glDepthMask(false);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glShadeModel(GL11.GL_SMOOTH);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
 
-        // Halo: three crossed additive quads around the head.
-        Tessellator halo = Tessellator.instance;
-        halo.startDrawingQuads();
-        for (int ring = 0; ring < 3; ring++) {
-            double angle = ring * Math.PI / 3.0D;
-            double dx = Math.cos(angle) * 1.4D;
-            double dz = Math.sin(angle) * 1.4D;
-            halo.setColorRGBA_F(r, g, b, 0.38F * alpha);
-            halo.addVertex(px - dx, py - 0.8D, pz - dz);
-            halo.addVertex(px + dx, py - 0.8D, pz + dz);
-            halo.setColorRGBA_F(r * 0.6F, g * 0.5F, b * 0.4F, 0.0F);
-            halo.addVertex(px + dx * 0.7D, py + 2.6D, pz + dz * 0.7D);
-            halo.addVertex(px - dx * 0.7D, py + 2.6D, pz - dz * 0.7D);
-        }
-        halo.draw();
+            Vec3 origin = Vec3.createVectorHelper(x, y, z);
+            Vec3 view = Vec3.createVectorHelper(-x, -y, -z);
+            if (view.lengthVector() < 1.0E-4D) {
+                view = Vec3.createVectorHelper(0.0D, 0.0D, 1.0D);
+            } else {
+                view = view.normalize();
+            }
+            double distance = Math.sqrt(x * x + y * y + z * z);
+            float scale = (float) Math.max(1.0D, distance / 25.0D);
+            Vec3 heading = meteor.heading();
+            Vec3 target = null;
+            if (meteor.mode() == MeteorEntity.CATCH && progress > 0.5F) {
+                Vec3 end = meteor.end();
+                Vec3 now = meteor.at(progress);
+                target = Vec3.createVectorHelper(
+                    end.xCoord - now.xCoord,
+                    end.yCoord - now.yCoord,
+                    end.zCoord - now.zCoord);
+            }
 
-        // Trail: stretches opposite the flight direction with shrinking brightness.
-        net.minecraft.util.Vec3 heading = meteor.heading();
-        double dx = heading.xCoord;
-        double dz = heading.zCoord;
-        double flat = Math.sqrt(dx * dx + dz * dz);
-        if (flat < 1.0E-4D) {
-            dx = 0.0D;
-            dz = 1.0D;
-        } else {
-            dx /= flat;
-            dz /= flat;
-        }
-        double length = 18.0D;
-        Tessellator trail = Tessellator.instance;
-        trail.startDrawingQuads();
-        for (int segment = 0; segment < 12; segment++) {
-            double t0 = segment / 12.0D;
-            double t1 = (segment + 1) / 12.0D;
-            double w0 = 0.62D * (1.0D - t0 * 0.75D);
-            double w1 = 0.62D * (1.0D - t1 * 0.75D);
-            float a0 = (1.0F - (float) t0) * 0.55F * alpha;
-            float a1 = (1.0F - (float) t1) * 0.55F * alpha;
-            double x0 = px - dx * length * t0;
-            double z0 = pz - dz * length * t0;
-            double x1 = px - dx * length * t1;
-            double z1 = pz - dz * length * t1;
-            double nx = -dz;
-            double nz = dx;
-            trail.setColorRGBA_F(r, g, b, a0);
-            trail.addVertex(x0 + nx * w0, py - 0.2D * t0, z0 + nz * w0);
-            trail.addVertex(x0 - nx * w0, py - 0.2D * t0, z0 - nz * w0);
-            trail.setColorRGBA_F(r * 0.7F, g * 0.6F, b * 0.5F, a1);
-            trail.addVertex(x1 - nx * w1, py, z1 - nz * w1);
-            trail.addVertex(x1 + nx * w1, py, z1 + nz * w1);
-        }
-        trail.draw();
+            Tessellator tess = Tessellator.instance;
+            halo(tess, origin, view, 4.0F * scale, 255, 150, 50, 110);
+            halo(tess, origin, view, 2.0F * scale, 255, 240, 200, 210);
+            drawTrail(tess, origin, heading, view, scale, target, progress, alpha);
 
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        bindTexture(TextureMap.locationBlocksTexture);
-        IIcon icon = CosmosContent.METEORITE.getIcon(0, 1);
-        if (icon != null) {
-            GL11.glPushMatrix();
-            GL11.glTranslated(px, py - 0.8D, pz);
-            GL11.glRotatef(-entity.rotationYaw, 0.0F, 1.0F, 0.0F);
-            GL11.glScaled(1.5D, 1.5D, 1.5D);
-            float minU = icon.getMinU();
-            float maxU = icon.getMaxU();
-            float minV = icon.getMinV();
-            float maxV = icon.getMaxV();
-            Tessellator block = Tessellator.instance;
-            block.startDrawingQuads();
-            block.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
-            face(block, -0.5F, -0.5F, -0.5F, 0.5F, -0.5F, 0.5F, 0.5F, 0.5F, 0.5F, minU, maxU, minV, maxV);
-            block.draw();
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glDepthMask(true);
+            bindTexture(TextureMap.locationBlocksTexture);
+            IIcon icon = CosmosContent.METEORITE.getIcon(0, 1);
+            if (icon != null) {
+                float angle = ((float) entity.ticksExisted + partialTicks) * 9.0F;
+                GL11.glPushMatrix();
+                try {
+                    GL11.glTranslated(x, y, z);
+                    GL11.glRotatef(angle, 0.0F, 1.0F, 0.0F);
+                    GL11.glRotatef(angle * 0.7F, 1.0F, 0.0F, 0.0F);
+                    GL11.glScaled(1.8D, 1.8D, 1.8D);
+                    GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                    cube(tess, icon);
+                } finally {
+                    GL11.glPopMatrix();
+                }
+            }
+        } finally {
             GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, savedLightX, savedLightY);
         }
-        GL11.glDepthMask(true);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_CULL_FACE);
-        GL11.glEnable(GL11.GL_LIGHTING);
-        GL11.glPopMatrix();
+    }
+
+    /** Both additive ribbons, following the real 3D flight direction. */
+    static void drawTrail(Tessellator tess, Vec3 origin, Vec3 heading, Vec3 view, float scale, Vec3 target,
+        float progress, float alpha) {
+        Vec3 back = scaleVec(heading, -1.0D);
+        ribbon(
+            tess,
+            origin,
+            origin.addVector(back.xCoord * TRAIL_LENGTH * scale, back.yCoord * TRAIL_LENGTH * scale,
+                back.zCoord * TRAIL_LENGTH * scale),
+            view,
+            2.6F * scale,
+            255,
+            120,
+            30,
+            (int) (150.0F * alpha));
+        ribbon(
+            tess,
+            origin,
+            origin.addVector(
+                back.xCoord * INNER_TRAIL_LENGTH * scale,
+                back.yCoord * INNER_TRAIL_LENGTH * scale,
+                back.zCoord * INNER_TRAIL_LENGTH * scale),
+            view,
+            1.1F * scale,
+            255,
+            235,
+            160,
+            (int) (220.0F * alpha));
+        if (target != null) {
+            float beam = Math.min(1.0F, (progress - 0.5F) * 4.0F);
+            int a = (int) (beam * 200.0F * alpha);
+            if (a > 0) {
+                ribbon(
+                    tess,
+                    origin,
+                    origin.addVector(target.xCoord, target.yCoord, target.zCoord),
+                    view,
+                    0.25F,
+                    150,
+                    230,
+                    255,
+                    a);
+            }
+        }
+    }
+
+    /** Camera-facing glow made of ten fan segments around the head. */
+    static void halo(Tessellator tess, Vec3 center, Vec3 view, float radius, int red, int green, int blue,
+        int alpha) {
+        Vec3 up = Math.abs(view.yCoord) > 0.95D ? Vec3.createVectorHelper(1.0D, 0.0D, 0.0D)
+            : Vec3.createVectorHelper(0.0D, 1.0D, 0.0D);
+        Vec3 u = up.crossProduct(view);
+        if (u.lengthVector() < 1.0E-4D) {
+            u = Vec3.createVectorHelper(1.0D, 0.0D, 0.0D);
+        } else {
+            u = u.normalize();
+        }
+        Vec3 v = view.crossProduct(u);
+        if (v.lengthVector() < 1.0E-4D) {
+            v = Vec3.createVectorHelper(0.0D, 1.0D, 0.0D);
+        } else {
+            v = v.normalize();
+        }
+        float rf = red / 255.0F;
+        float gf = green / 255.0F;
+        float bf = blue / 255.0F;
+        float af = alpha / 255.0F;
+        tess.startDrawingQuads();
+        tess.setBrightness(FULL_BRIGHTNESS);
+        for (int segment = 0; segment < 10; segment++) {
+            double a1 = Math.PI * 2.0D * segment / 10.0D;
+            double a2 = Math.PI * 2.0D * (segment + 1) / 10.0D;
+            double x1 = Math.cos(a1) * radius;
+            double y1 = Math.sin(a1) * radius;
+            double x2 = Math.cos(a2) * radius;
+            double y2 = Math.sin(a2) * radius;
+            double p1x = center.xCoord + u.xCoord * x1 + v.xCoord * y1;
+            double p1y = center.yCoord + u.yCoord * x1 + v.yCoord * y1;
+            double p1z = center.zCoord + u.zCoord * x1 + v.zCoord * y1;
+            double p2x = center.xCoord + u.xCoord * x2 + v.xCoord * y2;
+            double p2y = center.yCoord + u.yCoord * x2 + v.yCoord * y2;
+            double p2z = center.zCoord + u.zCoord * x2 + v.zCoord * y2;
+            tess.setColorRGBA_F(rf, gf, bf, af);
+            tess.addVertex(center.xCoord, center.yCoord, center.zCoord);
+            tess.setColorRGBA_F(rf, gf, bf, 0.0F);
+            tess.addVertex(p1x, p1y, p1z);
+            tess.addVertex(p2x, p2y, p2z);
+            tess.setColorRGBA_F(rf, gf, bf, af);
+            tess.addVertex(center.xCoord, center.yCoord, center.zCoord);
+        }
+        tess.draw();
+    }
+
+    /** One additive ribbon quad in corner order round its edge; alpha fades to zero at the far end. */
+    static void ribbon(Tessellator tess, Vec3 start, Vec3 end, Vec3 view, float width, int red, int green, int blue,
+        int alpha) {
+        Vec3 along = end.subtract(start);
+        Vec3 side = along.crossProduct(view);
+        if (side.squareDistanceTo(0.0D, 0.0D, 0.0D) < 1.0E-6D) {
+            side = Vec3.createVectorHelper(1.0D, 0.0D, 0.0D);
+        } else {
+            side = side.normalize();
+        }
+        double half = width * 0.5D;
+        double sx = side.xCoord * half;
+        double sy = side.yCoord * half;
+        double sz = side.zCoord * half;
+        float rf = red / 255.0F;
+        float gf = green / 255.0F;
+        float bf = blue / 255.0F;
+        float af = alpha / 255.0F;
+        tess.startDrawingQuads();
+        tess.setBrightness(FULL_BRIGHTNESS);
+        tess.setColorRGBA_F(rf, gf, bf, af);
+        tess.addVertex(start.xCoord - sx, start.yCoord - sy, start.zCoord - sz);
+        tess.addVertex(start.xCoord + sx, start.yCoord + sy, start.zCoord + sz);
+        tess.setColorRGBA_F(rf, gf, bf, 0.0F);
+        tess.addVertex(end.xCoord + sx, end.yCoord + sy, end.zCoord + sz);
+        tess.addVertex(end.xCoord - sx, end.yCoord - sy, end.zCoord - sz);
+        tess.draw();
+    }
+
+    /** Whole meteorite block, six outward faces with four distinct corners each. */
+    static void cube(Tessellator tess, IIcon icon) {
+        float u0 = icon.getMinU();
+        float u1 = icon.getMaxU();
+        float v0 = icon.getMinV();
+        float v1 = icon.getMaxV();
+        tess.startDrawingQuads();
+        tess.setBrightness(FULL_BRIGHTNESS);
+        tess.setColorRGBA_F(1.0F, 1.0F, 1.0F, 1.0F);
+        face(tess, -0.5F, -0.5F, 0.5F, 0.5F, -0.5F, 0.5F, 0.5F, 0.5F, 0.5F, -0.5F, 0.5F, 0.5F, u0, u1, v0, v1);
+        face(tess, 0.5F, -0.5F, -0.5F, -0.5F, -0.5F, -0.5F, -0.5F, 0.5F, -0.5F, 0.5F, 0.5F, -0.5F, u0, u1, v0, v1);
+        face(tess, -0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F, -0.5F, -0.5F, 0.5F, -0.5F, u0, u1, v0, v1);
+        face(tess, -0.5F, -0.5F, -0.5F, 0.5F, -0.5F, -0.5F, 0.5F, -0.5F, 0.5F, -0.5F, -0.5F, 0.5F, u0, u1, v0, v1);
+        face(tess, 0.5F, -0.5F, 0.5F, 0.5F, -0.5F, -0.5F, 0.5F, 0.5F, -0.5F, 0.5F, 0.5F, 0.5F, u0, u1, v0, v1);
+        face(tess, -0.5F, -0.5F, -0.5F, -0.5F, -0.5F, 0.5F, -0.5F, 0.5F, 0.5F, -0.5F, 0.5F, -0.5F, u0, u1, v0, v1);
+        tess.draw();
     }
 
     private static void face(Tessellator tess, float x0, float y0, float z0, float x1, float y1, float z1, float x2,
-        float y2, float z2, float u0, float u1, float v0, float v1) {
+        float y2, float z2, float x3, float y3, float z3, float u0, float u1, float v0, float v1) {
         tess.addVertexWithUV(x0, y0, z0, u0, v1);
         tess.addVertexWithUV(x1, y1, z1, u1, v1);
         tess.addVertexWithUV(x2, y2, z2, u1, v0);
-        tess.addVertexWithUV(x0, y0, z0, u0, v0);
-        tess.addVertexWithUV(x2, y2, z2, u1, v0);
-        tess.addVertexWithUV(x1, y1, z1, u1, v1);
+        tess.addVertexWithUV(x3, y3, z3, u0, v0);
+    }
+
+    private static Vec3 scaleVec(Vec3 vector, double factor) {
+        return Vec3.createVectorHelper(vector.xCoord * factor, vector.yCoord * factor, vector.zCoord * factor);
     }
 
     @Override

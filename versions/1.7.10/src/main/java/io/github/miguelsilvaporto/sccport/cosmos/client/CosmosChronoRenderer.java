@@ -6,6 +6,7 @@
  */
 package io.github.miguelsilvaporto.sccport.cosmos.client;
 
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.tileentity.TileEntity;
 
@@ -27,91 +28,94 @@ final class CosmosChronoRenderer extends TileEntitySpecialRenderer {
         long total = tile.getWorldObj()
             .getTotalWorldTime();
         float spin = ((total + partialTicks) * (dial.skipping() ? 9.0F : 1.0F)) % 3600.0F;
+        float savedLightX = OpenGlHelper.lastBrightnessX;
+        float savedLightY = OpenGlHelper.lastBrightnessY;
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
-        GL11.glTranslated(x + 0.5D, y + 1.0D, z + 0.5D);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glDepthMask(false);
+        try {
+            GL11.glTranslated(x + 0.5D, y + 1.0D, z + 0.5D);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDepthMask(false);
+            GL11.glShadeModel(GL11.GL_SMOOTH);
 
-        // Three rings: brass, dark and gold, the inner rings spinning faster.
-        GL11.glPushMatrix();
-        GL11.glRotatef(spin, 0.0F, 1.0F, 0.0F);
-        ring(0.46D, 1.0F, 0.95F, 0.45F, 0.8F);
-        GL11.glPopMatrix();
-        GL11.glPushMatrix();
-        GL11.glRotatef(22.0F, 1.0F, 0.0F, 0.0F);
-        GL11.glRotatef(-spin * 1.4F, 0.0F, 1.0F, 0.0F);
-        ring(0.36D, 1.0F, 1.0F, 1.0F, 0.7F);
-        GL11.glPopMatrix();
-        GL11.glPushMatrix();
-        GL11.glRotatef(-28.0F, 0.0F, 0.0F, 1.0F);
-        GL11.glRotatef(spin * 2.0F, 0.0F, 1.0F, 0.0F);
-        ring(0.27D, 1.0F, 0.86F, 0.50F, 0.85F);
-        GL11.glPopMatrix();
-
-        // Earth globe at the centre.
-        GL11.glColor4f(0.16F, 0.36F, 0.50F, 1.0F);
-        solidCube(0.16F);
-        GL11.glColor4f(0.35F, 0.65F, 0.80F, 1.0F);
-        solidCube(0.10F);
-
-        // Sun and moon on the outer ring, from the day time.
-        long dayTime = tile.getWorldObj()
-            .getWorldTime();
-        double orbit = (Math.floorMod(dayTime, 24000L) - 6000.0D) / 24000.0D * Math.PI * 2.0D;
-        double sunX = Math.sin(orbit) * 0.46D;
-        double sunY = -Math.cos(orbit) * 0.46D;
-        GL11.glPushMatrix();
-        GL11.glTranslated(sunX, sunY, 0.0D);
-        GL11.glColor4f(1.0F, 0.84F, 0.30F, 1.0F);
-        solidCube(0.12F);
-        GL11.glPopMatrix();
-        GL11.glPushMatrix();
-        GL11.glTranslated(-sunX, -sunY, 0.0D);
-        GL11.glColor4f(0.78F, 0.82F, 0.92F, 1.0F);
-        solidCube(0.09F);
-        GL11.glPopMatrix();
-
-        // Weather cloud above the sphere.
-        if (dial.weatherMode() != TileEntityChronoDial.WEATHER_OFF) {
+            // Three rings: brass, dark and gold, the inner rings spinning faster.
             GL11.glPushMatrix();
-            GL11.glTranslated(0.0D, 0.68D, 0.0D);
-            boolean rain = dial.weatherMode() != TileEntityChronoDial.WEATHER_CLEAR;
-            boolean thunder = dial.weatherMode() == TileEntityChronoDial.WEATHER_THUNDER;
-            GL11.glColor4f(rain ? 0.34F : 0.74F, rain ? 0.38F : 0.78F, rain ? 0.46F : 0.82F, 0.82F);
-            solidCube(0.26F);
-            if (rain) {
-                GL11.glColor4f(0.45F, 0.65F, 0.9F, 0.8F);
-                GL11.glBegin(GL11.GL_LINES);
-                long phase = total % 20L;
-                for (int i = -2; i <= 2; i++) {
-                    double drop = (phase % 10) * 0.03D;
-                    GL11.glVertex3d(i * 0.07D, -0.10D - drop, 0.0D);
-                    GL11.glVertex3d(i * 0.07D, -0.24D - drop, 0.0D);
-                }
-                GL11.glEnd();
-            }
-            if (thunder && total % 37L < 4L) {
-                GL11.glColor4f(1.0F, 0.95F, 0.55F, 1.0F);
-                GL11.glLineWidth(2.0F);
-                GL11.glBegin(GL11.GL_LINE_STRIP);
-                GL11.glVertex3d(0.02D, -0.12D, 0.08D);
-                GL11.glVertex3d(-0.06D, -0.32D, 0.08D);
-                GL11.glVertex3d(0.03D, -0.32D, 0.08D);
-                GL11.glVertex3d(-0.03D, -0.50D, 0.08D);
-                GL11.glEnd();
-                GL11.glLineWidth(1.0F);
-            }
+            GL11.glRotatef(spin, 0.0F, 1.0F, 0.0F);
+            ring(0.46D, 1.0F, 0.95F, 0.45F, 0.8F);
             GL11.glPopMatrix();
+            GL11.glPushMatrix();
+            GL11.glRotatef(22.0F, 1.0F, 0.0F, 0.0F);
+            GL11.glRotatef(-spin * 1.4F, 0.0F, 1.0F, 0.0F);
+            ring(0.36D, 1.0F, 1.0F, 1.0F, 0.7F);
+            GL11.glPopMatrix();
+            GL11.glPushMatrix();
+            GL11.glRotatef(-28.0F, 0.0F, 0.0F, 1.0F);
+            GL11.glRotatef(spin * 2.0F, 0.0F, 1.0F, 0.0F);
+            ring(0.27D, 1.0F, 0.86F, 0.50F, 0.85F);
+            GL11.glPopMatrix();
+
+            // Earth globe at the centre.
+            GL11.glColor4f(0.16F, 0.36F, 0.50F, 1.0F);
+            solidCube(0.16F);
+            GL11.glColor4f(0.35F, 0.65F, 0.80F, 1.0F);
+            solidCube(0.10F);
+
+            // Sun and moon on the outer ring, from the day time.
+            long dayTime = tile.getWorldObj()
+                .getWorldTime();
+            double orbit = (Math.floorMod(dayTime, 24000L) - 6000.0D) / 24000.0D * Math.PI * 2.0D;
+            double sunX = Math.sin(orbit) * 0.46D;
+            double sunY = -Math.cos(orbit) * 0.46D;
+            GL11.glPushMatrix();
+            GL11.glTranslated(sunX, sunY, 0.0D);
+            GL11.glColor4f(1.0F, 0.84F, 0.30F, 1.0F);
+            solidCube(0.12F);
+            GL11.glPopMatrix();
+            GL11.glPushMatrix();
+            GL11.glTranslated(-sunX, -sunY, 0.0D);
+            GL11.glColor4f(0.78F, 0.82F, 0.92F, 1.0F);
+            solidCube(0.09F);
+            GL11.glPopMatrix();
+
+            // Weather cloud above the sphere.
+            if (dial.weatherMode() != TileEntityChronoDial.WEATHER_OFF) {
+                GL11.glPushMatrix();
+                GL11.glTranslated(0.0D, 0.68D, 0.0D);
+                boolean rain = dial.weatherMode() != TileEntityChronoDial.WEATHER_CLEAR;
+                boolean thunder = dial.weatherMode() == TileEntityChronoDial.WEATHER_THUNDER;
+                GL11.glColor4f(rain ? 0.34F : 0.74F, rain ? 0.38F : 0.78F, rain ? 0.46F : 0.82F, 0.82F);
+                solidCube(0.26F);
+                if (rain) {
+                    GL11.glColor4f(0.45F, 0.65F, 0.9F, 0.8F);
+                    GL11.glBegin(GL11.GL_LINES);
+                    long phase = total % 20L;
+                    for (int i = -2; i <= 2; i++) {
+                        double drop = (phase % 10) * 0.03D;
+                        GL11.glVertex3d(i * 0.07D, -0.10D - drop, 0.0D);
+                        GL11.glVertex3d(i * 0.07D, -0.24D - drop, 0.0D);
+                    }
+                    GL11.glEnd();
+                }
+                if (thunder && total % 37L < 4L) {
+                    GL11.glColor4f(1.0F, 0.95F, 0.55F, 1.0F);
+                    GL11.glLineWidth(2.0F);
+                    GL11.glBegin(GL11.GL_LINE_STRIP);
+                    GL11.glVertex3d(0.02D, -0.12D, 0.08D);
+                    GL11.glVertex3d(-0.06D, -0.32D, 0.08D);
+                    GL11.glVertex3d(0.03D, -0.32D, 0.08D);
+                    GL11.glVertex3d(-0.03D, -0.50D, 0.08D);
+                    GL11.glEnd();
+                }
+                GL11.glPopMatrix();
+            }
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, savedLightX, savedLightY);
         }
-        GL11.glDepthMask(true);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_LIGHTING);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glPopMatrix();
     }
 
     private static void ring(double radius, float red, float green, float blue, float alpha) {

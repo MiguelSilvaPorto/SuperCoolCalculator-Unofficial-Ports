@@ -289,6 +289,8 @@ public final class OrbitClientEvents {
         float yaw = net.minecraft.client.renderer.entity.RenderManager.instance.playerViewY;
         float pitch = net.minecraft.client.renderer.entity.RenderManager.instance.playerViewX;
         boolean drawing = false;
+        float savedLightX = OpenGlHelper.lastBrightnessX;
+        float savedLightY = OpenGlHelper.lastBrightnessY;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
@@ -355,6 +357,7 @@ public final class OrbitClientEvents {
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, savedLightX, savedLightY);
         }
     }
 
