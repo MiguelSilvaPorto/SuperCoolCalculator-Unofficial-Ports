@@ -41,7 +41,7 @@ recipe and the others are machine recipes of the named machine.
   Glass Tube, 1 Wood Plank, 3 Rubber Sheet. Tools are crafted from stock (0 stock tools).
 - **G2**: 26 steps; normal table recipe; missing items none, missing fluids **144 mB
   molten.brass + 576 mB molten.steel**; tools crafted from stock.
-- **G3**: 32 steps; normal table recipe; missing items **1 Mold (Ball)**, missing fluids one
+- **G3**: 30 steps; normal table recipe; missing items **1 Mold (Ball)**, missing fluids one
   fluid of 18 mB (`molten.ethylcyanoacrylatesuperglue`); tools crafted from stock.
 - **G4**: 20 steps; normal table recipe; missing items none, missing fluids **144 mB
   molten.brass + 576 mB molten.steel**; stock tools are taken once and nothing is crafted.
