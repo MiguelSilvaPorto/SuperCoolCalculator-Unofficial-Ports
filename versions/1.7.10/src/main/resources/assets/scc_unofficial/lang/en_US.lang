@@ -342,6 +342,30 @@ scc.help.setting.breakTicksYellowStar=Breaking Calculator (Yellow Star): ticks b
 scc.help.setting.breakTicksBlueGiant=Breaking Calculator (Blue Giant): ticks between two operations (20 = 1 s).
 scc.help.setting.breakTicksNeutronStar=Breaking Calculator (Neutron Star): ticks between two operations (20 = 1 s).
 scc.help.setting.breakTicksSingularity=Breaking Calculator (Singularity): ticks between two operations (20 = 1 s).
+scc.help.setting.calcTicksPerOperationBasic=Calculators and devices (Basic): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationRedDwarf=Calculators and devices (Red Dwarf): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationYellowStar=Calculators and devices (Yellow Star): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationBlueGiant=Calculators and devices (Blue Giant): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationNeutronStar=Calculators and devices (Neutron Star): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationSingularity=Calculators and devices (Singularity): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsBasic=Calculators (Basic): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsRedDwarf=Calculators (Red Dwarf): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsYellowStar=Calculators (Yellow Star): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsBlueGiant=Calculators (Blue Giant): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsNeutronStar=Calculators (Neutron Star): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsSingularity=Calculators (Singularity): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickBasic=Calculators and devices (Basic): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickRedDwarf=Calculators and devices (Red Dwarf): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickYellowStar=Calculators and devices (Yellow Star): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickBlueGiant=Calculators and devices (Blue Giant): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickNeutronStar=Calculators and devices (Neutron Star): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickSingularity=Calculators and devices (Singularity): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusBasic=Network devices (Basic): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusRedDwarf=Network devices (Red Dwarf): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusYellowStar=Network devices (Yellow Star): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusBlueGiant=Network devices (Blue Giant): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusNeutronStar=Network devices (Neutron Star): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusSingularity=Network devices (Singularity): range in blocks a device adds to the network (-1 = use the built-in tier values).
 scc.jei.star_forging=Star Forge
 scc.jei.star_forging.tip=The pylons charge the forge with this much power per item, then the workpiece rises one tier. Up to 64 go through in one reaction.
 scc.jei.star_anvil=Star Anvil

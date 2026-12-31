@@ -47,6 +47,22 @@ public final class ControllerConfig {
     public static final int MAX_BREAK_TICKS = 1200;
     public static final int[] DEFAULT_BREAK_BLOCKS = { 1, 1, 1, 4, 8, 16 };
     public static final int[] DEFAULT_BREAK_TICKS = { 40, 20, 10, 10, 10, 10 };
+    public static final long MIN_CALC_TICKS_PER_OPERATION = -1L;
+    public static final long MAX_CALC_TICKS_PER_OPERATION = 72000L;
+    public static final long MIN_CALC_PARALLEL_JOBS = -1L;
+    public static final long MAX_CALC_PARALLEL_JOBS = 4096L;
+    public static final long MIN_CALC_ENERGY_PER_TICK = -1L;
+    public static final long MAX_CALC_ENERGY_PER_TICK = SccTier.UNLIMITED_ENERGY_RATE;
+    public static final long MIN_CALC_RANGE_BONUS = -1L;
+    public static final long MAX_CALC_RANGE_BONUS = 1000000L;
+    public static final long DEFAULT_CALC_TICKS_PER_OPERATION = -1L;
+    public static final long DEFAULT_CALC_PARALLEL_JOBS = -1L;
+    public static final long DEFAULT_CALC_ENERGY_PER_TICK = -1L;
+    public static final long DEFAULT_CALC_RANGE_BONUS = -1L;
+    public static final long[] DEFAULT_CALC_TICKS = { -1L, -1L, -1L, -1L, -1L, -1L };
+    public static final long[] DEFAULT_CALC_PARALLEL = { -1L, -1L, -1L, -1L, -1L, -1L };
+    public static final long[] DEFAULT_CALC_ENERGY = { -1L, -1L, -1L, -1L, -1L, -1L };
+    public static final long[] DEFAULT_CALC_RANGE = { -1L, -1L, -1L, -1L, -1L, -1L };
     public static final int[] DEFAULT_OVERDRIVE_COSTS = { 1, 2, 4, 8 };
     public static final int DEFAULT_WORMHOLE_BASE = 1000;
     public static final int DEFAULT_WORMHOLE_PER_BLOCK = 10;
@@ -90,6 +106,10 @@ public final class ControllerConfig {
     private int parallelSteps = DEFAULT_PARALLEL_STEPS;
     private int[] breakBlocks = DEFAULT_BREAK_BLOCKS.clone();
     private int[] breakTicks = DEFAULT_BREAK_TICKS.clone();
+    private long[] calcTicksPerOperation = DEFAULT_CALC_TICKS.clone();
+    private long[] calcParallelJobs = DEFAULT_CALC_PARALLEL.clone();
+    private long[] calcEnergyPerTick = DEFAULT_CALC_ENERGY.clone();
+    private long[] calcRangeBonus = DEFAULT_CALC_RANGE.clone();
     private boolean overdrive = DEFAULT_OVERDRIVE;
     private int overdriveMax = DEFAULT_OVERDRIVE_MAX;
     private int overdriveRampSeconds = DEFAULT_OVERDRIVE_RAMP_SECONDS;
@@ -112,6 +132,19 @@ public final class ControllerConfig {
 
     public static void setGlobal(ControllerConfig config) {
         global = config == null ? new ControllerConfig() : config;
+        global.applyToTiers();
+    }
+
+    /** Pushes the effective per-tier numbers into {@link SccTier} so machines see them at once. */
+    public void applyToTiers() {
+        for (SccTier tier : SccTier.values()) {
+            int index = tier.ordinal();
+            tier.applyBalance(
+                calcTicksPerOperation[index],
+                calcParallelJobs[index],
+                calcEnergyPerTick[index],
+                calcRangeBonus[index]);
+        }
     }
 
     public ControllerConfig copy() {
@@ -127,6 +160,10 @@ public final class ControllerConfig {
         copy.parallelSteps = parallelSteps;
         copy.breakBlocks = breakBlocks.clone();
         copy.breakTicks = breakTicks.clone();
+        copy.calcTicksPerOperation = calcTicksPerOperation.clone();
+        copy.calcParallelJobs = calcParallelJobs.clone();
+        copy.calcEnergyPerTick = calcEnergyPerTick.clone();
+        copy.calcRangeBonus = calcRangeBonus.clone();
         copy.overdrive = overdrive;
         copy.overdriveMax = overdriveMax;
         copy.overdriveRampSeconds = overdriveRampSeconds;
@@ -240,6 +277,75 @@ public final class ControllerConfig {
 
     public void setBreakTicks(int tier, int value) {
         breakTicks[clampTier(tier)] = Math.max(MIN_BREAK_TICKS, Math.min(MAX_BREAK_TICKS, value));
+    }
+
+    public long calcTicksPerOperation(int tier) {
+        return calcTicksPerOperation[clampTier(tier)];
+    }
+
+    public long calcTicksPerOperation(SccTier tier) {
+        return calcTicksPerOperation(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setCalcTicksPerOperation(int tier, long value) {
+        calcTicksPerOperation[clampTier(tier)] = clampLong(value, MIN_CALC_TICKS_PER_OPERATION,
+            MAX_CALC_TICKS_PER_OPERATION);
+    }
+
+    public void setCalcTicksPerOperation(SccTier tier, long value) {
+        setCalcTicksPerOperation(tier == null ? 0 : tier.ordinal(), value);
+    }
+
+    public long calcParallelJobs(int tier) {
+        return calcParallelJobs[clampTier(tier)];
+    }
+
+    public long calcParallelJobs(SccTier tier) {
+        return calcParallelJobs(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setCalcParallelJobs(int tier, long value) {
+        calcParallelJobs[clampTier(tier)] = clampLong(value, MIN_CALC_PARALLEL_JOBS, MAX_CALC_PARALLEL_JOBS);
+    }
+
+    public void setCalcParallelJobs(SccTier tier, long value) {
+        setCalcParallelJobs(tier == null ? 0 : tier.ordinal(), value);
+    }
+
+    public long calcEnergyPerTick(int tier) {
+        return calcEnergyPerTick[clampTier(tier)];
+    }
+
+    public long calcEnergyPerTick(SccTier tier) {
+        return calcEnergyPerTick(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setCalcEnergyPerTick(int tier, long value) {
+        calcEnergyPerTick[clampTier(tier)] = clampLong(value, MIN_CALC_ENERGY_PER_TICK, MAX_CALC_ENERGY_PER_TICK);
+    }
+
+    public void setCalcEnergyPerTick(SccTier tier, long value) {
+        setCalcEnergyPerTick(tier == null ? 0 : tier.ordinal(), value);
+    }
+
+    public long calcRangeBonus(int tier) {
+        return calcRangeBonus[clampTier(tier)];
+    }
+
+    public long calcRangeBonus(SccTier tier) {
+        return calcRangeBonus(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setCalcRangeBonus(int tier, long value) {
+        calcRangeBonus[clampTier(tier)] = clampLong(value, MIN_CALC_RANGE_BONUS, MAX_CALC_RANGE_BONUS);
+    }
+
+    public void setCalcRangeBonus(SccTier tier, long value) {
+        setCalcRangeBonus(tier == null ? 0 : tier.ordinal(), value);
+    }
+
+    private static long clampLong(long value, long min, long max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     public boolean overdrive() {
@@ -521,6 +627,42 @@ public final class ControllerConfig {
             setBreakTicks(tier, number);
             return true;
         }
+        tier = breakingTierOf(key, "calcTicksPerOperation");
+        if (tier >= 0) {
+            long number = parseLong(text);
+            if (number < MIN_CALC_TICKS_PER_OPERATION || number > MAX_CALC_TICKS_PER_OPERATION) {
+                return false;
+            }
+            setCalcTicksPerOperation(tier, number);
+            return true;
+        }
+        tier = breakingTierOf(key, "calcParallelJobs");
+        if (tier >= 0) {
+            long number = parseLong(text);
+            if (number < MIN_CALC_PARALLEL_JOBS || number > MAX_CALC_PARALLEL_JOBS) {
+                return false;
+            }
+            setCalcParallelJobs(tier, number);
+            return true;
+        }
+        tier = breakingTierOf(key, "calcEnergyPerTick");
+        if (tier >= 0) {
+            long number = parseLong(text);
+            if (number < MIN_CALC_ENERGY_PER_TICK || number > MAX_CALC_ENERGY_PER_TICK) {
+                return false;
+            }
+            setCalcEnergyPerTick(tier, number);
+            return true;
+        }
+        tier = breakingTierOf(key, "calcRangeBonus");
+        if (tier >= 0) {
+            long number = parseLong(text);
+            if (number < MIN_CALC_RANGE_BONUS || number > MAX_CALC_RANGE_BONUS) {
+                return false;
+            }
+            setCalcRangeBonus(tier, number);
+            return true;
+        }
         int step = overdriveCostStep(key);
         if (step > 0) {
             int number = parseInt(text);
@@ -652,6 +794,14 @@ public final class ControllerConfig {
         }
     }
 
+    private static long parseLong(String text) {
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException exception) {
+            return Long.MIN_VALUE;
+        }
+    }
+
     private static int breakingTierOf(String key, String prefix) {
         if (!startsWithIgnoreCase(key, prefix)) {
             return -1;
@@ -720,6 +870,22 @@ public final class ControllerConfig {
         tier = breakingTierOf(name, "breakTicks");
         if (tier >= 0) {
             return "breakTicks" + BREAKING_TIERS[tier] + " = " + breakTicks[tier];
+        }
+        tier = breakingTierOf(name, "calcTicksPerOperation");
+        if (tier >= 0) {
+            return "calcTicksPerOperation" + BREAKING_TIERS[tier] + " = " + calcTicksPerOperation[tier];
+        }
+        tier = breakingTierOf(name, "calcParallelJobs");
+        if (tier >= 0) {
+            return "calcParallelJobs" + BREAKING_TIERS[tier] + " = " + calcParallelJobs[tier];
+        }
+        tier = breakingTierOf(name, "calcEnergyPerTick");
+        if (tier >= 0) {
+            return "calcEnergyPerTick" + BREAKING_TIERS[tier] + " = " + calcEnergyPerTick[tier];
+        }
+        tier = breakingTierOf(name, "calcRangeBonus");
+        if (tier >= 0) {
+            return "calcRangeBonus" + BREAKING_TIERS[tier] + " = " + calcRangeBonus[tier];
         }
         int step = overdriveCostStep(name);
         if (step > 0) {
@@ -799,6 +965,12 @@ public final class ControllerConfig {
         for (int tier = 0; tier < BREAKING_TIERS.length; tier++) {
             properties.setProperty("breakBlocks" + BREAKING_TIERS[tier], Integer.toString(breakBlocks[tier]));
             properties.setProperty("breakTicks" + BREAKING_TIERS[tier], Integer.toString(breakTicks[tier]));
+            properties.setProperty(
+                "calcTicksPerOperation" + BREAKING_TIERS[tier],
+                Long.toString(calcTicksPerOperation[tier]));
+            properties.setProperty("calcParallelJobs" + BREAKING_TIERS[tier], Long.toString(calcParallelJobs[tier]));
+            properties.setProperty("calcEnergyPerTick" + BREAKING_TIERS[tier], Long.toString(calcEnergyPerTick[tier]));
+            properties.setProperty("calcRangeBonus" + BREAKING_TIERS[tier], Long.toString(calcRangeBonus[tier]));
         }
         properties.setProperty("wormholeBase", Integer.toString(wormholeBase));
         properties.setProperty("wormholePerBlock", Integer.toString(wormholePerBlock));
@@ -845,6 +1017,13 @@ public final class ControllerConfig {
             String ticks = properties.getProperty("breakTicks" + tier);
             if (ticks != null) {
                 config.apply("breakTicks" + tier, ticks);
+            }
+            for (String prefix : new String[] { "calcTicksPerOperation", "calcParallelJobs", "calcEnergyPerTick",
+                "calcRangeBonus" }) {
+                String value = properties.getProperty(prefix + tier);
+                if (value != null) {
+                    config.apply(prefix + tier, value);
+                }
             }
         }
         return config;

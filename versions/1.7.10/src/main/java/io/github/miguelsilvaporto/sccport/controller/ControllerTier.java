@@ -2,6 +2,8 @@ package io.github.miguelsilvaporto.sccport.controller;
 
 import java.util.Locale;
 
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
+
 /**
  * The six star tiers of SCC 1.7.3, in the original order and with the original ids and colours.
  * Adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), de/scc/calculator/network/SccTier.
@@ -38,7 +40,8 @@ public enum ControllerTier {
     }
 
     public int rangeBonus() {
-        return rangeBonus;
+        SccTier tier = SccTier.byId(id);
+        return tier == null ? rangeBonus : tier.rangeBonus();
     }
 
     public float step() {
