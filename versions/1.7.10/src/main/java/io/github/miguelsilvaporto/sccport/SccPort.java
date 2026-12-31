@@ -40,6 +40,8 @@ import io.github.miguelsilvaporto.sccport.block.ItemTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorNetwork;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorServer;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
@@ -269,6 +271,7 @@ public class SccPort {
         ModNetwork.init();
         SecurityNetwork.init();
         OrderNetwork.init();
+        CalculatorNetwork.init();
         TransferCalculatorNetwork.init();
         ProcessingNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
@@ -329,6 +332,7 @@ public class SccPort {
     public void serverStarted(FMLServerStartedEvent event) {
         VaultStorage.serverStarted(DimensionManager.getWorld(0));
         OrderServer.serverStarted();
+        CalculatorServer.serverStarted();
         WorkLoad.clear();
         StockLog.clear();
         ProcessingOrders.serverStarted();
@@ -340,6 +344,7 @@ public class SccPort {
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
         OrderServer.serverStopping();
+        CalculatorServer.serverStopping();
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
@@ -351,6 +356,7 @@ public class SccPort {
         WorkLoad.clear();
         StockLog.clear();
         OrderServer.serverStopping();
+        CalculatorServer.serverStopping();
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
@@ -365,6 +371,7 @@ public class SccPort {
             RecipePreparer.tickServer();
             recipeProgress.tick();
             OrderServer.tickServer();
+            CalculatorServer.tickServer();
             ProcessingOrders.tickServer();
             VaultStorage.tickServer();
         }

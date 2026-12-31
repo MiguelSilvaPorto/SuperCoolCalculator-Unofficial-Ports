@@ -19,6 +19,9 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorAnswerMessage;
+import io.github.miguelsilvaporto.sccport.calculator.client.CalculatorClient;
+import io.github.miguelsilvaporto.sccport.calculator.client.CalculatorClientState;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
 import io.github.miguelsilvaporto.sccport.client.ChatNumberClient;
 import io.github.miguelsilvaporto.sccport.client.FacadeXray;
@@ -179,6 +182,7 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarForge.class, new StarForgeRenderer());
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();
+        CalculatorClient.init();
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());
         MinecraftForge.EVENT_BUS.register(new StructureHintHud());
         MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.client.MultiblockNumberHud());
@@ -196,6 +200,18 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {
         RecipeProgressHud.STATE.accept(progress);
+        CalculatorClientState.acceptProgress(progress);
+    }
+
+    @Override
+    public void handleCalculatorAnswer(final CalculatorAnswerMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                CalculatorClientState.onAnswer(message);
+            }
+        });
     }
 
     @Override
@@ -460,6 +476,7 @@ public class ClientProxy extends CommonProxy {
         OrderRecentClient.clear();
         OrderTreeClientState.clear();
         RecipeProgressHud.STATE.clear();
+        CalculatorClientState.clear();
         UpgradeFxClient.clear();
         NetworkHum.clear();
         GearLook.stopAll();
