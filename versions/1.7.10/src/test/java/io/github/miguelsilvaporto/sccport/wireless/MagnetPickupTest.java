@@ -21,6 +21,8 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.Cancelable;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.Event.Result;
 import cpw.mods.fml.common.eventhandler.EventBus;
@@ -76,6 +78,12 @@ class MagnetPickupTest {
             instance.setAccessible(true);
             if (instance.get(null) == null) {
                 instance.set(null, UNSAFE.allocateInstance(loader));
+                try {
+                    FMLCommonHandler.instance();
+                } finally {
+                    // FMLCommonHandler keeps its own event bus; leave Loader as the suite found it.
+                    instance.set(null, null);
+                }
             }
         } catch (Throwable ignored) {
             // Leave FML untouched; tests that need it report the original failure.
@@ -213,6 +221,13 @@ class MagnetPickupTest {
     void clearCaches() {
         MagnetPickup.clear();
         NetworkCache.clear();
+    }
+
+    @Test
+    void entityItemPickupEventIsCancelableInForge1710Sources() {
+        assertTrue(
+            EntityItemPickupEvent.class.isAnnotationPresent(Cancelable.class),
+            "EntityItemPickupEvent is @Cancelable in Forge 1.7.10");
     }
 
     @Test
