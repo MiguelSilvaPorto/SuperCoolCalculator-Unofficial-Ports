@@ -43,6 +43,7 @@ import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.accelerator.AcceleratorRecipes;
 import io.github.miguelsilvaporto.sccport.block.TransferBootstrap;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterRecipes;
 import io.github.miguelsilvaporto.sccport.deco.DecoRecipes;
@@ -67,6 +68,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccRecipes;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.tools.ToolsRecipes;
+import io.github.miguelsilvaporto.sccport.wormhole.WormholeRecipes;
 
 class NeiRecipePagesTest {
 
@@ -556,7 +558,7 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(230, order.length);
+        assertEquals(233, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
         assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
@@ -590,6 +592,10 @@ class NeiRecipePagesTest {
             .definitions(dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy)) {
             covered.add(definition.id());
         }
+        for (ForgeCrafting.Definition definition : AcceleratorRecipes
+            .definitions(AcceleratorRecipes.GameItems.dummy())) {
+            covered.add(definition.id());
+        }
         for (ForgeCrafting.Definition definition : CrafterRecipes.definitions(CrafterRecipes.GameItems.dummy())) {
             covered.add(definition.id());
         }
@@ -605,6 +611,9 @@ class NeiRecipePagesTest {
             covered.add(definition.id());
         }
         for (PartsRecipes.Definition definition : PartsRecipes.definitions()) {
+            covered.add(definition.id());
+        }
+        for (ForgeCrafting.Definition definition : WormholeRecipes.definitions(WormholeRecipes.GameItems.dummy())) {
             covered.add(definition.id());
         }
         for (io.github.miguelsilvaporto.sccport.distributor.DistributorRecipes.Definition definition : io.github.miguelsilvaporto.sccport.distributor.DistributorRecipes

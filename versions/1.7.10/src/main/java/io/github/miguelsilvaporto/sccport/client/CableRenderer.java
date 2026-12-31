@@ -168,7 +168,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
      * makes every adjacent covered cable appear as its own facade. Renderer state is
      * local to this call, and the facade block bounds are restored afterwards.
      */
-    private static boolean renderFacadeBlock(IBlockAccess world, int x, int y, int z, Block facade,
+    public static boolean renderFacadeBlock(IBlockAccess world, int x, int y, int z, Block facade,
         RenderBlocks renderer) {
         IBlockAccess view = FacadeBlockAccess.of(world);
         IBlockAccess savedAccess = renderer.blockAccess;

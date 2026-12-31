@@ -3,6 +3,10 @@ tile.storage_connector.name=Storage Connector
 itemGroup.scc_unofficial=SCC - Super Cool Calculator
 scc.tip.cable=Links every device into one network.
 scc.tip.storage_connector=Puts the chest or tank in front into the network.
+scc.chat.number=%s
+scc.chat.one_decimal=%s
+tile.job_accelerator.name=Job Accelerator
+scc.tip.job_accelerator=Makes every autocraft device on the network 25% faster - Calculation Crafters craft faster, Processing Calculators insert and collect without waiting. Up to 8 count (+200%, three times the speed). Uses 5 FE/t each and lights up while a job runs. Each one also lets 2 more independent steps of an order run at the same time.
 scc.gui.connector.title=Storage Connector
 scc.gui.connector.flow=Access:
 scc.gui.connector.flow.both=import + export
@@ -246,6 +250,7 @@ scc.gui.upgrade.group.other=Other blocks
 scc.power.group.cables=Cables
 scc.power.group.storage=Storage
 scc.power.group.machines=Machines
+scc.power.group.accelerators=Job Accelerators
 scc.power.group.other=Other
 scc.msg.upgrade.net.started=Upgrading the network to %s: %s blocks, %s upgrade stones. Whatever is missing gets ordered and built.
 scc.msg.upgrade.net.started.part=Upgrading %s of %s blocks to %s: %s upgrade stones. Missing stones are crafted for exactly these blocks.
@@ -317,6 +322,7 @@ scc.help.setting.controllerTransfer=How much FE may flow in per tick.
 scc.help.setting.powerFactor=All power costs in percent (100 = normal, 0 = free).
 scc.help.setting.orderTimeout=Autocrafting: seconds a waiting order may stand still before it gives up, when neither the Calculator Controller nor the player (F7) chose a time (0 = built-in: 1 min, 6 min while a machine still works).
 scc.help.setting.orderTimeoutMax=Autocrafting: the longest wait Calculator Controllers, players (F7) and Processing Calculators may choose, in seconds (0 = no limit, Never allowed).
+scc.help.setting.parallelSteps=Independent steps of one order that run at the same time as their own orders; every Job Accelerator adds 2 (0 = one step after another).
 scc.help.setting.overdrive=Does the Singularity Breaking Calculator have the Chronon Overdrive?
 scc.help.setting.overdriveMax=Chronon Overdrive: blocks per second at the top step.
 scc.help.setting.overdriveRampSeconds=Chronon Overdrive: seconds per step while speeding up (4 steps).
@@ -556,7 +562,7 @@ scc.msg.network.too_large=That request is too large to send (%s bytes; the limit
 # Facades and Security Terminal (Super Cool Calculator 1.7.3, MIT)
 item.facade.name=Facade
 tile.security_terminal.name=Security Terminal
-scc.tip.facade=Put it on a cable - or on a storage connector, collector, redstone emitter, antenna, monitor or wireless block - and it looks like that block. Craft it with any block you like, or blank, and stamp it with a block later.
+scc.tip.facade=Put it on a cable - or on a storage connector, collector, redstone emitter, antenna, monitor, wireless block or wormhole gate - and it looks like that block. Craft it with any block you like, or blank, and stamp it with a block later.
 scc.tip.facade.of=Looks like: %s
 scc.tip.security_terminal=Hands out the rights of the network - who may take, put, order and build. Only the owner can open it.
 scc.msg.facade.already=There is already a facade on this block.
@@ -589,5 +595,16 @@ scc.help.cmd.rights=Shows the owner of the network and who has which rights.
 scc.help.cmd.rights.more=Stand next to your network. Only the owner (or an operator) may see the list.
 scc.help.perm.owner=the owner of the network or an operator (only matters while /scc security is on)
 scc.help.setting.security=Do players need rights on a network that is not theirs?
+scc.help.setting.wormholeBase=Wormhole Gate: FE every jump costs, however short.
+scc.help.setting.wormholePerBlock=Wormhole Gate: FE per block of distance within one dimension.
+scc.help.setting.wormholeDimension=Wormhole Gate: FE for a jump into another dimension (replaces base and distance).
+scc.help.setting.wormholeCooldown=Wormhole Gate: seconds before a player may jump again.
+scc.help.setting.wormholeLeashed=Wormhole Gate: do leashed animals travel along?
+scc.help.setting.wormholeRemoteCost=Wormhole Remote: price in percent of the gate price for the same jump.
+scc.help.setting.wormholeRemoteCooldown=Wormhole Remote: seconds before a player may open the next pocket rift.
+scc.help.setting.wormholeRemoteOpen=Wormhole Remote: seconds a pocket rift stays open.
+scc.help.setting.wormholeRemoteShared=Wormhole Remote: may other players walk through someone else's pocket rift?
+scc.help.setting.wormholePreview=Wormhole Gate/Remote: show the destination picture inside the portal?
+scc.help.setting.wormholeBlockedDimensions=Dimensions (comma-separated ids) where wormhole travel is blocked; none or off clears the list.
 scc.cmd.security.usage=Usage: /scc trust <player> [rights] | /scc untrust <player> | /scc rights
 scc.jei.facade=Two ways to a facade. Four iron nuggets around any full block, vanilla or modded, give four facades that look like that block. Four iron nuggets around an empty middle give four blank facades - craft a blank one together with any block and it takes that block's look, one for one. A blank facade can be stamped once; an already stamped one is not accepted, so a facade is never repainted with the old block lost. Put one on a cable with right-click and the cable vanishes into the wall - it keeps a full block's shape, blocks light like a wall, and neighbouring blocks connect to it. The network keeps running underneath. The wrench takes the facade off again with shift + right-click.

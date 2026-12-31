@@ -260,7 +260,7 @@ public final class ProcessingOrders {
             player.addChatMessage(
                 new ChatComponentTranslation(
                     "scc_processing.order.failed",
-                    Long.valueOf(job.amount()),
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(job.amount()),
                     job.target()
                         .toStack(1)
                         .func_151000_E(),

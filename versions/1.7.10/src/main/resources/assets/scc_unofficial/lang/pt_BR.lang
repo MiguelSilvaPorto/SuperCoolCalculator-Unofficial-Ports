@@ -3,6 +3,10 @@ tile.storage_connector.name=Conector de Armazenamento
 itemGroup.scc_unofficial=SCC - Super Cool Calculator
 scc.tip.cable=Liga todos os dispositivos em uma única rede.
 scc.tip.storage_connector=Coloca o baú ou tanque à frente na rede.
+scc.chat.number=%s
+scc.chat.one_decimal=%s
+tile.job_accelerator.name=Acelerador de Tarefas
+scc.tip.job_accelerator=Deixa todo dispositivo de fabricação automática da rede 25% mais rápido - os Calculadores de Fabricação fabricam mais rápido e as Calculadoras de Processamento inserem e coletam sem esperar. Contam até 8 (+200%, o triplo da velocidade). Cada um usa 5 FE/t e acende enquanto uma tarefa está em execução. Cada um também permite que mais 2 etapas independentes de um pedido rodem ao mesmo tempo.
 scc.gui.connector.title=Conector de Armazenamento
 scc.gui.connector.flow=Acesso:
 scc.gui.connector.flow.both=importar + exportar
@@ -246,6 +250,7 @@ scc.gui.upgrade.group.other=Outros blocos
 scc.power.group.cables=Cabos
 scc.power.group.storage=Armazenamento
 scc.power.group.machines=Máquinas
+scc.power.group.accelerators=Aceleradores de Tarefas
 scc.power.group.other=Outros
 scc.msg.upgrade.net.started=Aprimorando a rede para %s: %s blocos, %s pedras de aprimoramento. O que faltar será pedido e fabricado.
 scc.msg.upgrade.net.started.part=Aprimorando %s de %s blocos para %s: %s pedras de aprimoramento. As pedras que faltam são fabricadas exatamente para esses blocos.
@@ -317,6 +322,7 @@ scc.help.setting.controllerTransfer=Quanto FE pode entrar por tick.
 scc.help.setting.powerFactor=Todos os custos de energia em porcentagem (100 = normal, 0 = grátis).
 scc.help.setting.orderTimeout=Autofabricação: segundos que um pedido em espera pode ficar parado antes de desistir, quando nem o Controlador de Rede nem o jogador (F7) escolheram um tempo (0 = embutido: 1 min, 6 min enquanto uma máquina ainda trabalha).
 scc.help.setting.orderTimeoutMax=Autofabricação: a espera mais longa que Controladores de Rede, jogadores (F7) e Calculadoras de Processamento podem escolher, em segundos (0 = sem limite, Nunca permitido).
+scc.help.setting.parallelSteps=Etapas independentes de um pedido que rodam ao mesmo tempo que seus próprios pedidos; cada Acelerador de Tarefas adiciona 2 (0 = uma etapa após a outra).
 scc.help.setting.overdrive=A Calculadora de Quebra (Singularidade) tem o Overdrive de Chronon?
 scc.help.setting.overdriveMax=Overdrive de Chronon: blocos por segundo na etapa máxima.
 scc.help.setting.overdriveRampSeconds=Overdrive de Chronon: segundos por etapa ao acelerar (4 etapas).
@@ -556,7 +562,7 @@ scc.msg.network.too_large=Esse pedido é grande demais para enviar (%s bytes; o 
 # Facades and Security Terminal (Super Cool Calculator 1.7.3, MIT)
 item.facade.name=Fachada
 tile.security_terminal.name=Terminal de Segurança
-scc.tip.facade=Coloque-a em um cabo - ou em um conector de armazenamento, coletor, emissor de redstone, antena, monitor ou bloco sem fio - e ele fica com a aparência daquele bloco. Fabrique-a com qualquer bloco que quiser, ou em branco, e aplique um bloco depois.
+scc.tip.facade=Coloque-a em um cabo - ou em um conector de armazenamento, coletor, emissor de redstone, antena, monitor, bloco sem fio ou portal de buraco de minhoca - e ele fica com a aparência daquele bloco. Fabrique-a com qualquer bloco que quiser, ou em branco, e aplique um bloco depois.
 scc.tip.facade.of=Aparência: %s
 scc.tip.security_terminal=Distribui os direitos da rede - quem pode tirar, colocar, pedir e construir. Só o dono pode abri-lo.
 scc.msg.facade.already=Já existe uma fachada neste bloco.
@@ -589,5 +595,16 @@ scc.help.cmd.rights=Mostra o dono da rede e quem tem quais direitos.
 scc.help.cmd.rights.more=Fique perto da sua rede. Só o dono (ou um operador) pode ver a lista.
 scc.help.perm.owner=o dono da rede ou um operador (só importa com /scc security ligado)
 scc.help.setting.security=Jogadores precisam de direitos numa rede que não é deles?
+scc.help.setting.wormholeBase=Portal de Buraco de Minhoca: FE que cada salto custa, por mais curto que seja.
+scc.help.setting.wormholePerBlock=Portal de Buraco de Minhoca: FE por bloco de distância dentro de uma dimensão.
+scc.help.setting.wormholeDimension=Portal de Buraco de Minhoca: FE para um salto a outra dimensão (substitui base e distância).
+scc.help.setting.wormholeCooldown=Portal de Buraco de Minhoca: segundos até um jogador poder saltar de novo.
+scc.help.setting.wormholeLeashed=Portal de Buraco de Minhoca: animais na guia viajam junto?
+scc.help.setting.wormholeRemoteCost=Controle de Buraco de Minhoca: preço em porcentagem do preço do portal para o mesmo salto.
+scc.help.setting.wormholeRemoteCooldown=Controle de Buraco de Minhoca: segundos até um jogador poder abrir a próxima fenda de bolso.
+scc.help.setting.wormholeRemoteOpen=Controle de Buraco de Minhoca: segundos que uma fenda de bolso fica aberta.
+scc.help.setting.wormholeRemoteShared=Controle de Buraco de Minhoca: outros jogadores podem passar pela fenda de bolso de alguém?
+scc.help.setting.wormholePreview=Portal/Controle de Buraco de Minhoca: mostrar a imagem do destino dentro do portal?
+scc.help.setting.wormholeBlockedDimensions=Dimensões (ids separados por vírgula) onde a viagem por buraco de minhoca é bloqueada; none ou off limpa a lista.
 scc.cmd.security.usage=Uso: /scc trust <jogador> [direitos] | /scc untrust <jogador> | /scc rights
 scc.jei.facade=Dois caminhos para uma fachada. Quatro pepitas de ferro em volta de qualquer bloco inteiro, vanilla ou de mod, dão quatro fachadas com a aparência desse bloco. Quatro pepitas de ferro em volta de um meio vazio dão quatro fachadas em branco - fabrique uma em branco junto com qualquer bloco e ela assume a aparência desse bloco, uma por uma. Uma fachada em branco pode ser estampada uma vez; uma já estampada não é aceita, então uma fachada nunca é repintada perdendo o bloco antigo. Coloque uma num cabo com clique direito e o cabo some na parede - ela mantém o formato de um bloco inteiro, bloqueia a luz como uma parede e os blocos vizinhos se conectam a ela. A rede continua funcionando por baixo. A chave inglesa tira a fachada de novo com Shift + clique direito.

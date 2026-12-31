@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.miguelsilvaporto.sccport.lang.ChatNumbers;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** The clean-up touches only what nothing can refer to, and even that is found again. */
@@ -128,8 +129,8 @@ class VaultContentCleanerTest {
         ChatComponentTranslation listed = find(VaultStorage.status(game.world(0)), "scc.vault.kept.file");
         assertTrue(listed != null, "status did not list the protected vault file");
         assertEquals(file.getName(), listed.getFormatArgs()[0]);
-        assertTrue(((Number) listed.getFormatArgs()[1]).longValue() >= 45L, "status lacks the file age");
-        assertTrue(((Number) listed.getFormatArgs()[2]).longValue() > 0L, "status lacks the file size");
+        assertTrue(rawNumber(listed.getFormatArgs()[1]) >= 45L, "status lacks the file age");
+        assertTrue(rawNumber(listed.getFormatArgs()[2]) > 0L, "status lacks the file size");
         game.loadChunk(0, 0, 0);
         assertEquals(
             1200L,
@@ -138,6 +139,14 @@ class VaultContentCleanerTest {
         TileEntityItemVault again = game.place(0, 9, 64, 1, item);
         assertFalse(again.damaged());
         assertEquals(1200L, again.stored(), "an old player save brought the item back");
+    }
+
+    private static long rawNumber(Object arg) {
+        assertTrue(arg instanceof ChatComponentTranslation, "expected a number component but was " + arg);
+        ChatComponentTranslation marker = (ChatComponentTranslation) arg;
+        assertEquals(ChatNumbers.KEY, marker.getKey());
+        assertEquals(1, marker.getFormatArgs().length);
+        return Long.parseLong(String.valueOf(marker.getFormatArgs()[0]));
     }
 
     private static ChatComponentTranslation find(IChatComponent component, String key) {

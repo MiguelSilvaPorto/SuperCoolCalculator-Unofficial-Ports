@@ -17,6 +17,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.accelerator.AcceleratorBlocks;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorBlocks;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorItems;
@@ -1216,6 +1217,10 @@ public final class Guide {
         p.recipe(PartsMod.itemSettingsCard);
         p.text("tool1");
         p.text("tool2");
+        p.gap();
+        p.item(GuideIcons.block(AcceleratorBlocks.block()), "accel");
+        p.recipe(GuideIcons.block(AcceleratorBlocks.block()));
+        p.text("accel");
         p.link("cabling");
         p.link("storage");
         p.link("terminals");

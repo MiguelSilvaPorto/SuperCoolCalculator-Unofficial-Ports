@@ -131,7 +131,8 @@ public final class BladeAbilities {
                 new ChatComponentTranslation(
                     "scc.gear.msg.cooldown",
                     new ChatComponentTranslation("scc.gear.effect." + idOf(slot)),
-                    Long.valueOf(remainingSeconds(player.getUniqueID(), slot, now))));
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                        .number(remainingSeconds(player.getUniqueID(), slot, now))));
         }
         return false;
     }
@@ -182,7 +183,10 @@ public final class BladeAbilities {
         if (StellarGear.use(stack, cost, player)) {
             return true;
         }
-        player.addChatMessage(new ChatComponentTranslation("scc.gear.msg.nopower", StellarGear.fe(cost)));
+        player.addChatMessage(
+            new ChatComponentTranslation(
+                "scc.gear.msg.nopower",
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(cost)));
         return false;
     }
 
@@ -547,8 +551,8 @@ public final class BladeAbilities {
         player.addChatMessage(
             new ChatComponentTranslation(
                 "scc.gear.msg.timestop",
-                Integer.valueOf(frozen),
-                Integer.valueOf(StellarGear.TIMESTOP_TICKS / 20)));
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(frozen),
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(StellarGear.TIMESTOP_TICKS / 20)));
         cooldown(player, TIMESTOP, StellarGear.CD_TIMESTOP);
         PlayerItems.changed(player);
         return true;

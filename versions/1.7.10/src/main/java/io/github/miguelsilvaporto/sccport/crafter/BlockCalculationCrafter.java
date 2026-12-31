@@ -136,26 +136,30 @@ public class BlockCalculationCrafter extends SettingsBlockContainer implements U
         player.addChatMessage(
             new ChatComponentTranslation(
                 "scc.msg.crafter.info",
-                EnumChatFormatting.AQUA + tile.tier()
-                    .id() + EnumChatFormatting.RESET,
-                Integer.valueOf(cap),
-                Integer.valueOf(Math.max(0, cap - free)),
-                Integer.valueOf(speed)));
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                    EnumChatFormatting.AQUA + tile.tier()
+                        .id() + EnumChatFormatting.RESET,
+                    Integer.valueOf(cap),
+                    Integer.valueOf(Math.max(0, cap - free)),
+                    Integer.valueOf(speed))));
         List<CrafterJobView> views = tile.views();
         for (CrafterJobView view : views) {
             String name = view.result() == null ? "?"
                 : view.result()
                     .getDisplayName();
             String status = "scc.job.status." + view.statusKeySuffix();
+            net.minecraft.util.IChatComponent jobName = new net.minecraft.util.ChatComponentText(name + " x")
+                .appendSibling(io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(view.amount()));
             player.addChatMessage(
                 new ChatComponentTranslation(
                     "scc.msg.crafter.job",
-                    name + " x" + view.amount(),
-                    Integer.valueOf(view.step()),
-                    Integer.valueOf(view.stepCount()),
-                    new ChatComponentTranslation(status),
-                    Long.valueOf(view.doneCrafts()),
-                    Long.valueOf(view.totalCrafts())));
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                        jobName,
+                        Integer.valueOf(view.step()),
+                        Integer.valueOf(view.stepCount()),
+                        new ChatComponentTranslation(status),
+                        Long.valueOf(view.doneCrafts()),
+                        Long.valueOf(view.totalCrafts()))));
         }
     }
 

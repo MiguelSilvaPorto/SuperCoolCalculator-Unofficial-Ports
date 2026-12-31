@@ -178,7 +178,8 @@ public class ItemSettingsCard extends Item {
 
     private static void say(EntityPlayer player, String key, Object... args) {
         if (player != null) {
-            player.addChatMessage(new ChatComponentTranslation(key, args));
+            player.addChatMessage(
+                new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
         }
     }
 

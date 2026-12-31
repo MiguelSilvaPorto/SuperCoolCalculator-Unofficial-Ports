@@ -192,7 +192,10 @@ public class ContainerStarAnvil extends SccContainer {
                     }
                     changed = true;
                 } else {
-                    player.addChatMessage(new ChatComponentTranslation("scc.gear.anvil.resonance.need", cost));
+                    player.addChatMessage(
+                        new ChatComponentTranslation(
+                            "scc.gear.anvil.resonance.need",
+                            io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(cost)));
                 }
             }
         } else if (action == BUTTON_REMOVE_MODULE) {

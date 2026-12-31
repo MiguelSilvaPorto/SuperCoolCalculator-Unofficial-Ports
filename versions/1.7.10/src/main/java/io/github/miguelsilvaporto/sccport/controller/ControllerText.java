@@ -105,6 +105,8 @@ final class ControllerText {
             fallback = "Storage";
         } else if ("machines".equals(groupId)) {
             fallback = "Machines";
+        } else if ("accelerators".equals(groupId)) {
+            fallback = "Job Accelerators";
         } else if ("other".equals(groupId)) {
             fallback = "Other";
         } else {

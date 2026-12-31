@@ -61,6 +61,7 @@ import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockCableCovered;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
@@ -132,6 +133,8 @@ import io.github.miguelsilvaporto.sccport.vault.TileEntityEnergyVault;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityFluidVault;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityItemVault;
 import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
+import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
+import io.github.miguelsilvaporto.sccport.wormhole.WormholeMod;
 import sun.misc.Unsafe;
 
 final class WrenchTestSupport {
@@ -174,6 +177,7 @@ final class WrenchTestSupport {
     static Item SAMPLE;
     static Fluid FLUID;
     static Block FACADE_BLOCK;
+    static BlockJobAccelerator JOB_ACCELERATOR;
     static final int FACADE_META = 3;
     private static int nextId = 1500;
 
@@ -333,6 +337,11 @@ final class WrenchTestSupport {
         ToolsItems.ENERGIZING_SOCKET = socket;
 
         add(new BlockLogicCalculator());
+        JOB_ACCELERATOR = new BlockJobAccelerator();
+        add(JOB_ACCELERATOR);
+        BlockWormholeGate wormholeGate = new BlockWormholeGate();
+        add(wormholeGate);
+        WormholeMod.wormholeGate = wormholeGate;
 
         for (BlockVaultStorage vault : VaultStorage.blocks()) {
             add(vault);
@@ -493,6 +502,10 @@ final class WrenchTestSupport {
         saveStatic("ForgeBlocks.FOCUS_PYLON", () -> ForgeBlocks.FOCUS_PYLON, v -> ForgeBlocks.FOCUS_PYLON = (Block) v);
         saveStatic("ForgeBlocks.STAR_ANVIL", () -> ForgeBlocks.STAR_ANVIL, v -> ForgeBlocks.STAR_ANVIL = (Block) v);
         saveStatic("Gear.STARLIGHT", () -> Gear.STARLIGHT, v -> Gear.STARLIGHT = (Block) v);
+        saveStatic(
+            "WormholeMod.wormholeGate",
+            () -> WormholeMod.wormholeGate,
+            v -> WormholeMod.wormholeGate = (BlockWormholeGate) v);
         saveStatic(
             "ToolsItems.ENERGIZING_SOCKET",
             () -> ToolsItems.ENERGIZING_SOCKET,

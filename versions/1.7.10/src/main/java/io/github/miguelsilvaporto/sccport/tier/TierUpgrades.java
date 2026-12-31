@@ -200,7 +200,8 @@ public final class TierUpgrades {
     }
 
     private static void send(EntityPlayer player, String key, Object... args) {
-        player.addChatMessage(new ChatComponentTranslation(key, args));
+        player.addChatMessage(
+            new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
     }
 
     /**

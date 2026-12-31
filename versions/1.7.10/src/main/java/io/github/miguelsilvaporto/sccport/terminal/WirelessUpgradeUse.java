@@ -8,7 +8,6 @@ package io.github.miguelsilvaporto.sccport.terminal;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 
@@ -104,19 +103,22 @@ final class WirelessUpgradeUse {
         if (range.infinite()) {
             return new ChatComponentTranslation("scc.msg.antenna.dimension");
         }
-        return new ChatComponentText(String.valueOf(range.range()));
+        return io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(range.range());
     }
 
     static void tellAntennaStatus(EntityPlayer player, WirelessRange range) {
         player.addChatMessage(
             new ChatComponentTranslation(
                 "scc.msg.antenna.info",
-                Integer.valueOf(range.rangeUpgrades()),
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(range.rangeUpgrades()),
                 rangeText(range)));
     }
 
     static void tellTransmitterStatus(EntityPlayer player, WirelessRange range, int receivers) {
         player.addChatMessage(
-            new ChatComponentTranslation("scc.msg.transmitter.info", rangeText(range), Integer.valueOf(receivers)));
+            new ChatComponentTranslation(
+                "scc.msg.transmitter.info",
+                rangeText(range),
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(receivers)));
     }
 }

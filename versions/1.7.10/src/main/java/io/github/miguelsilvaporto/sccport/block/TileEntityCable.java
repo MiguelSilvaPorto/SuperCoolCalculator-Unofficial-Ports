@@ -11,6 +11,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
+import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.facade.FacadeLook;
 import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
@@ -26,7 +27,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
  * Connector parts, one per side, as in the original's cable bus. Adapted from Super Cool
  * Calculator 1.7.3 (MIT, XxRonaldxX), CableBusBlockEntity.java.
  */
-public class TileEntityCable extends TileEntity {
+public class TileEntityCable extends TileEntity implements FacadeHost {
 
     private boolean hasCable = true;
     private final ConnectorState[] parts = new ConnectorState[6];

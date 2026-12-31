@@ -1,0 +1,71 @@
+tile.wormhole_gate.name=Portal de Buraco de Minhoca
+item.wormhole_remote.name=Controle de Buraco de Minhoca
+entity.scc_wormhole.wormhole_portal.name=Fenda de Bolso
+
+scc.tip.wormhole_gate=Teleporta você para qualquer outro Portal de Buraco de Minhoca da mesma rede. Clique direito para a lista de portais; cada salto custa FE.
+scc.tip.wormhole_remote=Um Portal de Buraco de Minhoca de bolso. Clique com o botão direito em uma Antena de Rede ou em um Portal de Buraco de Minhoca para vincular e depois no ar: escolha um portal e uma fenda se abre à sua frente - entre nela.
+scc.tip.wormhole_remote.unlinked=Não vinculado - clique com o botão direito em uma Antena de Rede ou em um Portal de Buraco de Minhoca.
+
+scc.gui.wormhole.title=Portal de Buraco de Minhoca
+scc.gui.wormhole.rename=Renomear portal
+scc.gui.wormhole.rename.tip=Todos os outros portais desta rede listam este portal por esse nome. Clique no campo do nome, digite e pressione Enter.
+scc.gui.wormhole.name.hint=Clique para nomear este portal
+scc.gui.wormhole.sort=Ordem
+scc.gui.wormhole.sort.name=Por nome
+scc.gui.wormhole.sort.near=Mais próximo primeiro
+scc.gui.wormhole.sort.tip=Portais em outras dimensões vêm por último ao ordenar por distância.
+scc.gui.wormhole.color=Cor do portal
+scc.gui.wormhole.color.tip=Colore o túnel, seu brilho e as partículas. A fenda de um Controle de Buraco de Minhoca usa a cor do portal para onde leva.
+scc.gui.wormhole.color.classic=Clássico
+scc.gui.wormhole.color.violet=Violeta
+scc.gui.wormhole.color.blue=Azul
+scc.gui.wormhole.color.cyan=Ciano
+scc.gui.wormhole.color.green=Verde
+scc.gui.wormhole.color.gold=Dourado
+scc.gui.wormhole.color.orange=Laranja
+scc.gui.wormhole.color.red=Vermelho
+scc.gui.wormhole.color.pink=Rosa
+scc.gui.wormhole.color.white=Branco
+scc.gui.wormhole.cooldown=Aguarde %s s
+scc.gui.wormhole.ready=Pronto
+scc.gui.wormhole.power=Disponível: %s FE
+scc.gui.wormhole.cost=%s FE
+scc.gui.wormhole.free=grátis
+scc.gui.wormhole.empty=Nenhum outro portal nesta rede. Coloque um segundo Portal de Buraco de Minhoca na mesma rede - nesta dimensão ou em outra, atrás de uma ponte sem fio com Melhoria Dimensional.
+scc.gui.wormhole.distance=%s · %s blocos
+scc.gui.wormhole.other_dim=%s · outra dimensão
+scc.gui.wormhole.short=Faltam %s FE na rede
+scc.gui.wormhole.jump=Clique para saltar
+scc.gui.wormhole.dim.overworld=Superfície
+scc.gui.wormhole.dim.the_nether=O Nether
+scc.gui.wormhole.dim.the_end=O End
+
+scc.gui.wormhole_remote.title=Controle de Buraco de Minhoca
+scc.gui.wormhole_remote.hint=Escolha um portal e abra a fenda.
+scc.gui.wormhole_remote.open=Clique para abrir uma fenda e entre nela
+
+scc.msg.wormhole.blocked=%s está bloqueado - não há lugar seguro para chegar.
+scc.msg.wormhole.cooldown=O buraco de minhoca ainda está se estabilizando - aguarde %s s.
+scc.msg.wormhole.gone=Esse portal não está mais nesta rede.
+scc.msg.wormhole.jumped=Chegou em %s (%s FE).
+scc.msg.wormhole.nopower=Energia insuficiente: o salto custa %s FE, a rede pode ceder %s FE.
+scc.msg.wormhole.offline=A rede deste portal está offline - sem salto.
+scc.msg.wormhole.refused=Este mundo recusou o salto - nenhuma energia foi usada.
+scc.msg.wormhole.renamed=O portal agora se chama %s.
+scc.msg.wormhole.forbidden=Viagem para ou de %s está bloqueada pelo servidor.
+
+scc.msg.wormhole_remote.arrived=Chegou em %s pela fenda.
+scc.msg.wormhole_remote.cooldown=O controle está recarregando - aguarde %s s.
+scc.msg.wormhole_remote.linked=Controle de Buraco de Minhoca vinculado a %s %s %s.
+scc.msg.wormhole_remote.nolink=A antena ou o portal vinculado a este controle não existe mais.
+scc.msg.wormhole_remote.noroom=Não há espaço para uma fenda à sua frente - olhe para um chão livre.
+scc.msg.wormhole_remote.offline=A fenda se fechou: a rede ficou offline.
+scc.msg.wormhole_remote.opened=Uma fenda para %s está aberta (%s FE) - entre em até %s s.
+scc.msg.wormhole_remote.private=Esta fenda pertence a outra pessoa.
+scc.msg.wormhole_remote.protected=Você não pode abrir uma fenda aqui - este local é protegido.
+scc.msg.wormhole_remote.range=Fora de alcance. Vinculado a um portal, o controle segue as antenas da rede - sem nenhuma, alcança só %s blocos ao redor do portal.
+scc.msg.wormhole_remote.refund=%s FE voltaram para a rede.
+scc.msg.wormhole_remote.target_gone=A fenda se fechou: %s não existe mais.
+scc.msg.wormhole_remote.unlinked=Este Controle de Buraco de Minhoca não está vinculado - clique com ele em uma Antena de Rede ou em um Portal de Buraco de Minhoca.
+
+subtitles.scc.wormhole_jump=Buraco de minhoca se abre

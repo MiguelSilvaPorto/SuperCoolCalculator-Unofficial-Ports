@@ -1,7 +1,6 @@
 package io.github.miguelsilvaporto.sccport;
 
 import java.util.List;
-import java.util.Locale;
 
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
@@ -201,13 +200,15 @@ public class CommandNetwork extends CommandBase {
             Integer.valueOf(x),
             Integer.valueOf(y),
             Integer.valueOf(z),
-            Integer.valueOf(view.nodeCount()),
-            Integer.valueOf(
+            io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(view.nodeCount()),
+            io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(
                 view.storages()
                     .size()));
         if (view.truncated()) {
             message.appendSibling(
-                new ChatComponentTranslation("scc.cmd.network.truncated", Integer.valueOf(NetworkScanner.MAX_NODES)));
+                new ChatComponentTranslation(
+                    "scc.cmd.network.truncated",
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(NetworkScanner.MAX_NODES)));
         }
         List<NetworkView.Asleep> asleep = view.asleep();
         if (!asleep.isEmpty()) {
@@ -233,7 +234,7 @@ public class CommandNetwork extends CommandBase {
             message.appendSibling(
                 new ChatComponentTranslation(
                     "scc.cmd.network.asleep",
-                    Integer.valueOf(asleep.size()),
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(asleep.size()),
                     spots.toString()));
         }
         sender.addChatMessage(message);
@@ -394,39 +395,42 @@ public class CommandNetwork extends CommandBase {
         sender.addChatMessage(
             new ChatComponentTranslation(
                 "scc.cmd.status.lists",
-                Long.valueOf(summary.knownLists()),
-                Long.valueOf(summary.readLists())));
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                    .args(Long.valueOf(summary.knownLists()), Long.valueOf(summary.readLists()))));
         sender.addChatMessage(
             new ChatComponentTranslation(
                 "scc.cmd.status.recipes",
-                Long.valueOf(totals.raw()),
-                Long.valueOf(totals.itemRecipes()),
-                Long.valueOf(totals.itemTargets())));
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                    Long.valueOf(totals.raw()),
+                    Long.valueOf(totals.itemRecipes()),
+                    Long.valueOf(totals.itemTargets()))));
         sender.addChatMessage(
             new ChatComponentTranslation(
                 "scc.cmd.status.included",
-                Long.valueOf(totals.hidden()),
-                Long.valueOf(totals.fluidOnly()),
-                Long.valueOf(totals.fluidChanceOnly()),
-                Long.valueOf(totals.chanceOnly()),
-                Long.valueOf(totals.alternatives()),
-                Long.valueOf(totals.multiOutput())));
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                    Long.valueOf(totals.hidden()),
+                    Long.valueOf(totals.fluidOnly()),
+                    Long.valueOf(totals.fluidChanceOnly()),
+                    Long.valueOf(totals.chanceOnly()),
+                    Long.valueOf(totals.alternatives()),
+                    Long.valueOf(totals.multiOutput()))));
         sender.addChatMessage(
             new ChatComponentTranslation(
                 "scc.cmd.status.left",
-                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.FAKE)),
-                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.DISABLED)),
-                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.NO_INPUT)),
-                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.NO_OUTPUT)),
-                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.INPUT_CHANCE)),
-                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.FLUID_AMOUNT)),
-                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.ALTERNATIVE_LIMIT)),
-                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.MALFORMED))));
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                    Long.valueOf(totals.refused(MachineRecipeStats.Refusal.FAKE)),
+                    Long.valueOf(totals.refused(MachineRecipeStats.Refusal.DISABLED)),
+                    Long.valueOf(totals.refused(MachineRecipeStats.Refusal.NO_INPUT)),
+                    Long.valueOf(totals.refused(MachineRecipeStats.Refusal.NO_OUTPUT)),
+                    Long.valueOf(totals.refused(MachineRecipeStats.Refusal.INPUT_CHANCE)),
+                    Long.valueOf(totals.refused(MachineRecipeStats.Refusal.FLUID_AMOUNT)),
+                    Long.valueOf(totals.refused(MachineRecipeStats.Refusal.ALTERNATIVE_LIMIT)),
+                    Long.valueOf(totals.refused(MachineRecipeStats.Refusal.MALFORMED)))));
         sender.addChatMessage(
             new ChatComponentTranslation(
                 "scc.cmd.status.assembly",
-                Long.valueOf(totals.assemblyLineRecipes()),
-                Long.valueOf(totals.assemblyLineSupported())));
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                    .args(Long.valueOf(totals.assemblyLineRecipes()), Long.valueOf(totals.assemblyLineSupported()))));
         sender.addChatMessage(VaultStorage.status(DimensionManager.getWorld(0)));
         int shown = 0;
         for (WorkLoad.Slowed slowed : WorkLoad.slowed()) {
@@ -440,11 +444,12 @@ public class CommandNetwork extends CommandBase {
                     Integer.valueOf(slowed.y()),
                     Integer.valueOf(slowed.z()),
                     Integer.valueOf(slowed.dimension()),
-                    String.format(Locale.ROOT, "%.1f", Double.valueOf(slowed.millisPerTick())),
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                        .oneDecimal(Math.round(slowed.millisPerTick() * 10.0D)),
                     new ChatComponentTranslation(
                         "scc.cmd.status.slow." + slowed.cause()
                             .id()),
-                    Integer.valueOf(slowed.factor())));
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(slowed.factor())));
         }
     }
 }

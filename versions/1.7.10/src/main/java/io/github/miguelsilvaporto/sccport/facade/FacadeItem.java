@@ -22,6 +22,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 
 /**
  * The facade item: blank or stamped with one block (and its damage value, for GregTech casings
@@ -140,12 +141,13 @@ public class FacadeItem extends Item {
         }
         Block block = world.getBlock(x, y, z);
         TileEntity tile = world.getTileEntity(x, y, z);
-        if (!(block instanceof BlockCable) || !(tile instanceof TileEntityCable)) {
+        boolean cable = block instanceof BlockCable && tile instanceof TileEntityCable;
+        FacadeHost host = tile instanceof FacadeHost ? (FacadeHost) tile : null;
+        if (!cable && host == null) {
             say(player, "scc.msg.facade.nocable");
             return false;
         }
-        TileEntityCable cable = (TileEntityCable) tile;
-        if (cable.hasFacade()) {
+        if ((cable && ((TileEntityCable) tile).hasFacade()) || (host != null && host.hasFacade())) {
             say(player, "scc.msg.facade.already");
             return false;
         }
@@ -153,13 +155,21 @@ public class FacadeItem extends Item {
             .check(player, world, x, y, z, io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.BUILD)) {
             return true;
         }
-        if (!cable.setFacade(look.block(), look.meta())) {
-            say(player, "scc.msg.facade.noblock");
-            return false;
-        }
-        if (!BlockCable.applyCovered(world, x, y, z, true)) {
-            cable.clearFacade();
-            return false;
+        if (cable) {
+            TileEntityCable cableTile = (TileEntityCable) tile;
+            if (!cableTile.setFacade(look.block(), look.meta())) {
+                say(player, "scc.msg.facade.noblock");
+                return false;
+            }
+            if (!BlockCable.applyCovered(world, x, y, z, true)) {
+                cableTile.clearFacade();
+                return false;
+            }
+        } else if (host != null) {
+            if (!host.setFacade(look.block(), look.meta())) {
+                say(player, "scc.msg.facade.noblock");
+                return false;
+            }
         }
         String sound = look.block().stepSound == null ? "dig.stone" : look.block().stepSound.func_150496_b();
         world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, sound, 1.0F, 1.0F);
@@ -168,7 +178,7 @@ public class FacadeItem extends Item {
             if (stack.stackSize <= 0) {
                 player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
             }
-            player.inventory.markDirty();
+            PlayerItems.changed(player);
             if (player instanceof EntityPlayerMP && ((EntityPlayerMP) player).playerNetServerHandler != null) {
                 ((EntityPlayerMP) player).updateHeldItem();
             }

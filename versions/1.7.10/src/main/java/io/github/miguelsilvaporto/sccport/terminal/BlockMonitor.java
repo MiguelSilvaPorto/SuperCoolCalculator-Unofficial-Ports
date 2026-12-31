@@ -27,6 +27,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.CableBoxes;
+import io.github.miguelsilvaporto.sccport.block.CableWires;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -278,8 +279,10 @@ public class BlockMonitor extends SettingsBlockContainer {
     }
 
     private List<AxisAlignedBB> monitorBoxes(IBlockAccess world, int x, int y, int z) {
-        int facing = world == null ? 2 : facingOf(world.getBlockMetadata(x, y, z));
+        int meta = world == null ? 0 : world.getBlockMetadata(x, y, z);
+        int facing = world == null ? 2 : facingOf(meta);
         List<double[]> boxes = CableBoxes.monitorStandaloneBoxes(facing);
+        CableWires.withPlan(boxes, this, meta, world, x, y, z);
         List<AxisAlignedBB> result = new java.util.ArrayList<AxisAlignedBB>();
         for (double[] box : boxes) {
             result.add(CableBoxes.worldBox(box, x, y, z));
@@ -289,8 +292,16 @@ public class BlockMonitor extends SettingsBlockContainer {
 
     @Override
     public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
-        int facing = world == null ? 2 : facingOf(world.getBlockMetadata(x, y, z));
-        return CableBoxes.union(CableBoxes.monitorStandaloneBoxes(facing), x, y, z);
+        int meta = world == null ? 0 : world.getBlockMetadata(x, y, z);
+        int facing = world == null ? 2 : facingOf(meta);
+        return CableWires.includeWires(
+            CableBoxes.union(CableBoxes.monitorStandaloneBoxes(facing), x, y, z),
+            this,
+            meta,
+            world,
+            x,
+            y,
+            z);
     }
 
     @Override
@@ -300,8 +311,11 @@ public class BlockMonitor extends SettingsBlockContainer {
 
     @Override
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
-        int facing = world == null ? 2 : facingOf(world.getBlockMetadata(x, y, z));
-        AxisAlignedBB box = CableBoxes.union(CableBoxes.monitorStandaloneBoxes(facing), 0, 0, 0);
+        int meta = world == null ? 0 : world.getBlockMetadata(x, y, z);
+        int facing = world == null ? 2 : facingOf(meta);
+        List<double[]> boxes = CableBoxes.monitorStandaloneBoxes(facing);
+        CableWires.withPlan(boxes, this, meta, world, x, y, z);
+        AxisAlignedBB box = CableBoxes.union(boxes, 0, 0, 0);
         if (box == null) {
             setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 3.0F / 16.0F);
         } else {
