@@ -6,12 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.util.Collections;
-import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntityChest;
@@ -21,6 +19,9 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.Cancelable;
 import cpw.mods.fml.common.eventhandler.Event;
@@ -29,21 +30,16 @@ import cpw.mods.fml.common.eventhandler.EventBus;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.IEventListener;
 import cpw.mods.fml.common.eventhandler.ListenerList;
-
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
-import sun.misc.Unsafe;
-
+import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
+import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakePlayer;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakeWorld;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
-import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalTestSupport;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
-import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
+import sun.misc.Unsafe;
 
 /**
  * Magnet pickup through the real EntityItem.onCollideWithPlayer order: the event fires first,
@@ -73,7 +69,8 @@ class MagnetPickupTest {
     /** Plain JUnit has no LaunchClassLoader, so Loader cannot be constructed; FML needs its instance. */
     private static void installHeadlessLoader() {
         try {
-            Class<?> loader = Class.forName("cpw.mods.fml.common.Loader", true, MagnetPickupTest.class.getClassLoader());
+            Class<?> loader = Class
+                .forName("cpw.mods.fml.common.Loader", true, MagnetPickupTest.class.getClassLoader());
             Field instance = loader.getDeclaredField("instance");
             instance.setAccessible(true);
             if (instance.get(null) == null) {

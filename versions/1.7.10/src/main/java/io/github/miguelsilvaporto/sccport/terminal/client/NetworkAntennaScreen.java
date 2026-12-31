@@ -234,13 +234,7 @@ public final class NetworkAntennaScreen extends SccContainerScreen<ContainerNetw
             }
         TextFit.Width metrics = ClientFont.width(fontRendererObj);
         TextFit.Fit fit = TextFit.single(range, xSize - 24, metrics, true);
-        ClientFont.draw(
-            fontRendererObj,
-            fit,
-            xSize - 10 - fit.width(metrics),
-            STAGE_Y + 4,
-            0xFFE8EDF5,
-            false);
+        ClientFont.draw(fontRendererObj, fit, xSize - 10 - fit.width(metrics), STAGE_Y + 4, 0xFFE8EDF5, false);
         ItemStack stack = linkStack();
         boolean linkable = stack != null && LinkTargets.canLink(stack);
         String hint;
@@ -268,13 +262,7 @@ public final class NetworkAntennaScreen extends SccContainerScreen<ContainerNetw
             int textX = 7 + 14;
             TextFit.Wrapped wrapped = TextFit.wrap(hint, xSize - 14 - 20, 2, metrics);
             ClientFont.drawWrapped(fontRendererObj, wrapped, textX, BUTTON_Y + 6, 9, color);
-            SccGui.fittedText(
-                fontRendererObj,
-                powerText,
-                textX,
-                BUTTON_Y + 39 - 14,
-                xSize - 14 - 20,
-                SccGui.WARN);
+            SccGui.fittedText(fontRendererObj, powerText, textX, BUTTON_Y + 39 - 14, xSize - 14 - 20, SccGui.WARN);
         }
     }
 

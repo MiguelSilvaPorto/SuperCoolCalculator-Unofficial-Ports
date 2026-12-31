@@ -41,14 +41,10 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalTestSupport;
 class RestockFeedTest {
 
     private static final Item BOWL = TerminalTestSupport.registeredItem(64);
-    private static final ItemFood APPLE = (ItemFood) TerminalTestSupport
-        .registeredItem(new ItemFood(4, 0.3F, false));
-    private static final ItemFood BREAD = (ItemFood) TerminalTestSupport
-        .registeredItem(new ItemFood(5, 0.6F, false));
-    private static final ItemFood STEAK = (ItemFood) TerminalTestSupport
-        .registeredItem(new ItemFood(8, 0.8F, false));
-    private static final ItemFood SOUP = (ItemFood) TerminalTestSupport
-        .registeredItem(new BowlFood(6, 0.5F, BOWL));
+    private static final ItemFood APPLE = (ItemFood) TerminalTestSupport.registeredItem(new ItemFood(4, 0.3F, false));
+    private static final ItemFood BREAD = (ItemFood) TerminalTestSupport.registeredItem(new ItemFood(5, 0.6F, false));
+    private static final ItemFood STEAK = (ItemFood) TerminalTestSupport.registeredItem(new ItemFood(8, 0.8F, false));
+    private static final ItemFood SOUP = (ItemFood) TerminalTestSupport.registeredItem(new BowlFood(6, 0.5F, BOWL));
     private static final ItemFood HARMFUL = (ItemFood) TerminalTestSupport
         .registeredItem(new ItemFood(4, 0.2F, false).setPotionEffect(Potion.poison.id, 20, 0, 0.0F));
 
@@ -141,11 +137,7 @@ class RestockFeedTest {
     }
 
     private static FakePlayer player(FakeWorld world, int foodLevel, float saturation, float health) {
-        FakePlayer player = FakePlayer.create(
-            world,
-            "Feeder",
-            "50000000-0000-0000-0000-000000000001",
-            false);
+        FakePlayer player = FakePlayer.create(world, "Feeder", "50000000-0000-0000-0000-000000000001", false);
         DataWatcher watcher = new DataWatcher(player);
         watcher.addObject(0, Byte.valueOf((byte) 0));
         watcher.addObject(1, Short.valueOf((short) 300));
@@ -214,9 +206,8 @@ class RestockFeedTest {
             float health = 5.0F + random.nextInt(16);
             FakePlayer player = player(world, foodLevel, saturation, health);
             if (random.nextInt(3) == 0) {
-                player.inventory.setInventorySlotContents(
-                    random.nextInt(36),
-                    new ItemStack(BOWL, 1 + random.nextInt(31), 0));
+                player.inventory
+                    .setInventorySlotContents(random.nextInt(36), new ItemStack(BOWL, 1 + random.nextInt(31), 0));
             }
             List<String> feedFilter = Collections.emptyList();
             boolean blacklist = false;
@@ -250,7 +241,8 @@ class RestockFeedTest {
             List<ItemKey> gained = new ArrayList<ItemKey>();
             for (ItemKey key : KEYS) {
                 long delta = after.get(key)
-                    .longValue() - before.get(key)
+                    .longValue()
+                    - before.get(key)
                         .longValue();
                 if (delta == -1L && FOODS.contains(key.getItem())) {
                     assertTrue(eaten == null, "more than one food eaten");
@@ -281,7 +273,8 @@ class RestockFeedTest {
                 "food level must gain the eaten nutrition");
             assertTrue(
                 player.getFoodStats()
-                    .getSaturationLevel() <= player.getFoodStats()
+                    .getSaturationLevel()
+                    <= player.getFoodStats()
                         .getFoodLevel() + 0.0001F);
             if (food == SOUP) {
                 assertEquals(1, gained.size(), "soup must return exactly one bowl");
@@ -321,7 +314,10 @@ class RestockFeedTest {
             0);
         RestockTicker.feed(player, store, noFilter);
         assertEquals(5L, store.count(harmfulKey), "harmful food without a whitelist is left alone");
-        assertEquals(10, player.getFoodStats().getFoodLevel());
+        assertEquals(
+            10,
+            player.getFoodStats()
+                .getFoodLevel());
 
         List<String> allowed = Collections.singletonList(ItemFilter.itemEntry(HARMFUL));
         RestockConfig filtered = new RestockConfig(
@@ -339,15 +335,22 @@ class RestockFeedTest {
             0);
         RestockTicker.feed(player, store, filtered);
         assertEquals(4L, store.count(harmfulKey), "a whitelisted harmful food can be eaten");
-        assertEquals(14, player.getFoodStats().getFoodLevel());
+        assertEquals(
+            14,
+            player.getFoodStats()
+                .getFoodLevel());
 
         player.capabilities.isCreativeMode = true;
         Store more = new Store();
         more.stock.put(harmfulKey, Long.valueOf(5L));
-        int level = player.getFoodStats().getFoodLevel();
+        int level = player.getFoodStats()
+            .getFoodLevel();
         RestockTicker.feed(player, more, filtered);
         assertEquals(5L, more.count(harmfulKey), "creative players do not eat");
-        assertEquals(level, player.getFoodStats().getFoodLevel());
+        assertEquals(
+            level,
+            player.getFoodStats()
+                .getFoodLevel());
     }
 
     @Test
@@ -377,6 +380,9 @@ class RestockFeedTest {
 
         Store empty = new Store();
         RestockTicker.feed(player, empty, blacklist);
-        assertEquals(4, player.getFoodStats().getFoodLevel());
+        assertEquals(
+            4,
+            player.getFoodStats()
+                .getFoodLevel());
     }
 }

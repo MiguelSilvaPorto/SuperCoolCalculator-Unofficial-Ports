@@ -24,7 +24,6 @@ import net.minecraftforge.fluids.IFluidHandler;
 import org.junit.jupiter.api.Test;
 
 import cofh.api.energy.IEnergyContainerItem;
-
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
@@ -160,8 +159,7 @@ class RestockRefillTest {
         }
 
         static int amount(ItemStack stack) {
-            if (stack == null || stack.stackTagCompound == null
-                || !stack.stackTagCompound.hasKey("fluidAmount")) {
+            if (stack == null || stack.stackTagCompound == null || !stack.stackTagCompound.hasKey("fluidAmount")) {
                 return 0;
             }
             return Math.max(0, stack.stackTagCompound.getInteger("fluidAmount"));
@@ -235,8 +233,7 @@ class RestockRefillTest {
         }
 
         static int stored(ItemStack stack) {
-            if (stack == null || stack.stackTagCompound == null
-                || !stack.stackTagCompound.hasKey("energy")) {
+            if (stack == null || stack.stackTagCompound == null || !stack.stackTagCompound.hasKey("energy")) {
                 return 0;
             }
             return Math.max(0, stack.stackTagCompound.getInteger("energy"));
@@ -422,8 +419,7 @@ class RestockRefillTest {
             new TileEntityStorageConnector(ForgeDirection.EAST.ordinal()));
         world.put(1, 64, 0, new SecurityTestSupport.TestBlock(Material.iron), 0, tank);
         NetworkView view = NetworkScanner.scan(world, 0, 64, 0);
-        FakePlayer player = FakePlayer
-            .create(world, "FluidMove", "60000000-0000-0000-0000-000000000099", false);
+        FakePlayer player = FakePlayer.create(world, "FluidMove", "60000000-0000-0000-0000-000000000099", false);
         TestFluidItem item = new TestFluidItem(WATER, 1000);
         player.inventory.setInventorySlotContents(0, item.stack(0));
         RestockTicker.fillFluids(player, view, TEST_STACKS);

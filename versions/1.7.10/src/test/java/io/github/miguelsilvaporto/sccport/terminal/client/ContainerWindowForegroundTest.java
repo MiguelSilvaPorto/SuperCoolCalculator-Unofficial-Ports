@@ -35,8 +35,6 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
-import sun.misc.Unsafe;
-
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakePlayer;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakeWorld;
@@ -44,6 +42,7 @@ import io.github.miguelsilvaporto.sccport.terminal.ContainerNetworkAntenna;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerRestock;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessItems;
+import sun.misc.Unsafe;
 
 /**
  * The game translates a container foreground layer by the window corner before calling it.
@@ -185,8 +184,7 @@ class ContainerWindowForegroundTest {
     private static Minecraft fakeMinecraft() throws Exception {
         Minecraft mc = (Minecraft) UNSAFE.allocateInstance(Minecraft.class);
         FakeWorld world = FakeWorld.create();
-        FakePlayer player = FakePlayer
-            .create(world, "Layout", "70000000-0000-0000-0000-000000000001", false);
+        FakePlayer player = FakePlayer.create(world, "Layout", "70000000-0000-0000-0000-000000000001", false);
         Field field = Minecraft.class.getDeclaredField("thePlayer");
         field.setAccessible(true);
         UNSAFE.putObject(mc, UNSAFE.objectFieldOffset(field), player);
@@ -225,12 +223,26 @@ class ContainerWindowForegroundTest {
     private static void insideWindow(Prepared<?> prepared, Draw draw) {
         int x = prepared.screenX(draw.x);
         int y = prepared.screenY(draw.y);
-        assertTrue(x >= prepared.left && x < prepared.left + prepared.width, "text '" + draw.text
-            + "' starts outside the window horizontally at " + x + " (window " + prepared.left + ".."
-            + (prepared.left + prepared.width) + ")");
-        assertTrue(y >= prepared.top && y < prepared.top + prepared.height, "text '" + draw.text
-            + "' starts outside the window vertically at " + y + " (window " + prepared.top + ".."
-            + (prepared.top + prepared.height) + ")");
+        assertTrue(
+            x >= prepared.left && x < prepared.left + prepared.width,
+            "text '" + draw.text
+                + "' starts outside the window horizontally at "
+                + x
+                + " (window "
+                + prepared.left
+                + ".."
+                + (prepared.left + prepared.width)
+                + ")");
+        assertTrue(
+            y >= prepared.top && y < prepared.top + prepared.height,
+            "text '" + draw.text
+                + "' starts outside the window vertically at "
+                + y
+                + " (window "
+                + prepared.top
+                + ".."
+                + (prepared.top + prepared.height)
+                + ")");
     }
 
     @Test
@@ -296,20 +308,23 @@ class ContainerWindowForegroundTest {
                 .invoke(screen, Double.valueOf(prepared.screenX(prepared.screenX(62))), Double.valueOf(textY)))
                     .booleanValue(),
             "pattern click area covers the old double-translated place");
-        java.lang.reflect.Method rowSlotAt = RestockScreen.class.getDeclaredMethod(
-            "rowSlotAt",
-            double.class,
-            double.class,
-            int.class);
+        java.lang.reflect.Method rowSlotAt = RestockScreen.class
+            .getDeclaredMethod("rowSlotAt", double.class, double.class, int.class);
         rowSlotAt.setAccessible(true);
         java.lang.reflect.Method keepSlotAt = RestockScreen.class
             .getDeclaredMethod("keepSlotAt", double.class, double.class);
         keepSlotAt.setAccessible(true);
-        Object magnetSlot = rowSlotAt
-            .invoke(screen, Double.valueOf(prepared.screenX(8)), Double.valueOf(prepared.screenY(72)), Integer.valueOf(72));
+        Object magnetSlot = rowSlotAt.invoke(
+            screen,
+            Double.valueOf(prepared.screenX(8)),
+            Double.valueOf(prepared.screenY(72)),
+            Integer.valueOf(72));
         assertEquals(Integer.valueOf(0), magnetSlot, "magnet row click area at screen coordinates");
-        Object feedSlot = rowSlotAt
-            .invoke(screen, Double.valueOf(prepared.screenX(8)), Double.valueOf(prepared.screenY(106)), Integer.valueOf(106));
+        Object feedSlot = rowSlotAt.invoke(
+            screen,
+            Double.valueOf(prepared.screenX(8)),
+            Double.valueOf(prepared.screenY(106)),
+            Integer.valueOf(106));
         assertEquals(Integer.valueOf(0), feedSlot, "feed row click area at screen coordinates");
         Object keepSlot = keepSlotAt
             .invoke(screen, Double.valueOf(prepared.screenX(8)), Double.valueOf(prepared.screenY(34)));
@@ -365,10 +380,7 @@ class ContainerWindowForegroundTest {
         upgradeAt.setAccessible(true);
         assertEquals(
             Integer.valueOf(0),
-            upgradeAt.invoke(
-                screen,
-                Double.valueOf(prepared.screenX(116)),
-                Double.valueOf(prepared.screenY(34))),
+            upgradeAt.invoke(screen, Double.valueOf(prepared.screenX(116)), Double.valueOf(prepared.screenY(34))),
             "upgrade click area at screen coordinates");
         assertEquals(
             Integer.valueOf(-1),
@@ -425,7 +437,8 @@ class ContainerWindowForegroundTest {
             windows++;
             for (Object each : node.methods) {
                 MethodNode method = (MethodNode) each;
-                if (!"drawWindowForeground".equals(method.name) && !"drawGuiContainerForegroundLayer".equals(method.name)) {
+                if (!"drawWindowForeground".equals(method.name)
+                    && !"drawGuiContainerForegroundLayer".equals(method.name)) {
                     continue;
                 }
                 if (addsCornerToDrawPosition(method)) {

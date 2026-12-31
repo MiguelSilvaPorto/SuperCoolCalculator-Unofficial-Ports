@@ -553,13 +553,7 @@ public final class TransmitterScreen extends GuiScreen {
     private List<String> renderResult(int mouseX, int mouseY) {
         int listY = listTop();
         List<TransmitterViewMessage.Row> rows = data.result();
-        SccGui.section(
-            fontRendererObj,
-            tr("scc.gui.tx.result.title"),
-            left + 8,
-            listY,
-            left + panelW - 8,
-            15909198);
+        SccGui.section(fontRendererObj, tr("scc.gui.tx.result.title"), left + 8, listY, left + panelW - 8, 15909198);
         int moved = 0;
         int later = 0;
         int skipped = 0;

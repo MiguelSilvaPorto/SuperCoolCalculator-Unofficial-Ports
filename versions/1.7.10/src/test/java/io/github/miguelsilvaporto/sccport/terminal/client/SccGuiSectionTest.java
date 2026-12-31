@@ -27,23 +27,23 @@ class SccGuiSectionTest {
     void headingLineStartsAfterTheLabelLikeTheOriginal() throws Exception {
         Method lineX = SccGui.class.getDeclaredMethod("sectionLineX", int.class, int.class);
         lineX.setAccessible(true);
-        assertEquals(10, ((Integer) lineX.invoke(null, Integer.valueOf(10), Integer.valueOf(0))).intValue(),
+        assertEquals(
+            10,
+            ((Integer) lineX.invoke(null, Integer.valueOf(10), Integer.valueOf(0))).intValue(),
             "without a label the line starts at x");
-        assertEquals(10, ((Integer) lineX.invoke(null, Integer.valueOf(10), Integer.valueOf(-3))).intValue(),
+        assertEquals(
+            10,
+            ((Integer) lineX.invoke(null, Integer.valueOf(10), Integer.valueOf(-3))).intValue(),
             "negative widths are treated as no label");
-        assertEquals(39, ((Integer) lineX.invoke(null, Integer.valueOf(10), Integer.valueOf(25))).intValue(),
+        assertEquals(
+            39,
+            ((Integer) lineX.invoke(null, Integer.valueOf(10), Integer.valueOf(25))).intValue(),
             "the line starts 4 px after the label");
         assertTrue(
             ((Integer) lineX.invoke(null, Integer.valueOf(10), Integer.valueOf(25))).intValue() > 10 + 25,
             "the line must leave the heading text free");
-        Method heading = SccGui.class.getDeclaredMethod(
-            "section",
-            FontRenderer.class,
-            String.class,
-            int.class,
-            int.class,
-            int.class,
-            int.class);
+        Method heading = SccGui.class
+            .getDeclaredMethod("section", FontRenderer.class, String.class, int.class, int.class, int.class, int.class);
         assertNotNull(heading);
     }
 
