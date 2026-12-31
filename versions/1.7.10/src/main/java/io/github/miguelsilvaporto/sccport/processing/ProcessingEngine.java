@@ -379,10 +379,8 @@ public final class ProcessingEngine {
                 next = Math.min(next, item.route.wave());
             }
             status = Status.WAITING_FLOW;
-            message = Localized.key(
-                "scc_processing.msg.flow_wave",
-                Integer.valueOf(next + 1),
-                Integer.valueOf(flow.lastWave() + 1));
+            message = Localized
+                .key("scc_processing.msg.flow_wave", Integer.valueOf(next + 1), Integer.valueOf(flow.lastWave() + 1));
             return false;
         }
         long now = flowHost.worldTime();
@@ -409,10 +407,8 @@ public final class ProcessingEngine {
             long stored = flowHost.machineEnergyStored();
             if (stored >= 0L && stored < flow.energy()) {
                 status = Status.WAITING_FLOW;
-                message = Localized.key(
-                    "scc_processing.msg.flow_energy",
-                    Long.valueOf(stored),
-                    Long.valueOf(flow.energy()));
+                message = Localized
+                    .key("scc_processing.msg.flow_energy", Long.valueOf(stored), Long.valueOf(flow.energy()));
                 return false;
             }
         }
@@ -442,8 +438,7 @@ public final class ProcessingEngine {
         if (!flowStaged.isEmpty() && phase != Phase.STOPPING) {
             releaseFlowWaves(now);
         }
-        if (flow.resultFrom() > 0 && runsSent > 0
-            && (phase == Phase.WAITING_OUTPUT || phase == Phase.CLEANUP)) {
+        if (flow.resultFrom() > 0 && runsSent > 0 && (phase == Phase.WAITING_OUTPUT || phase == Phase.CLEANUP)) {
             collectFlowItemOutputs(true);
         }
     }
@@ -619,11 +614,8 @@ public final class ProcessingEngine {
                 if (want <= 0L) {
                     continue;
                 }
-                int drained = flowHost.drainPortFluid(
-                    index,
-                    entry.getKey(),
-                    (int) Math.min(Integer.MAX_VALUE, want),
-                    false);
+                int drained = flowHost
+                    .drainPortFluid(index, entry.getKey(), (int) Math.min(Integer.MAX_VALUE, want), false);
                 if (drained > 0) {
                     addPendingFluid(entry.getKey(), drained);
                 }
@@ -677,9 +669,7 @@ public final class ProcessingEngine {
                     ownedPortItems.put(port, map);
                 }
                 Long current = map.get(placement.key);
-                map.put(
-                    placement.key,
-                    Long.valueOf((current == null ? 0L : current.longValue()) + placement.count));
+                map.put(placement.key, Long.valueOf((current == null ? 0L : current.longValue()) + placement.count));
             } else if (placement.fluid != null) {
                 Map<FluidKey, Long> map = ownedPortFluids.get(port);
                 if (map == null) {
@@ -687,9 +677,7 @@ public final class ProcessingEngine {
                     ownedPortFluids.put(port, map);
                 }
                 Long current = map.get(placement.fluid);
-                map.put(
-                    placement.fluid,
-                    Long.valueOf((current == null ? 0L : current.longValue()) + placement.count));
+                map.put(placement.fluid, Long.valueOf((current == null ? 0L : current.longValue()) + placement.count));
             }
         }
         log.clear();
@@ -2594,9 +2582,7 @@ public final class ProcessingEngine {
                                 runItems = new LinkedHashMap<ItemKey, Long>();
                             }
                             Long current = runItems.get(key);
-                            runItems.put(
-                                key,
-                                Long.valueOf((current == null ? 0L : current.longValue()) + accepted));
+                            runItems.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + accepted));
                         }
                     }
                     if (accepted < moved) {
@@ -2637,11 +2623,16 @@ public final class ProcessingEngine {
                     batchItems = new LinkedHashMap<ItemKey, Long>();
                 }
                 for (Map.Entry<ItemKey, Long> entry : runItems.entrySet()) {
-                    addOwnerInput(entry.getKey(), entry.getValue().longValue());
+                    addOwnerInput(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue());
                     Long current = batchItems.get(entry.getKey());
                     batchItems.put(
                         entry.getKey(),
-                        Long.valueOf((current == null ? 0L : current.longValue()) + entry.getValue().longValue()));
+                        Long.valueOf(
+                            (current == null ? 0L : current.longValue()) + entry.getValue()
+                                .longValue()));
                 }
             }
             if (runFluids != null) {
@@ -2649,11 +2640,16 @@ public final class ProcessingEngine {
                     batchFluids = new LinkedHashMap<FluidKey, Long>();
                 }
                 for (Map.Entry<FluidKey, Long> entry : runFluids.entrySet()) {
-                    addOwnerFluid(entry.getKey(), entry.getValue().longValue());
+                    addOwnerFluid(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue());
                     Long current = batchFluids.get(entry.getKey());
                     batchFluids.put(
                         entry.getKey(),
-                        Long.valueOf((current == null ? 0L : current.longValue()) + entry.getValue().longValue()));
+                        Long.valueOf(
+                            (current == null ? 0L : current.longValue()) + entry.getValue()
+                                .longValue()));
                 }
             }
             addPortOwned(runPorts);
@@ -3598,11 +3594,8 @@ public final class ProcessingEngine {
         long expectedMain = runsSent * (long) recipe.outputCount();
         long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
         if (remainingMain > 0L) {
-            FlowHost.ItemStackHolder holder = flowHost.extractPortItem(
-                port,
-                recipe.output(),
-                (int) Math.min(Integer.MAX_VALUE, remainingMain),
-                false);
+            FlowHost.ItemStackHolder holder = flowHost
+                .extractPortItem(port, recipe.output(), (int) Math.min(Integer.MAX_VALUE, remainingMain), false);
             int got = holder == null ? 0 : holder.count();
             if (got > 0) {
                 addPending(recipe.output(), got);
@@ -3627,11 +3620,8 @@ public final class ProcessingEngine {
             if (remaining <= 0L) {
                 continue;
             }
-            FlowHost.ItemStackHolder holder = flowHost.extractPortItem(
-                port,
-                key,
-                (int) Math.min(Integer.MAX_VALUE, remaining),
-                false);
+            FlowHost.ItemStackHolder holder = flowHost
+                .extractPortItem(port, key, (int) Math.min(Integer.MAX_VALUE, remaining), false);
             int got = holder == null ? 0 : holder.count();
             if (got > 0) {
                 addPending(key, got);
@@ -3657,11 +3647,7 @@ public final class ProcessingEngine {
             if (remaining <= 0L) {
                 continue;
             }
-            int drained = flowHost.drainPortFluid(
-                port,
-                key,
-                (int) Math.min(Integer.MAX_VALUE, remaining),
-                false);
+            int drained = flowHost.drainPortFluid(port, key, (int) Math.min(Integer.MAX_VALUE, remaining), false);
             if (drained > 0) {
                 addPendingFluid(key, drained);
                 collectedFluidOutputs.put(
@@ -5412,11 +5398,15 @@ public final class ProcessingEngine {
                     continue;
                 }
                 NBTTagCompound one = new NBTTagCompound();
-                one.setInteger("port", port.getKey()
-                    .intValue());
+                one.setInteger(
+                    "port",
+                    port.getKey()
+                        .intValue());
                 one.setTag("key", RecipeNbt.writeKey(entry.getKey()));
-                one.setLong("count", entry.getValue()
-                    .longValue());
+                one.setLong(
+                    "count",
+                    entry.getValue()
+                        .longValue());
                 portItems.appendTag(one);
             }
         }
@@ -5433,11 +5423,15 @@ public final class ProcessingEngine {
                     continue;
                 }
                 NBTTagCompound one = new NBTTagCompound();
-                one.setInteger("port", port.getKey()
-                    .intValue());
+                one.setInteger(
+                    "port",
+                    port.getKey()
+                        .intValue());
                 one.setTag("fluid", RecipeNbt.writeFluidKey(entry.getKey()));
-                one.setLong("count", entry.getValue()
-                    .longValue());
+                one.setLong(
+                    "count",
+                    entry.getValue()
+                        .longValue());
                 portFluids.appendTag(one);
             }
         }

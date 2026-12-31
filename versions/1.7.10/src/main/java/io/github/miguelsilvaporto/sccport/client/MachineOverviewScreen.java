@@ -95,7 +95,8 @@ public final class MachineOverviewScreen extends GuiScreen {
             tr("scc_processing.machines.sort." + SORTS[sort]),
             tr("scc_processing.machines.sort.tip"));
         buttons.add(sortButton);
-        SccButton filterButton = new SccButton(tr("scc_processing.machines.filter." + FILTERS[this.filter]),
+        SccButton filterButton = new SccButton(
+            tr("scc_processing.machines.filter." + FILTERS[this.filter]),
             new Runnable() {
 
                 @Override
@@ -342,22 +343,15 @@ public final class MachineOverviewScreen extends GuiScreen {
                 }
             }
         }
-        String summary = answered
-            ? tr(
-                "scc_processing.machines.summary",
-                Integer.valueOf(working),
-                Integer.valueOf(blocked),
-                Integer.valueOf(free))
-                + (unloaded > 0 ? " \u00b7 " + tr("scc_processing.machines.summary.unloaded", Integer.valueOf(unloaded))
-                    : "")
+        String summary = answered ? tr(
+            "scc_processing.machines.summary",
+            Integer.valueOf(working),
+            Integer.valueOf(blocked),
+            Integer.valueOf(free))
+            + (unloaded > 0 ? " \u00b7 " + tr("scc_processing.machines.summary.unloaded", Integer.valueOf(unloaded))
+                : "")
             : tr("scc_processing.machines.loading");
-        SccGui.clippedText(
-            fontRendererObj,
-            summary,
-            left + 8,
-            top + 36,
-            panelW - 16,
-            SccGui.MUTED);
+        SccGui.clippedText(fontRendererObj, summary, left + 8, top + 36, panelW - 16, SccGui.MUTED);
         SccGui.inset(listX - 2, listY - 2, listW + 4, listH + 4);
         int mouseRow = rowAt(mouseX, mouseY);
         if (!answered) {
@@ -378,22 +372,22 @@ public final class MachineOverviewScreen extends GuiScreen {
                 SccGui.WARN);
         } else if (MachineOverviewClient.entries()
             .isEmpty()) {
-            SccGui.clippedText(
-                fontRendererObj,
-                tr("scc_processing.machines.none"),
-                listX + 4,
-                listY + 4,
-                listW - 8,
-                SccGui.MUTED);
-        } else if (shown.isEmpty()) {
-            SccGui.clippedText(
-                fontRendererObj,
-                tr("scc_processing.machines.none.filter"),
-                listX + 4,
-                listY + 4,
-                listW - 8,
-                SccGui.MUTED);
-        }
+                SccGui.clippedText(
+                    fontRendererObj,
+                    tr("scc_processing.machines.none"),
+                    listX + 4,
+                    listY + 4,
+                    listW - 8,
+                    SccGui.MUTED);
+            } else if (shown.isEmpty()) {
+                SccGui.clippedText(
+                    fontRendererObj,
+                    tr("scc_processing.machines.none.filter"),
+                    listX + 4,
+                    listY + 4,
+                    listW - 8,
+                    SccGui.MUTED);
+            }
         int rows = Math.max(1, listH / ROW);
         for (int i = 0; i < rows; i++) {
             int index = scroll + i;
@@ -419,23 +413,12 @@ public final class MachineOverviewScreen extends GuiScreen {
                 stateColor(entry.state));
             String pos = entry.mx + " " + entry.my + " " + entry.mz;
             int posWidth = fontRendererObj.getStringWidth(pos);
-            SccGui.clippedText(
-                fontRendererObj,
-                pos,
-                listX + listW - 4 - posWidth,
-                rowY + 8,
-                posWidth + 2,
-                SccGui.MUTED);
+            SccGui
+                .clippedText(fontRendererObj, pos, listX + listW - 4 - posWidth, rowY + 8, posWidth + 2, SccGui.MUTED);
         }
         String helper = MachineOverviewClient.truncated() ? tr("scc_processing.machines.truncated")
             : tr("scc_processing.machines.help");
-        SccGui.clippedText(
-            fontRendererObj,
-            helper,
-            left + 8,
-            top + panelH - 16,
-            panelW - 84,
-            SccGui.MUTED);
+        SccGui.clippedText(fontRendererObj, helper, left + 8, top + panelH - 16, panelW - 84, SccGui.MUTED);
         SccButton.renderAll(buttons, fontRendererObj, mouseX, mouseY);
         if (mouseRow >= 0 && answered) {
             MachineOverviewClient.Entry entry = shown.get(mouseRow);
@@ -444,14 +427,9 @@ public final class MachineOverviewScreen extends GuiScreen {
             if (!entry.machineType.isEmpty()) {
                 lines.add("\u00a77" + entry.machineType);
             }
+            lines.add("\u00a77" + tr("scc_processing.machines.pos", entry.mx + " / " + entry.my + " / " + entry.mz));
             lines.add(
-                "\u00a77" + tr(
-                    "scc_processing.machines.pos",
-                    entry.mx + " / " + entry.my + " / " + entry.mz));
-            lines.add(
-                "\u00a77" + tr(
-                    "scc_processing.machines.calculator",
-                    entry.px + " / " + entry.py + " / " + entry.pz));
+                "\u00a77" + tr("scc_processing.machines.calculator", entry.px + " / " + entry.py + " / " + entry.pz));
             lines.add("\u00a7f" + tr("scc_processing.machines.status." + entry.statusKey));
             SccGui.tooltip(fontRendererObj, lines, mouseX, mouseY, width, height);
         } else {

@@ -330,8 +330,7 @@ public final class CustomFlowScreen extends GuiScreen {
 
             @Override
             public String get() {
-                return d.resultFrom == 0 ? tr("scc_processing.gui.flow.target.machine")
-                    : "#" + d.resultFrom;
+                return d.resultFrom == 0 ? tr("scc_processing.gui.flow.target.machine") : "#" + d.resultFrom;
             }
         }, new Step() {
 
@@ -464,8 +463,7 @@ public final class CustomFlowScreen extends GuiScreen {
 
             @Override
             public String get() {
-                return editingName ? typed + "_"
-                    : (d.name.isEmpty() ? tr("scc_processing.gui.flow.none") : d.name);
+                return editingName ? typed + "_" : (d.name.isEmpty() ? tr("scc_processing.gui.flow.none") : d.name);
             }
         }, new Step() {
 
@@ -918,14 +916,8 @@ public final class CustomFlowScreen extends GuiScreen {
         if (dx == 0 && dy == 0 && dz == 0) {
             return;
         }
-        ProcessingNetwork.sendAction(
-            parent.menuX(),
-            parent.menuY(),
-            parent.menuZ(),
-            ProcessingActionMessage.LINK_PORT,
-            dx,
-            dy,
-            dz);
+        ProcessingNetwork
+            .sendAction(parent.menuX(), parent.menuY(), parent.menuZ(), ProcessingActionMessage.LINK_PORT, dx, dy, dz);
     }
 
     private int[] portOffset(int portIndex) {
@@ -1099,8 +1091,7 @@ public final class CustomFlowScreen extends GuiScreen {
     private void renderSequence(long now) {
         SccGui.inset(seqX, seqY, seqW, seqH);
         fontRendererObj.drawString(
-            tr("scc_processing.gui.flow.sequence")
-                .toUpperCase(Locale.ROOT),
+            tr("scc_processing.gui.flow.sequence").toUpperCase(Locale.ROOT),
             seqX + 4,
             seqY + 3,
             SccGui.MUTED);
@@ -1123,13 +1114,7 @@ public final class CustomFlowScreen extends GuiScreen {
             }
             String label = dashed ? tr("scc_processing.gui.flow.newwave")
                 : tr("scc_processing.gui.flow.wave", Integer.valueOf(wave + 1));
-            SccGui.fittedText(
-                fontRendererObj,
-                label,
-                x + 2,
-                y0 + 2,
-                colW - 4,
-                dashed ? SccGui.MUTED : SccGui.TEXT);
+            SccGui.fittedText(fontRendererObj, label, x + 2, y0 + 2, colW - 4, dashed ? SccGui.MUTED : SccGui.TEXT);
             waveHits.add(new Hit(wave, x, y0, colW, y1 - y0));
             if (dashed) {
                 fontRendererObj.drawString("+", x + colW / 2 - 2, midY - 4, SccGui.ACCENT);
@@ -1158,8 +1143,12 @@ public final class CustomFlowScreen extends GuiScreen {
                     if (ny + 18 > y1) {
                         break;
                     }
-                    renderNode(nodes.get(i)
-                        .intValue(), nx, ny, now);
+                    renderNode(
+                        nodes.get(i)
+                            .intValue(),
+                        nx,
+                        ny,
+                        now);
                 }
             }
             x += colW;
@@ -1189,13 +1178,8 @@ public final class CustomFlowScreen extends GuiScreen {
             SccIcons.draw("rs_high", machineX + 15, machineY - 7, 12, 12, SccIcons.Look.NORMAL);
         }
         if (d.redstoneIn > 0) {
-            SccIcons.draw(
-                d.redstoneIn == 1 ? "rs_high" : "rs_low",
-                machineX - 6,
-                machineY - 7,
-                12,
-                12,
-                SccIcons.Look.DIM);
+            SccIcons
+                .draw(d.redstoneIn == 1 ? "rs_high" : "rs_low", machineX - 6, machineY - 7, 12, 12, SccIcons.Look.DIM);
         }
         int outY = machineY + 30;
         flowArrowDown(machineX + 11, machineY + 23, 6, SccGui.GOOD);
@@ -1273,7 +1257,8 @@ public final class CustomFlowScreen extends GuiScreen {
         SccGui.inset(mapX, mapY, mapW, mapH);
         SccGui.clippedText(
             fontRendererObj,
-            "\u2192M " + tr("scc_processing.gui.flow.legend.machine") + "  \u2192#n "
+            "\u2192M " + tr("scc_processing.gui.flow.legend.machine")
+                + "  \u2192#n "
                 + tr("scc_processing.gui.flow.legend.port")
                 + "  \u2192* "
                 + tr("scc_processing.gui.flow.legend.spread"),
@@ -1368,7 +1353,13 @@ public final class CustomFlowScreen extends GuiScreen {
             mapHits.add(new MapHit(p.id, p.x, p.y));
         }
         if (ports.isEmpty() && !linkMode) {
-            drawWrapped(tr("scc_processing.gui.flow.map.empty"), mapX + 6, mapY + mapH - 56, mapW - 12, 3, SccGui.MUTED);
+            drawWrapped(
+                tr("scc_processing.gui.flow.map.empty"),
+                mapX + 6,
+                mapY + mapH - 56,
+                mapW - 12,
+                3,
+                SccGui.MUTED);
         } else if (linkMode) {
             SccGui.clippedText(
                 fontRendererObj,
@@ -1552,8 +1543,9 @@ public final class CustomFlowScreen extends GuiScreen {
             if (key != null) {
                 renderFluidIcon(key, left + 9, insY + 4);
             }
-            text = key == null || key.getFluid() == null ? "?" : key.getFluid()
-                .getLocalizedName();
+            text = key == null || key.getFluid() == null ? "?"
+                : key.getFluid()
+                    .getLocalizedName();
         } else {
             ItemKey key = parent.inputKey(index);
             if (key != null) {
@@ -1561,7 +1553,8 @@ public final class CustomFlowScreen extends GuiScreen {
             }
             ItemStack stack = key == null ? null : key.toStack(1);
             text = (key == null ? "?" : stack == null ? key.toString() : stack.getDisplayName()) + " "
-                + parent.inputCount(index) + "x";
+                + parent.inputCount(index)
+                + "x";
         }
         int nameWidth = Math.max(60, Math.min(150, (panelW - 12) * 34 / 100));
         SccGui.clippedText(fontRendererObj, text, left + 29, insY + 8, nameWidth - 26, SccGui.TEXT);
@@ -1719,22 +1712,18 @@ public final class CustomFlowScreen extends GuiScreen {
                 lines.add("\u00a7b" + tr("scc_processing.gui.flow.machine"));
                 lines.add("\u00a77" + tr("scc_processing.gui.flow.machine.tip"));
             } else if (hit.id == -11) {
-                lines.add(
-                    "\u00a77" + tr(
-                        "scc_processing.gui.flow.result.from",
-                        targetName(d.resultFrom)));
+                lines.add("\u00a77" + tr("scc_processing.gui.flow.result.from", targetName(d.resultFrom)));
             } else if (hit.id >= 100) {
                 lines.add(
-                    "\u00a7b" + tr(
-                        "scc_processing.gui.flow.ins.target") + ": " + targetName(d.fluidTarget[hit.id - 100]));
+                    "\u00a7b" + tr("scc_processing.gui.flow.ins.target")
+                        + ": "
+                        + targetName(d.fluidTarget[hit.id - 100]));
                 lines.add("\u00a78" + tr("scc_processing.gui.flow.node.tip"));
             } else {
                 ItemKey key = parent.inputKey(hit.id);
                 ItemStack stack = key == null ? null : key.toStack(1);
                 lines.add("\u00a7f" + (stack == null ? "?" : stack.getDisplayName()));
-                lines.add(
-                    "\u00a77" + tr(
-                        "scc_processing.gui.flow.ins.target") + ": " + targetName(d.target[hit.id]));
+                lines.add("\u00a77" + tr("scc_processing.gui.flow.ins.target") + ": " + targetName(d.target[hit.id]));
                 lines.add("\u00a78" + tr("scc_processing.gui.flow.node.tip"));
             }
             drawTooltip(lines, mouseX, mouseY);
@@ -1745,10 +1734,8 @@ public final class CustomFlowScreen extends GuiScreen {
                 List<String> lines = new ArrayList<String>();
                 if (hit.id >= 0) {
                     lines.add(
-                        "\u00a7b" + tr(
-                            "scc_processing.gui.flow.map.port",
-                            Integer.valueOf(hit.id + 1),
-                            blockIdAt(0, 0, 0)));
+                        "\u00a7b"
+                            + tr("scc_processing.gui.flow.map.port", Integer.valueOf(hit.id + 1), blockIdAt(0, 0, 0)));
                 } else if (hit.id == -1) {
                     lines.add("\u00a7b" + tr("scc_processing.gui.flow.map.machine"));
                 } else if (hit.id == -2) {
@@ -1764,8 +1751,8 @@ public final class CustomFlowScreen extends GuiScreen {
         for (Hit hit : tabHits) {
             if (hit.over(mouseX, mouseY)) {
                 drawTooltip(
-                    java.util.Collections.singletonList(
-                        "\u00a77" + tr("scc_processing.gui.flow.tab." + TABS[hit.id] + ".tip")),
+                    java.util.Collections
+                        .singletonList("\u00a77" + tr("scc_processing.gui.flow.tab." + TABS[hit.id] + ".tip")),
                     mouseX,
                     mouseY);
                 return;

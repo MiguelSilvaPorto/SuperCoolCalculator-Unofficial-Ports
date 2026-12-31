@@ -64,22 +64,22 @@ class FlowExecutionTest {
 
         @Override
         public boolean portAcceptsItems(int port) {
-            return port >= 0 && port < portCount && acceptItems.get(port)
-                .booleanValue();
+            return port >= 0 && port < portCount
+                && acceptItems.get(port)
+                    .booleanValue();
         }
 
         @Override
         public int insertPortItem(int port, int slot, ItemKey key, int count, boolean simulate) {
-            if (key == null || count <= 0 || !acceptItems.get(port)
-                .booleanValue()) {
+            if (key == null || count <= 0
+                || !acceptItems.get(port)
+                    .booleanValue()) {
                 return 0;
             }
             if (!simulate) {
                 Map<ItemKey, Long> map = items.get(port);
                 Long current = map.get(key);
-                map.put(
-                    key,
-                    Long.valueOf((current == null ? 0L : current.longValue()) + count));
+                map.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + count));
             }
             return count;
         }
@@ -121,9 +121,7 @@ class FlowExecutionTest {
             if (!simulate) {
                 Map<FluidKey, Long> map = fluids.get(port);
                 Long current = map.get(fluid);
-                map.put(
-                    fluid,
-                    Long.valueOf((current == null ? 0L : current.longValue()) + amount));
+                map.put(fluid, Long.valueOf((current == null ? 0L : current.longValue()) + amount));
             }
             return amount;
         }
@@ -182,9 +180,7 @@ class FlowExecutionTest {
             Map<ItemKey, Long> map = items.get(port);
             ItemKey itemKey = ItemKey.of(stack);
             Long current = map.get(itemKey);
-            map.put(
-                itemKey,
-                Long.valueOf((current == null ? 0L : current.longValue()) + stack.stackSize));
+            map.put(itemKey, Long.valueOf((current == null ? 0L : current.longValue()) + stack.stackSize));
         }
 
         void addFluid(int port, FluidKey key, long amount) {
@@ -196,12 +192,14 @@ class FlowExecutionTest {
         void moveItemsToMachine(int port, FakeMachine machine) {
             Map<ItemKey, Long> map = items.get(port);
             for (Map.Entry<ItemKey, Long> entry : new ArrayList<Map.Entry<ItemKey, Long>>(map.entrySet())) {
-                long left = entry.getValue() == null ? 0L : entry.getValue()
-                    .longValue();
+                long left = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
                 while (left > 0L) {
                     int count = (int) Math.min(left, 64L);
-                    machine.putInput(entry.getKey()
-                        .toStack(count));
+                    machine.putInput(
+                        entry.getKey()
+                            .toStack(count));
                     left -= count;
                 }
             }
@@ -434,9 +432,7 @@ class FlowExecutionTest {
         Item b = item("flow_maxwait_b");
         Item out = item("flow_maxwait_out");
         RecipeFlow flow = flow(
-            Arrays.asList(
-                new RecipeFlow.Route(RecipeFlow.TARGET_MACHINE, -1, 0),
-                new RecipeFlow.Route(1, -1, 1)),
+            Arrays.asList(new RecipeFlow.Route(RecipeFlow.TARGET_MACHINE, -1, 0), new RecipeFlow.Route(1, -1, 1)),
             Collections.<Integer>emptyList(),
             0,
             true,
@@ -513,8 +509,9 @@ class FlowExecutionTest {
         engine.tick(Collections.singletonList(machine));
         assertEquals(ProcessingEngine.Status.WAITING_FLOW, engine.status());
         assertEquals(1L, store.count(key(a)), "energy gate blocks before taking ingredients");
-        assertTrue(engine.message()
-            .contains("flow_energy"));
+        assertTrue(
+            engine.message()
+                .contains("flow_energy"));
         host.energy = 1000L;
         engine.tick(Collections.singletonList(machine));
         assertEquals(1, machine.countIngredient(key(a)));
@@ -641,10 +638,12 @@ class FlowExecutionTest {
         assertEquals(1L, store.count(key(out)));
         assertEquals(1L, store.count(key(extra)));
         assertEquals(250L, fluidStore.getAmount(fluidOutKey));
-        assertTrue(host.items.get(0)
-            .isEmpty());
-        assertTrue(host.fluids.get(0)
-            .isEmpty());
+        assertTrue(
+            host.items.get(0)
+                .isEmpty());
+        assertTrue(
+            host.fluids.get(0)
+                .isEmpty());
     }
 
     @Test

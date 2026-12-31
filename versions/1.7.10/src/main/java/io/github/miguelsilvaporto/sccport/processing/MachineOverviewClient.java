@@ -26,8 +26,8 @@ public final class MachineOverviewClient {
         public final String machineName;
         public final String statusKey;
 
-        public Entry(int px, int py, int pz, int mx, int my, int mz, int state, String machineType,
-            String machineName, String statusKey) {
+        public Entry(int px, int py, int pz, int mx, int my, int mz, int state, String machineType, String machineName,
+            String statusKey) {
             this.px = px;
             this.py = py;
             this.pz = pz;
@@ -51,8 +51,7 @@ public final class MachineOverviewClient {
 
     private MachineOverviewClient() {}
 
-    public static void receive(int x, int y, int z, boolean isOnline, boolean isTruncated,
-        List<Entry> received) {
+    public static void receive(int x, int y, int z, boolean isOnline, boolean isTruncated, List<Entry> received) {
         requestX = x;
         requestY = y;
         requestZ = z;

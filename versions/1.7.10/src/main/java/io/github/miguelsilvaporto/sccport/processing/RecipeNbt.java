@@ -356,8 +356,7 @@ public final class RecipeNbt {
         int gtDuration = tag.hasKey("gtDuration") ? tag.getInteger("gtDuration") : -1;
         int gtSpecialValue = tag.hasKey("gtSpecialValue") ? tag.getInteger("gtSpecialValue") : 0;
         io.github.miguelsilvaporto.sccport.craft.RecipeFlow flow = tag.hasKey("flow", 10)
-            ? io.github.miguelsilvaporto.sccport.craft.RecipeFlow
-                .readFromNBT(tag.getCompoundTag("flow"))
+            ? io.github.miguelsilvaporto.sccport.craft.RecipeFlow.readFromNBT(tag.getCompoundTag("flow"))
             : io.github.miguelsilvaporto.sccport.craft.RecipeFlow.NONE;
         try {
             return new TaughtRecipe(

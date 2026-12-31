@@ -73,24 +73,41 @@ class FlowCoreTest {
             99999,
             "  a\tb\ncdefghijklmnopqrstuvwxyz0123456789  ",
             icon);
-        assertEquals(RecipeFlow.MAX_INPUTS, flow.routes()
-            .size());
-        assertEquals(1, flow.fluidTargets()
-            .size(), "the second target clamps to zero and is trimmed, and there are only two fluids");
+        assertEquals(
+            RecipeFlow.MAX_INPUTS,
+            flow.routes()
+                .size());
+        assertEquals(
+            1,
+            flow.fluidTargets()
+                .size(),
+            "the second target clamps to zero and is trimmed, and there are only two fluids");
         assertEquals(16, flow.fluidTarget(0));
         assertEquals(0, flow.fluidTarget(2));
-        assertEquals(0, flow.route(0)
-            .target());
-        assertEquals(-1, flow.route(0)
-            .slot());
-        assertEquals(0, flow.route(0)
-            .wave());
-        assertEquals(RecipeFlow.TARGET_SPREAD, flow.route(1)
-            .target());
-        assertEquals(255, flow.route(1)
-            .slot());
-        assertEquals(3, flow.route(1)
-            .wave());
+        assertEquals(
+            0,
+            flow.route(0)
+                .target());
+        assertEquals(
+            -1,
+            flow.route(0)
+                .slot());
+        assertEquals(
+            0,
+            flow.route(0)
+                .wave());
+        assertEquals(
+            RecipeFlow.TARGET_SPREAD,
+            flow.route(1)
+                .target());
+        assertEquals(
+            255,
+            flow.route(1)
+                .slot());
+        assertEquals(
+            3,
+            flow.route(1)
+                .wave());
         assertEquals(16, flow.fluidTarget(0));
         assertEquals(0, flow.fluidTarget(1));
         assertEquals(0, flow.fluidTarget(5));
@@ -104,12 +121,16 @@ class FlowCoreTest {
         assertEquals(RecipeFlow.MAX_BATCH, flow.batch());
         assertEquals(RecipeFlow.MAX_PRIORITY, flow.priority());
         assertEquals(RecipeFlow.MAX_DELAY, flow.cycle());
-        assertEquals(RecipeFlow.MAX_NAME, flow.name()
-            .length());
-        assertFalse(flow.name()
-            .contains("\t"));
-        assertFalse(flow.name()
-            .contains("\n"));
+        assertEquals(
+            RecipeFlow.MAX_NAME,
+            flow.name()
+                .length());
+        assertFalse(
+            flow.name()
+                .contains("\t"));
+        assertFalse(
+            flow.name()
+                .contains("\n"));
         assertEquals(icon, flow.icon());
         assertTrue(flow.waves());
         assertTrue(flow.locks());
@@ -153,7 +174,8 @@ class FlowCoreTest {
         assertEquals(flow, fromNbt);
         assertEquals(flow.hashCode(), fromNbt.hashCode());
 
-        RecipeFlow garbage = RecipeFlow.decode("t=5::99;f=99;d=-5;e=1;m=-1;o=-2;ro=99;ri=-9;en=-1;b=999;p=-99;c=-1;n=bad%ZZ;i=not-base64");
+        RecipeFlow garbage = RecipeFlow
+            .decode("t=5::99;f=99;d=-5;e=1;m=-1;o=-2;ro=99;ri=-9;en=-1;b=999;p=-99;c=-1;n=bad%ZZ;i=not-base64");
         assertTrue(garbage.waveDelay() >= 0);
         assertTrue(garbage.redstoneOut() <= RecipeFlow.RS_OUT_HOLD);
         assertTrue(garbage.priority() >= -RecipeFlow.MAX_PRIORITY);
@@ -179,10 +201,8 @@ class FlowCoreTest {
         assertEquals(-1, negative.slot());
         assertEquals(0, negative.wave());
 
-        List<RecipeFlow.Route> routes = Arrays.asList(
-            new RecipeFlow.Route(1, 2, 0),
-            new RecipeFlow.Route(0, -1, 0),
-            new RecipeFlow.Route(3, 4, 1));
+        List<RecipeFlow.Route> routes = Arrays
+            .asList(new RecipeFlow.Route(1, 2, 0), new RecipeFlow.Route(0, -1, 0), new RecipeFlow.Route(3, 4, 1));
         RecipeFlow original = flow(
             routes,
             Arrays.asList(Integer.valueOf(2), Integer.valueOf(5)),
@@ -198,13 +218,18 @@ class FlowCoreTest {
             40,
             "remap",
             key(item("remap_icon")));
-        RecipeFlow remapped = original.remap(Arrays.asList(Integer.valueOf(0), Integer.valueOf(2)), Arrays.asList(Integer.valueOf(1)));
-        assertEquals(2, remapped.routes()
-            .size());
+        RecipeFlow remapped = original
+            .remap(Arrays.asList(Integer.valueOf(0), Integer.valueOf(2)), Arrays.asList(Integer.valueOf(1)));
+        assertEquals(
+            2,
+            remapped.routes()
+                .size());
         assertEquals(new RecipeFlow.Route(1, 2, 0), remapped.route(0));
         assertEquals(new RecipeFlow.Route(3, 4, 1), remapped.route(1));
-        assertEquals(1, remapped.fluidTargets()
-            .size());
+        assertEquals(
+            1,
+            remapped.fluidTargets()
+                .size());
         assertEquals(5, remapped.fluidTarget(0));
         assertEquals(0, remapped.fluidTarget(1));
         assertEquals(original.waveDelay(), remapped.waveDelay());
@@ -344,15 +369,22 @@ class FlowCoreTest {
         assertNotNull(loaded);
         assertEquals(custom, loaded.flow());
         assertEquals(key(out), loaded.output());
-        assertEquals(1, loaded.ingredients()
-            .size());
-        assertEquals(key(a), loaded.ingredients()
-            .get(0)
-            .item());
-        assertTrue(loaded.flow()
-            .locks());
-        assertEquals(1, loaded.flow()
-            .lastWave());
+        assertEquals(
+            1,
+            loaded.ingredients()
+                .size());
+        assertEquals(
+            key(a),
+            loaded.ingredients()
+                .get(0)
+                .item());
+        assertTrue(
+            loaded.flow()
+                .locks());
+        assertEquals(
+            1,
+            loaded.flow()
+                .lastWave());
     }
 
     @Test
@@ -413,15 +445,22 @@ class FlowCoreTest {
         newFluids.appendTag(keptFluid);
         tag.setTag("fluids", newFluids);
 
-        TaughtRecipe recipe = CustomRecipeValidator.sanitize(tag, io.github.miguelsilvaporto.sccport.tier.SccTier.BASIC, 0, "test:machine");
+        TaughtRecipe recipe = CustomRecipeValidator
+            .sanitize(tag, io.github.miguelsilvaporto.sccport.tier.SccTier.BASIC, 0, "test:machine");
         assertNotNull(recipe);
-        assertEquals(1, recipe.ingredients()
-            .size());
-        assertEquals(key(b), recipe.ingredients()
-            .get(0)
-            .item());
-        assertEquals(1, recipe.fluidIngredients()
-            .size());
+        assertEquals(
+            1,
+            recipe.ingredients()
+                .size());
+        assertEquals(
+            key(b),
+            recipe.ingredients()
+                .get(0)
+                .item());
+        assertEquals(
+            1,
+            recipe.fluidIngredients()
+                .size());
         RecipeFlow remapped = recipe.flow();
         assertEquals(new RecipeFlow.Route(RecipeFlow.TARGET_SPREAD, 4, 0), remapped.route(0));
         assertEquals(2, remapped.fluidTarget(0));

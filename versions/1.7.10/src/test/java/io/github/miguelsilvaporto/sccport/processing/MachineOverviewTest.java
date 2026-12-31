@@ -58,8 +58,10 @@ class MachineOverviewTest {
         assertEquals(1, MachineOverviewClient.requestX());
         assertEquals(64, MachineOverviewClient.requestY());
         assertEquals(2, MachineOverviewClient.requestZ());
-        assertEquals(2, MachineOverviewClient.entries()
-            .size());
+        assertEquals(
+            2,
+            MachineOverviewClient.entries()
+                .size());
         MachineOverviewClient.Entry first = MachineOverviewClient.entries()
             .get(0);
         assertEquals(1, first.px);
@@ -68,9 +70,10 @@ class MachineOverviewTest {
         assertEquals("test:press", first.machineType);
         assertEquals("Test press", first.machineName);
         assertEquals("busy", first.statusKey);
-        assertEquals("", MachineOverviewClient.entries()
-            .get(1)
-            .machineName);
+        assertEquals(
+            "",
+            MachineOverviewClient.entries()
+                .get(1).machineName);
 
         List<MachineOverviewClient.Entry> max = new ArrayList<MachineOverviewClient.Entry>();
         String longText = "";
@@ -88,12 +91,16 @@ class MachineOverviewTest {
         fullRead.fromBytes(fullBuffer);
         assertTrue(fullRead.isValid());
         new MachineOverviewReplyMessage.Handler().onMessage(fullRead, null);
-        assertEquals(100, MachineOverviewClient.entries()
-            .size());
+        assertEquals(
+            100,
+            MachineOverviewClient.entries()
+                .size());
         assertTrue(MachineOverviewClient.truncated());
-        assertEquals(96, MachineOverviewClient.entries()
-            .get(0)
-            .machineName.length(), "long text is bounded by the packet codec");
+        assertEquals(
+            96,
+            MachineOverviewClient.entries()
+                .get(0).machineName.length(),
+            "long text is bounded by the packet codec");
 
         MachineOverviewReplyMessage oversized = new MachineOverviewReplyMessage();
         oversized.fromBytes(Unpooled.buffer(40000));

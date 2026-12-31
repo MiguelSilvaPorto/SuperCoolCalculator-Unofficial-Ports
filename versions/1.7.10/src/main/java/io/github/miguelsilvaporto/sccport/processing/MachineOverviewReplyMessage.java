@@ -141,13 +141,8 @@ public final class MachineOverviewReplyMessage implements IMessage {
             if (message == null || !message.valid) {
                 return null;
             }
-            MachineOverviewClient.receive(
-                message.x,
-                message.y,
-                message.z,
-                message.online,
-                message.truncated,
-                message.entries);
+            MachineOverviewClient
+                .receive(message.x, message.y, message.z, message.online, message.truncated, message.entries);
             return null;
         }
     }

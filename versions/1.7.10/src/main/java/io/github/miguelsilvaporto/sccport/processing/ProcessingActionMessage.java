@@ -377,8 +377,7 @@ public final class ProcessingActionMessage implements IMessage {
                     String error = calculator.togglePort(message.a, message.b, message.c);
                     if (error != null) {
                         player.addChatMessage(
-                            new net.minecraft.util.ChatComponentTranslation(
-                                "scc_processing.msg.ports." + error));
+                            new net.minecraft.util.ChatComponentTranslation("scc_processing.msg.ports." + error));
                     } else {
                         changed = true;
                     }

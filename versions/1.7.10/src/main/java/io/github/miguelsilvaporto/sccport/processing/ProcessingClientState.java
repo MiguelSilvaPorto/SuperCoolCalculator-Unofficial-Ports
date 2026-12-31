@@ -97,8 +97,7 @@ public final class ProcessingClientState {
             this.chrononCost = copy.getInteger("chrononCost");
             this.manualMachine = copy.getString("manualMachine");
             this.manualCategory = copy.getString("manualCategory");
-            this.station = copy.hasKey("station", 10)
-                ? TableStation.readFromNBT(copy.getCompoundTag("station"))
+            this.station = copy.hasKey("station", 10) ? TableStation.readFromNBT(copy.getCompoundTag("station"))
                 : new TableStation();
             this.stationKind = copy.getInteger("stationKind");
             this.structureBlock = copy.getString("structureBlock");
@@ -131,8 +130,8 @@ public final class ProcessingClientState {
                     continue;
                 }
                 portList.add(
-                    new int[] { one.getInteger("x"), one.getInteger("y"), one.getInteger("z"),
-                        one.getInteger("face"), one.getInteger("mode") });
+                    new int[] { one.getInteger("x"), one.getInteger("y"), one.getInteger("z"), one.getInteger("face"),
+                        one.getInteger("mode") });
             }
             this.ports = Collections.unmodifiableList(portList);
             this.visibleRecipes = new RecipeBook();

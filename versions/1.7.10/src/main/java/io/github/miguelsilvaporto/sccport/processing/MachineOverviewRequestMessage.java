@@ -78,8 +78,8 @@ public final class MachineOverviewRequestMessage implements IMessage {
                 if (!world.blockExists(message.x, message.y, message.z)) {
                     return null;
                 }
-                if (!CustomRecipeValidator.inReach(
-                    player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D))) {
+                if (!CustomRecipeValidator
+                    .inReach(player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D))) {
                     return null;
                 }
                 TileEntity tile = world.getTileEntity(message.x, message.y, message.z);
@@ -129,28 +129,28 @@ public final class MachineOverviewRequestMessage implements IMessage {
                                 state = 3;
                                 statusKey = "unloaded";
                             } else if (calculator.settings()
-                                .lockMode() == ProcessingSettings.LockMode.REDSTONE
-                                && calculator.redstonePowered()) {
-                                state = 2;
-                                statusKey = "signal";
-                            } else if (target.busy() || target.running()) {
-                                state = 1;
-                                statusKey = "busy";
-                            } else if (calculator.isWorking()) {
-                                ProcessingEngine.Status status = calculator.engine()
-                                    .status();
-                                if (status.name()
-                                    .startsWith("WAITING_") || status == ProcessingEngine.Status.FAILED_MACHINE_GONE) {
+                                .lockMode() == ProcessingSettings.LockMode.REDSTONE && calculator.redstonePowered()) {
                                     state = 2;
-                                    statusKey = "blocked";
-                                } else {
+                                    statusKey = "signal";
+                                } else if (target.busy() || target.running()) {
                                     state = 1;
-                                    statusKey = "working";
+                                    statusKey = "busy";
+                                } else if (calculator.isWorking()) {
+                                    ProcessingEngine.Status status = calculator.engine()
+                                        .status();
+                                    if (status.name()
+                                        .startsWith("WAITING_")
+                                        || status == ProcessingEngine.Status.FAILED_MACHINE_GONE) {
+                                        state = 2;
+                                        statusKey = "blocked";
+                                    } else {
+                                        state = 1;
+                                        statusKey = "working";
+                                    }
+                                } else {
+                                    state = 0;
+                                    statusKey = "idle";
                                 }
-                            } else {
-                                state = 0;
-                                statusKey = "idle";
-                            }
                             entries.add(
                                 new MachineOverviewClient.Entry(
                                     site.x(),

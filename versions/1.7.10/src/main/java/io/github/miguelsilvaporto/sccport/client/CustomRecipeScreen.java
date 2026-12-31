@@ -29,6 +29,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
 import io.github.miguelsilvaporto.sccport.processing.CustomFlowDraft;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeDraft;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeFluids;
@@ -37,7 +38,6 @@ import io.github.miguelsilvaporto.sccport.processing.ProcessingActionMessage;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingClientState;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingSettings;
-import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
 import io.github.miguelsilvaporto.sccport.processing.RecipeBook;
 import io.github.miguelsilvaporto.sccport.processing.RecipeByproduct;
 import io.github.miguelsilvaporto.sccport.processing.RecipeFluid;
@@ -243,14 +243,8 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             @Override
             public void run() {
                 saveIfDirty();
-                ProcessingNetwork.sendAction(
-                    menu.x(),
-                    menu.y(),
-                    menu.z(),
-                    ProcessingActionMessage.TOGGLE_OWN_BOOK,
-                    0,
-                    0,
-                    0);
+                ProcessingNetwork
+                    .sendAction(menu.x(), menu.y(), menu.z(), ProcessingActionMessage.TOGGLE_OWN_BOOK, 0, 0, 0);
                 dismiss();
             }
         }).icon("link"));
@@ -263,14 +257,8 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             @Override
             public void run() {
                 saveIfDirty();
-                ProcessingNetwork.sendAction(
-                    menu.x(),
-                    menu.y(),
-                    menu.z(),
-                    ProcessingActionMessage.TOGGLE_ALSO_JEI,
-                    0,
-                    0,
-                    0);
+                ProcessingNetwork
+                    .sendAction(menu.x(), menu.y(), menu.z(), ProcessingActionMessage.TOGGLE_ALSO_JEI, 0, 0, 0);
                 dismiss();
             }
         }).icon("lock", viewAlsoJei()));
@@ -287,7 +275,8 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
                 feedback = "";
                 buildButtons();
             }
-        }).icon("reverse_order").selected(draft.reversed()));
+        }).icon("reverse_order")
+            .selected(draft.reversed()));
         reverseButton.describe(
             tr("scc_processing.gui.custom.reverse"),
             tr(draft.reversed() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
@@ -298,7 +287,8 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             public void run() {
                 openFlow();
             }
-        }).icon("beams").selected(flowMarks()));
+        }).icon("beams")
+            .selected(flowMarks()));
         flowButton.describe(
             tr("scc_processing.gui.custom.flow"),
             flowMarks() ? tr("scc_processing.gui.custom.flow.on") : tr("scc_processing.gui.custom.flow.off"),
@@ -483,8 +473,9 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
 
     public String machineIconBlock() {
         ProcessingClientState.Snapshot state = snapshot();
-        if (state != null && state.targetBlock() != null && !state.targetBlock()
-            .isEmpty()) {
+        if (state != null && state.targetBlock() != null
+            && !state.targetBlock()
+                .isEmpty()) {
             return state.targetBlock();
         }
         TileEntityProcessingCalculator tile = clientTile();
@@ -841,14 +832,14 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
                 status = tr("scc_processing.gui.custom.empty");
             } else if (draft.flow()
                 .routed()) {
-                status = tr("scc_processing.gui.custom.flow.summary", flowSummary(draft.flow()));
-                color = SccGui.ACCENT;
-            } else {
-                status = tr(
-                    "scc_processing.gui.custom.slots",
-                    Integer.valueOf(selectedSlot + 1),
-                    Integer.valueOf(slotsForTier()));
-            }
+                    status = tr("scc_processing.gui.custom.flow.summary", flowSummary(draft.flow()));
+                    color = SccGui.ACCENT;
+                } else {
+                    status = tr(
+                        "scc_processing.gui.custom.slots",
+                        Integer.valueOf(selectedSlot + 1),
+                        Integer.valueOf(slotsForTier()));
+                }
         }
         drawWrapped(status, 8, 101, IMAGE_W - 16, color);
     }
@@ -882,13 +873,8 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
                     String title = recipe.flow() != null && !recipe.flow()
                         .name()
                         .isEmpty() ? recipe.flow()
-                            .name()
-                            : outputName(recipe.output());
-                    lines.add(
-                        "\u00a7f" + tr(
-                            "scc_processing.gui.custom.tab",
-                            Integer.valueOf(tab + 1),
-                            title));
+                            .name() : outputName(recipe.output());
+                    lines.add("\u00a7f" + tr("scc_processing.gui.custom.tab", Integer.valueOf(tab + 1), title));
                 }
                 drawTooltip(lines, mouseX, mouseY);
                 return;
@@ -1028,10 +1014,12 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             parts.add(tr("scc_processing.gui.custom.flow.linked", Integer.valueOf(linked)));
         }
         if (flow.redstoneOut() > 0) {
-            parts.add(tr("scc_processing.gui.custom.flow.rsout", tr("scc_processing.gui.flow.rsout." + flow.redstoneOut())));
+            parts.add(
+                tr("scc_processing.gui.custom.flow.rsout", tr("scc_processing.gui.flow.rsout." + flow.redstoneOut())));
         }
         if (flow.redstoneIn() > 0) {
-            parts.add(tr("scc_processing.gui.custom.flow.rsin", tr("scc_processing.gui.flow.rsin." + flow.redstoneIn())));
+            parts.add(
+                tr("scc_processing.gui.custom.flow.rsin", tr("scc_processing.gui.flow.rsin." + flow.redstoneIn())));
         }
         if (flow.resultFrom() > 0) {
             parts.add("\u2192 #" + flow.resultFrom());

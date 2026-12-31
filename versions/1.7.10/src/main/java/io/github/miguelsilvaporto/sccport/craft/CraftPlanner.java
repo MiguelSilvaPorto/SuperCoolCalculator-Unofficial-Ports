@@ -3284,8 +3284,9 @@ public final class CraftPlanner {
     }
 
     private static int rankWithFlow(CraftRecipe recipe, int rank) {
-        if (recipe == null || recipe.getFlow() == null || recipe.getFlow()
-            .priority() == 0) {
+        if (recipe == null || recipe.getFlow() == null
+            || recipe.getFlow()
+                .priority() == 0) {
             return rank;
         }
         long adjusted = (long) rank - (30L + 3L * recipe.getFlow()

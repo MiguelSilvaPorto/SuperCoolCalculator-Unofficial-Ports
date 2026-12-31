@@ -75,10 +75,7 @@ public final class ProcessingNetwork {
         if (channel == null) {
             init();
         }
-        NetworkMessageGuard.sendToServer(
-            channel,
-            new MachinePickMessage(x, y, z, machine, category),
-            player);
+        NetworkMessageGuard.sendToServer(channel, new MachinePickMessage(x, y, z, machine, category), player);
     }
 
     public static void sendStationItem(int x, int y, int z, int field, NBTTagCompound keyTag, EntityPlayer player) {

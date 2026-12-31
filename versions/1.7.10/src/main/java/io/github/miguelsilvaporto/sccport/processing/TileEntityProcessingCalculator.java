@@ -124,8 +124,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     }
 
     public boolean manualPick() {
-        return manualMachine != null && !manualMachine.isEmpty()
-            || manualCategory != null && !manualCategory.isEmpty();
+        return manualMachine != null && !manualMachine.isEmpty() || manualCategory != null && !manualCategory.isEmpty();
     }
 
     public String manualMachine() {
@@ -286,7 +285,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
     private void sayStation(String key, int level, int arg) {
         if (station.statusKey()
-            .equals(key) && station.statusLevel() == level && station.statusArg() == arg) {
+            .equals(key) && station.statusLevel() == level
+            && station.statusArg() == arg) {
             return;
         }
         station.say(key, level, arg);
@@ -340,8 +340,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             left = stack;
         }
         if (left != null && left.stackSize > 0 && worldObj != null && !worldObj.isRemote) {
-            worldObj.spawnEntityInWorld(
-                new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, left));
+            worldObj.spawnEntityInWorld(new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, left));
         }
     }
 
@@ -786,7 +785,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         if (itemKey != null && extraKey != null && extraKey.getItem() != itemKey.getItem()) {
             ItemStack left = itemKey.toStack(1);
             ItemStack right = extraKey.toStack(1);
-            if (left != null && right != null && left.isItemStackDamageable()
+            if (left != null && right != null
+                && left.isItemStackDamageable()
                 && left.getItem()
                     .getIsRepairable(left, right)) {
                 return AnvilMode.MATERIAL;
@@ -844,8 +844,10 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 if (stack == null || stack.getItem() != itemKey.getItem() || !stack.isItemDamaged()) {
                     continue;
                 }
-                int copies = (int) Math.min(2L, entry.getValue()
-                    .longValue());
+                int copies = (int) Math.min(
+                    2L,
+                    entry.getValue()
+                        .longValue());
                 for (int i = 0; i < copies; i++) {
                     damaged.add(entry.getKey());
                     damages.add(Integer.valueOf(stack.getItemDamage()));
@@ -854,7 +856,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             for (int i = 0; i < damaged.size(); i++) {
                 for (int j = i + 1; j < damaged.size(); j++) {
                     if (damages.get(j)
-                        .intValue() > damages.get(i)
+                        .intValue()
+                        > damages.get(i)
                             .intValue()) {
                         ItemKey key = damaged.get(i);
                         damaged.set(i, damaged.get(j));
@@ -879,7 +882,11 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 stationCooldown = 100;
                 return;
             }
-            finishAnvil(applyAnvil(player, left, right, st.maxLevels()), left, right, "scc_processing.station.anvil.repaired");
+            finishAnvil(
+                applyAnvil(player, left, right, st.maxLevels()),
+                left,
+                right,
+                "scc_processing.station.anvil.repaired");
         } else if (mode == AnvilMode.MATERIAL) {
             ItemStack proto = itemKey.toStack(1);
             int quarter = Math.max(1, proto.getMaxDamage() / 4);
@@ -892,7 +899,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 }
                 ItemStack stack = entry.getKey()
                     .toStack(1);
-                if (stack == null || stack.getItem() != itemKey.getItem() || !stack.isItemDamaged()
+                if (stack == null || stack.getItem() != itemKey.getItem()
+                    || !stack.isItemDamaged()
                     || stack.getItemDamage() < quarter) {
                     continue;
                 }
@@ -923,7 +931,11 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 stationCooldown = 100;
                 return;
             }
-            finishAnvil(applyAnvil(player, left, right, st.maxLevels()), left, right, "scc_processing.station.anvil.applied");
+            finishAnvil(
+                applyAnvil(player, left, right, st.maxLevels()),
+                left,
+                right,
+                "scc_processing.station.anvil.applied");
         } else {
             long have = networkStore.count(extraKey);
             if (have <= 0L) {
@@ -975,7 +987,11 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 stationCooldown = 100;
                 return;
             }
-            finishAnvil(applyAnvil(player, left, right, st.maxLevels()), left, right, "scc_processing.station.anvil.applied");
+            finishAnvil(
+                applyAnvil(player, left, right, st.maxLevels()),
+                left,
+                right,
+                "scc_processing.station.anvil.applied");
         }
     }
 
@@ -1118,7 +1134,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             }
             ItemStack chronon = null;
             try {
-                ItemKey key = ItemKey.of(new ItemStack(io.github.miguelsilvaporto.sccport.forge.ForgeMaterials.CHRONON, 1, 0));
+                ItemKey key = ItemKey
+                    .of(new ItemStack(io.github.miguelsilvaporto.sccport.forge.ForgeMaterials.CHRONON, 1, 0));
                 if (key != null) {
                     chronon = networkStore.extract(key, cost, false);
                 }
@@ -1198,8 +1215,9 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
     @Override
     public boolean portAcceptsItems(int index) {
-        return index >= 0 && index < ports.size() && ports.get(index)
-            .input();
+        return index >= 0 && index < ports.size()
+            && ports.get(index)
+                .input();
     }
 
     @Override
@@ -1244,8 +1262,10 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 continue;
             }
             ItemStack existing = inventory.getStackInSlot(at);
-            int limit = Math.min(key.toStack(1)
-                .getMaxStackSize(), inventory.getInventoryStackLimit());
+            int limit = Math.min(
+                key.toStack(1)
+                    .getMaxStackSize(),
+                inventory.getInventoryStackLimit());
             if (existing != null && existing.stackSize > 0) {
                 if (!key.equals(ItemKey.of(existing))) {
                     continue;
@@ -1290,7 +1310,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             return ItemStackHolder.EMPTY;
         }
         IInventory inventory = (IInventory) tile;
-        int face = ports.get(index).face();
+        int face = ports.get(index)
+            .face();
         int[] slots = accessibleSlots(inventory, face);
         int left = max;
         ItemStack taken = null;
@@ -1342,7 +1363,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             return 0;
         }
         IInventory inventory = (IInventory) tile;
-        int face = ports.get(index).face();
+        int face = ports.get(index)
+            .face();
         int count = 0;
         for (int at : accessibleSlots(inventory, face)) {
             if (at < 0 || at >= inventory.getSizeInventory()) {
@@ -1365,11 +1387,12 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         if (!(tile instanceof net.minecraftforge.fluids.IFluidHandler)) {
             return 0;
         }
-        net.minecraftforge.fluids.FluidStack stack = fluidStacks.create(
-            io.github.miguelsilvaporto.sccport.fluid.FluidKey.of(fluid.getFluid(), fluid.getTag()),
-            amount);
+        net.minecraftforge.fluids.FluidStack stack = fluidStacks
+            .create(io.github.miguelsilvaporto.sccport.fluid.FluidKey.of(fluid.getFluid(), fluid.getTag()), amount);
         int filled = ((net.minecraftforge.fluids.IFluidHandler) tile).fill(
-            ForgeDirection.getOrientation(ports.get(index).face()),
+            ForgeDirection.getOrientation(
+                ports.get(index)
+                    .face()),
             stack,
             !simulate);
         if (!simulate && filled > 0) {
@@ -1387,14 +1410,14 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         if (!(tile instanceof net.minecraftforge.fluids.IFluidHandler)) {
             return 0;
         }
-        net.minecraftforge.fluids.FluidStack request = fluidStacks.create(
-            io.github.miguelsilvaporto.sccport.fluid.FluidKey.of(fluid.getFluid(), fluid.getTag()),
-            amount);
-        net.minecraftforge.fluids.FluidStack drained = ((net.minecraftforge.fluids.IFluidHandler) tile)
-            .drain(
-                ForgeDirection.getOrientation(ports.get(index).face()),
-                request,
-                !simulate);
+        net.minecraftforge.fluids.FluidStack request = fluidStacks
+            .create(io.github.miguelsilvaporto.sccport.fluid.FluidKey.of(fluid.getFluid(), fluid.getTag()), amount);
+        net.minecraftforge.fluids.FluidStack drained = ((net.minecraftforge.fluids.IFluidHandler) tile).drain(
+            ForgeDirection.getOrientation(
+                ports.get(index)
+                    .face()),
+            request,
+            !simulate);
         if (!simulate && drained != null && drained.amount > 0) {
             tile.markDirty();
         }
@@ -1412,7 +1435,9 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         }
         net.minecraftforge.fluids.IFluidHandler handler = (net.minecraftforge.fluids.IFluidHandler) tile;
         net.minecraftforge.fluids.FluidTankInfo[] tanks = handler.getTankInfo(
-            ForgeDirection.getOrientation(ports.get(index).face()));
+            ForgeDirection.getOrientation(
+                ports.get(index)
+                    .face()));
         if (tanks == null) {
             return 0;
         }
@@ -1574,9 +1599,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         if (!(tile instanceof IInventory) && !(tile instanceof net.minecraftforge.fluids.IFluidHandler)) {
             return -1;
         }
-        int[] order = { ForgeDirection.UP.ordinal(), ForgeDirection.NORTH.ordinal(),
-            ForgeDirection.SOUTH.ordinal(), ForgeDirection.EAST.ordinal(), ForgeDirection.WEST.ordinal(),
-            ForgeDirection.DOWN.ordinal() };
+        int[] order = { ForgeDirection.UP.ordinal(), ForgeDirection.NORTH.ordinal(), ForgeDirection.SOUTH.ordinal(),
+            ForgeDirection.EAST.ordinal(), ForgeDirection.WEST.ordinal(), ForgeDirection.DOWN.ordinal() };
         for (int face : order) {
             if (tile instanceof ISidedInventory) {
                 int[] slots = ((ISidedInventory) tile).getAccessibleSlotsFromSide(face);

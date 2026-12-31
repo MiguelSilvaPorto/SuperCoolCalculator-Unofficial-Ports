@@ -623,38 +623,39 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     guiTop + ProcessingCalculatorLayout.MACHINE_BTN_Y,
                     ProcessingCalculatorLayout.MACHINE_BTN,
                     ProcessingCalculatorLayout.MACHINE_BTN));
-        manualButton = addButton(new SccButton("", () -> openMachinePicker()).icon("rename")
-            .bounds(
-                guiLeft + ProcessingCalculatorLayout.MANUAL_X,
-                guiTop + ProcessingCalculatorLayout.MACHINE_BTN_Y,
-                ProcessingCalculatorLayout.MACHINE_BTN,
-                ProcessingCalculatorLayout.MACHINE_BTN));
+        manualButton = addButton(
+            new SccButton("", () -> openMachinePicker()).icon("rename")
+                .bounds(
+                    guiLeft + ProcessingCalculatorLayout.MANUAL_X,
+                    guiTop + ProcessingCalculatorLayout.MACHINE_BTN_Y,
+                    ProcessingCalculatorLayout.MACHINE_BTN,
+                    ProcessingCalculatorLayout.MACHINE_BTN));
         dilationButton = addButton(
             new SccButton("", () -> sendAction(ProcessingActionMessage.CYCLE_DILATION, 1, 0, 0)).bounds(
                 guiLeft + ProcessingCalculatorLayout.DILATION_X,
                 guiTop + ProcessingCalculatorLayout.DILATION_Y,
                 ProcessingCalculatorLayout.DILATION_W,
                 ProcessingCalculatorLayout.DILATION_H));
-        stationItemButton = addButton(new SccButton("", () -> sendStationKey(0))
-            .bounds(
+        stationItemButton = addButton(
+            new SccButton("", () -> sendStationKey(0)).bounds(
                 guiLeft + ProcessingCalculatorLayout.STATION_ITEM_X,
                 guiTop + ProcessingCalculatorLayout.STATION_Y,
                 ProcessingCalculatorLayout.STATION_ITEM_W,
                 ProcessingCalculatorLayout.STATION_H));
-        stationExtraButton = addButton(new SccButton("", () -> sendStationKey(1))
-            .bounds(
+        stationExtraButton = addButton(
+            new SccButton("", () -> sendStationKey(1)).bounds(
                 guiLeft + ProcessingCalculatorLayout.STATION_EXTRA_X,
                 guiTop + ProcessingCalculatorLayout.STATION_Y,
                 ProcessingCalculatorLayout.STATION_EXTRA_W,
                 ProcessingCalculatorLayout.STATION_H));
-        stationMinusButton = addButton(new SccButton("-", () -> sendStationAdjust(-1))
-            .bounds(
+        stationMinusButton = addButton(
+            new SccButton("-", () -> sendStationAdjust(-1)).bounds(
                 guiLeft + ProcessingCalculatorLayout.STATION_MINUS_X,
                 guiTop + ProcessingCalculatorLayout.STATION_Y,
                 ProcessingCalculatorLayout.STATION_MINUS_W,
                 ProcessingCalculatorLayout.STATION_H));
-        stationPlusButton = addButton(new SccButton("+", () -> sendStationAdjust(1))
-            .bounds(
+        stationPlusButton = addButton(
+            new SccButton("+", () -> sendStationAdjust(1)).bounds(
                 guiLeft + ProcessingCalculatorLayout.STATION_PLUS_X,
                 guiTop + ProcessingCalculatorLayout.STATION_Y,
                 ProcessingCalculatorLayout.STATION_PLUS_W,
@@ -665,8 +666,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 guiTop + ProcessingCalculatorLayout.STATION_Y,
                 ProcessingCalculatorLayout.STATION_SLOT_W,
                 ProcessingCalculatorLayout.STATION_H));
-        overviewButton = addButton(new SccButton("", () -> openMachineOverview()).icon("eye")
-            .bounds(guiLeft + IMAGE_W - 24, guiTop + 33, 14, 14));
+        overviewButton = addButton(
+            new SccButton("", () -> openMachineOverview()).icon("eye")
+                .bounds(guiLeft + IMAGE_W - 24, guiTop + 33, 14, 14));
 
         for (int k = 0; k < ROUTE_KINDS.length; k++) {
             final int kind = ROUTE_KINDS[k];
@@ -1381,10 +1383,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         jeiButton.hidden(tab != TAB_PATTERN);
         if (overviewButton != null) {
             overviewButton.hidden(tab != TAB_INFO);
-            overviewButton.describe(
-                tr("scc_processing.gui.overview"),
-                null,
-                tr("scc_processing.gui.overview.tip"));
+            overviewButton.describe(tr("scc_processing.gui.overview"), null, tr("scc_processing.gui.overview.tip"));
         }
         boolean stationActive = stationKind() != TableStation.NONE;
         boolean enchant = stationKind() == TableStation.ENCHANT;
@@ -1399,10 +1398,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             dilationButton.hidden(!main || tier() != SccTier.SINGULARITY);
         }
         if (detectButton != null) {
-            detectButton.describe(
-                tr("scc_processing.gui.detect"),
-                null,
-                tr("scc_processing.gui.detect.tip"));
+            detectButton.describe(tr("scc_processing.gui.detect"), null, tr("scc_processing.gui.detect.tip"));
             manualButton.selected(manualPick());
             manualButton.describe(
                 tr("scc_processing.gui.manual"),
@@ -1431,12 +1427,14 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     st.extra() == null ? null : displayKey(st.extra()),
                     tr("scc_processing.gui.station.extra.tip"));
                 stationMinusButton.describe(
-                    tr(enchant ? "scc_processing.gui.station.keep" : "scc_processing.gui.station.levels",
+                    tr(
+                        enchant ? "scc_processing.gui.station.keep" : "scc_processing.gui.station.levels",
                         Integer.valueOf(enchant ? st.keep() : st.maxLevels())),
                     null,
                     tr("scc_processing.gui.station.minus.tip"));
                 stationPlusButton.describe(
-                    tr(enchant ? "scc_processing.gui.station.keep" : "scc_processing.gui.station.levels",
+                    tr(
+                        enchant ? "scc_processing.gui.station.keep" : "scc_processing.gui.station.levels",
                         Integer.valueOf(enchant ? st.keep() : st.maxLevels())),
                     null,
                     tr(enchant ? "scc_processing.gui.station.keep.tip" : "scc_processing.gui.station.levels.tip"));
@@ -1602,8 +1600,11 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     }
 
     private static boolean stationStatusTakesArg(String key) {
-        return key.endsWith(".nexp") || key.endsWith(".done") || key.endsWith(".expensive")
-            || key.endsWith(".expensive_min") || key.endsWith(".repaired") || key.endsWith(".applied");
+        return key.endsWith(".nexp") || key.endsWith(".done")
+            || key.endsWith(".expensive")
+            || key.endsWith(".expensive_min")
+            || key.endsWith(".repaired")
+            || key.endsWith(".applied");
     }
 
     private static ItemStack recipeIcon(TaughtRecipe recipe) {
@@ -2119,8 +2120,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                                     if (recipe.flow() != null && !recipe.flow()
                                         .name()
                                         .isEmpty()) {
-                                        lines.add("\u00a7b" + recipe.flow()
-                                            .name());
+                                        lines.add(
+                                            "\u00a7b" + recipe.flow()
+                                                .name());
                                     }
                                     lines.add(
                                         "\u00a7f" + (out == null ? recipe.output()
@@ -2187,8 +2189,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 if (recipe.flow() != null && !recipe.flow()
                     .name()
                     .isEmpty()) {
-                    lines.add("\u00a7b" + recipe.flow()
-                        .name());
+                    lines.add(
+                        "\u00a7b" + recipe.flow()
+                            .name());
                 }
                 lines.add(
                     "\u00a7f" + (output == null ? recipe.output()

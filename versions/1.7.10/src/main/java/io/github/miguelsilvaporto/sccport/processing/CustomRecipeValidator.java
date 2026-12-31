@@ -69,7 +69,8 @@ public final class CustomRecipeValidator {
                 continue;
             }
             boolean tool = one.getBoolean("tool");
-            ingredientSlots.add(Integer.valueOf(one.hasKey("slot") ? clamp(one.getInteger("slot"), 0, MAX_INPUTS - 1) : i));
+            ingredientSlots
+                .add(Integer.valueOf(one.hasKey("slot") ? clamp(one.getInteger("slot"), 0, MAX_INPUTS - 1) : i));
             ingredients.add(new RecipeIngredient(key, tool ? 1 : clamp(count, 1, MAX_ITEMS), tool));
         }
         List<Integer> fluidSlots = new ArrayList<Integer>();
@@ -103,8 +104,7 @@ public final class CustomRecipeValidator {
             .isEmpty()) {
             machine = TaughtRecipe.ANY_MACHINE;
         }
-        RecipeFlow flow = tag.hasKey("flow", 10) ? RecipeFlow.readFromNBT(tag.getCompoundTag("flow"))
-            : RecipeFlow.NONE;
+        RecipeFlow flow = tag.hasKey("flow", 10) ? RecipeFlow.readFromNBT(tag.getCompoundTag("flow")) : RecipeFlow.NONE;
         if (!flow.isDefault()) {
             flow = flow.remap(ingredientSlots, fluidSlots);
         }

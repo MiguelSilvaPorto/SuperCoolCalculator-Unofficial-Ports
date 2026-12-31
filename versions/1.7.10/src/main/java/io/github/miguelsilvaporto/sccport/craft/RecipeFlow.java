@@ -95,7 +95,8 @@ public final class RecipeFlow {
 
         public String encode() {
             return (target == TARGET_SPREAD ? "s" : String.valueOf(target)) + ":"
-                + (slot < 0 ? "" : String.valueOf(slot)) + ":"
+                + (slot < 0 ? "" : String.valueOf(slot))
+                + ":"
                 + wave;
         }
 
@@ -185,8 +186,7 @@ public final class RecipeFlow {
                 if (fluidCopy.size() >= MAX_FLUIDS) {
                     break;
                 }
-                fluidCopy.add(Integer.valueOf(
-                    value == null ? 0 : Math.max(0, Math.min(MAX_PORTS, value.intValue()))));
+                fluidCopy.add(Integer.valueOf(value == null ? 0 : Math.max(0, Math.min(MAX_PORTS, value.intValue()))));
             }
         }
         while (!fluidCopy.isEmpty() && fluidCopy.get(fluidCopy.size() - 1)
@@ -318,8 +318,13 @@ public final class RecipeFlow {
         if (!routes.isEmpty() || !fluidTargets.isEmpty()) {
             return true;
         }
-        return resultFrom != 0 || redstoneOut != 0 || redstoneIn != 0 || energy != 0 || batch != 0 || cycle != 0
-            || waveDelay != 0 || waitEmpty;
+        return resultFrom != 0 || redstoneOut != 0
+            || redstoneIn != 0
+            || energy != 0
+            || batch != 0
+            || cycle != 0
+            || waveDelay != 0
+            || waitEmpty;
     }
 
     public boolean isDefault() {
@@ -391,8 +396,9 @@ public final class RecipeFlow {
                 if (i > 0) {
                     routesText.append('/');
                 }
-                routesText.append(routes.get(i)
-                    .encode());
+                routesText.append(
+                    routes.get(i)
+                        .encode());
             }
             put(out, "t", routesText.toString());
         }
@@ -683,8 +689,8 @@ public final class RecipeFlow {
             ItemStack stack = key.toStack(1);
             if (stack != null) {
                 stack.stackSize = 1;
-            String name = itemName(key.getItem());
-            return (name == null ? "" : name) + ":" + key.getDamage() + ":" + encodeTag(stack);
+                String name = itemName(key.getItem());
+                return (name == null ? "" : name) + ":" + key.getDamage() + ":" + encodeTag(stack);
             }
         } catch (Throwable ignored) {
             // fall through to the plain item name
@@ -763,8 +769,8 @@ public final class RecipeFlow {
                 byte[] bytes = java.util.Base64.getDecoder()
                     .decode(tagText);
                 if (bytes != null && bytes.length > 0 && bytes.length <= 8192) {
-                    stack.stackTagCompound = net.minecraft.nbt.CompressedStreamTools.readCompressed(
-                        new java.io.ByteArrayInputStream(bytes));
+                    stack.stackTagCompound = net.minecraft.nbt.CompressedStreamTools
+                        .readCompressed(new java.io.ByteArrayInputStream(bytes));
                 }
             }
             return ItemKey.of(stack);
@@ -782,7 +788,8 @@ public final class RecipeFlow {
             return false;
         }
         RecipeFlow flow = (RecipeFlow) other;
-        return waveDelay == flow.waveDelay && waitEmpty == flow.waitEmpty && maxWait == flow.maxWait
+        return waveDelay == flow.waveDelay && waitEmpty == flow.waitEmpty
+            && maxWait == flow.maxWait
             && resultFrom == flow.resultFrom
             && redstoneOut == flow.redstoneOut
             && redstoneIn == flow.redstoneIn

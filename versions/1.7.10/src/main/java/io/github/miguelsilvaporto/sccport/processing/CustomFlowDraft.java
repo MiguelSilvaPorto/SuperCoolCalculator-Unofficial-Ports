@@ -16,8 +16,7 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 /** Mutable working copy of {@link RecipeFlow} used by the flow window and its tests. */
 public final class CustomFlowDraft {
 
-    public static final String[] TEMPLATES = { "fusion", "pedestals", "center_last", "redstone", "two_waves",
-        "reset" };
+    public static final String[] TEMPLATES = { "fusion", "pedestals", "center_last", "redstone", "two_waves", "reset" };
 
     public final int[] target = new int[RecipeFlow.MAX_INPUTS];
     public final int[] slot = new int[RecipeFlow.MAX_INPUTS];
@@ -190,7 +189,11 @@ public final class CustomFlowDraft {
                 return true;
             }
         }
-        return waveDelay != 0 || waitEmpty || maxWait != 0 || resultFrom != 0 || redstoneOut != 0 || redstoneIn != 0
+        return waveDelay != 0 || waitEmpty
+            || maxWait != 0
+            || resultFrom != 0
+            || redstoneOut != 0
+            || redstoneIn != 0
             || energy != 0
             || batch != 0
             || priority != 0

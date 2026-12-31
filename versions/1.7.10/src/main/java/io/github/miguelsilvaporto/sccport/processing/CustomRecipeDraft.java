@@ -573,9 +573,7 @@ public final class CustomRecipeDraft {
         tag.setTag("byproducts", byproducts);
         tag.setBoolean("reversed", reversed);
         if (flow() != null && !flow().isDefault()) {
-            tag.setTag(
-                "flow",
-                flow().writeToNBT());
+            tag.setTag("flow", flow().writeToNBT());
         }
         return tag;
     }
@@ -610,7 +608,10 @@ public final class CustomRecipeDraft {
                 int slot = one.hasKey("slot") ? clamp(one.getInteger("slot"), 0, MAX_FLUIDS - 1) : i;
                 net.minecraftforge.fluids.Fluid fluid = FluidNames.byName(one.getString("name"));
                 if (fluid != null) {
-                    putFluid(slot, FluidKey.of(fluid, null), clamp(one.getInteger("amount"), 1, RecipeFluid.MAX_AMOUNT));
+                    putFluid(
+                        slot,
+                        FluidKey.of(fluid, null),
+                        clamp(one.getInteger("amount"), 1, RecipeFluid.MAX_AMOUNT));
                 }
             }
         }

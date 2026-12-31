@@ -195,16 +195,26 @@ class StationDilationTest {
         assertTrue(copy.manualPick());
         assertEquals("minecraft:furnace", copy.manualMachine());
         assertEquals("minecraft:furnace", copy.manualCategory());
-        assertEquals(stationKey, copy.station()
-            .item());
-        assertEquals(extraKey, copy.station()
-            .extra());
-        assertEquals(12, copy.station()
-            .keep());
-        assertEquals(20, copy.station()
-            .maxLevels());
-        assertEquals(2, copy.station()
-            .slotMode());
+        assertEquals(
+            stationKey,
+            copy.station()
+                .item());
+        assertEquals(
+            extraKey,
+            copy.station()
+                .extra());
+        assertEquals(
+            12,
+            copy.station()
+                .keep());
+        assertEquals(
+            20,
+            copy.station()
+                .maxLevels());
+        assertEquals(
+            2,
+            copy.station()
+                .slotMode());
 
         NBTTagCompound sync = tile.syncTag();
         assertEquals(2, sync.getInteger("dilation"));
@@ -225,10 +235,14 @@ class StationDilationTest {
         assertEquals("minecraft:furnace", snapshot.manualMachine());
         assertEquals("minecraft:furnace", snapshot.manualCategory());
         assertEquals(0, snapshot.stationKind());
-        assertEquals(stationKey, snapshot.station()
-            .item());
-        assertEquals(12, snapshot.station()
-            .keep());
+        assertEquals(
+            stationKey,
+            snapshot.station()
+                .item());
+        assertEquals(
+            12,
+            snapshot.station()
+                .keep());
 
         tile.setManualPick("", "");
         assertFalse(tile.manualPick());

@@ -135,10 +135,12 @@ public final class MachinePickerScreen extends GuiScreen {
     private void filter(String text) {
         shown.clear();
         hidden = 0;
-        String needle = text == null ? "" : text.trim()
-            .toLowerCase(Locale.ROOT);
+        String needle = text == null ? ""
+            : text.trim()
+                .toLowerCase(Locale.ROOT);
         for (MachinePickerOptions.Entry entry : all) {
-            if (entry.category.equals(TaughtRecipeAnyMarker.ANY) && !needle.isEmpty() && !entry.search.contains(needle)) {
+            if (entry.category.equals(TaughtRecipeAnyMarker.ANY) && !needle.isEmpty()
+                && !entry.search.contains(needle)) {
                 hidden++;
                 continue;
             }
@@ -276,13 +278,7 @@ public final class MachinePickerScreen extends GuiScreen {
                 rowY + 3,
                 panelW - 36,
                 isCurrent(entry) ? SccGui.ACCENT : SccGui.TEXT);
-            SccGui.clippedText(
-                fontRendererObj,
-                entry.category,
-                left + 28,
-                rowY + 13,
-                panelW - 36,
-                SccGui.MUTED);
+            SccGui.clippedText(fontRendererObj, entry.category, left + 28, rowY + 13, panelW - 36, SccGui.MUTED);
         }
         if (shown.isEmpty()) {
             SccGui.clippedText(

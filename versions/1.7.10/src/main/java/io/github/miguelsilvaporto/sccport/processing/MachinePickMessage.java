@@ -105,8 +105,8 @@ public final class MachinePickMessage implements IMessage {
                 if (!world.blockExists(message.x, message.y, message.z)) {
                     return null;
                 }
-                if (!CustomRecipeValidator.inReach(
-                    player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D))) {
+                if (!CustomRecipeValidator
+                    .inReach(player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D))) {
                     return null;
                 }
                 if (!(world.getBlock(message.x, message.y, message.z) instanceof BlockProcessingCalculator)) {

@@ -77,8 +77,10 @@ public final class RecipeIdentity {
             // other recipe stay exactly as they were.
             if (recipe.getFlow() != null && !recipe.getFlow()
                 .isDefault()) {
-                NbtCodec.writeString(out, recipe.getFlow()
-                    .encode());
+                NbtCodec.writeString(
+                    out,
+                    recipe.getFlow()
+                        .encode());
             }
             writeFluids(out, recipe.getFluidInputs());
             writeFluids(out, recipe.getFluidOutputs());

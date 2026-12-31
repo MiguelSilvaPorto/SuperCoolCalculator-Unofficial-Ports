@@ -143,7 +143,11 @@ public final class TableStation {
     }
 
     public boolean isEmpty() {
-        return item == null && extra == null && !anvilLost && keep == 1 && maxLevels == MAX_LEVELS && slotMode == 0
+        return item == null && extra == null
+            && !anvilLost
+            && keep == 1
+            && maxLevels == MAX_LEVELS
+            && slotMode == 0
             && statusKey.isEmpty();
     }
 
