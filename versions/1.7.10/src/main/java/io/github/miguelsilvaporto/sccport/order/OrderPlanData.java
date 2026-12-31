@@ -803,7 +803,8 @@ public final class OrderPlanData {
     public long estimatedSeconds() {
         long runs = 0L;
         for (int i = 0; i < steps.size(); i++) {
-            runs += steps.get(i).getTimes();
+            runs += steps.get(i)
+                .getTimes();
         }
         if (runs <= 0L) {
             return 0L;

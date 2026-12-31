@@ -174,8 +174,8 @@ public final class ProcessingModules {
         if (wanted == null || !isRegistered(bit)) {
             return false;
         }
-        io.github.miguelsilvaporto.sccport.storage.ItemKey key =
-            io.github.miguelsilvaporto.sccport.storage.ItemKey.of(new ItemStack(wanted, 1));
+        io.github.miguelsilvaporto.sccport.storage.ItemKey key = io.github.miguelsilvaporto.sccport.storage.ItemKey
+            .of(new ItemStack(wanted, 1));
         net.minecraft.item.ItemStack got = view.extract(key, 1, false);
         return got != null && got.stackSize > 0;
     }

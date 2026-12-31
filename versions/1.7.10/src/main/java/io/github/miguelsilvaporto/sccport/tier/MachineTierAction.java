@@ -23,8 +23,7 @@ public final class MachineTierAction {
         NO_TARGET
     }
 
-    private MachineTierAction() {
-    }
+    private MachineTierAction() {}
 
     public static Map<Item, Integer> stonesFor(SccTier now, SccTier target, int multiplier) {
         if (now == null || target == null || target.ordinal() <= now.ordinal()) {
@@ -48,7 +47,9 @@ public final class MachineTierAction {
         // Check first.
         for (Map.Entry<Item, Integer> entry : stones.entrySet()) {
             ItemKey key = ItemKey.of(new ItemStack(entry.getKey(), 1, 0));
-            long need = entry.getValue() == null ? 0L : entry.getValue().longValue();
+            long need = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
             if (need <= 0L) {
                 continue;
             }
@@ -60,14 +61,19 @@ public final class MachineTierAction {
         Map<ItemKey, Long> taken = new LinkedHashMap<ItemKey, Long>();
         for (Map.Entry<Item, Integer> entry : stones.entrySet()) {
             ItemKey key = ItemKey.of(new ItemStack(entry.getKey(), 1, 0));
-            long need = entry.getValue() == null ? 0L : entry.getValue().longValue();
+            long need = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
             if (need <= 0L) {
                 continue;
             }
             if (!storage.take(key, need)) {
                 // rollback
                 for (Map.Entry<ItemKey, Long> back : taken.entrySet()) {
-                    storage.give(back.getKey(), back.getValue().longValue());
+                    storage.give(
+                        back.getKey(),
+                        back.getValue()
+                            .longValue());
                 }
                 return Result.MISSING;
             }

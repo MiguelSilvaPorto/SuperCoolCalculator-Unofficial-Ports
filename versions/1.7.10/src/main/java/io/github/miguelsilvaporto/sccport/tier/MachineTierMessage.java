@@ -2,7 +2,6 @@ package io.github.miguelsilvaporto.sccport.tier;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -68,7 +67,8 @@ public class MachineTierMessage implements IMessage {
             if (player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D) > 64.0D) {
                 return null;
             }
-            if (!SccSecurity.checkNear(player, player.worldObj, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
+            if (!SccSecurity
+                .checkNear(player, player.worldObj, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                 return null;
             }
             Block block = player.worldObj.getBlock(message.x, message.y, message.z);
@@ -90,8 +90,8 @@ public class MachineTierMessage implements IMessage {
             }
             NetworkView view = NetworkCache.view(player.worldObj, message.x, message.y, message.z);
             NetworkStorage storage = new NetworkStorage(view);
-            MachineTierAction.Result result = MachineTierAction.consumeStones(
-                now, target, upgradable.upgradeCost(), storage);
+            MachineTierAction.Result result = MachineTierAction
+                .consumeStones(now, target, upgradable.upgradeCost(), storage);
             if (result != MachineTierAction.Result.OK) {
                 player.addChatMessage(new ChatComponentTranslation("scc.msg.machinetier.nostones"));
                 return null;
@@ -100,17 +100,21 @@ public class MachineTierMessage implements IMessage {
             if (!swapped) {
                 // give stones back
                 for (java.util.Map.Entry<net.minecraft.item.Item, Integer> entry : MachineTierAction
-                    .stonesFor(now, target, upgradable.upgradeCost()).entrySet()) {
+                    .stonesFor(now, target, upgradable.upgradeCost())
+                    .entrySet()) {
                     storage.give(
-                        io.github.miguelsilvaporto.sccport.storage.ItemKey.of(
-                            new net.minecraft.item.ItemStack(entry.getKey(), 1, 0)),
-                        entry.getValue().longValue());
+                        io.github.miguelsilvaporto.sccport.storage.ItemKey
+                            .of(new net.minecraft.item.ItemStack(entry.getKey(), 1, 0)),
+                        entry.getValue()
+                            .longValue());
                 }
                 player.addChatMessage(new ChatComponentTranslation("scc.msg.upgrade.failed"));
                 return null;
             }
-            player.addChatMessage(new ChatComponentTranslation(
-                "scc.msg.upgrade.done", ChatNumbers.args(new Object[] { new ChatComponentTranslation("scc.tier." + target.id()) })));
+            player.addChatMessage(
+                new ChatComponentTranslation(
+                    "scc.msg.upgrade.done",
+                    ChatNumbers.args(new Object[] { new ChatComponentTranslation("scc.tier." + target.id()) })));
             return null;
         }
 

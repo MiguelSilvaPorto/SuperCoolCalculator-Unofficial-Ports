@@ -1,7 +1,6 @@
 package io.github.miguelsilvaporto.sccport.tier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,8 +29,8 @@ class MachineTierPlanTest {
         assertNotNull(stone);
         Map<Item, Integer> stock = new HashMap<Item, Integer>();
         stock.put(stone, 1);
-        List<MachineTierPlan.Target> result = MachineTierPlan.evaluate(
-            now, targets, 1, MachineTierPlan.ofMap(stock), null);
+        List<MachineTierPlan.Target> result = MachineTierPlan
+            .evaluate(now, targets, 1, MachineTierPlan.ofMap(stock), null);
         assertEquals(1, result.size());
         assertEquals(MachineTierPlan.State.READY, result.get(0).state);
         assertEquals(SccTier.RED_DWARF, result.get(0).tier);
@@ -43,8 +42,13 @@ class MachineTierPlanTest {
         List<SccTier> targets = new ArrayList<SccTier>();
         targets.add(SccTier.RED_DWARF);
         List<MachineTierPlan.Target> result = MachineTierPlan.evaluate(
-            now, targets, 1, MachineTierPlan.ofMap(new HashMap<Item, Integer>()), null,
+            now,
+            targets,
+            1,
+            MachineTierPlan.ofMap(new HashMap<Item, Integer>()),
+            null,
             new MachineTierPlan.Craftable() {
+
                 @Override
                 public boolean canCraft(Item item, int amount) {
                     return false;
@@ -61,8 +65,13 @@ class MachineTierPlanTest {
         targets.add(SccTier.RED_DWARF);
         final Item stone = TierUpgrades.stepStone(SccTier.BASIC);
         List<MachineTierPlan.Target> result = MachineTierPlan.evaluate(
-            now, targets, 1, MachineTierPlan.ofMap(new HashMap<Item, Integer>()), null,
+            now,
+            targets,
+            1,
+            MachineTierPlan.ofMap(new HashMap<Item, Integer>()),
+            null,
             new MachineTierPlan.Craftable() {
+
                 @Override
                 public boolean canCraft(Item item, int amount) {
                     return item == stone && amount == 1;
@@ -77,8 +86,8 @@ class MachineTierPlanTest {
         SccTier now = SccTier.BASIC;
         List<SccTier> targets = new ArrayList<SccTier>();
         targets.add(SccTier.RED_DWARF);
-        List<MachineTierPlan.Target> result = MachineTierPlan.evaluate(
-            now, targets, 1, MachineTierPlan.ofMap(new HashMap<Item, Integer>()), SccTier.RED_DWARF);
+        List<MachineTierPlan.Target> result = MachineTierPlan
+            .evaluate(now, targets, 1, MachineTierPlan.ofMap(new HashMap<Item, Integer>()), SccTier.RED_DWARF);
         assertEquals(1, result.size());
         assertEquals(MachineTierPlan.State.ORDERED, result.get(0).state);
     }
@@ -89,8 +98,8 @@ class MachineTierPlanTest {
         targets.add(SccTier.BLUE_GIANT);
         targets.add(SccTier.NEUTRON_STAR);
         targets.add(SccTier.SINGULARITY);
-        List<MachineTierPlan.Target> result = MachineTierPlan.evaluate(
-            SccTier.BLUE_GIANT, targets, 1, MachineTierPlan.ofMap(new HashMap<Item, Integer>()), null);
+        List<MachineTierPlan.Target> result = MachineTierPlan
+            .evaluate(SccTier.BLUE_GIANT, targets, 1, MachineTierPlan.ofMap(new HashMap<Item, Integer>()), null);
         assertEquals(2, result.size());
         assertEquals(SccTier.NEUTRON_STAR, result.get(0).tier);
         assertEquals(SccTier.SINGULARITY, result.get(1).tier);
@@ -99,8 +108,8 @@ class MachineTierPlanTest {
     @Test
     void noTargetsForTopTier() {
         List<SccTier> targets = new ArrayList<SccTier>();
-        List<MachineTierPlan.Target> result = MachineTierPlan.evaluate(
-            SccTier.SINGULARITY, targets, 1, MachineTierPlan.ofMap(new HashMap<Item, Integer>()), null);
+        List<MachineTierPlan.Target> result = MachineTierPlan
+            .evaluate(SccTier.SINGULARITY, targets, 1, MachineTierPlan.ofMap(new HashMap<Item, Integer>()), null);
         assertTrue(result.isEmpty());
     }
 
@@ -144,6 +153,7 @@ class MachineTierPlanTest {
     }
 
     private static final class TestFamilyBlock extends Block implements Upgradable, ITileEntityProvider {
+
         private final SccTier tier;
 
         TestFamilyBlock(SccTier tier) {
@@ -168,6 +178,7 @@ class MachineTierPlanTest {
     }
 
     public static final class SettingsTile extends TileEntity {
+
         int mode;
         String filter = "";
         boolean whitelist;
@@ -185,7 +196,8 @@ class MachineTierPlanTest {
             filter = tag.getString("filter");
             whitelist = tag.getBoolean("whitelist");
             energy = tag.getLong("energy");
-            pattern = (NBTTagCompound) tag.getCompoundTag("pattern").copy();
+            pattern = (NBTTagCompound) tag.getCompoundTag("pattern")
+                .copy();
         }
 
         @Override
@@ -200,6 +212,7 @@ class MachineTierPlanTest {
     }
 
     private static final class FakeSwapHost implements TierUpgrades.SwapHost {
+
         Block block;
         int meta;
         TileEntity tile;

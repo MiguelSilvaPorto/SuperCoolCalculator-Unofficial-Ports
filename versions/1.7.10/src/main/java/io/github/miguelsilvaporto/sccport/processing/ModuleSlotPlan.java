@@ -16,11 +16,11 @@ public final class ModuleSlotPlan {
         ORDERED
     }
 
-    private ModuleSlotPlan() {
-    }
+    private ModuleSlotPlan() {}
 
     public static State stateOf(String installedModuleId, boolean ordered) {
-        if (installedModuleId != null && !installedModuleId.trim().isEmpty()) {
+        if (installedModuleId != null && !installedModuleId.trim()
+            .isEmpty()) {
             return State.INSERTED;
         }
         if (ordered) {
@@ -30,7 +30,8 @@ public final class ModuleSlotPlan {
     }
 
     public static boolean canInstallFromNetwork(String installedModuleId, int networkCount) {
-        return (installedModuleId == null || installedModuleId.trim().isEmpty()) && networkCount > 0;
+        return (installedModuleId == null || installedModuleId.trim()
+            .isEmpty()) && networkCount > 0;
     }
 
     public static int maxInstallable(int slotCapacity, int haveNetwork, int requested) {
@@ -46,7 +47,8 @@ public final class ModuleSlotPlan {
             return result;
         }
         for (String id : required) {
-            if (id == null || id.trim().isEmpty()) {
+            if (id == null || id.trim()
+                .isEmpty()) {
                 continue;
             }
             if (available == null || !available.contains(id)) {

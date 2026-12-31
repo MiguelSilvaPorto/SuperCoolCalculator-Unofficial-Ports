@@ -386,8 +386,7 @@ public final class OrderDialog {
                 ClientLanguage.grouped(crafts));
             long sec = plan.estimatedSeconds();
             String duration = sec < 60L ? (sec + "s") : (sec < 3600L ? ((sec / 60L) + "m") : ((sec / 3600L) + "h"));
-            String line = I18n.format("scc.gui.order.preview.line", stepsText, craftsText)
-                + "  "
+            String line = I18n.format("scc.gui.order.preview.line", stepsText, craftsText) + "  "
                 + I18n.format("scc.gui.order.preview.duration", duration);
             fitted.text(line, x + 8, top, width - 16, SccGui.TEXT);
             int line2 = top + 10;

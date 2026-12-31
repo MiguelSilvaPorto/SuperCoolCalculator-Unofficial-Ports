@@ -26,6 +26,7 @@ public final class MachineTierPlan {
     }
 
     public static final class Target {
+
         public final SccTier tier;
         public final State state;
         public final Map<Item, Integer> stones;
@@ -38,15 +39,14 @@ public final class MachineTierPlan {
         }
     }
 
-    private MachineTierPlan() {
-    }
+    private MachineTierPlan() {}
 
     /**
      * Evaluate every target tier. {@code haveStock} reports how many of a stone the network holds;
      * {@code ordered} is the tier currently on order for this block (or {@code null}).
      */
-    public static List<Target> evaluate(SccTier now, List<SccTier> targets, int multiplier,
-        Stock haveStock, SccTier ordered) {
+    public static List<Target> evaluate(SccTier now, List<SccTier> targets, int multiplier, Stock haveStock,
+        SccTier ordered) {
         return evaluate(now, targets, multiplier, haveStock, ordered, null);
     }
 
@@ -55,8 +55,8 @@ public final class MachineTierPlan {
      * {@code ordered} is the tier currently on order for this block (or {@code null}).
      * {@code canCraft} reports whether a missing stone can be crafted by the network.
      */
-    public static List<Target> evaluate(SccTier now, List<SccTier> targets, int multiplier,
-        Stock haveStock, SccTier ordered, Craftable canCraft) {
+    public static List<Target> evaluate(SccTier now, List<SccTier> targets, int multiplier, Stock haveStock,
+        SccTier ordered, Craftable canCraft) {
         List<Target> result = new ArrayList<Target>();
         if (now == null || targets == null) {
             return result;
@@ -77,7 +77,9 @@ public final class MachineTierPlan {
                 boolean craftable = !stones.isEmpty();
                 for (Map.Entry<Item, Integer> entry : stones.entrySet()) {
                     int have = haveStock == null ? 0 : haveStock.count(entry.getKey());
-                    int need = entry.getValue() == null ? 0 : entry.getValue().intValue();
+                    int need = entry.getValue() == null ? 0
+                        : entry.getValue()
+                            .intValue();
                     if (have < need) {
                         ready = false;
                         int missing = need - have;
@@ -104,12 +106,14 @@ public final class MachineTierPlan {
 
     /** Stock lookup abstraction so callers can back it with network storage or a test map. */
     public interface Stock {
+
         int count(Item item);
     }
 
     /** Simple map-backed stock. */
     public static Stock ofMap(final Map<Item, Integer> stock) {
         return new Stock() {
+
             @Override
             public int count(Item item) {
                 if (stock == null || item == null) {
@@ -123,6 +127,7 @@ public final class MachineTierPlan {
 
     /** Craftability check for a missing stone amount. */
     public interface Craftable {
+
         boolean canCraft(Item item, int amount);
     }
 }

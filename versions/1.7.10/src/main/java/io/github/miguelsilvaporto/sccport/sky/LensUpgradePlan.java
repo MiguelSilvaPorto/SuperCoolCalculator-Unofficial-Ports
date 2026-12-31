@@ -22,6 +22,7 @@ public final class LensUpgradePlan {
     }
 
     public static final class Target {
+
         public final SccTier tier;
         public final State state;
 
@@ -31,8 +32,7 @@ public final class LensUpgradePlan {
         }
     }
 
-    private LensUpgradePlan() {
-    }
+    private LensUpgradePlan() {}
 
     public static List<Target> evaluate(SccTier now, List<SccTier> targets, Stock haveStock, SccTier ordered) {
         List<Target> result = new ArrayList<Target>();
@@ -61,11 +61,13 @@ public final class LensUpgradePlan {
     }
 
     public interface Stock {
+
         int count(SccTier tier);
     }
 
     public static Stock ofMap(final java.util.Map<SccTier, Integer> stock) {
         return new Stock() {
+
             @Override
             public int count(SccTier tier) {
                 if (stock == null || tier == null) {

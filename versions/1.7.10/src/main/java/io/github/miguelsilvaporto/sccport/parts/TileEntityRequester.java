@@ -132,7 +132,9 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                 if (fname != null && !fname.isEmpty()) {
                     net.minecraftforge.fluids.Fluid f = net.minecraftforge.fluids.FluidRegistry.getFluid(fname);
                     if (f != null) {
-                        net.minecraft.nbt.NBTTagCompound ftag = entry.hasKey("fluidTag") ? entry.getCompoundTag("fluidTag") : null;
+                        net.minecraft.nbt.NBTTagCompound ftag = entry.hasKey("fluidTag")
+                            ? entry.getCompoundTag("fluidTag")
+                            : null;
                         row.fluid = io.github.miguelsilvaporto.sccport.craft.FluidKey.of(f, ftag);
                     }
                 }
@@ -476,7 +478,10 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
             String encoded = row.item == null ? "" : TerminalItemCodec.encodeKey(row.item);
             entry.setString("item", encoded == null ? "" : encoded);
             if (row.fluid != null && row.fluid.getFluid() != null) {
-                entry.setString("fluidName", row.fluid.getFluid().getName());
+                entry.setString(
+                    "fluidName",
+                    row.fluid.getFluid()
+                        .getName());
                 if (row.fluid.getTag() != null) {
                     entry.setTag("fluidTag", row.fluid.getTag());
                 }
@@ -558,7 +563,9 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                 if (fname != null && !fname.isEmpty()) {
                     net.minecraftforge.fluids.Fluid f = net.minecraftforge.fluids.FluidRegistry.getFluid(fname);
                     if (f != null) {
-                        net.minecraft.nbt.NBTTagCompound ftag = entry.hasKey("fluidTag") ? entry.getCompoundTag("fluidTag") : null;
+                        net.minecraft.nbt.NBTTagCompound ftag = entry.hasKey("fluidTag")
+                            ? entry.getCompoundTag("fluidTag")
+                            : null;
                         row.fluid = io.github.miguelsilvaporto.sccport.craft.FluidKey.of(f, ftag);
                     }
                 }

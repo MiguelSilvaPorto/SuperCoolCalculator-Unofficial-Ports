@@ -68,7 +68,8 @@ public class LensUpgradeMessage implements IMessage {
             if (!(tile instanceof TileEntitySkyHarvester)) {
                 return null;
             }
-            if (!SccSecurity.checkNear(player, player.worldObj, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
+            if (!SccSecurity
+                .checkNear(player, player.worldObj, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                 return null;
             }
             TileEntitySkyHarvester harvester = (TileEntitySkyHarvester) tile;
@@ -105,8 +106,10 @@ public class LensUpgradeMessage implements IMessage {
             }
             harvester.setInventorySlotContents(SkyHarvesterCore.SLOT_LENS, targetStack);
             harvester.markDirty();
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.lensup.done",
-                ChatNumbers.args(new Object[] { new ChatComponentTranslation("scc.tier." + target.id()) })));
+            player.addChatMessage(
+                new ChatComponentTranslation(
+                    "scc.msg.lensup.done",
+                    ChatNumbers.args(new Object[] { new ChatComponentTranslation("scc.tier." + target.id()) })));
             return null;
         }
 

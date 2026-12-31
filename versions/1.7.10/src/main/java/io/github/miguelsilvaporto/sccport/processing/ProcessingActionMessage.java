@@ -336,8 +336,8 @@ public final class ProcessingActionMessage implements IMessage {
                         if (!had) {
                             boolean took = ProcessingModules.takeFromPlayer(player, message.a);
                             if (!took) {
-                                io.github.miguelsilvaporto.sccport.storage.NetworkView view =
-                                    io.github.miguelsilvaporto.sccport.storage.NetworkCache.view(world, message.x, message.y, message.z);
+                                io.github.miguelsilvaporto.sccport.storage.NetworkView view = io.github.miguelsilvaporto.sccport.storage.NetworkCache
+                                    .view(world, message.x, message.y, message.z);
                                 took = ProcessingModules.takeFromNetwork(view, message.a);
                             }
                             if (took) {

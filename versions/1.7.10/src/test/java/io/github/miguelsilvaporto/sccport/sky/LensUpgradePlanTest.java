@@ -20,8 +20,8 @@ class LensUpgradePlanTest {
         targets.add(SccTier.YELLOW_STAR);
         Map<SccTier, Integer> stock = new HashMap<SccTier, Integer>();
         stock.put(SccTier.YELLOW_STAR, 1);
-        List<LensUpgradePlan.Target> result = LensUpgradePlan.evaluate(
-            SccTier.RED_DWARF, targets, LensUpgradePlan.ofMap(stock), null);
+        List<LensUpgradePlan.Target> result = LensUpgradePlan
+            .evaluate(SccTier.RED_DWARF, targets, LensUpgradePlan.ofMap(stock), null);
         assertEquals(1, result.size());
         assertEquals(LensUpgradePlan.State.READY, result.get(0).state);
     }
@@ -30,8 +30,8 @@ class LensUpgradePlanTest {
     void missingWhenLensNotInStock() {
         List<SccTier> targets = new ArrayList<SccTier>();
         targets.add(SccTier.YELLOW_STAR);
-        List<LensUpgradePlan.Target> result = LensUpgradePlan.evaluate(
-            SccTier.RED_DWARF, targets, LensUpgradePlan.ofMap(new HashMap<SccTier, Integer>()), null);
+        List<LensUpgradePlan.Target> result = LensUpgradePlan
+            .evaluate(SccTier.RED_DWARF, targets, LensUpgradePlan.ofMap(new HashMap<SccTier, Integer>()), null);
         assertEquals(1, result.size());
         assertEquals(LensUpgradePlan.State.MISSING, result.get(0).state);
     }
@@ -41,7 +41,10 @@ class LensUpgradePlanTest {
         List<SccTier> targets = new ArrayList<SccTier>();
         targets.add(SccTier.YELLOW_STAR);
         List<LensUpgradePlan.Target> result = LensUpgradePlan.evaluate(
-            SccTier.RED_DWARF, targets, LensUpgradePlan.ofMap(new HashMap<SccTier, Integer>()), SccTier.YELLOW_STAR);
+            SccTier.RED_DWARF,
+            targets,
+            LensUpgradePlan.ofMap(new HashMap<SccTier, Integer>()),
+            SccTier.YELLOW_STAR);
         assertEquals(1, result.size());
         assertEquals(LensUpgradePlan.State.ORDERED, result.get(0).state);
     }
@@ -49,8 +52,8 @@ class LensUpgradePlanTest {
     @Test
     void noTargetsForTopTier() {
         List<SccTier> targets = new ArrayList<SccTier>();
-        List<LensUpgradePlan.Target> result = LensUpgradePlan.evaluate(
-            SccTier.SINGULARITY, targets, LensUpgradePlan.ofMap(new HashMap<SccTier, Integer>()), null);
+        List<LensUpgradePlan.Target> result = LensUpgradePlan
+            .evaluate(SccTier.SINGULARITY, targets, LensUpgradePlan.ofMap(new HashMap<SccTier, Integer>()), null);
         assertTrue(result.isEmpty());
     }
 }

@@ -1,7 +1,6 @@
 package io.github.miguelsilvaporto.sccport.tier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -22,8 +21,7 @@ class MachineTierActionTest {
         FakeStorage storage = new FakeStorage();
         storage.add(stone, 2);
 
-        MachineTierAction.Result result = MachineTierAction.consumeStones(
-            SccTier.BASIC, SccTier.RED_DWARF, 1, storage);
+        MachineTierAction.Result result = MachineTierAction.consumeStones(SccTier.BASIC, SccTier.RED_DWARF, 1, storage);
 
         assertEquals(MachineTierAction.Result.OK, result);
         assertEquals(1L, storage.count(ItemKey.of(new ItemStack(stone, 1, 0))));
@@ -35,8 +33,7 @@ class MachineTierActionTest {
         FakeStorage storage = new FakeStorage();
         storage.add(stone, 0);
 
-        MachineTierAction.Result result = MachineTierAction.consumeStones(
-            SccTier.BASIC, SccTier.RED_DWARF, 1, storage);
+        MachineTierAction.Result result = MachineTierAction.consumeStones(SccTier.BASIC, SccTier.RED_DWARF, 1, storage);
 
         assertEquals(MachineTierAction.Result.MISSING, result);
         assertEquals(0L, storage.count(ItemKey.of(new ItemStack(stone, 1, 0))));
@@ -45,8 +42,7 @@ class MachineTierActionTest {
     @Test
     void consumeStonesNoTarget() {
         FakeStorage storage = new FakeStorage();
-        MachineTierAction.Result result = MachineTierAction.consumeStones(
-            SccTier.RED_DWARF, SccTier.BASIC, 1, storage);
+        MachineTierAction.Result result = MachineTierAction.consumeStones(SccTier.RED_DWARF, SccTier.BASIC, 1, storage);
         assertEquals(MachineTierAction.Result.NO_TARGET, result);
     }
 
@@ -56,14 +52,14 @@ class MachineTierActionTest {
         FakeStorage storage = new FakeStorage();
         storage.add(stone, 1);
         // multiplier 2 means 2 stones needed
-        MachineTierAction.Result result = MachineTierAction.consumeStones(
-            SccTier.BASIC, SccTier.RED_DWARF, 2, storage);
+        MachineTierAction.Result result = MachineTierAction.consumeStones(SccTier.BASIC, SccTier.RED_DWARF, 2, storage);
         assertEquals(MachineTierAction.Result.MISSING, result);
         // not taken
         assertEquals(1L, storage.count(ItemKey.of(new ItemStack(stone, 1, 0))));
     }
 
     private static final class FakeStorage implements ControllerStorage {
+
         private final Map<ItemKey, Long> items = new HashMap<ItemKey, Long>();
 
         void add(Item item, int count) {

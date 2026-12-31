@@ -17,22 +17,22 @@ import net.minecraft.util.EnumChatFormatting;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
- import io.github.miguelsilvaporto.sccport.ModNetwork;
- import io.github.miguelsilvaporto.sccport.gear.StellarGear;
- import io.github.miguelsilvaporto.sccport.sky.Conjunctions;
- import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
- import io.github.miguelsilvaporto.sccport.sky.LensItem;
- import io.github.miguelsilvaporto.sccport.sky.LensStats;
- import io.github.miguelsilvaporto.sccport.sky.Photons;
- import io.github.miguelsilvaporto.sccport.sky.SkyConfig;
- import io.github.miguelsilvaporto.sccport.sky.SkyHarvesterCore;
- import io.github.miguelsilvaporto.sccport.sky.SkyObject;
- import io.github.miguelsilvaporto.sccport.sky.SkyText;
- import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
- import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
- import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
- import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
- import io.github.miguelsilvaporto.sccport.tier.SccTier;
+import io.github.miguelsilvaporto.sccport.ModNetwork;
+import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.github.miguelsilvaporto.sccport.sky.Conjunctions;
+import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.LensItem;
+import io.github.miguelsilvaporto.sccport.sky.LensStats;
+import io.github.miguelsilvaporto.sccport.sky.Photons;
+import io.github.miguelsilvaporto.sccport.sky.SkyConfig;
+import io.github.miguelsilvaporto.sccport.sky.SkyHarvesterCore;
+import io.github.miguelsilvaporto.sccport.sky.SkyObject;
+import io.github.miguelsilvaporto.sccport.sky.SkyText;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
+import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 @SideOnly(Side.CLIENT)
 public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
@@ -48,11 +48,11 @@ public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
     private SccButton beamsButton;
     private boolean lastPhoton;
     private boolean lastHidden;
-     private boolean lastAllowed;
-     private boolean buttonsBuilt;
-     private boolean lensTabExpanded;
+    private boolean lastAllowed;
+    private boolean buttonsBuilt;
+    private boolean lensTabExpanded;
 
-     public GuiSkyHarvester(ContainerSkyHarvester container) {
+    public GuiSkyHarvester(ContainerSkyHarvester container) {
         super(container);
         this.harvesterContainer = container;
         this.xSize = 176;
@@ -424,30 +424,30 @@ public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
         return SccGui.MUTED;
     }
 
-     @Override
-     protected void drawOverlay(int mouseX, int mouseY) {
-         drawLensTab(mouseX, mouseY);
-         if (modalOpen()) {
-             return;
-         }
-         if (drawRailTooltip(mouseX, mouseY) || drawButtonTooltip(mouseX, mouseY)) {
-             return;
-         }
-         List<String> lines = hoverTip(mouseX, mouseY);
-         if (lines != null && !lines.isEmpty()) {
-             drawTooltip(lines, mouseX, mouseY);
-         }
-     }
+    @Override
+    protected void drawOverlay(int mouseX, int mouseY) {
+        drawLensTab(mouseX, mouseY);
+        if (modalOpen()) {
+            return;
+        }
+        if (drawRailTooltip(mouseX, mouseY) || drawButtonTooltip(mouseX, mouseY)) {
+            return;
+        }
+        List<String> lines = hoverTip(mouseX, mouseY);
+        if (lines != null && !lines.isEmpty()) {
+            drawTooltip(lines, mouseX, mouseY);
+        }
+    }
 
-     @Override
-     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-         if (handleLensTabClick(mouseX, mouseY, mouseButton)) {
-             return;
-         }
-         super.mouseClicked(mouseX, mouseY, mouseButton);
-     }
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (handleLensTabClick(mouseX, mouseY, mouseButton)) {
+            return;
+        }
+        super.mouseClicked(mouseX, mouseY, mouseButton);
+    }
 
-     private List<String> hoverTip(int mouseX, int mouseY) {
+    private List<String> hoverTip(int mouseX, int mouseY) {
         int cx = guiLeft + 136;
         int cy = guiTop + 49;
         double currentTurn = turn(1.0F);
@@ -676,7 +676,11 @@ public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
             int ry = py + 14 + i * rowH;
             if (mouseX >= px && mouseX < px + panelW && mouseY >= ry && mouseY < ry + rowH) {
                 SccTier t = targets.get(i);
-                ModNetwork.sendLensUpgrade(harvesterContainer.xCoord(), harvesterContainer.yCoord(), harvesterContainer.zCoord(), t.ordinal());
+                ModNetwork.sendLensUpgrade(
+                    harvesterContainer.xCoord(),
+                    harvesterContainer.yCoord(),
+                    harvesterContainer.zCoord(),
+                    t.ordinal());
                 return true;
             }
         }
