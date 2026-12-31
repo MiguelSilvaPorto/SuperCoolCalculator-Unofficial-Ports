@@ -29,7 +29,15 @@ final class SccHelp {
         { "trust", "/scc trust <player> [rights]", "/scc trust Steve take,order", "owner" },
         { "untrust", "/scc untrust <player>", "/scc untrust Steve", "owner" },
         { "rights", "/scc rights", "/scc rights", "owner" },
-        { "guide", "/scc guide [chapter] [head]", "/scc guide quarry", "all" } };
+        { "guide", "/scc guide [chapter] [head]", "/scc guide quarry", "all" },
+        { "order", "/scc order <item> [amount]", "/scc order minecraft:iron_ingot 64", "all" },
+        { "reloadconfig", "/scc reloadconfig", "/scc reloadconfig", "op" },
+        { "orbitvisuals", "/scc orbitvisuals [on|off|status]", "/scc orbitvisuals off", "op" },
+        { "doctor", "/scc doctor", "/scc doctor", "op" },
+        { "selftest", "/scc selftest", "/scc selftest", "op" },
+        { "unstick", "/scc unstick", "/scc unstick", "op" },
+        { "drain", "/scc drain [chunks]", "/scc drain 4", "op" },
+        { "profile", "/scc profile [on|off|reset]", "/scc profile on", "op" } };
 
     private SccHelp() {}
 
