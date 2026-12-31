@@ -1355,6 +1355,9 @@ public class ProvaFabricaCircuito {
                                         .size()
                                     + " ferramentas="
                                     + planTools(plan, 130));
+                            answer.lines.add(
+                                "  FLUIDOS " + task.label + " usados=" + describeFluidMap(plan.getFluidUsed(), 200)
+                                    + " faltam=" + describeFluidMap(plan.getMissingFluids(), 200));
                         }
                         answer.tasks.add(task);
                     }
@@ -2240,6 +2243,21 @@ public class ProvaFabricaCircuito {
             }
         } catch (Throwable error) {
             callFail("agua do estoque", error);
+        }
+        try {
+            String[] commonGases = new String[] { "oxygen", "liquidoxygen", "nitrogen", "liquidnitrogen", "hydrogen" };
+            for (String name : commonGases) {
+                Fluid gas = FluidRegistry.getFluid(name);
+                if (gas == null) {
+                    continue;
+                }
+                FluidKey key = FluidKey.of(gas, null);
+                Long current = result.get(key);
+                long amount = Math.max(1000000L, current == null ? 0L : current.longValue());
+                result.put(key, Long.valueOf(amount));
+            }
+        } catch (Throwable error) {
+            callFail("gases do estoque", error);
         }
         return result;
     }
