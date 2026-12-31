@@ -91,6 +91,7 @@ class OneAtATimeOrderTest {
     private static void advance(OrderHost host, FaithfulMachine machine, int steps, ProcessingOrderJob... jobs) {
         for (int i = 0; i < steps; i++) {
             boolean any = false;
+            if (jobs.length == 1 && i < 60) System.out.println("DBG " + i + " " + jobs[0].message() + " in " + machine.inputs.values() + " run " + machine.running + " " + machine.progress + " out " + machine.outputs.values() + " eng " + (jobs[0].engine() == null ? null : jobs[0].engine().status() + " " + jobs[0].engine().message()));
             for (ProcessingOrderJob job : jobs) {
                 if (!job.isFinished()) {
                     any = true;
@@ -236,6 +237,37 @@ class OneAtATimeOrderTest {
         assertEquals(0L, host.storage.count(key(a)));
         assertTrue(machine.maxRunsInside <= 2, "the order respects batch 2: " + machine.maxRunsInside);
         assertEquals(2, machine.maxRunsInside, "the order really loaded two runs at once");
+    }
+
+    @Test
+    void withoutALockTheOrderFillsTheMachineAtOnce() {
+        assertEquals(32, runsLoadedAtOnce("open", ProcessingSettings.LockMode.OFF), "all 32 go in together");
+        assertEquals(1, runsLoadedAtOnce("shut", ProcessingSettings.LockMode.RESULT), "the lock keeps batch 1");
+    }
+
+    private int runsLoadedAtOnce(String name, ProcessingSettings.LockMode lock) {
+        Item a = item("order_fill_a_" + name);
+        Item b = item("order_fill_b_" + name);
+        TaughtRecipe recipe = recipe("order_fill_" + name, b, a);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(a), 32L);
+        CraftPlan plan = plan(stack(b, 1), 32, stock, recipe);
+        OrderHost host = new OrderHost();
+        host.storage.put(a, 32);
+        FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
+        machine.cookTicks = 2;
+        machine.inputCapacity = 64;
+        ProcessingSettings settings = new ProcessingSettings();
+        settings.setLockMode(lock);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine, settings, false));
+        ProcessingOrderJob job = ProcessingOrderJob.create(107L, 10, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        advance(host, machine, 900, job);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(32L, host.storage.count(key(b)));
+        assertEquals(0L, host.storage.count(key(a)));
+        return machine.maxRunsInside;
     }
 
     @Test

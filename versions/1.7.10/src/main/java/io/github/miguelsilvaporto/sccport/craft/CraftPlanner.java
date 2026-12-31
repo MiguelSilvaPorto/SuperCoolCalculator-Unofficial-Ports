@@ -3172,6 +3172,17 @@ public final class CraftPlanner {
             if (key != null && !candidates.contains(key)) {
                 candidates.add(key);
             }
+            if (!collecting && template.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
+                // "Planks of any kind" can be made of birch too when there is no oak.
+                for (CraftRecipe recipe : recipesMatching(template)) {
+                    ItemKey kind = recipe.getOutputKey();
+                    if (candidates.size() < MAX_KINDS && kind != null
+                        && reachable.contains(kind)
+                        && !candidates.contains(kind)) {
+                        candidates.add(kind);
+                    }
+                }
+            }
         }
         if (!collecting && candidates.size() > 1 && preferred.isEmpty()) {
             Collections.sort(candidates, (first, second) -> {
@@ -5029,6 +5040,9 @@ public final class CraftPlanner {
         }
         return null;
     }
+
+    /** So many kinds of one slot are tried at most. */
+    private static final int MAX_KINDS = 24;
 
     private List<CraftRecipe> recipesMatchingChoice(ItemStack pattern) {
         List<CraftRecipe> all = recipesMatching(pattern);

@@ -91,7 +91,7 @@ public final class ProcessingSettings {
     private boolean drainAny = false;
     private int batchMultiplier = 1;
     private int priority = 0;
-    private LockMode lockMode = LockMode.RESULT;
+    private LockMode lockMode = LockMode.OFF;
     private boolean reverseInsert = false;
     private boolean repeatSame = false;
     private int fuelKeep = 8;
@@ -154,7 +154,7 @@ public final class ProcessingSettings {
     }
 
     public void setLockMode(LockMode value) {
-        lockMode = value == null ? LockMode.RESULT : value;
+        lockMode = value == null ? LockMode.OFF : value;
     }
 
     public LockMode cycleLockMode() {
@@ -301,7 +301,7 @@ public final class ProcessingSettings {
         drainAny = false;
         batchMultiplier = 1;
         priority = 0;
-        lockMode = LockMode.RESULT;
+        lockMode = LockMode.OFF;
         reverseInsert = false;
         repeatSame = false;
         fuelKeep = 8;
@@ -326,7 +326,7 @@ public final class ProcessingSettings {
             && !autoDrain
             && batchMultiplier == 1
             && priority == 0
-            && lockMode == LockMode.RESULT
+            && lockMode == LockMode.OFF
             && !reverseInsert
             && !repeatSame
             && fuelKeep == 8

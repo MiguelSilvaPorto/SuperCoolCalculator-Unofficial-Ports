@@ -1435,6 +1435,15 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             return;
         }
         if (mouseButton == 2) {
+            int above = pinRows() > 0
+                ? pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + pinRowY())
+                : -1;
+            if (above >= 0) {
+                if (cursorEmpty()) {
+                    openOrderDialog(pinRow.keyAt(above), pinRow.ordered(above));
+                }
+                return;
+            }
             if (isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
                 int col = (localX - TerminalLayout.GRID_X) / CELL;
                 int row = (localY - listY()) / CELL;

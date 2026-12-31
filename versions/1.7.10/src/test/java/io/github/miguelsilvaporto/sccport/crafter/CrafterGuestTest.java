@@ -58,4 +58,44 @@ class CrafterGuestTest {
         }
         assertEquals(false, tile.isActive());
     }
+
+    /** Ticks for one order of ten crafts when so many crafters stand there from the given tick on. */
+    private static int shared(int crafters, int from) {
+        net.minecraft.item.Item input = CrafterTestSupport.registeredItem();
+        net.minecraft.item.Item output = CrafterTestSupport.registeredItem();
+        CrafterTestSupport.Store store = new CrafterTestSupport.Store().put(input, 10);
+        java.util.List<TileEntityCalculationCrafter> all = new java.util.ArrayList<TileEntityCalculationCrafter>();
+        all.add(new TileEntityCalculationCrafter(SccTier.BASIC));
+        assertEquals(
+            true,
+            all.get(0)
+                .startPlanJob(CrafterTestSupport.plan(input, output, 10), "alice"));
+        for (int tick = 1; tick < 5000; tick++) {
+            while (tick >= from && all.size() < crafters) {
+                all.add(new TileEntityCalculationCrafter(SccTier.BASIC));
+            }
+            for (TileEntityCalculationCrafter tile : all) {
+                tile.workWith(all);
+                tile.tickJobs(store, FluidStore.empty(), true, 1.0D);
+            }
+            if (!all.get(0)
+                .isBusy()) {
+                assertEquals(10L, store.count(output), "exactly what was ordered");
+                assertEquals(0L, store.count(input));
+                return tick;
+            }
+        }
+        return -1;
+    }
+
+    @Test
+    void allCraftersOfTheNetworkShareAnOrder() {
+        int alone = shared(1, 1);
+        int two = shared(2, 1);
+        int four = shared(4, 1);
+        int late = shared(2, alone / 2);
+        assertEquals(true, two <= alone * 6 / 10, alone + " alone, " + two + " with two");
+        assertEquals(true, four < two, two + " with two, " + four + " with four");
+        assertEquals(true, late < alone && late > two, "one placed later helps: " + late);
+    }
 }

@@ -1775,9 +1775,13 @@ public final class ProcessingEngine {
         return current == null ? ProcessingSettings.LockMode.RESULT : current.lockMode();
     }
 
+    /** Without a lock the machine is filled up: one stack of runs, or as much as it takes. */
+    static final int UNLOCKED_RUNS = 64;
+
     private int batchSize() {
         ProcessingSettings current = currentSettings();
-        return Math.max(1, current == null ? 1 : current.batchMultiplier());
+        int set = Math.max(1, current == null ? 1 : current.batchMultiplier());
+        return pipelineAllowed() ? Math.max(set, UNLOCKED_RUNS) : set;
     }
 
     private boolean redstoneBlocks() {

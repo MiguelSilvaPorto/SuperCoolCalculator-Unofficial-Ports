@@ -2448,14 +2448,23 @@ public final class ProcessingOrderJob {
                         continue;
                     }
                     long chunk = Math.min(remaining, Math.min(stockRuns, fluidRuns));
+                    ProcessingSettings.LockMode lock = liveSlot.settings == null ? ProcessingSettings.LockMode.RESULT
+                        : liveSlot.settings.lockMode();
+                    boolean unlocked = lock == ProcessingSettings.LockMode.OFF
+                        || lock == ProcessingSettings.LockMode.REDSTONE && !liveSlot.redstonePowered;
                     if (candidates.uniformTicks() && candidates.tickMin > 1) {
                         long across = Math.max(1L, (long) quota - held);
-                        long share = Math.min(MAX_CHUNK_RUNS, (remaining + across - 1L) / across);
+                        long most = unlocked && total == 1 ? ProcessingEngine.UNLOCKED_RUNS : MAX_CHUNK_RUNS;
+                        long share = Math.min(most, (remaining + across - 1L) / across);
                         chunk = Math.min(chunk, Math.max(1L, share));
                     } else {
                         int batch = 1;
                         if (liveSlot.settings != null) {
                             batch = Math.max(1, liveSlot.settings.batchMultiplier());
+                        }
+                        if (unlocked) {
+                            // Several machines share the work, so that a slow one does not hoard it.
+                            batch = Math.max(batch, total == 1 ? ProcessingEngine.UNLOCKED_RUNS : 8);
                         }
                         chunk = Math.min(chunk, (long) batch);
                     }

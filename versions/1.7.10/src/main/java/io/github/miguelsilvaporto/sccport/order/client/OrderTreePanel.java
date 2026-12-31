@@ -52,7 +52,15 @@ public final class OrderTreePanel {
         final int x;
         final int y;
 
+        /** Twelve pixels instead of sixteen: a title bar is lower than an item. */
+        final boolean small;
+
         Icon(ItemStack stack, int x, int y) {
+            this(stack, x, y, false);
+        }
+
+        Icon(ItemStack stack, int x, int y, boolean small) {
+            this.small = small;
             this.stack = stack;
             this.x = x;
             this.y = y;
@@ -452,7 +460,7 @@ public final class OrderTreePanel {
             return;
         }
         ItemStack stack = target.toStack(1);
-        icons.add(new Icon(stack, x + 5, y + 1));
+        icons.add(new Icon(stack, x + 7, y + 2, true));
         String title = I18n.format("scc.gui.tree.title", SccGui.num(model.getAmount()), stack.getDisplayName());
         SccGui.clippedText(font, title, x + 25, y + 5, 286, SccGui.ACCENT);
     }
@@ -902,7 +910,7 @@ public final class OrderTreePanel {
         SccGui.header(left + 1, top + 1, width - 2, 15);
         ItemKey item = picker.getItem();
         if (item != null) {
-            headerIcons.add(new Icon(item.toStack(1), left + 5, top + 1));
+            headerIcons.add(new Icon(item.toStack(1), left + 7, top + 2, true));
         }
         int badgeX = -1;
         int badgeW = 0;
@@ -1372,7 +1380,15 @@ public final class OrderTreePanel {
             beginItems();
             try {
                 for (Icon icon : icons) {
-                    renderItem(font, icon.stack, icon.x, icon.y);
+                    if (icon.small) {
+                        GL11.glPushMatrix();
+                        GL11.glTranslatef(icon.x, icon.y, 0.0F);
+                        GL11.glScalef(0.75F, 0.75F, 1.0F);
+                        renderItem(font, icon.stack, 0, 0);
+                        GL11.glPopMatrix();
+                    } else {
+                        renderItem(font, icon.stack, icon.x, icon.y);
+                    }
                 }
             } finally {
                 endItems();

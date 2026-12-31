@@ -823,6 +823,7 @@ class OneAtATimeTest {
         TestStore store = new TestStore().put(a, 2);
         FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
         machine.cookTicks = 6;
+        machine.inputCapacity = 1;
         ProcessingEngine engine = new ProcessingEngine(store);
         engine.setLockMode(ProcessingSettings.LockMode.OFF);
         assertTrue(engine.start(recipe, 2));
@@ -844,6 +845,7 @@ class OneAtATimeTest {
         TestStore store = new TestStore().put(a, 2);
         FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
         machine.cookTicks = 3;
+        machine.inputCapacity = 1;
         ProcessingEngine engine = new ProcessingEngine(store);
         engine.setLockMode(ProcessingSettings.LockMode.REDSTONE);
         engine.setRedstonePowered(true);

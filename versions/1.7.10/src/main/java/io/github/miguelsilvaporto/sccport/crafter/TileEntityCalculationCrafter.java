@@ -422,6 +422,39 @@ public class TileEntityCalculationCrafter extends TileEntity {
         return made;
     }
 
+    /** The other crafters of the network, asked anew in every tick, so one placed later helps at once. */
+    private List<TileEntityCalculationCrafter> others = Collections.emptyList();
+
+    void workWith(List<TileEntityCalculationCrafter> crafters) {
+        others = crafters == null ? Collections.<TileEntityCalculationCrafter>emptyList() : crafters;
+    }
+
+    /** Crafts of the step at hand made by the other crafters since the last tick. */
+    private boolean takeHelp() {
+        boolean helped = false;
+        for (CrafterJob job : jobs) {
+            if (job.isPaused()) {
+                continue;
+            }
+            for (TileEntityCalculationCrafter other : others) {
+                if (other == this || other == null || other.capacity() <= 0) {
+                    continue;
+                }
+                long open = Math
+                    .min(job.remaining(), job.stepCrafts(job.stepIndex()) - job.stepDone(job.stepIndex()));
+                if (open <= 0L) {
+                    break;
+                }
+                long made = other.craftFor(job.owner(), open);
+                if (made > 0L) {
+                    job.advance(made);
+                    helped = true;
+                }
+            }
+        }
+        return helped;
+    }
+
     private boolean guestsWait() {
         boolean wait = false;
         for (java.util.Iterator<Guest> all = guests.values()
@@ -482,6 +515,9 @@ public class TileEntityCalculationCrafter extends TileEntity {
             return;
         }
         boolean powered = CrafterPower.powered(worldObj, view);
+        workWith(
+            jobs.isEmpty() ? Collections.<TileEntityCalculationCrafter>emptyList()
+                : CrafterNetwork.crafters(worldObj, view));
         tickJobs(view, new NetworkFluidStore(new NetworkFluids(view)), powered);
     }
 
@@ -533,7 +569,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
             syncIfChanged();
             return false;
         }
-        boolean changed = false;
+        boolean changed = takeHelp();
 
         // Retry jobs that are waiting for storage room / missing ingredients.
         for (int i = jobs.size() - 1; i >= 0; i--) {
