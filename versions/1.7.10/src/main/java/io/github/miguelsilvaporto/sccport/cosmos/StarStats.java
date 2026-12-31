@@ -133,7 +133,7 @@ public final class StarStats {
             return;
         }
         StarLogStore store = StarLogStore.get(player.worldObj);
-        String text = store == null ? "" : store.statsText(player.getUniqueID());
+        String text = store == null ? null : store.statsText(player.getUniqueID());
         CosmosNetwork.sendStarStats(player, text);
     }
 

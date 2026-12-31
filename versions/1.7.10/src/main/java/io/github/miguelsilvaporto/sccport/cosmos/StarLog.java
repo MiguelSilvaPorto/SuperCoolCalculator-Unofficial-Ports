@@ -245,7 +245,7 @@ public final class StarLog {
             return;
         }
         StarLogStore store = StarLogStore.get(player.worldObj);
-        String text = store == null ? "" : store.logText(player.getUniqueID());
+        String text = store == null ? null : store.logText(player.getUniqueID());
         CosmosNetwork.sendStarLog(player, text, fresh == null ? "" : fresh);
     }
 
