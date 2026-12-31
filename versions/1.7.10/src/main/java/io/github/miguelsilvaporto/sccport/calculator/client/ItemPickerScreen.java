@@ -30,13 +30,13 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorActionMessage;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorLayouts;
 import io.github.miguelsilvaporto.sccport.calculator.ItemPickerModel;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
-import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 
 /** Searchable grid of all registered items. */
 @SideOnly(Side.CLIENT)
@@ -167,15 +167,11 @@ public final class ItemPickerScreen extends GuiScreen implements ScaledWindow {
 
     @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, ITEM_W + 8, ITEM_H + 8);
+        return CalculatorLayouts.PLAYER_GUI_SCALE;
     }
 
     @Override
     public void initGui() {
-        int wanted = wantedGuiScale();
-        if (wanted > 0 && SccGuiScale.apply(wanted)) {
-            return;
-        }
         super.initGui();
         panelW = Math.max(260, Math.min(ITEM_W, width - 16));
         panelH = Math.max(180, Math.min(ITEM_H, height - 16));

@@ -26,7 +26,6 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
-import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 
 /** Shows and controls the server recipe analysis. */
 @SideOnly(Side.CLIENT)
@@ -55,15 +54,11 @@ public final class AnalysisScreen extends GuiScreen implements ScaledWindow {
 
     @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, CalculatorLayouts.ANALYSIS_W + 8, CalculatorLayouts.ANALYSIS_H + 8);
+        return CalculatorLayouts.PLAYER_GUI_SCALE;
     }
 
     @Override
     public void initGui() {
-        int wanted = wantedGuiScale();
-        if (wanted > 0 && SccGuiScale.apply(wanted)) {
-            return;
-        }
         super.initGui();
         panelW = Math.max(200, Math.min(width - 20, CalculatorLayouts.ANALYSIS_W));
         panelH = Math.max(160, Math.min(height - 20, CalculatorLayouts.ANALYSIS_H));
@@ -171,20 +166,25 @@ public final class AnalysisScreen extends GuiScreen implements ScaledWindow {
         }
 
         int barW = panelW - 16;
-        int barY = top + panelH - 46;
-        SccGui.rect(left + 8, barY, left + 8 + barW, barY + 10, SccGui.BAR_BG);
+        int barY = top + panelH - CalculatorLayouts.ANALYSIS_BAR_Y_FROM_BOTTOM;
+        int barH = CalculatorLayouts.ANALYSIS_BAR_H;
+        SccGui.rect(left + 8, barY, left + 8 + barW, barY + barH, SccGui.BAR_BG);
         double fraction = Math.max(0.0D, Math.min(1.0D, progress.permille / 1000.0D));
         int fill = (int) (barW * fraction);
         if (fill > 0) {
             int color = progress.state == RecipeProgress.DONE ? SccGui.GOOD
                 : progress.state == RecipeProgress.FAILED ? SccGui.BAD : SccGui.ACCENT;
-            SccGui.rect(left + 8, barY, left + 8 + fill, barY + 10, color);
+            SccGui.rect(left + 8, barY, left + 8 + fill, barY + barH, color);
         }
-        SccGui.panel(left + 8, barY, barW, 10, 0);
+        SccGui.outline(left + 8, barY, barW, barH, SccGui.BORDER);
         String percent = String.format(Locale.ROOT, "%.0f%%", fraction * 100.0D);
         int percentWidth = fontRendererObj.getStringWidth(percent);
         int percentColor = fill >= barW / 2 ? SccGui.BG : SccGui.TEXT;
-        fontRendererObj.drawString(percent, left + 8 + (barW - percentWidth) / 2, barY + 1, percentColor);
+        fontRendererObj.drawString(
+            percent,
+            left + 8 + (barW - percentWidth) / 2,
+            barY + CalculatorLayouts.ANALYSIS_BAR_TEXT_Y,
+            percentColor);
 
         SccButton.renderAll(buttons, fontRendererObj, mouseX, mouseY);
         List<String> tip = SccButton.tooltipAt(buttons, mouseX, mouseY);

@@ -127,6 +127,28 @@ class CalculatorLayoutTest {
     }
 
     @Test
+    void modeButtonsUseTheirOwnLabelWidthsAtNormalScaleAndAnalysisPercentIsInsideItsBar() throws Exception {
+        FontTable font = new FontTable();
+        for (String language : LANGUAGES) {
+            Map<String, String> values = CalculatorTestSupport
+                .lang(language, "scc_unofficial", "scc_order", "scc_logic");
+            TextSource text = CalculatorTestSupport.text(values);
+            WindowLayout calculator = CalculatorLayouts.calculator(font, text, language, true, "Iron Ingot", 64L, 64);
+            for (String id : new String[] { "mode:base", "mode:tree" }) {
+                WindowLayout.ButtonBox button = findButton(calculator, id);
+                assertTrue(
+                    button.width >= font.of(button.label) + 4,
+                    id + " [" + language + "] needs " + font.of(button.label) + " px but has " + button.width);
+                assertTrue(button.scale >= 1.0F, id + " kept its normal label size");
+            }
+            assertTrue(CalculatorLayouts.ANALYSIS_BAR_H >= CalculatorLayouts.ANALYSIS_BAR_TEXT_H + 3);
+            assertTrue(
+                CalculatorLayouts.ANALYSIS_BAR_TEXT_Y + CalculatorLayouts.ANALYSIS_BAR_TEXT_H
+                    <= CalculatorLayouts.ANALYSIS_BAR_H - 1);
+        }
+    }
+
+    @Test
     void layoutsContainTheNamedControlsOfTheOriginalWindows() throws Exception {
         FontTable font = new FontTable();
         Map<String, String> en = CalculatorTestSupport.lang("en_US", "scc_unofficial", "scc_order", "scc_logic");

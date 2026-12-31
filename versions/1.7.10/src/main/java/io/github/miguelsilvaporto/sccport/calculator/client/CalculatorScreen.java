@@ -31,6 +31,7 @@ import io.github.miguelsilvaporto.sccport.calculator.CalculatorAnswerData;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorChoiceMessage;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorCopy;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorInventory;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorLayouts;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorModel;
 import io.github.miguelsilvaporto.sccport.calculator.CraftTree;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
@@ -39,17 +40,15 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
-import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidDrawer;
 import io.github.miguelsilvaporto.sccport.window.TextSource;
+import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 /** The cost calculator window opened on any item. */
 @SideOnly(Side.CLIENT)
 public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
 
-    private static final int DESIGN_W = 496;
-    private static final int DESIGN_H = 336;
     private static final int ROW_H = 19;
     private static final int HEADER_H = 48;
     private static final int FOOTER_H = 44;
@@ -144,15 +143,11 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
 
     @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, DESIGN_W, DESIGN_H);
+        return CalculatorLayouts.PLAYER_GUI_SCALE;
     }
 
     @Override
     public void initGui() {
-        int wanted = wantedGuiScale();
-        if (wanted > 0 && SccGuiScale.apply(wanted)) {
-            return;
-        }
         super.initGui();
         panelW = Math.max(200, Math.min(width - 16, 480));
         panelH = Math.max(160, Math.min(height - 16, 320));
@@ -289,15 +284,19 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             .describe(tr("scc.gui.pick"), null, tr("scc.tip.pick")));
 
         int right = left + panelW - 8;
-        int modeWidth = Math.max(30, Math.min(92, (right - (left + 189) - 2) / 2));
-        SccButton baseButton = new SccButton(tr("scc.gui.mode.base"), () -> { setMode(CalculatorModel.MODE_BASE); })
-            .bounds(right - modeWidth * 2 - 2, v1, modeWidth, 14)
+        String baseLabel = tr("scc.gui.mode.base");
+        String treeLabel = tr("scc.gui.mode.tree");
+        int[] modeWidths = CalculatorLayouts
+            .modeButtonWidths(ClientFont.width(fontRendererObj), baseLabel, treeLabel, right - (left + 189));
+        int treeX = right - modeWidths[1];
+        SccButton baseButton = new SccButton(baseLabel, () -> { setMode(CalculatorModel.MODE_BASE); })
+            .bounds(treeX - 2 - modeWidths[0], v1, modeWidths[0], 14)
             .selected(model.getMode() == CalculatorModel.MODE_BASE)
-            .describe(tr("scc.gui.mode.base"), null, tr("scc.tip.mode.base"));
-        SccButton treeButton = new SccButton(tr("scc.gui.mode.tree"), () -> { setMode(CalculatorModel.MODE_TREE); })
-            .bounds(right - modeWidth, v1, modeWidth, 14)
+            .describe(baseLabel, null, tr("scc.tip.mode.base"));
+        SccButton treeButton = new SccButton(treeLabel, () -> { setMode(CalculatorModel.MODE_TREE); })
+            .bounds(treeX, v1, modeWidths[1], 14)
             .selected(model.getMode() == CalculatorModel.MODE_TREE)
-            .describe(tr("scc.gui.mode.tree"), null, tr("scc.tip.mode.tree"));
+            .describe(treeLabel, null, tr("scc.tip.mode.tree"));
         buttons.add(baseButton);
         buttons.add(treeButton);
 

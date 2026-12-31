@@ -21,6 +21,12 @@ public final class CalculatorLayouts {
     public static final int PICKER_H = 300;
     public static final int ANALYSIS_W = 360;
     public static final int ANALYSIS_H = 240;
+    public static final int ANALYSIS_BAR_Y_FROM_BOTTOM = 46;
+    public static final int ANALYSIS_BAR_H = 12;
+    public static final int ANALYSIS_BAR_TEXT_Y = 2;
+    public static final int ANALYSIS_BAR_TEXT_H = 9;
+    /** Windows keep the player's GUI scale; 0 tells SccGuiScale not to force another scale. */
+    public static final int PLAYER_GUI_SCALE = 0;
     public static final int ANALYSIS_IDLE = 0;
     public static final int ANALYSIS_RUNNING = 1;
     public static final int ANALYSIS_READY = 2;
@@ -49,9 +55,12 @@ public final class CalculatorLayouts {
         layout.button("pick", "", 167, 26, 18, 14);
 
         int right = CALC_W - 8;
-        int modeWidth = Math.max(30, Math.min(92, (right - 189 - 2) / 2));
-        layout.button("mode:base", text.text("scc.gui.mode.base"), right - modeWidth * 2 - 2, 26, modeWidth, 14);
-        layout.button("mode:tree", text.text("scc.gui.mode.tree"), right - modeWidth, 26, modeWidth, 14);
+        String baseLabel = text.text("scc.gui.mode.base");
+        String treeLabel = text.text("scc.gui.mode.tree");
+        int[] modeWidths = modeButtonWidths(metrics, baseLabel, treeLabel, right - 189);
+        int treeX = right - modeWidths[1];
+        layout.button("mode:base", baseLabel, treeX - 2 - modeWidths[0], 26, modeWidths[0], 14);
+        layout.button("mode:tree", treeLabel, treeX, 26, modeWidths[1], 14);
         layout.button("back", "", CALC_W - 26, 6, 16, 14);
 
         layout.button("copy", "", 8, CALC_H - 20, 18, 14);
@@ -76,6 +85,20 @@ public final class CalculatorLayouts {
         layout.label(text.text("scc.gui.summary", "3", WindowNumbers.grouped(1200L, language), "2"), 8, 279, 464, true);
         layout.label(text.text(treeMode ? "scc.gui.hint" : "scc.gui.hint.base"), 8, 289, 464, true);
         return layout;
+    }
+
+    /** Widths of the two mode buttons, each wide enough for its own label at normal size. */
+    public static int[] modeButtonWidths(TextFit.Width metrics, String baseLabel, String treeLabel, int available) {
+        int base = metrics.of(baseLabel) + 6;
+        int tree = metrics.of(treeLabel) + 6;
+        int room = Math.max(0, available - 2);
+        if (base + tree > room) {
+            int total = Math.max(1, base + tree);
+            int shrunkBase = Math.max(0, Math.min(base, room * base / total));
+            tree = Math.max(0, Math.min(tree, room - shrunkBase));
+            base = Math.max(0, room - tree);
+        }
+        return new int[] { base, tree };
     }
 
     public static WindowLayout picker(TextFit.Width metrics, TextSource text, String language, int count) {
@@ -133,7 +156,7 @@ public final class CalculatorLayouts {
                 layout.lines(text.text("scc.analysis.explain"), 8, 60, 344, 4);
                 break;
         }
-        layout.centered("45%", 8, 195, 344, true);
+        layout.centered("45%", 8, ANALYSIS_H - ANALYSIS_BAR_Y_FROM_BOTTOM + ANALYSIS_BAR_TEXT_Y, 344, true);
         String start = state == ANALYSIS_RUNNING ? text.text("scc.analysis.cancel")
             : state == ANALYSIS_READY ? text.text("scc.analysis.again") : text.text("scc.analysis.start");
         layout.button("start", start, 8, 216, 112, 16, 88);
