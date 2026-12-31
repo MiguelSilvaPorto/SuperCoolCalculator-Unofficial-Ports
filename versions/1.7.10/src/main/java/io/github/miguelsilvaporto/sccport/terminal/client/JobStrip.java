@@ -275,6 +275,10 @@ public final class JobStrip {
             }
         }
         markFinished(finished);
+        for (Job open : jobs) {
+            // Ordered again: the new order takes the place of the finished one.
+            removeFinished(finished, open.item);
+        }
         jobs.addAll(finished);
         trim();
     }
