@@ -456,7 +456,11 @@ def report(result_commit, left_commit, right_commit):
     for path, receiver, args, call in packet_calls:
         if len(args) >= 3:
             identifier = args[2].strip()
-            duplicates[(path, receiver, identifier)].append(call)
+            if receiver == "SccPort.network" or (path.endswith("/SccPort.java") and receiver == "network"):
+                channel = "SccPort.network"
+            else:
+                channel = f"{path}::{receiver}"
+            duplicates[(channel, identifier)].append(call)
     packet_duplicates = {key: value for key, value in duplicates.items() if len(value) > 1}
 
     lang_counts = defaultdict(int)
@@ -479,8 +483,8 @@ def report(result_commit, left_commit, right_commit):
     )
     print()
     print(f"duplicate packet ids: {len(packet_duplicates)}")
-    for (path, receiver, identifier), calls in list(packet_duplicates.items())[:10]:
-        print(f"  DUPLICATE PACKET {path} {receiver} id={identifier} ({len(calls)} calls)")
+    for (channel, identifier), calls in list(packet_duplicates.items())[:10]:
+        print(f"  DUPLICATE PACKET {channel} id={identifier} ({len(calls)} calls)")
     print(f"duplicate language keys: {len(lang_duplicates)}")
     for key, count in list(lang_duplicates.items())[:10]:
         print(f"  DUPLICATE LANG {key} ({count} definitions)")
