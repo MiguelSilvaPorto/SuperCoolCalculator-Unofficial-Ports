@@ -2038,17 +2038,19 @@ public class ProvaFabricaCircuito {
             for (int c = 0; c < 3; c++) {
                 int wx = cx + (a - 1);
                 int wz = cz - c;
-                int wyTop = cy + 3 - 0;
+                // top layer (b=0): heat-proof casings + muffler center
+                int wyTop = cy + 3;
                 if (a == 1 && c == 1) {
                     placeGtBlockFacing(requireGt("Hatch_Muffler_EV"), wx, wyTop, wz, "muffler", ForgeDirection.UP);
                 } else {
-                    placeGtBlock(coils, wx, wyTop, wz, "bobina");
+                    placeGtBlock(heatCasing, wx, wyTop, wz, "casing calor topo");
                 }
+                // middle layers (b=1,2): heating coils, hollow center
                 for (int b = 1; b <= 2; b++) {
                     if (a == 1 && c == 1) {
                         continue;
                     }
-                    placeGtBlock(heatCasing, wx, cy + 3 - b, wz, "casing calor");
+                    placeGtBlock(coils, wx, cy + 3 - b, wz, "bobina");
                 }
             }
         }
