@@ -67,7 +67,7 @@ public final class SccTab extends CreativeTabs {
         "stellar_distributor_red_dwarf", "stellar_distributor_yellow_star", "stellar_distributor_blue_giant",
         "stellar_distributor_neutron_star", "stellar_distributor_singularity", "fe_module", "charging_module",
         "network_antenna", "wireless_transmitter", "wireless_receiver", "wormhole_gate", "wormhole_remote",
-        "calculator_controller", "item_collector", "chrono_dial", "toggle_bus", "stellar_observatory",
+        "calculator_controller", "item_collector", "chrono_dial", "stellar_observatory", "toggle_bus",
         "job_accelerator", "constructor", "destructor", "requester", "logic_calculator", "interface",
         "redstone_emitter", "wall_redstone_emitter", "calculator_monitor", "storage_monitor", "crafting_monitor",
         "star_quarry", "star_quarry_red_dwarf", "star_quarry_yellow_star", "star_quarry_blue_giant",

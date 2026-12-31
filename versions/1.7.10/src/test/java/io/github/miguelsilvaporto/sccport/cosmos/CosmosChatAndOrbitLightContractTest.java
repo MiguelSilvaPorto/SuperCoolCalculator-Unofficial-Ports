@@ -80,7 +80,7 @@ class CosmosChatAndOrbitLightContractTest {
         assertTrue(where.getFormatArgs()[0] instanceof Integer, "distance must be a raw number for the client");
         assertTrue(where.getFormatArgs()[1] instanceof ChatComponentTranslation);
         assertEquals("scc.compass.e", ((ChatComponentTranslation) where.getFormatArgs()[1]).getKey());
-        assertNotNull(findTranslation(player, "scc.meteor.impact"));
+        // Only the where message is sent now; the redundant "nearby" line is gone.
 
         // Second dial placement message passes the leader coordinates as raw integers.
         CosmosTestWorld dialWorld = CosmosTestWorld.create();
