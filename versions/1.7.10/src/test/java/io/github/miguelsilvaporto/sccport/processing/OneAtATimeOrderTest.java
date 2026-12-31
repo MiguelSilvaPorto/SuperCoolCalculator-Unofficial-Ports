@@ -91,7 +91,6 @@ class OneAtATimeOrderTest {
     private static void advance(OrderHost host, FaithfulMachine machine, int steps, ProcessingOrderJob... jobs) {
         for (int i = 0; i < steps; i++) {
             boolean any = false;
-            if (jobs.length == 1 && i < 60) System.out.println("DBG " + i + " " + jobs[0].message() + " in " + machine.inputs.values() + " run " + machine.running + " " + machine.progress + " out " + machine.outputs.values() + " eng " + (jobs[0].engine() == null ? null : jobs[0].engine().status() + " " + jobs[0].engine().message()));
             for (ProcessingOrderJob job : jobs) {
                 if (!job.isFinished()) {
                     any = true;

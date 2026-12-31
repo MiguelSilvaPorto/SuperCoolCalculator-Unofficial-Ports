@@ -66,7 +66,7 @@ class ModulesRoutingFuelWallTest {
         assertEquals("supply_module", ProcessingModules.id(ProcessingSettings.MODULE_SUPPLY));
         assertEquals("pattern_module", ProcessingModules.id(ProcessingSettings.MODULE_PATTERN));
 
-        ProcessingSettings settings = new ProcessingSettings();
+        ProcessingSettings settings = ProcessingSettings.ofNewCalculator();
         assertTrue(settings.isDefault());
         assertFalse(settings.hasModule(ProcessingSettings.MODULE_ROUTING));
         assertTrue(settings.installModule(ProcessingSettings.MODULE_ROUTING));

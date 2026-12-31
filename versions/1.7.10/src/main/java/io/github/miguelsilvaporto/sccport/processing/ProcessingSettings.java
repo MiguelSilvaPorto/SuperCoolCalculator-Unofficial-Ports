@@ -91,7 +91,8 @@ public final class ProcessingSettings {
     private boolean drainAny = false;
     private int batchMultiplier = 1;
     private int priority = 0;
-    private LockMode lockMode = LockMode.OFF;
+    /** The careful one for an engine without a calculator; a calculator starts without a lock. */
+    private LockMode lockMode = LockMode.RESULT;
     private boolean reverseInsert = false;
     private boolean repeatSame = false;
     private int fuelKeep = 8;
@@ -292,6 +293,13 @@ public final class ProcessingSettings {
             }
         }
         return false;
+    }
+
+    /** What a newly placed calculator is set to: like the original, nothing is locked. */
+    public static ProcessingSettings ofNewCalculator() {
+        ProcessingSettings settings = new ProcessingSettings();
+        settings.reset();
+        return settings;
     }
 
     public void reset() {

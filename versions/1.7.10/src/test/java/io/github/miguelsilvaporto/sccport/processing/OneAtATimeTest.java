@@ -724,9 +724,6 @@ class OneAtATimeTest {
         FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
         machine.cookTicks = 4;
         ProcessingEngine engine = new ProcessingEngine(store);
-        assertTrue(
-            engine.settings()
-                .isDefault());
         assertEquals(
             ProcessingSettings.LockMode.RESULT,
             engine.settings()

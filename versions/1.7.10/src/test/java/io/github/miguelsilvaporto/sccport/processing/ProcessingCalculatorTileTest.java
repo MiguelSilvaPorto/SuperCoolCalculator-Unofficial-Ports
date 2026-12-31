@@ -100,12 +100,12 @@ class ProcessingCalculatorTileTest {
 
     @Test
     void settingsClampAndRoundTripInNbt() {
-        ProcessingSettings settings = new ProcessingSettings();
+        ProcessingSettings settings = ProcessingSettings.ofNewCalculator();
         assertTrue(settings.isDefault());
         assertEquals(1, settings.batchMultiplier());
         assertTrue(settings.autoPull());
         assertFalse(settings.autoDrain());
-        assertEquals(ProcessingSettings.LockMode.RESULT, settings.lockMode());
+        assertEquals(ProcessingSettings.LockMode.OFF, settings.lockMode());
         assertEquals(8, settings.fuelKeep());
         assertEquals(1000, settings.fuelFluidKeep());
 
@@ -327,6 +327,11 @@ class ProcessingCalculatorTileTest {
                 .autoPull(),
             "auto pull toggles back on");
 
+        assertTrue(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0).applyTo(tile));
+        assertEquals(
+            ProcessingSettings.LockMode.RESULT,
+            tile.settings()
+                .lockMode());
         assertTrue(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0).applyTo(tile));
         assertEquals(
             ProcessingSettings.LockMode.EMPTY,

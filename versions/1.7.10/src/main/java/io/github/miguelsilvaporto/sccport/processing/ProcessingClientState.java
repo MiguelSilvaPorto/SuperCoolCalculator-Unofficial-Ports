@@ -87,10 +87,10 @@ public final class ProcessingClientState {
         private Snapshot(NBTTagCompound tag) {
             NBTTagCompound copy = tag == null ? new NBTTagCompound() : (NBTTagCompound) tag.copy();
             if (copy.hasKey("settings", 10)) {
-                this.settings = new ProcessingSettings();
+                this.settings = ProcessingSettings.ofNewCalculator();
                 this.settings.readFromNBT(copy.getCompoundTag("settings"));
             } else {
-                this.settings = new ProcessingSettings();
+                this.settings = ProcessingSettings.ofNewCalculator();
             }
             SccTier parsedTier = SccTier.byId(copy.getString("tier"));
             this.tier = parsedTier == null ? SccTier.BASIC : parsedTier;

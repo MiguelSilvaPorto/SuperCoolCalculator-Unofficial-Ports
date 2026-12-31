@@ -147,6 +147,10 @@ public final class TerminalPinRow {
                     continue;
                 }
                 named.add(key);
+                if (find(running, key) != null || find(waiting, key) != null) {
+                    // Ordered again: the earlier order of the same item does not stand beside the new one.
+                    continue;
+                }
                 boolean good = "1".equals(part[3]);
                 if (!good) {
                     remove(ended, key);

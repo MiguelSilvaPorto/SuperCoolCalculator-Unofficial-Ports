@@ -121,5 +121,9 @@ class TerminalPinRowTest {
         assertTrue(row.orders("job|" + code + "|7|1|1|crafting|x|0|0|0", 64000L));
         row.update(null, 9);
         assertEquals(0, row.size(), "and it stays out while it runs");
+        row.orders("", 65000L);
+        assertTrue(row.orders("job|" + code + "|7|1|1|crafting|x|0|0|0\nend|" + code + "|5|1|done", 66000L));
+        row.update(null, 9);
+        assertEquals(1, row.size(), "ordered again while the first order is still in the report");
     }
 }

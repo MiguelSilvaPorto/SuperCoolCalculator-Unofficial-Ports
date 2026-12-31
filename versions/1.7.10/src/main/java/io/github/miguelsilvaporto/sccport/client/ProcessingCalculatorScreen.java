@@ -78,7 +78,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         "scc_processing.face.north", "scc_processing.face.south", "scc_processing.face.west",
         "scc_processing.face.east" };
     private final ProcessingCalculatorMenu menu;
-    private final ProcessingSettings fallback = new ProcessingSettings();
+    private final ProcessingSettings fallback = ProcessingSettings.ofNewCalculator();
     private int tab = TAB_MAIN;
     private int patternScroll;
     private int infoScroll;

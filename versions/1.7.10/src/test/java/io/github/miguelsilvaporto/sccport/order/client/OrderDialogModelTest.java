@@ -341,7 +341,7 @@ class OrderDialogModelTest {
 
         OrderDialogModel none = new OrderDialogModel(actions);
         none.open(key, 0L, 5000L, 427, 240);
-        none.click(none.getX() + 175, none.getY() + 35, 0);
+        none.click(none.getX() + 175, none.getY() + OrderDialogModel.PRESET_Y + 5, 0);
         int noneNonce = actions.lastNonce;
         none.onPlan(OrderPlanData.maxAnswer(noneNonce, key, 0, OrderKeys.REASON_MISSING));
         assertEquals(OrderKeys.REASON_MISSING, none.getMaxErrorKey());

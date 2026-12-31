@@ -71,7 +71,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     private static final int[][] HORIZONTAL = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 
     private final RecipeBook book = new RecipeBook();
-    private final ProcessingSettings settings = new ProcessingSettings();
+    private final ProcessingSettings settings = ProcessingSettings.ofNewCalculator();
     private final List<CustomPort> ports = new ArrayList<CustomPort>();
     private final NetworkStore networkStore = new NetworkStore();
     private final ProcessingEngine engine = new ProcessingEngine(networkStore);
