@@ -170,12 +170,16 @@ public final class TerminalClicks {
         if (maxStack <= 0) {
             return null;
         }
-        ItemStack available = extractFresh(storage, target, maxStack, true);
-        int upToStack = available == null ? 0 : available.stackSize;
-        if (upToStack <= 0) {
+        // Half of everything there is, at most one stack: 8 of 15, a whole stack of 128. As in the original.
+        long stock = storage.count(target);
+        if (stock < maxStack) {
+            ItemStack available = extractFresh(storage, target, maxStack, true);
+            stock = available == null ? 0L : available.stackSize;
+        }
+        if (stock <= 0L) {
             return null;
         }
-        int amount = (upToStack + 1) / 2;
+        int amount = (int) Math.min(maxStack, (stock + 1L) / 2L);
         ItemStack taken = extractFresh(storage, target, amount, false);
         if (taken != null) {
             sound[0] = Sound.TAKEN;

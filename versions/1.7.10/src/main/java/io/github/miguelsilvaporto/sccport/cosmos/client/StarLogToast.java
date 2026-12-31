@@ -25,6 +25,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.cosmos.StarLog;
+import io.github.miguelsilvaporto.sccport.terminal.client.JobToast;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 
 @SideOnly(Side.CLIENT)
@@ -97,7 +98,7 @@ public final class StarLogToast extends net.minecraft.client.gui.Gui {
             return;
         }
         int right = event.resolution.getScaledWidth() - 4;
-        int top = 4;
+        int top = 4 + JobToast.room();
         for (Entry entry : ENTRIES) {
             draw(entry, mc, right, top);
             top += HEIGHT + 4;
