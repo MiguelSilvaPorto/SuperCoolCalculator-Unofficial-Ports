@@ -599,7 +599,10 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private void rebuildView() {
         syncModel();
         pinRow.update(pins, cols(), stock);
-        recentLines = NeiHidden.filterRecent(OrderRecentClient.lines(), stock);
+        recentLines = new ArrayList<OrderRecentLine>(NeiHidden.filterRecent(OrderRecentClient.lines(), stock));
+        // An order that is still up there with its progress is not shown a second time.
+        java.util.Set<ItemKey> above = pinRow.keys();
+        recentLines.removeIf(line -> above.contains(line.getKey()));
         int max = maxScrollRow();
         if (scrollRow > max) {
             scrollRow = max;

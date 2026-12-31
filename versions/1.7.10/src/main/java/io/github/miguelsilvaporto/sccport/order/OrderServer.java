@@ -616,6 +616,7 @@ public final class OrderServer {
         final Map<ItemKey, Long> seedStock = liveStock;
         final Set<ItemKey> machineTools = machines.heldTools();
         final boolean maxRequest = message.isMaxRequest();
+        final boolean crafter = CrafterOrderRouting.hasWorkingCrafter(world, network);
         final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
         final long epoch = EPOCH.get();
         final int planX = message.getX();
@@ -668,6 +669,10 @@ public final class OrderServer {
                                 environment,
                                 rules,
                                 search::isCancelled);
+                        }
+                        if (!crafter && answer.isPossible() && answer.hasTableStep()) {
+                            // Said before anybody presses the button, not after.
+                            answer = OrderPlanData.failed(nonce, targetKey, amount, "scc_order.reason.nocrafter");
                         }
                         byte[] data = encodeBoundedOrFallback(answer);
                         return new PlanTask(data, choices, pruned.dropped, !pruned.dropped.isEmpty());
