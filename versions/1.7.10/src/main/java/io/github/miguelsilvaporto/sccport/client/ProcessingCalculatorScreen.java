@@ -1834,10 +1834,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             return lines;
         }
         String status = statusName();
-        lines.add(tr(statusKey(status)));
-        if (showsReasonStatus(status) && !message().isEmpty()) {
-            lines.add(message());
-        }
+        // The reason says more than the state, and only one of them fits the line.
+        lines.add(showsReasonStatus(status) && !message().isEmpty() ? message() : tr(statusKey(status)));
         if (working() || status.equals("DONE")) {
             long eta = etaTicks();
             lines.add(
