@@ -8,9 +8,7 @@ package io.github.miguelsilvaporto.sccport.gear.gravity;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Queue;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
@@ -19,6 +17,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.entity.projectile.EntityThrowable;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.play.client.C17PacketCustomPayload;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.WorldServer;
@@ -36,15 +35,18 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
-import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.gear.ExoEvents;
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 
 /** The server's part of the Gravity Boots: energy, other players, and an upright player whenever in doubt. */
 public final class GravityServer {
 
     private static final int FE_PER_TICK = 2;
+    /** Not a channel of FML on purpose: FML would read it on a network thread, ahead of the steps. */
+    public static final String TURN_CHANNEL = "scc_turn";
     /** Ticks without fall damage after turning back to the floor. */
     private static final int GRACE_TICKS = 100;
     /** Ticks the client gets to turn back by itself. */
@@ -56,7 +58,6 @@ public final class GravityServer {
 
     private static final Map<UUID, Integer> DROP_ASKED = new HashMap<UUID, Integer>();
     private static final Map<UUID, Integer> GRACE = new HashMap<UUID, Integer>();
-    private static final Queue<Runnable> WAITING = new ConcurrentLinkedQueue<Runnable>();
     private static SimpleNetworkWrapper channel;
 
     /** Register on both event buses. */
@@ -65,7 +66,6 @@ public final class GravityServer {
     public static synchronized void init() {
         if (channel == null) {
             channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_walls");
-            channel.registerMessage(GravityMessage.OnServer.class, GravityMessage.class, 0, Side.SERVER);
             channel.registerMessage(GravityMessage.OnClient.class, GravityMessage.class, 1, Side.CLIENT);
         }
     }
@@ -74,26 +74,31 @@ public final class GravityServer {
         clientReceiver = receiver;
     }
 
-    public static void tellServer(int side, boolean worldLook, Vec3 feet) {
-        channel
-            .sendToServer(new GravityMessage(0, side, worldLook, 0, feet.xCoord, feet.yCoord, feet.zCoord));
+    public static C17PacketCustomPayload turnPacket(int side, boolean worldLook, Vec3 feet) {
+        ByteBuf data = Unpooled.buffer();
+        new GravityMessage(0, side, worldLook, 0, feet.xCoord, feet.yCoord, feet.zCoord).toBytes(data);
+        byte[] bytes = new byte[data.readableBytes()];
+        data.readBytes(bytes);
+        return new C17PacketCustomPayload(TURN_CHANNEL, bytes);
     }
 
-    /** Called on a network thread. */
-    static void asked(final EntityPlayerMP player, final int side, final boolean worldLook, final double x,
-        final double y, final double z) {
-        WAITING.add(new Runnable() {
-
-            @Override
-            public void run() {
-                ForgeDirection down = ForgeDirection.getOrientation(side);
-                if (down != ForgeDirection.DOWN && !mayRotate(player)) {
-                    channel.sendTo(message(player, 0, false, GravityMessage.DROP), player);
-                    return;
-                }
-                turn(player, down, worldLook, GravityFrame.vec(x, y, z));
-            }
-        });
+    /**
+     * A player of this server turned. It comes through the same queue as the player's steps: a step that was made on
+     * the wall must never be looked at before the turn, or the server takes it for a step into the wall.
+     */
+    public static void turned(EntityPlayerMP player, byte[] data) {
+        GravityMessage message = new GravityMessage();
+        try {
+            message.fromBytes(Unpooled.wrappedBuffer(data));
+        } catch (RuntimeException broken) {
+            return;
+        }
+        ForgeDirection down = ForgeDirection.getOrientation(message.side());
+        if (down != ForgeDirection.DOWN && !mayRotate(player)) {
+            channel.sendTo(message(player, 0, false, GravityMessage.DROP), player);
+            return;
+        }
+        turn(player, down, message.worldLook(), message.feet());
     }
 
     private static boolean mayRotate(EntityPlayer player) {
@@ -188,19 +193,6 @@ public final class GravityServer {
     /** True once for the fall that follows turning back to the floor. */
     public static boolean caughtFall(EntityPlayer player) {
         return GRACE.remove(player.getUniqueID()) != null;
-    }
-
-    @SubscribeEvent
-    public void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.START) {
-            for (Runnable next = WAITING.poll(); next != null; next = WAITING.poll()) {
-                try {
-                    next.run();
-                } catch (RuntimeException e) {
-                    SccLog.warning(SccLog.Part.GEAR, "Gravity Boots could not turn a player", e);
-                }
-            }
-        }
     }
 
     @SubscribeEvent

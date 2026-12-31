@@ -6,6 +6,8 @@
  */
 package io.github.miguelsilvaporto.sccport.gear.gravity;
 
+import net.minecraft.util.Vec3;
+
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -53,6 +55,10 @@ public final class GravityMessage implements IMessage {
         return worldLook;
     }
 
+    Vec3 feet() {
+        return GravityFrame.vec(x, y, z);
+    }
+
     public int kind() {
         return kind;
     }
@@ -77,22 +83,6 @@ public final class GravityMessage implements IMessage {
         buf.writeDouble(x);
         buf.writeDouble(y);
         buf.writeDouble(z);
-    }
-
-    /** A player of this server turned; done on the server's own thread. */
-    public static final class OnServer implements IMessageHandler<GravityMessage, IMessage> {
-
-        @Override
-        public IMessage onMessage(GravityMessage message, MessageContext context) {
-            GravityServer.asked(
-                context.getServerHandler().playerEntity,
-                message.side(),
-                message.worldLook,
-                message.x,
-                message.y,
-                message.z);
-            return null;
-        }
     }
 
     /** News for the client; done on the client's own thread. */

@@ -57,7 +57,9 @@ public final class GravityClient implements GravityWalk.Hooks, GravityMessage.Re
 
     @Override
     public void tellServer(int side, boolean worldLook, Vec3 feet) {
-        GravityServer.tellServer(side, worldLook, feet);
+        Minecraft.getMinecraft()
+            .getNetHandler()
+            .addToSendQueue(GravityServer.turnPacket(side, worldLook, feet));
     }
 
     @Override

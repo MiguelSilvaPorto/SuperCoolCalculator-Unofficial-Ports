@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.mixin;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.play.client.C03PacketPlayer;
+import net.minecraft.network.play.client.C17PacketCustomPayload;
 import net.minecraft.server.MinecraftServer;
 
 import org.spongepowered.asm.mixin.Final;
@@ -71,6 +72,14 @@ public abstract class GravityServerMixin {
         lastPosZ = player.posZ;
         serverController.getConfigurationManager()
             .updatePlayerPertinentChunks(player);
+    }
+
+    @Inject(method = "processVanilla250Packet", at = @At("HEAD"), cancellable = true)
+    private void scc$turnBeforeTheNextStep(C17PacketCustomPayload packet, CallbackInfo info) {
+        if (GravityServer.TURN_CHANNEL.equals(packet.func_149559_c())) {
+            GravityServer.turned(playerEntity, packet.func_149558_e());
+            info.cancel();
+        }
     }
 
     @Inject(method = "setPlayerLocation", at = @At("HEAD"))
