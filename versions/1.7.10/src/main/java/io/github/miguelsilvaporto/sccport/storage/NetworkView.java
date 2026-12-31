@@ -1460,6 +1460,51 @@ public final class NetworkView implements ItemStore {
         return version;
     }
 
+    /** A storage that holds something of what was looked for. */
+    public static final class Place {
+
+        public final ConnectorRef storage;
+        public final long count;
+
+        Place(ConnectorRef storage, long count) {
+            this.storage = storage;
+            this.count = count;
+        }
+    }
+
+    /** Where these items lie, the fullest storage first. Every storage is read once. */
+    public List<Place> locate(Set<ItemKey> wanted) {
+        List<Place> places = new ArrayList<Place>();
+        if (wanted == null || wanted.isEmpty()) {
+            return places;
+        }
+        Set<Object> seen = StorageAccess.newSeen();
+        for (ConnectorRef connector : storages) {
+            Map<ItemKey, Long> here = new HashMap<ItemKey, Long>();
+            connector.collect(here, seen);
+            long total = 0L;
+            for (Map.Entry<ItemKey, Long> entry : here.entrySet()) {
+                if (wanted.contains(entry.getKey())) {
+                    total += Math.max(
+                        0L,
+                        entry.getValue()
+                            .longValue());
+                }
+            }
+            if (total > 0L) {
+                places.add(new Place(connector, total));
+            }
+        }
+        Collections.sort(places, new java.util.Comparator<Place>() {
+
+            @Override
+            public int compare(Place first, Place second) {
+                return Long.compare(second.count, first.count);
+            }
+        });
+        return places;
+    }
+
     @Override
     public long count(ItemKey key) {
         if (key == null) {

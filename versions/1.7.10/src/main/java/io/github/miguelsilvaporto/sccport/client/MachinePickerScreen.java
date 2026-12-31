@@ -17,6 +17,7 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.processing.MachinePickerOptions;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
@@ -24,7 +25,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 
 /** Searchable list of machine categories; the server validates the chosen id again. */
 @SideOnly(Side.CLIENT)
-public final class MachinePickerScreen extends GuiScreen {
+public final class MachinePickerScreen extends SizedScreen {
 
     private static final int ROW = 22;
     private static final int HEAD = 36;
@@ -65,6 +66,11 @@ public final class MachinePickerScreen extends GuiScreen {
 
     private static String tr(String key, Object... args) {
         return StatCollector.translateToLocalFormatted(key, args);
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override

@@ -296,13 +296,7 @@ public final class CableWires {
     }
 
     private static boolean isNetworkNode(Block block, int meta) {
-        if (!NetworkBlocks.isNetworkBlock(block)) {
-            return false;
-        }
-        if (block instanceof BlockCrafterLattice || block instanceof BlockCrafterSpire) {
-            return CrafterMeta.formed(meta);
-        }
-        return true;
+        return NetworkBlocks.isNode(block, meta);
     }
 
     private static double[][] rawBody(Block block, int meta) {

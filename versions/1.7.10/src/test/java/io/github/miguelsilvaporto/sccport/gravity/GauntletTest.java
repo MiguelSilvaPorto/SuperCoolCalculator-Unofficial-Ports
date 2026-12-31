@@ -197,6 +197,107 @@ class GauntletTest {
         assertEquals(1, dirt());
     }
 
+    private LiftedBlockEntity falling(double x, double y, double z) {
+        LiftedBlockEntity block = new LiftedBlockEntity(
+            world,
+            0,
+            64,
+            0,
+            GravityTestWorld.DIRT,
+            0,
+            java.util.Arrays.asList(new ItemStack(GravityTestWorld.DIRT_ITEM)),
+            player);
+        block.setPosition(x, y, z);
+        world.entities.add(block);
+        return block;
+    }
+
+    @Test
+    void aBlockThatMeetsAWholeBlockWithItsEdgeSettlesOnIt() {
+        world.set(3, 64, 3, GravityTestWorld.STONE);
+        falling(4.2D, 67.0D, 3.5D);
+        run(60);
+        assertSame(GravityTestWorld.DIRT, world.getBlock(3, 65, 3));
+        assertEquals(1, dirt());
+    }
+
+    @Test
+    void withoutRoomOnTopItSlipsDownBeside() {
+        GravityTestWorld.BEDROCK.setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 0.5F, 1.0F);
+        try {
+            world.set(3, 64, 3, GravityTestWorld.STONE);
+            world.set(3, 65, 3, GravityTestWorld.BEDROCK);
+            falling(4.2D, 68.0D, 3.5D);
+            run(80);
+        } finally {
+            GravityTestWorld.BEDROCK.setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
+        }
+        assertSame(GravityTestWorld.DIRT, world.getBlock(4, 64, 3));
+        assertEquals(1, dirt());
+    }
+
+    @Test
+    void aProtectedPlaceUnderItsEdgeGivesTheItem() {
+        world.set(3, 64, 3, GravityTestWorld.STONE);
+        falling(4.2D, 67.0D, 3.5D);
+        guard(false, true);
+        run(60);
+        assertEquals(0, world.placed(GravityTestWorld.DIRT));
+        assertEquals(1, dirt());
+    }
+
+    @Test
+    void thrownAlmostStraightUpItRisesStraight() {
+        player.rotationPitch = -80.0F;
+        assertTrue(liftDirt());
+        run(3);
+        LiftedBlockEntity block = world.all(LiftedBlockEntity.class)
+            .get(0);
+        double x = block.posX;
+        double z = block.posZ;
+        Gauntlet.use(player, glove);
+        run(25);
+        assertTrue(block.posY > 74.0D);
+        assertEquals(x, block.posX, 1.0E-6D);
+        assertEquals(z, block.posZ, 1.0E-6D);
+        assertEquals(1, dirt());
+    }
+
+    @Test
+    void aBlockInFlightIsCaughtAgainAndThrownAgain() {
+        player.rotationPitch = -90.0F;
+        assertTrue(liftDirt());
+        run(3);
+        LiftedBlockEntity block = world.all(LiftedBlockEntity.class)
+            .get(0);
+        Gauntlet.use(player, glove);
+        run(40);
+        assertTrue(block.posY > 70.0D, "high above the player: " + block.posY);
+        Gauntlet.use(player, glove);
+        assertSame(block, Gauntlet.heldBy(player));
+        run(10);
+        assertTrue(Gauntlet.holding(player), "it is not let go because it was far away");
+        assertTrue(block.posY < 70.0D);
+        assertEquals(1, dirt());
+        Gauntlet.use(player, glove);
+        assertFalse(Gauntlet.holding(player));
+        run(200);
+        assertEquals(1, dirt());
+    }
+
+    @Test
+    void nobodyTakesABlockOutOfAnothersHand() {
+        assertTrue(liftDirt());
+        GravityTestWorld.Player other = world.player("Bia", 0.5D, 64.0D, 1.5D);
+        ItemStack second = GravityTestWorld.full(GravityTestWorld.GAUNTLET);
+        other.hold(second);
+        LiftedBlockEntity block = world.all(LiftedBlockEntity.class)
+            .get(0);
+        assertFalse(Gauntlet.lift(other, second, block));
+        assertSame(block, Gauntlet.heldBy(player));
+        assertEquals(1, dirt());
+    }
+
     @Test
     void aRestartWhileHoldingLeavesOneFallingBlockAndOneFreeCreature() {
         assertTrue(liftDirt());

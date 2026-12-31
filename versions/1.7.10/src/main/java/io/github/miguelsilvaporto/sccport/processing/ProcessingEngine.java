@@ -2740,13 +2740,11 @@ public final class ProcessingEngine {
         if (remainingPlanned <= 0L) {
             return Prep.of(PrepResult.FULL);
         }
+        // Unlocked it is filled up to what the machine does at once; locked it gets the batch of the window.
         ProcessingSettings current = currentSettings();
-        boolean repeat = current != null && current.repeatSame();
-        int want = 1;
-        if (repeat) {
-            long parallel = Math.max(1L, structured.structuredParallel(recipe));
-            want = (int) Math.min(Integer.MAX_VALUE, Math.min(remainingPlanned, parallel));
-        }
+        long most = pipelineAllowed() ? Long.MAX_VALUE : Math.max(1, current == null ? 1 : current.batchMultiplier());
+        long parallel = Math.max(1L, structured.structuredParallel(recipe));
+        int want = (int) Math.min(Integer.MAX_VALUE, Math.min(remainingPlanned, Math.min(parallel, most)));
         StructuredTarget.RoundPlan plan = structured.planStructured(recipe, want, useGhost, requiredTools);
         if (plan == null) {
             return Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, Localized.key("scc_processing.msg.machine_refused"));

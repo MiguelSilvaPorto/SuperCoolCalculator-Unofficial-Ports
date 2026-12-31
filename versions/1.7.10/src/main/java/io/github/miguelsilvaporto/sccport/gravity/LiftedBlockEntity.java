@@ -83,6 +83,14 @@ public class LiftedBlockEntity extends Entity implements IEntityAdditionalSpawnD
         dataWatcher.updateObject(HELD, Integer.valueOf(holder == null ? 0 : holder.getEntityId() + 1));
     }
 
+    /** From now on it is placed in the name of the player who caught it. */
+    void caughtBy(EntityPlayer player) {
+        owner = player.getUniqueID();
+        ownerName = player.getCommandSenderName();
+        chunkAllowed = false;
+        setHolder(player);
+    }
+
     boolean held() {
         return dataWatcher.getWatchableObjectInt(HELD) != 0;
     }
@@ -155,18 +163,67 @@ public class LiftedBlockEntity extends Entity implements IEntityAdditionalSpawnD
         return chunkAllowed;
     }
 
+    /**
+     * Stands where it came down. When only an edge of it met something, it settles on that block, or slips off beside
+     * it when there is no room on top. On a cable, a torch or another part of a block it breaks, as sand does.
+     */
     private void land(int x, int y, int z) {
-        if (!worldObj.canPlaceEntityOnSide(block, x, y, z, true, 1, null, null)
-            || BlockFalling.func_149831_e(worldObj, x, y - 1, z)
-            || !allowed(x, y, z, true)
-            || !worldObj.setBlock(x, y, z, block, meta, 3)) {
-            drop();
+        boolean hangsOver = BlockFalling.func_149831_e(worldObj, x, y - 1, z);
+        if (!hangsOver) {
+            if (!place(x, y, z)) {
+                drop();
+            }
             return;
+        }
+        boolean whole = false;
+        double best = Double.MAX_VALUE;
+        int bestX = x;
+        int bestZ = z;
+        for (int cx = MathHelper.floor_double(boundingBox.minX); cx <= MathHelper
+            .floor_double(boundingBox.maxX); cx++) {
+            for (int cz = MathHelper.floor_double(boundingBox.minZ); cz <= MathHelper
+                .floor_double(boundingBox.maxZ); cz++) {
+                if (cx == x && cz == z || !worldObj.getBlock(cx, y - 1, cz)
+                    .isNormalCube(worldObj, cx, y - 1, cz)) {
+                    continue;
+                }
+                whole = true;
+                double far = (cx + 0.5D - posX) * (cx + 0.5D - posX) + (cz + 0.5D - posZ) * (cz + 0.5D - posZ);
+                if (far < best && fits(cx, y, cz)) {
+                    best = far;
+                    bestX = cx;
+                    bestZ = cz;
+                }
+            }
+        }
+        if (best < Double.MAX_VALUE && place(bestX, y, bestZ)) {
+            return;
+        }
+        if (whole && fits(x, y, z)) {
+            // No room up there: over to the middle of the free column, and on down.
+            setPosition(x + 0.5D, posY, z + 0.5D);
+            motionX = 0.0D;
+            motionZ = 0.0D;
+            motionY = -0.04D;
+            onGround = false;
+            return;
+        }
+        drop();
+    }
+
+    private boolean fits(int x, int y, int z) {
+        return worldObj.canPlaceEntityOnSide(block, x, y, z, true, 1, null, null);
+    }
+
+    private boolean place(int x, int y, int z) {
+        if (!fits(x, y, z) || !allowed(x, y, z, true) || !worldObj.setBlock(x, y, z, block, meta, 3)) {
+            return false;
         }
         setDead();
         if (block instanceof BlockFalling) {
             ((BlockFalling) block).func_149828_a(worldObj, x, y, z, meta);
         }
+        return true;
     }
 
     private void drop() {

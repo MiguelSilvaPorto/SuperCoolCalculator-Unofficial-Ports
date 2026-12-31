@@ -29,8 +29,8 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.logic.LogicItemKey;
-import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
@@ -38,7 +38,7 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 
 /** Full-screen picker of every item and fluid of the game, for the Logic and the Processing Calculator. */
 @SideOnly(Side.CLIENT)
-public final class LogicItemPickerScreen extends GuiScreen implements ScaledWindow {
+public final class LogicItemPickerScreen extends SizedScreen {
 
     public interface Pick {
 
@@ -99,8 +99,13 @@ public final class LogicItemPickerScreen extends GuiScreen implements ScaledWind
     }
 
     @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
+    }
+
+    @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, ITEM_W + 8, ITEM_H + 8);
+        return SccGuiScale.wanted(chosenGuiScale(), ITEM_W + 8, ITEM_H + 8);
     }
 
     @SuppressWarnings("unchecked")

@@ -26,6 +26,7 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.order.OrderBook;
 import io.github.miguelsilvaporto.sccport.order.OrderBookPayload;
 import io.github.miguelsilvaporto.sccport.order.StockWatch;
@@ -39,7 +40,7 @@ import io.github.miguelsilvaporto.sccport.window.TextFit;
 
 /** Client window of the saved order lists and the farm watch, opened from the terminal bar. */
 @SideOnly(Side.CLIENT)
-public final class OrderListScreen extends GuiScreen {
+public final class OrderListScreen extends SizedScreen {
 
     private static boolean watchPage;
     private static boolean longRange;
@@ -138,6 +139,11 @@ public final class OrderListScreen extends GuiScreen {
 
     public int terminalZ() {
         return z;
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override

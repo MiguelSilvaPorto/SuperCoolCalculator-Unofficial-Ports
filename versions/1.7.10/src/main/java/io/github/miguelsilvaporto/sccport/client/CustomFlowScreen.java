@@ -26,6 +26,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
 import io.github.miguelsilvaporto.sccport.processing.CustomFlowDraft;
@@ -39,7 +40,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 
 /** Client window of the recipe flow and targets. */
 @SideOnly(Side.CLIENT)
-public final class CustomFlowScreen extends GuiScreen {
+public final class CustomFlowScreen extends SizedScreen {
 
     private static final String[] TABS = { "flow", "targets", "time", "energy", "look" };
 
@@ -173,6 +174,11 @@ public final class CustomFlowScreen extends GuiScreen {
 
     private static String tr(String key, Object... args) {
         return StatCollector.translateToLocalFormatted(key, args);
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override

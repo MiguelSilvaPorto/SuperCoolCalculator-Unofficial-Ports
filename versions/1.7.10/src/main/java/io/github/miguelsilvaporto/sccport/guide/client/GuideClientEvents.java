@@ -18,6 +18,7 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
@@ -28,6 +29,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.guide.BlockTips;
 import io.github.miguelsilvaporto.sccport.guide.GuideIndex;
 import io.github.miguelsilvaporto.sccport.guide.GuideMod;
 import io.github.miguelsilvaporto.sccport.guide.GuideText;
@@ -38,6 +40,31 @@ public final class GuideClientEvents {
 
     private boolean menuKeyDown;
     private boolean tickKeyDown;
+
+    /** Runs first, so that the numbers of the block come below what it is for. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onBlockTip(ItemTooltipEvent event) {
+        if (event == null || event.itemStack == null
+            || event.itemStack.getItem() == null
+            || event.toolTip == null
+            || event.toolTip.isEmpty()) {
+            return;
+        }
+        Object name = Item.itemRegistry.getNameForObject(event.itemStack.getItem());
+        String key = BlockTips.key(name == null ? null : name.toString());
+        if (key == null || !StatCollector.canTranslate(key)) {
+            return;
+        }
+        String text = StatCollector.translateToLocal(key);
+        Minecraft mc = Minecraft.getMinecraft();
+        int end = mc == null || mc.fontRenderer == null
+            || GuiScreen.isShiftKeyDown()
+            || mc.fontRenderer.getStringWidth(text) <= BlockTips.LONG_TEXT ? -1 : BlockTips.firstSentence(text);
+        event.toolTip.add(1, EnumChatFormatting.GRAY + (end < 0 ? text : text.substring(0, end)));
+        if (end > 0) {
+            event.toolTip.add(2, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.tip.block.shift"));
+        }
+    }
 
     @SubscribeEvent
     public void onItemTooltip(ItemTooltipEvent event) {

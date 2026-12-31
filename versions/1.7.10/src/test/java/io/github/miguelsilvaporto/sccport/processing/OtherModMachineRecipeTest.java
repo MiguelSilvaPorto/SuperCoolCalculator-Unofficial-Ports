@@ -301,7 +301,7 @@ class OtherModMachineRecipeTest {
         forge.setInventorySlotContents(4, stack(overclock, 1));
         MachineTarget target = MachineTargets.wrap(forge, "forge-1", "scc:star_forge", ForgeDirection.NORTH);
         assertNotNull(target);
-        assertEquals("scc:star_forge@0", target.machineType());
+        assertEquals("scc_unofficial:star_forge", target.machineType());
         assertEquals(2, target.countIngredient(key(work)));
         assertEquals(3, target.countIngredient(key(matter)));
         assertEquals(0, target.countIngredient(key(overclock)), "installed upgrades are not ingredients");

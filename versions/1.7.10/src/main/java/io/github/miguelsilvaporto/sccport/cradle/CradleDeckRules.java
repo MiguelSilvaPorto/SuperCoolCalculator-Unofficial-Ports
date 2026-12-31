@@ -173,6 +173,7 @@ public final class CradleDeckRules {
         }
         if (next != meta) {
             world.setBlockMetadataWithNotify(x, y, z, next, 2);
+            io.github.miguelsilvaporto.sccport.storage.NetworkCache.invalidate(world);
             FacadeLight.refresh(world, x, y, z);
         }
     }

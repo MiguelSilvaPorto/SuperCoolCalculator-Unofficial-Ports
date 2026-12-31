@@ -2453,7 +2453,15 @@ public final class ProcessingOrderJob {
                     boolean unlocked = lock == ProcessingSettings.LockMode.OFF
                         || lock == ProcessingSettings.LockMode.REDSTONE && !liveSlot.redstonePowered;
                     if (candidates.uniformTicks() && candidates.tickMin > 1) {
-                        long across = Math.max(1L, (long) quota - held);
+                        // Divided by the machines that are there: the tier allows far more jobs than there are furnaces.
+                        int idle = 0;
+                        for (Candidate each : candidates.free) {
+                            if (!usedIdentities.contains(each.info.id)
+                                && !usedIdentities.contains(each.info.identity)) {
+                                idle++;
+                            }
+                        }
+                        long across = Math.max(1L, Math.min((long) quota - held, idle));
                         long most = unlocked && total == 1 ? ProcessingEngine.UNLOCKED_RUNS : MAX_CHUNK_RUNS;
                         long share = Math.min(most, (remaining + across - 1L) / across);
                         chunk = Math.min(chunk, Math.max(1L, share));

@@ -12,7 +12,6 @@ import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
@@ -27,6 +26,7 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.guide.Guide;
 import io.github.miguelsilvaporto.sccport.guide.GuideRecipes;
@@ -37,7 +37,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 
 @SideOnly(Side.CLIENT)
-public final class GuideScreen extends GuiScreen {
+public final class GuideScreen extends SizedScreen {
 
     private static final int WANT_W = 352;
     private static final int WANT_H = 220;
@@ -87,6 +87,11 @@ public final class GuideScreen extends GuiScreen {
 
     public boolean isSearchFocused() {
         return searchFocused;
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override

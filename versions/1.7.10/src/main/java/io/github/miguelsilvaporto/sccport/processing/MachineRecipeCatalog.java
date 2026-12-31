@@ -68,6 +68,9 @@ public final class MachineRecipeCatalog {
             if (FurnaceMachineTarget.TYPE.equals(machineType)) {
                 return MachineRecipeIndex.of(MachineRecipeSource.furnaceRecipes());
             }
+            if (io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.TYPE.equals(machineType)) {
+                return MachineRecipeIndex.of(io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.recipes());
+            }
             if (Ae2InscriberTarget.MACHINE_TYPE.equals(machineType)) {
                 return MachineRecipeIndex.of(Ae2InscriberRecipes.recipes());
             }
@@ -133,6 +136,9 @@ public final class MachineRecipeCatalog {
         try {
             if (FurnaceMachineTarget.TYPE.equals(machineType)) {
                 return new ArrayList<TaughtRecipe>(MachineRecipeSource.furnaceRecipes());
+            }
+            if (io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.TYPE.equals(machineType)) {
+                return io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.recipes();
             }
             if (Ae2InscriberTarget.MACHINE_TYPE.equals(machineType)) {
                 return new ArrayList<TaughtRecipe>(Ae2InscriberRecipes.recipes());
@@ -346,6 +352,9 @@ public final class MachineRecipeCatalog {
                         }
                     }
                     for (TaughtRecipe recipe : MachineRecipeSource.furnaceRecipes()) {
+                        made.add(recipe.output());
+                    }
+                    for (TaughtRecipe recipe : io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.recipes()) {
                         made.add(recipe.output());
                     }
                     everyOutput = made;

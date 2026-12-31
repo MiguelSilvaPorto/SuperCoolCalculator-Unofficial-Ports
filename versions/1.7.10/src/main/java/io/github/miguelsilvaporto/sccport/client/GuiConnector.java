@@ -33,7 +33,9 @@ import io.github.miguelsilvaporto.sccport.window.client.FittedDraw;
  * lock, void mode, drain and energy warning are intentionally not present. Adapted from Super
  * Cool Calculator 1.7.3 (MIT, XxRonaldxX), StorageConnectorScreen.
  */
-public class GuiConnector extends GuiContainer {
+public class GuiConnector extends GuiContainer implements io.github.miguelsilvaporto.sccport.terminal.client.SizedWindow {
+
+    private final io.github.miguelsilvaporto.sccport.terminal.client.SizeGrip sizeGrip = new io.github.miguelsilvaporto.sccport.terminal.client.SizeGrip();
 
     private static final int IMAGE_W = 176;
     private static final int IMAGE_H = 270;
@@ -99,8 +101,19 @@ public class GuiConnector extends GuiContainer {
         return fitted;
     }
 
+    @Override
+    public int[] windowBounds() {
+        return new int[] { guiLeft, guiTop, xSize, ySize };
+    }
+
+    @Override
+    public io.github.miguelsilvaporto.sccport.terminal.client.SizeGrip sizeGrip() {
+        return sizeGrip;
+    }
+
+    @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, IMAGE_W, IMAGE_H);
+        return SccGuiScale.wanted(chosenGuiScale(), IMAGE_W, IMAGE_H);
     }
 
     @Override
@@ -321,9 +334,10 @@ public class GuiConnector extends GuiContainer {
         } else if (text.indexOf('*') < 0 && ItemFilter.itemOf(text) != null) {
             entry = ItemFilter.itemEntry(ItemFilter.itemOf(text));
         } else {
-            entry = ItemFilter.tagEntry(text);
+            entry = ItemFilter.tagEntry(FilterIcons.meant(text));
         }
         setEntry(slot, entry);
+        io.github.miguelsilvaporto.sccport.terminal.client.SccButton.clickSound();
         pattern.setText("");
     }
 
@@ -543,18 +557,16 @@ public class GuiConnector extends GuiContainer {
                 if (entry == null) {
                     continue;
                 }
-                Item icon = ItemFilter.iconOf(entry);
-                if (icon == null) {
-                    continue;
-                }
+                ItemStack icon = FilterIcons.icon(entry);
                 int x = left + SLOT_X + (i % COLS) * 18;
                 int y = top + SLOTS_Y + (i / COLS) * 18;
-                itemRender.renderItemAndEffectIntoGUI(
-                    fontRendererObj,
-                    mc.getTextureManager(),
-                    new ItemStack(icon, 1, 0),
-                    x + 1,
-                    y + 1);
+                if (icon == null) {
+                    // Nobody has what was typed: the slot is in use all the same and must not look empty.
+                    fontRendererObj.drawString("?", x + 4, y + 5, 0xFFFF5555);
+                } else {
+                    itemRender
+                        .renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), icon, x + 1, y + 1);
+                }
                 String tag = ItemFilter.tagOf(entry);
                 if (tag != null) {
                     SccGui.rectAmongItems(x + 9, y + 9, x + 17, y + 17, SccGui.ITEM_SHADE);
@@ -685,6 +697,7 @@ public class GuiConnector extends GuiContainer {
                                 "scc.gui.connector.filter.example",
                                 new ItemStack(icon).getDisplayName()));
                     }
+                    lines.addAll(FilterIcons.lines(entry));
                 } else if (icon != null) {
                     lines.add(new ItemStack(icon).getDisplayName());
                 }
@@ -849,6 +862,9 @@ public class GuiConnector extends GuiContainer {
 
     @Override
     public void handleMouseInput() {
+        if (sizeGrip.takesInput(this, this)) {
+            return;
+        }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
             int mouseX = Mouse.getEventX() * width / mc.displayWidth;

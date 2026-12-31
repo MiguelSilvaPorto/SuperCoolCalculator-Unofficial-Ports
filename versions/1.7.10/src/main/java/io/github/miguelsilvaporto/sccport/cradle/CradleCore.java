@@ -599,6 +599,7 @@ public final class CradleCore {
         deliver(world, produced);
         if (++secondTimer >= 20) {
             secondTimer = 0;
+            returnOutput(world);
             everySecond(world);
         }
     }
@@ -1033,6 +1034,26 @@ public final class CradleCore {
             chrononSecond += (int) Math.min(Integer.MAX_VALUE, made);
             markDirty();
         }
+    }
+
+    /** What had to stay here goes into the network as soon as there is room, whatever the star is doing. */
+    private void returnOutput(CradleWorld world) {
+        ItemStack kept = slots[SLOT_OUTPUT];
+        if (kept == null || kept.stackSize <= 0 || !world.networkOnline()) {
+            return;
+        }
+        ItemStack rest = world.insertNetwork(kept.copy());
+        int left = rest == null ? 0 : rest.stackSize;
+        if (left == kept.stackSize) {
+            return;
+        }
+        if (left <= 0) {
+            slots[SLOT_OUTPUT] = null;
+        } else {
+            kept.stackSize = left;
+        }
+        markDirty();
+        world.sync();
     }
 
     private void deliverChronon(CradleWorld world) {

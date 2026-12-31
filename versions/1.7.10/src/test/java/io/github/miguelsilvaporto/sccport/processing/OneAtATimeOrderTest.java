@@ -18,6 +18,7 @@ import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
@@ -267,6 +268,43 @@ class OneAtATimeOrderTest {
         assertEquals(32L, host.storage.count(key(b)));
         assertEquals(0L, host.storage.count(key(a)));
         return machine.maxRunsInside;
+    }
+
+    /** The calculators of the highest tier allow many jobs; that is not the number of furnaces. */
+    @Test
+    void anOrderIsDividedByTheFurnacesAndNotByTheTier() {
+        for (SccTier tier : SccTier.values()) {
+            Item a = item("order_divide_a_" + tier.id());
+            Item b = item("order_divide_b_" + tier.id());
+            TaughtRecipe recipe = recipe("order_divide_" + tier.id(), b, a);
+            Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+            stock.put(key(a), 8L);
+            CraftPlan plan = plan(stack(b, 1), 8, stock, recipe);
+            OrderHost host = new OrderHost();
+            host.storage.put(a, 8);
+            FaithfulMachine[] machines = new FaithfulMachine[2];
+            for (int i = 0; i < 2; i++) {
+                machines[i] = new FaithfulMachine("divide" + i, "test:faithful").attach(recipe);
+                machines[i].cookTicks = 10;
+                machines[i].inputCapacity = 64;
+                ProcessingSettings settings = new ProcessingSettings();
+                settings.setLockMode(ProcessingSettings.LockMode.OFF);
+                host.slots
+                    .add(new ProcessingOrderHost.MachineSlot(1, 2, 3 + i, machines[i], settings, false, tier));
+            }
+            ProcessingOrderJob job = ProcessingOrderJob.create(108L, 10, 64, 0, "player", plan);
+            assertNotNull(job);
+            assertTrue(job.begin(host));
+            for (int i = 0; i < 900 && !job.isFinished(); i++) {
+                job.tick(host);
+                machines[0].tick();
+                machines[1].tick();
+            }
+            assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+            assertEquals(8L, host.storage.count(key(b)));
+            assertEquals(4, machines[0].maxRunsInside, tier.id());
+            assertEquals(4, machines[1].maxRunsInside, tier.id());
+        }
     }
 
     @Test

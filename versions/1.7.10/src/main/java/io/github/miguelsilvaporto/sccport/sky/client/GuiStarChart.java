@@ -19,6 +19,7 @@ import net.minecraft.util.EnumChatFormatting;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.sky.Conjunctions;
 import io.github.miguelsilvaporto.sccport.sky.LensItem;
 import io.github.miguelsilvaporto.sccport.sky.LensStats;
@@ -34,7 +35,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Star Chart: sky map, object altitudes, conjunction, moon countdown and photon forecast. */
 @SideOnly(Side.CLIENT)
-public final class GuiStarChart extends GuiScreen {
+public final class GuiStarChart extends SizedScreen {
 
     private static final int W = 256;
     private static final int H = 248;
@@ -77,6 +78,11 @@ public final class GuiStarChart extends GuiScreen {
 
     private int top() {
         return (height - H) / 2;
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left(), top(), W, H };
     }
 
     @Override

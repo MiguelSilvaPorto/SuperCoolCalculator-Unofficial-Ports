@@ -269,7 +269,12 @@ class CradleCoreTest {
             setSpeed(100);
             tick(world, core, CradleCore.SUPERNOVA_TICKS + 1);
             assertEquals(Stage.PULSAR, core.stage());
-            assertEquals(CradleBalance.SUPERNOVA_YIELD * core.mult(), core.getStack(CradleCore.SLOT_OUTPUT).stackSize);
+            // What was made waits in the cradle or has gone on to the network: together it is the whole yield.
+            ItemStack waiting = core.getStack(CradleCore.SLOT_OUTPUT);
+            Integer sent = world.items.get(ForgeMaterials.NEUTRONIUM);
+            assertEquals(
+                CradleBalance.SUPERNOVA_YIELD * core.mult(),
+                (waiting == null ? 0 : waiting.stackSize) + (sent == null ? 0 : sent.intValue()));
             assertEquals(CradleCore.EVENT_NOVA_HELD, core.eventKind());
             assertTrue(world.bursts.contains(3));
         }
@@ -475,6 +480,23 @@ class CradleCoreTest {
         missing.networkOnline = false;
         tick(missing, missingCore, 20);
         assertEquals("offline", missingCore.keepNote());
+    }
+
+    @Test
+    void whatStayedInTheOutputGoesOutWhenThereIsRoomAgain() {
+        FakeWorld world = new FakeWorld();
+        world.insertCapacity = 0;
+        CradleCore core = live(world, 3, Stage.EMPTY);
+        core.setStack(CradleCore.SLOT_OUTPUT, new ItemStack(ForgeMaterials.NEUTRONIUM, 30));
+        tick(world, core, 40);
+        assertEquals(30, core.getStack(CradleCore.SLOT_OUTPUT).stackSize);
+        world.insertCapacity = 12;
+        tick(world, core, 20);
+        assertEquals(18, core.getStack(CradleCore.SLOT_OUTPUT).stackSize);
+        assertEquals(Integer.valueOf(12), world.items.get(ForgeMaterials.NEUTRONIUM));
+        world.insertCapacity = 1000;
+        tick(world, core, 20);
+        assertEquals(Integer.valueOf(30), world.items.get(ForgeMaterials.NEUTRONIUM));
     }
 
     @Test

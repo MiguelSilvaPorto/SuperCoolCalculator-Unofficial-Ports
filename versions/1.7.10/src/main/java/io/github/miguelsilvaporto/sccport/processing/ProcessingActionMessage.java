@@ -52,7 +52,7 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int FUEL_ITEM = 1;
     public static final int FUEL_FLUID = 2;
     public static final int SET_SIDE = 23;
-    public static final int TOGGLE_REPEAT = 24;
+    // 24 was the switch "Repeat"; machines are filled by themselves now.
     public static final int TOGGLE_OWN_BOOK = 25;
     public static final int LINK_PORT = 26;
     public static final int DETECT_MACHINE = 27;
@@ -164,10 +164,6 @@ public final class ProcessingActionMessage implements IMessage {
                 break;
             case TOGGLE_REVERSE:
                 settings.setReverseInsert(!settings.reverseInsert());
-                changed = true;
-                break;
-            case TOGGLE_REPEAT:
-                settings.setRepeatSame(!settings.repeatSame());
                 changed = true;
                 break;
             case ADJUST_BATCH: {

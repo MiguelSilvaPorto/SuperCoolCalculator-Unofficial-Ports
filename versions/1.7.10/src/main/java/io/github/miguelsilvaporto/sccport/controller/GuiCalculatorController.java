@@ -8,7 +8,6 @@ import java.util.Locale;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.item.Item;
@@ -20,6 +19,7 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerItemPickerModel;
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerMapView;
@@ -29,7 +29,6 @@ import io.github.miguelsilvaporto.sccport.controller.client.ControllerSyncClient
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerUi;
 import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
-import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 import io.github.miguelsilvaporto.sccport.window.TextFit;
 import io.github.miguelsilvaporto.sccport.window.TooltipLayout;
@@ -41,7 +40,7 @@ import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
  * XxRonaldxX), CalculatorControllerScreen, UpgradeConfirmPanel, UpgradePriorityPanel and
  * ControllerPowerPanel.
  */
-public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
+public class GuiCalculatorController extends SizedScreen {
 
     private static final int W = 230;
     private static final int H = 268;
@@ -163,8 +162,13 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
     }
 
     @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, W, H };
+    }
+
+    @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, W + 30, H + 8);
+        return SccGuiScale.wanted(chosenGuiScale(), W + 30, H + 8);
     }
 
     @Override

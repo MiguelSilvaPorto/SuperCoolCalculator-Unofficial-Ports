@@ -150,6 +150,7 @@ public class BlockStarForge extends SettingsBlockContainer {
     public void onBlockAdded(World world, int x, int y, int z) {
         super.onBlockAdded(world, x, y, z);
         if (world != null && !world.isRemote) {
+            io.github.miguelsilvaporto.sccport.storage.NetworkCache.invalidate(world);
             TileEntity tile = world.getTileEntity(x, y, z);
             if (tile instanceof TileEntityStarForge) {
                 ((TileEntityStarForge) tile).nudgeSurvey();
@@ -171,6 +172,7 @@ public class BlockStarForge extends SettingsBlockContainer {
     public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
         if (world != null && !world.isRemote) {
             TileEntityStarForge.unform(world, x, y, z);
+            io.github.miguelsilvaporto.sccport.storage.NetworkCache.invalidate(world);
         }
         TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
         if (tile instanceof TileEntityStarForge) {

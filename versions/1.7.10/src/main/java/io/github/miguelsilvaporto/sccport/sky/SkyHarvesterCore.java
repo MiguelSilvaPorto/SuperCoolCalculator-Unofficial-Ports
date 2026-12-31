@@ -290,6 +290,7 @@ public final class SkyHarvesterCore {
         }
         if (++timer >= 20) {
             timer = 0;
+            returnStored(world);
             if (photon) {
                 photonTick(world);
             } else {
@@ -412,6 +413,33 @@ public final class SkyHarvesterCore {
             world.sync();
         } else if (active && world.watched()) {
             world.sync();
+        }
+    }
+
+    /**
+     * What was kept here while the storage was full goes out as soon as there is room again, also at night, without
+     * a lens or as a power source. The original never tries again.
+     */
+    private void returnStored(SkyHarvesterWorld world) {
+        for (int slot = SLOT_FIRST_OUTPUT; slot < SLOTS; slot++) {
+            ItemStack kept = slots[slot];
+            if (kept == null || kept.stackSize <= 0) {
+                continue;
+            }
+            ItemStack rest = world.insertNetwork(kept.copy());
+            if (rest != null && rest.stackSize > 0) {
+                rest = world.insertAdjacent(rest);
+            }
+            int left = rest == null ? 0 : rest.stackSize;
+            if (left == kept.stackSize) {
+                continue;
+            }
+            if (left <= 0) {
+                slots[slot] = null;
+            } else {
+                kept.stackSize = left;
+            }
+            markDirty();
         }
     }
 

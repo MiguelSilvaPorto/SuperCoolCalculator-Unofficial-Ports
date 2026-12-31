@@ -118,6 +118,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private final CategoryMenu categoryMenu = new CategoryMenu();
     private final FilterWindow filterWindow = new FilterWindow();
     private final SccButton filterButton;
+    private final SccButton worldButton;
     private final TerminalPins pins;
     private final TerminalPinRow pinRow = new TerminalPinRow();
     private final OrderDialog orderDialog;
@@ -251,6 +252,72 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             }
         }).glyph("funnel");
         addButton(filterButton);
+        this.worldButton = new SccButton("", new Runnable() {
+
+            @Override
+            public void run() {
+                searchInWorld();
+            }
+        }).icon("beams");
+        addButton(worldButton);
+    }
+
+    /** Asks which storages hold what the list shows for the search. */
+    private void searchInWorld() {
+        List<TerminalEntry> held = new ArrayList<TerminalEntry>();
+        for (TerminalEntry entry : viewModel.getView()) {
+            if (entry.getCount() > 0L) {
+                held.add(entry);
+            }
+        }
+        java.util.Collections.sort(held, new java.util.Comparator<TerminalEntry>() {
+
+            @Override
+            public int compare(TerminalEntry first, TerminalEntry second) {
+                return Long.compare(second.getCount(), first.getCount());
+            }
+        });
+        List<ItemKey> keys = new ArrayList<ItemKey>();
+        for (TerminalEntry entry : held) {
+            keys.add(entry.getKey());
+        }
+        locate("\"" + worldQuery() + "\"", keys);
+    }
+
+    private void locate(String name, List<ItemKey> keys) {
+        if (!keys.isEmpty()) {
+            LocateOverlay.asking(name);
+            io.github.miguelsilvaporto.sccport.SccPort.network.sendToServer(
+                new io.github.miguelsilvaporto.sccport.terminal.network.LocateMessage(
+                    terminalX,
+                    terminalY,
+                    terminalZ,
+                    keys));
+        }
+    }
+
+    private String worldQuery() {
+        String typed = searchField.getText();
+        return typed == null ? "" : typed.trim();
+    }
+
+    private void updateWorldButton() {
+        String query = worldQuery();
+        boolean found = false;
+        if (!query.isEmpty()) {
+            for (TerminalEntry entry : viewModel.getView()) {
+                if (entry.getCount() > 0L) {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        worldButton.bounds(guiLeft + filterX() + FILTER_W + 1, guiTop + FILTER_Y, FILTER_W, FILTER_H);
+        worldButton.active(found);
+        worldButton.describe(
+            I18n.format("scc.gui.terminal.world"),
+            query.isEmpty() ? I18n.format("scc.gui.terminal.world.empty") : "\"" + query + "\"",
+            I18n.format("scc.gui.terminal.world.tip"));
     }
 
     @Override
@@ -349,6 +416,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         filterButton.bounds(guiLeft + filterX(), guiTop + FILTER_Y, FILTER_W, FILTER_H);
         filterButton.selected(TerminalFilters.any(filterMod));
         filterButton.tipLines(filterTooltipLines());
+        updateWorldButton();
     }
 
     public void handleReadingMessage(TerminalReadingMessage message) {
@@ -1522,6 +1590,18 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                 return;
             }
             TerminalEntry entry = cell == null ? null : cell.item();
+            if (mouseButton == 0 && entry != null
+                && entry.getCount() > 0L
+                && cursorEmpty()
+                && (org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_LMENU)
+                    || org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_RMENU))) {
+                locate(
+                    entry.getKey()
+                        .toStack(1)
+                        .getDisplayName(),
+                    java.util.Collections.singletonList(entry.getKey()));
+                return;
+            }
             if (mouseButton == 0 && entry != null && entry.getCount() <= 0L && cursorEmpty()) {
                 openOrderDialog(entry.getKey(), 0L);
                 return;
@@ -2196,6 +2276,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         }
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint"));
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint2"));
+        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.terminal.locate.tip"));
         if (canOrder(entry.getKey())) {
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.craftable"));
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.order.middle"));

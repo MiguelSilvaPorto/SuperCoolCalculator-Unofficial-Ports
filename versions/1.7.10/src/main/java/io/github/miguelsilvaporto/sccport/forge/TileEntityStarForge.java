@@ -358,6 +358,7 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
         int next = formed ? meta | BlockStarForge.META_FORMED : meta & ~BlockStarForge.META_FORMED;
         if (next != meta) {
             world.setBlockMetadataWithNotify(x, y, z, next, 2);
+            io.github.miguelsilvaporto.sccport.storage.NetworkCache.invalidate(world);
         }
     }
 
@@ -388,6 +389,7 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
             int meta = world.getBlockMetadata(x, y, z);
             if ((meta & BlockStarForge.META_FORMED) != 0) {
                 world.setBlockMetadataWithNotify(x, y, z, meta & ~BlockStarForge.META_FORMED, 2);
+                io.github.miguelsilvaporto.sccport.storage.NetworkCache.invalidate(world);
             }
         }
     }

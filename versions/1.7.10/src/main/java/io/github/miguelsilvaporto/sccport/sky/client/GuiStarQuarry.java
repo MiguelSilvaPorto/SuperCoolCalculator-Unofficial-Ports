@@ -704,9 +704,12 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
             SccGui.rect(x, y, x + 16, y + 16, SccGui.SLOT_BG);
             String entry = filter.entry(i);
             if (entry != null) {
-                Item item = ItemFilter.iconOf(entry);
+                ItemStack item = io.github.miguelsilvaporto.sccport.client.FilterIcons.icon(entry);
+                if (item == null && fontRendererObj != null) {
+                    fontRendererObj.drawString("?", x + 5, y + 4, 0xFFFF5555);
+                }
                 if (item != null) {
-                    drawItemIcon(new ItemStack(item, 1, 0), x, y);
+                    drawItemIcon(item, x, y);
                     if (ItemFilter.tagOf(entry) != null && fontRendererObj != null) {
                         SccGui.rect(x + 8, y + 8, x + 16, y + 16, SccGui.ITEM_SHADE);
                         fontRendererObj.drawString("#", x + 10, y + 9, SccGui.ACCENT);
@@ -859,6 +862,7 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
                 lines.add(
                     EnumChatFormatting.AQUA
                         + (tag != null ? "#" + tag : (item != null ? new ItemStack(item).getDisplayName() : entry)));
+                lines.addAll(io.github.miguelsilvaporto.sccport.client.FilterIcons.lines(entry));
                 lines.add(
                     EnumChatFormatting.DARK_GRAY + SkyText
                         .tr("scc.gui.quarry.filter.clear", "Right-click to clear; Shift-click to cycle ore tags."));

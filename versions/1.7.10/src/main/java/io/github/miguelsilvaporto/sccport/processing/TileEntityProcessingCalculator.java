@@ -2550,7 +2550,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         return ProcessingOrders.holdsMachine(worldObj, tx, ty, tz);
     }
 
-    boolean faces(int x, int y, int z) {
+    public boolean faces(int x, int y, int z) {
         return targetX() == x && targetY() == y && targetZ() == z;
     }
 

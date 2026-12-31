@@ -20,6 +20,7 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.processing.MachineOverviewClient;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
@@ -27,7 +28,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 
 /** Live list of the Processing Calculators in one network with their machine state. */
 @SideOnly(Side.CLIENT)
-public final class MachineOverviewScreen extends GuiScreen {
+public final class MachineOverviewScreen extends SizedScreen {
 
     private static final String[] FILTERS = { "all", "blocked", "working", "free", "unloaded" };
     private static final String[] SORTS = { "state", "name", "near" };
@@ -68,6 +69,11 @@ public final class MachineOverviewScreen extends GuiScreen {
 
     private static String tr(String key, Object... args) {
         return StatCollector.translateToLocalFormatted(key, args);
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override

@@ -493,7 +493,7 @@ public final class ItemFilter {
         return item == null ? null : new Rule(item, null, true, deny, damage, tag);
     }
 
-    private static Pattern glob(String pattern) {
+    public static Pattern glob(String pattern) {
         String[] parts = pattern.split("\\*", -1);
         if (parts.length == 1) {
             return Pattern.compile(Pattern.quote(pattern));

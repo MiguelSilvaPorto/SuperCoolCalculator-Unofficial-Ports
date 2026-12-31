@@ -48,6 +48,27 @@ public final class NetworkBlocks {
             || held.getItem() instanceof io.github.miguelsilvaporto.sccport.security.ItemSecurityTerminal);
     }
 
+    /**
+     * True for a block a cable joins and the network runs through: every network block, the cores of the forge and the
+     * cradle, and the floor of a formed structure, whose parts stand for their core as in the original.
+     */
+    public static boolean isNode(Block block, int metadata) {
+        if (block instanceof BlockCrafterLattice || block instanceof BlockCrafterSpire) {
+            return io.github.miguelsilvaporto.sccport.crafter.CrafterMeta.formed(metadata);
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame) {
+            return io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame.isFormed(metadata);
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMirror) {
+            return io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMirror.isFormed(metadata);
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.cradle.BlockCradleDeck) {
+            return io.github.miguelsilvaporto.sccport.cradle.BlockCradleDeck.isFormed(metadata);
+        }
+        return isNetworkBlock(block) || block instanceof io.github.miguelsilvaporto.sccport.forge.BlockStarForge
+            || block instanceof io.github.miguelsilvaporto.sccport.cradle.BlockStellarCradle;
+    }
+
     public static boolean isNetworkBlock(Block block) {
         return block instanceof BlockCable || block instanceof BlockStorageConnector
             || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockInterface

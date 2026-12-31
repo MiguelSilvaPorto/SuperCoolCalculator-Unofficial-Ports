@@ -138,6 +138,9 @@ public final class Gauntlet {
         MovingObjectPosition block = player.worldObj.func_147447_a(copy(eye), copy(end), false, false, false);
         boolean hit = block != null && block.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK;
         Entity entity = lookingAt(player, eye, hit ? block.hitVec : end);
+        if (entity == null) {
+            entity = inFlight(player, eye, look);
+        }
         if (entity != null) {
             lift(player, glove, entity);
         } else if (hit) {
@@ -184,12 +187,43 @@ public final class Gauntlet {
         return best;
     }
 
+    /** The nearest block in flight the player looks at. It is small and quick, so half a block beside it counts. */
+    private static LiftedBlockEntity inFlight(EntityPlayer player, Vec3 eye, Vec3 look) {
+        Vec3 to = eye.addVector(
+            look.xCoord * Gadgets.GAUNTLET_CATCH,
+            look.yCoord * Gadgets.GAUNTLET_CATCH,
+            look.zCoord * Gadgets.GAUNTLET_CATCH);
+        MovingObjectPosition wall = player.worldObj.func_147447_a(copy(eye), copy(to), false, true, false);
+        if (wall != null && wall.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
+            to = wall.hitVec;
+        }
+        LiftedBlockEntity best = null;
+        double nearest = Double.MAX_VALUE;
+        double far = Gadgets.GAUNTLET_CATCH + 1.0D;
+        for (Object each : player.worldObj
+            .getEntitiesWithinAABBExcludingEntity(player, player.boundingBox.expand(far, far + 1.0D, far))) {
+            if (!(each instanceof LiftedBlockEntity) || ((Entity) each).isDead || heldByAnyone((Entity) each)) {
+                continue;
+            }
+            LiftedBlockEntity flying = (LiftedBlockEntity) each;
+            AxisAlignedBB target = flying.boundingBox.expand(0.5D, 0.5D, 0.5D);
+            MovingObjectPosition hit = target.calculateIntercept(eye, to);
+            double distance = target.isVecInside(eye) ? 0.0D
+                : hit == null ? Double.MAX_VALUE : eye.squareDistanceTo(hit.hitVec);
+            if (distance < nearest) {
+                nearest = distance;
+                best = flying;
+            }
+        }
+        return best;
+    }
+
     /** @return the key of the reason, or null when the player may lift it */
     static String refusal(EntityPlayer player, Entity entity) {
         if (heldByAnyone(entity)) {
             return "scc.gauntlet.no.owned";
         }
-        if (entity instanceof EntityItem) {
+        if (entity instanceof EntityItem || entity instanceof LiftedBlockEntity) {
             return entity.isDead ? "scc.gauntlet.no.kind" : null;
         }
         if (!(entity instanceof EntityLivingBase) || entity instanceof EntityPlayer
@@ -227,6 +261,11 @@ public final class Gauntlet {
             entity.riddenByEntity.mountEntity(null);
         }
         hold(player, entity);
+        if (entity instanceof LiftedBlockEntity) {
+            ((LiftedBlockEntity) entity).caughtBy(player);
+            // At once: from far away the next tick would find it out of reach and let it go.
+            carry(entity, player);
+        }
         return true;
     }
 
@@ -450,7 +489,12 @@ public final class Gauntlet {
         Held held = HELD.get(player.getUniqueID());
         double speed = held.entity instanceof LiftedBlockEntity ? 1.2D : 1.5D;
         Vec3 look = player.getLookVec();
-        release(player, look.xCoord * speed, look.yCoord * speed, look.zCoord * speed);
+        boolean upright = look.yCoord > Gadgets.GAUNTLET_UPRIGHT;
+        release(
+            player,
+            upright ? 0.0D : look.xCoord * speed,
+            upright ? speed : look.yCoord * speed,
+            upright ? 0.0D : look.zCoord * speed);
         ItemStack glove = player.getCurrentEquippedItem();
         if (glove != null) {
             Gadgets.cool(player, glove.getItem(), Gadgets.CD_THROW);

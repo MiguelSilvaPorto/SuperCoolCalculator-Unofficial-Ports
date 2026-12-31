@@ -29,7 +29,7 @@ import io.github.miguelsilvaporto.sccport.window.client.FittedDraw;
  * it; closing returns to the parent screen without closing the player's container.
  */
 @SideOnly(Side.CLIENT)
-public abstract class TerminalPanelScreen extends GuiScreen implements ScaledWindow {
+public abstract class TerminalPanelScreen extends SizedScreen {
 
     protected static final int HEADER_H = 16;
     protected static final int FOOTER_H = 24;
@@ -93,17 +93,24 @@ public abstract class TerminalPanelScreen extends GuiScreen implements ScaledWin
     }
 
     @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
+    }
+
+    @Override
     public int wantedGuiScale() {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) {
             return 0;
         }
-        return wantedGuiScaleFor(
-            mc.displayWidth,
-            mc.displayHeight,
-            preferredWidth(),
-            preferredHeight(),
-            SccGuiScale.base());
+        int chosen = chosenGuiScale();
+        return chosen > 0 ? SccGuiScale.wanted(chosen, 0, 0)
+            : wantedGuiScaleFor(
+                mc.displayWidth,
+                mc.displayHeight,
+                preferredWidth(),
+                preferredHeight(),
+                SccGuiScale.base());
     }
 
     /** Scale wanted by a child panel; the original panels use the player's scale unless they ask for one. */

@@ -94,7 +94,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private SccButton autoDrainButton;
     private SccButton lockButton;
     private SccButton reverseButton;
-    private SccButton repeatButton;
     private SccButton batchButton;
     private SccButton priorityButton;
     private SccButton jeiButton;
@@ -567,7 +566,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             icon,
             icon);
         reverseButton = toggle("reverse_order", 4, ProcessingActionMessage.TOGGLE_REVERSE);
-        repeatButton = toggle("cycle", 5, ProcessingActionMessage.TOGGLE_REPEAT);
 
         batchButton = button(null, () -> {
             if (isShiftKeyDown()) {
@@ -1399,7 +1397,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         int kind = stationKind();
         boolean station = main && kind != TableStation.NONE;
         for (SccButton button : new SccButton[] { detectButton, manualButton, autoPullButton, autoDrainButton,
-            lockButton, reverseButton, repeatButton }) {
+            lockButton, reverseButton }) {
             button.hidden(!main);
             button.active(ready);
         }
@@ -1435,11 +1433,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             tr("scc_processing.gui.reverse"),
             tr(shown.reverseInsert() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
             tr("scc_processing.gui.reverse.tip"));
-        repeatButton.selected(shown.repeatSame());
-        repeatButton.describe(
-            tr("scc_processing.gui.repeat"),
-            tr(shown.repeatSame() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
-            tr("scc_processing.gui.repeat.tip"));
         int step = dilationStep();
         dilationButton.hidden(!main || tier() != SccTier.SINGULARITY);
         dilationButton.selected(step > 0);

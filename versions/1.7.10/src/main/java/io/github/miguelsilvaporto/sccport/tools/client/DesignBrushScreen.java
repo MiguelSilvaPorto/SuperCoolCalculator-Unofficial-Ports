@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.gear.GearDesign;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
@@ -36,7 +37,7 @@ import io.github.miguelsilvaporto.sccport.tools.ToolsNetwork;
 
 /** 300x210 maximum design picker with original list/swatch layout and a gear picker. */
 @SideOnly(Side.CLIENT)
-public final class DesignBrushScreen extends GuiScreen {
+public final class DesignBrushScreen extends SizedScreen {
 
     public static final int ROW = 13;
     public static final int LIST_W = 120;
@@ -78,6 +79,11 @@ public final class DesignBrushScreen extends GuiScreen {
                 close();
             }
         }).icon("close");
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override
