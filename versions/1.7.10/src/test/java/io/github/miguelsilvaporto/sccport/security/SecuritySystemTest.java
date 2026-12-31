@@ -172,9 +172,9 @@ class SecuritySystemTest {
         TileEntitySecurityTerminal terminalTile = (TileEntitySecurityTerminal) world.getTileEntity(2, 64, 0);
         assertTrue(SccSecurity.checkBreak(owner, world, 0, 64, 0, controllerTile));
         assertFalse(SccSecurity.checkBreak(stranger, world, 0, 64, 0, controllerTile));
-        assertTrue(stranger.messages.contains("scc.msg.security.controller"));
+        assertTrue(stranger.actionBars.contains("scc.msg.security.controller"));
         assertFalse(SccSecurity.checkBreak(stranger, world, 2, 64, 0, terminalTile));
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"));
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"));
         assertTrue(SccSecurity.checkBreak(op, world, 0, 64, 0, controllerTile));
         assertTrue(SccSecurity.checkBreak(owner, world, 2, 64, 0, terminalTile));
 
@@ -425,7 +425,7 @@ class SecuritySystemTest {
         assertEquals(SccSecurity.Right.PUT.bit() | SccSecurity.Right.ORDER.bit(), controller.rightsOf(TRUSTED));
         SecurityServer.handleAction(owner, SecurityActionMessage.remove(2, 64, 0, -1, TRUSTED));
         assertFalse(controller.trusts(TRUSTED));
-        assertTrue(owner.messages.contains("scc.msg.security.untrusted"));
+        assertTrue(owner.actionBars.contains("scc.msg.security.untrusted"));
 
         // Forged positions, sides, foreign containers and remote players do nothing.
         controller.trust(TRUSTED, "Trusted", SccSecurity.Right.TAKE.bit());
@@ -467,7 +467,7 @@ class SecuritySystemTest {
         first.openContainer = container;
         SecurityServer.handleAction(first, SecurityActionMessage.claim(2, 64, 0, -1));
         assertEquals(STRANGER, openController.owner());
-        assertTrue(first.messages.contains("scc.msg.security.claimed"));
+        assertTrue(first.actionBars.contains("scc.msg.security.claimed"));
 
         // Even with the old container a second player cannot claim over an existing owner.
         second.openContainer = container;
@@ -534,7 +534,7 @@ class SecuritySystemTest {
             world);
         events.onRightClick(strangerCrafting);
         assertTrue(strangerCrafting.isCanceled(), "a stranger may not open a crafting terminal without TAKE");
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"));
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"));
         assertFalse(rightClick(events, owner, 3, 64, 0).isCanceled(), "the owner may open a crafting terminal");
         assertTrue(rightClick(events, stranger, 4, 64, 0).isCanceled(), "a connector needs BUILD");
         assertFalse(rightClick(events, owner, 4, 64, 0).isCanceled());
@@ -553,7 +553,7 @@ class SecuritySystemTest {
     @Test
     void controllerActionsRequireBuildAndStandingRulesNeedOrder() {
         assertFalse(controller.handleAction(stranger, "watch"));
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"));
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"));
         assertTrue(controller.handleAction(owner, "watch"));
         controller.trust(STRANGER, "Stranger", SccSecurity.Right.TAKE.bit());
         assertFalse(controller.handleAction(stranger, "watch"));

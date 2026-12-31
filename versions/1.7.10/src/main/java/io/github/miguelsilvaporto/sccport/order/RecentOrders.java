@@ -49,7 +49,7 @@ public final class RecentOrders {
             RecentOrdersData created = new RecentOrdersData(RecentOrdersData.DATA_NAME);
             storage.setData(RecentOrdersData.DATA_NAME, created);
             return created;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             SccPort.LOG.warn("Could not open the recent orders data", e);
             return null;
         }

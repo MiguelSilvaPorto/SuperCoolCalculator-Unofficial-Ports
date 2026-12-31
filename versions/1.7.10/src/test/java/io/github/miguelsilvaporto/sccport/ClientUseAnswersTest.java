@@ -207,7 +207,8 @@ class ClientUseAnswersTest {
         assertEquals(64, GearLink.link(drill).y);
         assertEquals(2, GearLink.link(drill).z);
         assertTrue(synced[0] > 0, "held tool was not synced to the client");
-        assertTrue(player.messages.contains("scc.gear.msg.linked"));
+        assertTrue(player.actionBars.contains("scc.gear.msg.linked"));
+        assertTrue(player.messages.isEmpty());
     }
 
     @Test

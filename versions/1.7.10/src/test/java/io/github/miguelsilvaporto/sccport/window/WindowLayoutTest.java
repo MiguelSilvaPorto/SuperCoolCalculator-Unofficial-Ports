@@ -22,7 +22,9 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerConfirmLayout;
 import io.github.miguelsilvaporto.sccport.crafter.GreatCrafterLayout;
 import io.github.miguelsilvaporto.sccport.forge.AnvilWindowLayout;
 import io.github.miguelsilvaporto.sccport.forge.ForgeWindowLayout;
+import io.github.miguelsilvaporto.sccport.order.client.BlueprintLayout;
 import io.github.miguelsilvaporto.sccport.order.client.OrderDialogLayout;
+import io.github.miguelsilvaporto.sccport.order.client.OrderListLayout;
 import io.github.miguelsilvaporto.sccport.parts.PartsLayouts;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorLayout;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingTerminalLayout;
@@ -301,6 +303,39 @@ class WindowLayoutTest {
     }
 
     @Test
+    void orderListAndBlueprintCoreTextsAreNotCut() throws Exception {
+        FontTable font = new FontTable();
+        for (String language : LANGUAGES) {
+            LangText text = new LangText(loadLanguage(language));
+            WindowLayout order = OrderListLayout.build(font, text);
+            assertNoCut(order, text.text("scc.gui.orderlist.title"), language);
+            assertNoCut(order, text.text("scc.gui.orderlist.shared"), language);
+            for (String id : new String[] { "mode", "clipboard", "blueprint", "new", "delete", "add", "inventory",
+                "bookmarks", "order", "back" }) {
+                WindowLayout.ButtonBox button = findButton(order, id);
+                assertFalse(button.cut, "OrderList button '" + id + "' is cut in " + language);
+            }
+            WindowLayout watch = OrderListLayout.watch(font, text);
+            for (String id : new String[] { "watch.add", "watch.pinned", "watch.range", "back" }) {
+                WindowLayout.ButtonBox button = findButton(watch, id);
+                assertFalse(button.cut, "FarmWatch button '" + id + "' is cut in " + language);
+            }
+            WindowLayout blueprint = BlueprintLayout.build(font, text);
+            assertNoCut(blueprint, text.text("scc.gui.blueprint.title"), language);
+            assertNoCut(blueprint, text.text("scc.gui.blueprint.hint"), language);
+            for (String id : new String[] { "paste", "gadget", "folder", "rescan", "save", "order", "back" }) {
+                WindowLayout.ButtonBox button = findButton(blueprint, id);
+                assertFalse(button.cut, "Blueprint button '" + id + "' is cut in " + language);
+            }
+            WindowLayout empty = BlueprintLayout.empty(font, text);
+            for (String id : new String[] { "paste", "gadget", "folder", "rescan", "save", "order", "back" }) {
+                WindowLayout.ButtonBox button = findButton(empty, id);
+                assertFalse(button.cut, "BlueprintEmpty button '" + id + "' is cut in " + language);
+            }
+        }
+    }
+
+    @Test
     void partButtonGlyphsAndIconsArePresent() {
         assertTrue(io.github.miguelsilvaporto.sccport.terminal.client.SccGui.hasGlyph("minus"));
         assertTrue(io.github.miguelsilvaporto.sccport.terminal.client.SccGui.hasGlyph("plus"));
@@ -423,11 +458,11 @@ class WindowLayoutTest {
         layouts.add(ProcessingCalculatorLayout.routing(font, text, routing));
         ProcessingCalculatorLayout.State supply = processingState(text);
         supply.supplyTitle = text.text("scc_processing.gui.supply.title");
-        supply.supplyFuel = new String[] { text.text("scc_processing.gui.supply.fuel_item"),
-            text.text("scc_processing.gui.supply.fuel_fluid") };
-        supply.supplyState = new String[] { text.text("scc_processing.gui.on"), text.text("scc_processing.gui.off") };
-        supply.supplyHint = text.text("scc_processing.gui.supply.hint") + " "
-            + text.text("scc_processing.gui.supply.fluid_hint");
+        supply.supplyFuel = text.text("scc_processing.gui.supply.fuel");
+        supply.supplyName = text.text("scc_processing.gui.supply.nofuel");
+        supply.supplyFe = text.text("scc_processing.gui.supply.fe");
+        supply.supplyNoFe = text.text("scc_processing.gui.supply.fe.none");
+        supply.supplyHint = text.text("scc_processing.gui.supply.hint");
         layouts.add(ProcessingCalculatorLayout.supply(font, text, supply));
         ProcessingCalculatorLayout.State pattern = processingState(text);
         pattern.patternTitle = text.text("scc_processing.gui.proc.recipes.title", "2", "6");
@@ -455,6 +490,10 @@ class WindowLayoutTest {
         layouts.add(TransferCalculatorLayout.sides(font, text, text.text("scc.tier.basic"), true));
         layouts.add(MonitorWindowLayout.build(font, text, text.text("tile.calculator_controller.name")));
         layouts.add(OrderDialogLayout.build(font, text, text.text("tile.item_storage.name")));
+        layouts.add(OrderListLayout.build(font, text));
+        layouts.add(OrderListLayout.watch(font, text));
+        layouts.add(BlueprintLayout.build(font, text));
+        layouts.add(BlueprintLayout.empty(font, text));
         layouts.add(
             AnvilWindowLayout.build(
                 font,

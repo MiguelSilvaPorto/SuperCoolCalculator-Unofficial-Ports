@@ -77,8 +77,33 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
         }
     }
 
-    private World world() {
+    @Override
+    public World world() {
         return tile == null ? null : tile.getWorldObj();
+    }
+
+    @Override
+    public int anchorX() {
+        return tile == null ? 0 : tile.xCoord;
+    }
+
+    @Override
+    public int anchorY() {
+        return tile == null ? 0 : tile.yCoord;
+    }
+
+    @Override
+    public int anchorZ() {
+        return tile == null ? 0 : tile.zCoord;
+    }
+
+    @Override
+    public String networkKey() {
+        NetworkView current = view();
+        if (current == null) {
+            return "";
+        }
+        return io.github.miguelsilvaporto.sccport.processing.WorldOrderHost.networkKeyOf(current);
     }
 
     private NetworkView view() {
@@ -89,6 +114,10 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
         try {
             return NetworkCache.view(world, tile.xCoord, tile.yCoord, tile.zCoord);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer Calculator order operation failed",
+                ignored);
             return null;
         }
     }
@@ -108,6 +137,10 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
         try {
             return new LinkedHashMap<ItemKey, Long>(current.list());
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer Calculator order operation failed",
+                ignored);
             return Collections.emptyMap();
         }
     }
@@ -154,6 +187,10 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
                     return true;
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Transfer Calculator order operation failed",
+                    ignored);
                 // An unreadable site must not stop the other sites.
             }
         }
@@ -173,6 +210,10 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
             }
             return CraftExecutor.execute(plan, current, new TransferFluidStore(new NetworkFluids(current)));
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer Calculator order operation failed",
+                ignored);
             return null;
         }
     }
@@ -261,6 +302,10 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
                     1.0F);
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer Calculator order operation failed",
+                ignored);
             // A notice must never break the transfer tick.
         }
     }
@@ -272,6 +317,10 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
                 return stack.getDisplayName();
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer Calculator order operation failed",
+                ignored);
             // Fall through to the raw item name.
         }
         return String.valueOf(key);

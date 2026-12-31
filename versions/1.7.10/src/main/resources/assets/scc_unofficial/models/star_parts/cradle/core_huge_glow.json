@@ -1,0 +1,279 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "gl_altar_side_g": "scc:block/cradle/gl_altar_side_g",
+  "gl_altar_g": "scc:block/cradle/gl_altar_g",
+  "gl_altar_in_g": "scc:block/cradle/gl_altar_in_g",
+  "gl_obe_vein_g": "scc:block/cradle/gl_obe_vein_g",
+  "particle": "scc:block/cradle/altar_side"
+ },
+ "elements": [
+  {
+   "from": [
+    0.95,
+    6,
+    0.95
+   ],
+   "to": [
+    15.05,
+    7.5,
+    15.05
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.95,
+      8.5,
+      15.05,
+      10
+     ],
+     "texture": "#gl_altar_side_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "south": {
+     "uv": [
+      0.95,
+      8.5,
+      15.05,
+      10
+     ],
+     "texture": "#gl_altar_side_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "east": {
+     "uv": [
+      0.95,
+      8.5,
+      15.05,
+      10
+     ],
+     "texture": "#gl_altar_side_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "west": {
+     "uv": [
+      0.95,
+      8.5,
+      15.05,
+      10
+     ],
+     "texture": "#gl_altar_side_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  },
+  {
+   "from": [
+    2.45,
+    7.5,
+    2.45
+   ],
+   "to": [
+    13.55,
+    9.5,
+    13.55
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      2.45,
+      6.5,
+      13.55,
+      8.5
+     ],
+     "texture": "#gl_altar_side_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "south": {
+     "uv": [
+      2.45,
+      6.5,
+      13.55,
+      8.5
+     ],
+     "texture": "#gl_altar_side_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "east": {
+     "uv": [
+      2.45,
+      6.5,
+      13.55,
+      8.5
+     ],
+     "texture": "#gl_altar_side_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "west": {
+     "uv": [
+      2.45,
+      6.5,
+      13.55,
+      8.5
+     ],
+     "texture": "#gl_altar_side_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  },
+  {
+   "from": [
+    1,
+    7.5,
+    1
+   ],
+   "to": [
+    15,
+    7.55,
+    15
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      1,
+      1,
+      15,
+      15
+     ],
+     "texture": "#gl_altar_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  },
+  {
+   "from": [
+    2.5,
+    9.5,
+    2.5
+   ],
+   "to": [
+    13.5,
+    9.55,
+    13.5
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      2.5,
+      2.5,
+      13.5,
+      13.5
+     ],
+     "texture": "#gl_altar_in_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  },
+  {
+   "from": [
+    6.45,
+    13,
+    6.45
+   ],
+   "to": [
+    9.55,
+    20,
+    9.55
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      6.45,
+      0,
+      9.55,
+      3
+     ],
+     "texture": "#gl_obe_vein_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "south": {
+     "uv": [
+      6.45,
+      0,
+      9.55,
+      3
+     ],
+     "texture": "#gl_obe_vein_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "east": {
+     "uv": [
+      6.45,
+      0,
+      9.55,
+      3
+     ],
+     "texture": "#gl_obe_vein_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "west": {
+     "uv": [
+      6.45,
+      0,
+      9.55,
+      3
+     ],
+     "texture": "#gl_obe_vein_g",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  }
+ ],
+ "render_type": "minecraft:translucent"
+}

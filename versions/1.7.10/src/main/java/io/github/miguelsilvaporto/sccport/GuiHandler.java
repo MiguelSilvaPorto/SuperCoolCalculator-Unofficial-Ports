@@ -96,6 +96,25 @@ public class GuiHandler implements IGuiHandler {
             }
             return new ContainerStarForge(player.inventory, (TileEntityStarForge) tile, world, x, y, z);
         }
+        if (id == SccPort.GUI_STELLAR_CRADLE) {
+            if (player == null || world == null) {
+                return null;
+            }
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (!(tile instanceof io.github.miguelsilvaporto.sccport.cradle.TileEntityStellarCradle)) {
+                return null;
+            }
+            if (!SccSecurity.checkNear(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return null;
+            }
+            return new io.github.miguelsilvaporto.sccport.cradle.ContainerStellarCradle(
+                player.inventory,
+                (io.github.miguelsilvaporto.sccport.cradle.TileEntityStellarCradle) tile,
+                world,
+                x,
+                y,
+                z);
+        }
         if (id == SccPort.GUI_PROCESSING) {
             if (player == null || world == null || world.isRemote) {
                 return null;
@@ -161,6 +180,7 @@ public class GuiHandler implements IGuiHandler {
             return new TransferCalculatorScreen(menu, player.inventory);
         }
         if (id == SccPort.GUI_STAR_ANVIL || id == SccPort.GUI_STAR_FORGE
+            || id == SccPort.GUI_STELLAR_CRADLE
             || id == Sky.GUI_SKY_HARVESTER
             || id == Sky.GUI_STAR_QUARRY) {
             return SccPort.proxy == null ? null : SccPort.proxy.getClientGuiElement(id, player, world, x, y, z);

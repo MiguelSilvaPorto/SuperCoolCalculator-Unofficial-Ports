@@ -4,6 +4,7 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.ISidedInventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -616,6 +617,29 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
         doneTick = now;
         doneEvent = event;
         doneTier = tier;
+        if (worldObj != null && !worldObj.isRemote) {
+            io.github.miguelsilvaporto.sccport.cosmos.StarLog
+                .awardNear(worldObj, xCoord, yCoord, zCoord, 32.0D, "forge");
+            io.github.miguelsilvaporto.sccport.cosmos.StarStats.addNear(
+                worldObj,
+                xCoord,
+                yCoord,
+                zCoord,
+                32.0D,
+                io.github.miguelsilvaporto.sccport.cosmos.StarStats.FORGED,
+                sets);
+            String resultName = String.valueOf(Item.itemRegistry.getNameForObject(result.getItem()));
+            if ("scc_unofficial:blue_giant_seed".equals(resultName)) {
+                io.github.miguelsilvaporto.sccport.cosmos.StarLog
+                    .awardNear(worldObj, xCoord, yCoord, zCoord, 32.0D, "supernova");
+            } else if ("scc_unofficial:pulsar_prism".equals(resultName)) {
+                io.github.miguelsilvaporto.sccport.cosmos.StarLog
+                    .awardNear(worldObj, xCoord, yCoord, zCoord, 32.0D, "pulsar");
+            } else if ("scc_unofficial:star_core_singularity".equals(resultName)) {
+                io.github.miguelsilvaporto.sccport.cosmos.StarLog
+                    .awardNear(worldObj, xCoord, yCoord, zCoord, 32.0D, "singularity");
+            }
+        }
         if (event == ForgeRecipe.Event.NORMAL) {
             ForgeSounds.play(
                 worldObj,

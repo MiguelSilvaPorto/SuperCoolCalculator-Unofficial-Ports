@@ -15,6 +15,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.config.Configuration;
 
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
+import io.github.miguelsilvaporto.sccport.cradle.Cradle;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNames;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorBlocks;
@@ -32,10 +33,11 @@ import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 
 /**
  * Forging reactions (the Star Forge table) and crafting-table recipes of the Star Forge package,
- * translated from Super Cool Calculator 1.7.3 recipe JSON files (MIT, XxRonaldxX). The 93 forging
+ * translated from Super Cool Calculator 1.7.3 recipe JSON files (MIT, XxRonaldxX). The 100 forging
  * rows implemented here are every reaction whose result item exists in this branch (including the
- * 17 Calculation Crafter rows, the 25 machine/storage tier steps, the 5 Stellar Distributor tiers
- * and the Big and Huge Sky Harvester cores); the other rows stay documented in
+ * 17 Calculation Crafter rows, the 25 machine/storage tier steps, the 5 Stellar Distributor tiers,
+ * the Big and Huge Sky Harvester cores and the Big and Huge Stellar Cradle cores); the other rows
+ * stay documented in
  * {@code docs/research/star-forge.md} and {@code docs/research/nei-pages.md}.
  */
 public final class ForgeRecipes {
@@ -93,6 +95,13 @@ public final class ForgeRecipes {
         public Item starChart;
         public Item surveyTool;
         public Item starShield;
+        public Item stellarCradle;
+        public Item bigStellarCradle;
+        public Item hugeStellarCradle;
+        public Item confinementCoil;
+        public Item cradleDeck;
+        public Item cradleObelisk;
+        public Item miniSun;
 
         public GameItems(Item cable, Item starForge, Item starForgeFrame, Item focusPylon, Item starAnvil, Item drill,
             Item blade, Item bow, Item exoHelmet, Item exoChest, Item exoLegs, Item exoBoots) {
@@ -152,6 +161,13 @@ public final class ForgeRecipes {
             items.starChart = Sky.STAR_CHART;
             items.surveyTool = Sky.QUARRY_SURVEY_TOOL;
             items.starShield = Gear.SHIELD;
+            items.stellarCradle = Cradle.blockItem(Cradle.STELLAR_CRADLE);
+            items.bigStellarCradle = Cradle.blockItem(Cradle.BIG_STELLAR_CRADLE);
+            items.hugeStellarCradle = Cradle.blockItem(Cradle.HUGE_STELLAR_CRADLE);
+            items.confinementCoil = Cradle.blockItem(Cradle.CONFINEMENT_COIL);
+            items.cradleDeck = Cradle.blockItem(Cradle.CRADLE_DECK);
+            items.cradleObelisk = Cradle.blockItem(Cradle.CRADLE_OBELISK);
+            items.miniSun = Cradle.blockItem(Cradle.MINI_SUN);
             return items;
         }
     }
@@ -891,6 +907,30 @@ public final class ForgeRecipes {
             new long[] { 500000L, 2000000L, 8000000L, 32000000L, 128000000L },
             targets,
             matters);
+
+        // Stellar Cradle tiers.
+        list.add(
+            recipe(
+                "big_stellar_cradle",
+                our("stellar_cradle", Cradle.blockItem(Cradle.STELLAR_CRADLE)),
+                1,
+                our("neutronium", ForgeMaterials.NEUTRONIUM),
+                8,
+                new ItemStack(Cradle.blockItem(Cradle.BIG_STELLAR_CRADLE), 1),
+                2000000L,
+                SccTier.NEUTRON_STAR,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "huge_stellar_cradle",
+                our("big_stellar_cradle", Cradle.blockItem(Cradle.BIG_STELLAR_CRADLE)),
+                1,
+                our("dark_matter", ForgeMaterials.DARK_MATTER),
+                4,
+                new ItemStack(Cradle.blockItem(Cradle.HUGE_STELLAR_CRADLE), 1),
+                8000000L,
+                SccTier.SINGULARITY,
+                ForgeRecipe.Event.NORMAL));
     }
 
     private static void appendBigHuge(List<ForgeRecipe> list, String family, SccTier baseTier, int[] matterCounts,
@@ -1040,6 +1080,33 @@ public final class ForgeRecipes {
             "etfuturum:lightning_rod");
     }
 
+    private static ForgeIngredient amethystBlock() {
+        return ForgeIngredient.compat(
+            "minecraft:amethyst_block",
+            "blockAmethyst",
+            blockItem(Blocks.quartz_block),
+            "minecraft:amethyst_block",
+            "etfuturum:amethyst_block");
+    }
+
+    private static ForgeIngredient lodestone() {
+        return ForgeIngredient.compat(
+            "minecraft:lodestone",
+            null,
+            blockItem(Blocks.iron_block),
+            "minecraft:lodestone",
+            "etfuturum:lodestone");
+    }
+
+    private static ForgeIngredient copperBlock() {
+        return ForgeIngredient.compat(
+            "minecraft:copper_block",
+            "blockCopper",
+            blockItem(Blocks.iron_block),
+            "minecraft:copper_block",
+            "etfuturum:copper_block");
+    }
+
     private static ForgeIngredient dragonBreath() {
         return ForgeIngredient.compat(
             "minecraft:dragon_breath",
@@ -1125,6 +1192,11 @@ public final class ForgeRecipes {
         Item starChart = items.starChart != null ? items.starChart : new Item();
         Item surveyTool = items.surveyTool != null ? items.surveyTool : new Item();
         Item starShield = items.starShield != null ? items.starShield : new Item();
+        Item stellarCradle = items.stellarCradle != null ? items.stellarCradle : new Item();
+        Item confinementCoil = items.confinementCoil != null ? items.confinementCoil : new Item();
+        Item cradleDeck = items.cradleDeck != null ? items.cradleDeck : new Item();
+        Item cradleObelisk = items.cradleObelisk != null ? items.cradleObelisk : new Item();
+        Item miniSun = items.miniSun != null ? items.miniSun : new Item();
 
         List<ForgeCrafting.Definition> list = new ArrayList<ForgeCrafting.Definition>();
 
@@ -1152,6 +1224,56 @@ public final class ForgeRecipes {
         pylonKey.put('I', vanillaBlock("iron_block", Blocks.iron_block));
         list.add(
             ForgeCrafting.shaped("focus_pylon", new ItemStack(pylon, 1), Arrays.asList(" A ", "GRG", " I "), pylonKey));
+
+        Map<Character, ForgeIngredient> cradleKey = new LinkedHashMap<Character, ForgeIngredient>();
+        cradleKey.put('G', vanillaBlock("gold_block", Blocks.gold_block));
+        cradleKey.put('A', amethystBlock());
+        cradleKey.put('D', vanilla("diamond", Items.diamond));
+        cradleKey.put('L', lodestone());
+        cradleKey.put('O', vanillaBlock("obsidian", Blocks.obsidian));
+        cradleKey.put('C', ForgeIngredient.item("scc:cable", cable));
+        list.add(
+            ForgeCrafting.shaped(
+                "stellar_cradle",
+                new ItemStack(stellarCradle, 1),
+                Arrays.asList("GAG", "DLD", "OCO"),
+                cradleKey));
+
+        Map<Character, ForgeIngredient> coilKey = new LinkedHashMap<Character, ForgeIngredient>();
+        coilKey.put('I', vanilla("iron_ingot", Items.iron_ingot));
+        coilKey.put('L', lightningRod());
+        coilKey.put('C', copperBlock());
+        coilKey.put('R', vanillaBlock("redstone_block", Blocks.redstone_block));
+        coilKey.put('G', vanilla("gold_ingot", Items.gold_ingot));
+        list.add(
+            ForgeCrafting.shaped(
+                "confinement_coil",
+                new ItemStack(confinementCoil, 1),
+                Arrays.asList("ILI", "CRC", "IGI"),
+                coilKey));
+
+        Map<Character, ForgeIngredient> deckKey = new LinkedHashMap<Character, ForgeIngredient>();
+        deckKey.put('G', vanilla("gold_ingot", Items.gold_ingot));
+        deckKey.put('F', our("star_forge_frame", frame));
+        deckKey.put('Q', vanillaBlock("quartz_block", Blocks.quartz_block));
+        list.add(
+            ForgeCrafting
+                .shaped("cradle_deck", new ItemStack(cradleDeck, 2), Arrays.asList("GFG", "FQF", "GFG"), deckKey));
+
+        Map<Character, ForgeIngredient> obeliskKey = new LinkedHashMap<Character, ForgeIngredient>();
+        obeliskKey.put('A', amethystShard());
+        obeliskKey.put('C', our("confinement_coil", confinementCoil));
+        obeliskKey.put('F', our("star_forge_frame", frame));
+        list.add(
+            ForgeCrafting
+                .shaped("cradle_obelisk", new ItemStack(cradleObelisk, 2), Arrays.asList("A", "C", "F"), obeliskKey));
+
+        Map<Character, ForgeIngredient> sunKey = new LinkedHashMap<Character, ForgeIngredient>();
+        sunKey.put('G', vanilla("gold_ingot", Items.gold_ingot));
+        sunKey.put('L', vanillaBlock("glowstone", Blocks.glowstone));
+        sunKey.put('C', our("sun_core", ForgeMaterials.SUN_CORE));
+        list.add(
+            ForgeCrafting.shaped("mini_sun", new ItemStack(miniSun, 1), Arrays.asList("GLG", "LCL", "GLG"), sunKey));
 
         Map<Character, ForgeIngredient> anvilKey = new LinkedHashMap<Character, ForgeIngredient>();
         anvilKey.put('S', our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT));

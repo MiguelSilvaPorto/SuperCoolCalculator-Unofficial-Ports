@@ -303,6 +303,9 @@ public final class NeiRecipeAdapter {
             if (kind == NeiPage.Kind.FACADE) {
                 return ForgeText.tr("item.facade.name", "Facade");
             }
+            if (kind == NeiPage.Kind.CRADLE) {
+                return ForgeText.tr("scc.gui.cradle.title", "Stellar Cradle");
+            }
             return ForgeText.tr("scc.nei.harvester", "Sky Harvester");
         }
 
@@ -325,6 +328,9 @@ public final class NeiRecipeAdapter {
             }
             if (kind == NeiPage.Kind.FACADE) {
                 return 68;
+            }
+            if (kind == NeiPage.Kind.CRADLE) {
+                return 40;
             }
             return 50;
         }
@@ -432,7 +438,8 @@ public final class NeiRecipeAdapter {
                     if (cached == null) {
                         int x = kind == NeiPage.Kind.STAR_FORGING ? 70 : kind == NeiPage.Kind.FACADE ? 90 : 100;
                         int y = kind == NeiPage.Kind.STAR_FORGING ? 14
-                            : kind == NeiPage.Kind.FACADE ? (isFacadeCross(page) ? 24 : 20) : 12;
+                            : kind == NeiPage.Kind.FACADE ? (isFacadeCross(page) ? 24 : 20)
+                                : kind == NeiPage.Kind.CRADLE ? 8 : 12;
                         cached = positioned(Collections.singletonList(page.result()), x, y);
                         if (cached != null) {
                             resultCache.put(key, cached);
@@ -527,6 +534,17 @@ public final class NeiRecipeAdapter {
                             0xFF000000 | page.tier()
                                 .color());
                     }
+                } else if (kind == NeiPage.Kind.CRADLE) {
+                    drawSlot(5, 8);
+                    drawSlot(100, 8);
+                    drawArrow(
+                        34,
+                        8,
+                        65,
+                        26,
+                        0xFF000000 | (page.result()
+                            .getItem() == io.github.miguelsilvaporto.sccport.forge.ForgeMaterials.CHRONON ? 0x5FF0F0
+                                : 0xF0C040));
                 } else if (kind == NeiPage.Kind.FACADE) {
                     if (isFacadeCross(page)) {
                         int[] xs = { 5, 27, 49 };
@@ -608,6 +626,15 @@ public final class NeiRecipeAdapter {
                 } else if (kind == NeiPage.Kind.FACADE) {
                     if (!isFacadeCross(page)) {
                         drawText(font, "+", 22, 23, 0x808080);
+                    }
+                } else if (kind == NeiPage.Kind.CRADLE) {
+                    String label = page.resultName();
+                    if ("chronon".equals(label)) {
+                        drawCentered(font, "Chronon", 66, 4, 0x5FF0F0);
+                    } else if ("stellar_cradle".equals(label)) {
+                        drawCentered(font, "Stellar Cradle", 66, 4, 0xF0C040);
+                    } else {
+                        drawCentered(font, "Star life", 66, 4, 0xF0C040);
                     }
                 } else {
                     if (page.skyObject() != null) {
@@ -705,6 +732,8 @@ public final class NeiRecipeAdapter {
                 tooltip.add(ForgeText.tr("scc.gear.anvil.upgrade.tip", "Star Anvil upgrade"));
             } else if (kind == NeiPage.Kind.FACADE) {
                 tooltip.add(ForgeText.tr("item.facade.name", "Facade"));
+            } else if (kind == NeiPage.Kind.CRADLE) {
+                tooltip.add(ForgeText.tr("scc.jei.cradle_build", "Stellar Cradle recipe"));
             } else {
                 tooltip.add(ForgeText.tr("scc.jei.harvester_build", "Sky Harvester recipe"));
             }
@@ -722,6 +751,14 @@ public final class NeiRecipeAdapter {
             }
             if (kind == NeiPage.Kind.HARVESTER && page.matchesResult(stack)) {
                 tooltip.add(ForgeText.tr("scc.jei.matter", "Star matter from the sky"));
+            } else if (kind == NeiPage.Kind.CRADLE && page.matchesResult(stack)) {
+                String key = stack.getItem() == io.github.miguelsilvaporto.sccport.forge.ForgeMaterials.CHRONON
+                    ? "scc.jei.chronon"
+                    : (page.resultName()
+                        .equals("stellar_cradle") ? "scc.jei.cradle_build" : "scc.jei.star_life");
+                for (String line : wrapText(ForgeText.tr(key, ""), 44)) {
+                    tooltip.add(line);
+                }
             } else if (kind == NeiPage.Kind.STAR_FORGING && page.slot(1) != null
                 && page.slot(1)
                     .matches(stack)) {

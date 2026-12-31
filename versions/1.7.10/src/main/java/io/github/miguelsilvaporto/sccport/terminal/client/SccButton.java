@@ -23,7 +23,7 @@ import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 @SideOnly(Side.CLIENT)
 public final class SccButton {
 
-    private final String label;
+    private String label;
     private final Runnable action;
     private int x;
     private int y;
@@ -47,6 +47,12 @@ public final class SccButton {
             @Override
             public void run() {}
         } : action;
+    }
+
+    /** Changes the label of a long-lived button, for example a confirm button with a count. */
+    public SccButton label(String label) {
+        this.label = label == null ? "" : label;
+        return this;
     }
 
     public SccButton bounds(int x, int y, int width, int height) {
@@ -104,6 +110,11 @@ public final class SccButton {
     public SccButton tipLines(List<String> lines) {
         this.tipLines = lines == null ? Collections.<String>emptyList() : new ArrayList<String>(lines);
         return this;
+    }
+
+    public SccButton tooltip(String line) {
+        return tipLines(
+            line == null || line.isEmpty() ? Collections.<String>emptyList() : Collections.singletonList(line));
     }
 
     public SccButton describe(String title, String state, String help) {
@@ -201,6 +212,11 @@ public final class SccButton {
         return null;
     }
 
+    /** Wide buttons with a glyph also show their label, as the original SccButton does. */
+    static boolean showsLabelBesideGlyph(String glyph, String label, int width) {
+        return SccGui.hasGlyph(glyph) && label != null && !label.isEmpty() && width >= 40;
+    }
+
     public static boolean clicked(List<SccButton> buttons, int mouseX, int mouseY) {
         if (buttons == null) {
             return false;
@@ -257,8 +273,12 @@ public final class SccButton {
                 SccIcons.draw(icon, x, y, width, height, look);
             }
         } else if (SccGui.hasGlyph(glyph)) {
-            cutLabel = null;
-            SccGui.glyph(glyph, x, y, width, height, color);
+            if (font != null && showsLabelBesideGlyph(glyph, label, width)) {
+                cutLabel = drawGlyphWithLabel(font, color);
+            } else {
+                cutLabel = null;
+                SccGui.glyph(glyph, x, y, width, height, color);
+            }
         } else if (font != null && !label.isEmpty()) {
             TextFit.Fit fit = TextFit.single(label, Math.max(0, width - 4), ClientFont.width(font), true);
             int drawX = x + Math.max(2, (width - fit.width(ClientFont.width(font))) / 2);
@@ -266,6 +286,24 @@ public final class SccButton {
             ClientFont.draw(font, fit, drawX, drawY, color, false);
             cutLabel = fit.cut ? fit.full : null;
         }
+    }
+
+    /** Glyph on the left and the centred label on the right, as in the original wide buttons. */
+    private String drawGlyphWithLabel(FontRenderer font, int color) {
+        int glyphWidth = SccGui.glyphWidth(glyph);
+        SccGui.glyph(glyph, x + 5, y, glyphWidth, height, color);
+        int offset = glyphWidth + 5;
+        int maxWidth = width - 6 - offset;
+        if (maxWidth <= 0) {
+            return null;
+        }
+        TextFit.Fit fit = TextFit.single(label, maxWidth, ClientFont.width(font), true);
+        int drawn = fit.width(ClientFont.width(font));
+        int centerX = x + offset + (width - offset) / 2;
+        int drawX = centerX - drawn / 2;
+        int drawY = y + (height - fit.height(8)) / 2;
+        ClientFont.draw(font, fit, drawX, drawY, color, true);
+        return fit.cut ? fit.full : null;
     }
 
     /** Icon on the left and the centred label on the right, as in the original wide buttons. */

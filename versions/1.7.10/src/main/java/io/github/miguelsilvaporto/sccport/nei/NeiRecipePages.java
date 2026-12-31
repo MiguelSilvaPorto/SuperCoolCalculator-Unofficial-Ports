@@ -25,6 +25,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.cradle.Cradle;
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.facade.FacadeRecipe;
@@ -61,13 +62,14 @@ public final class NeiRecipePages {
     public static final String HANDLER_STAR_FORGING = "scc_star_forging";
     public static final String HANDLER_STAR_ANVIL = "scc_star_anvil";
     public static final String HANDLER_HARVESTER = "scc_harvester";
+    public static final String HANDLER_CRADLE = "scc_cradle";
     public static final String HANDLER_FACADE = "scc_facade";
 
     private static final String[] FACADE_SAMPLES = { "stone", "planks", "glass", "stonebrick" };
 
     /** Named items of SccTab that have no obtainable way in this port (see docs/research/nei-pages.md). */
     public static final Set<String> NO_WAY_EXCEPTIONS = Collections
-        .unmodifiableSet(new LinkedHashSet<String>(Arrays.asList("star_shard", "chronon", "starlight")));
+        .unmodifiableSet(new LinkedHashSet<String>(Arrays.asList("starlight")));
 
     private static final String[] GEAR_NAMES = { "stellar_drill", "stellar_blade", "stellar_bow", "stellar_exo_helmet",
         "stellar_exo_chestplate", "stellar_exo_leggings", "stellar_exo_boots", "star_shield" };
@@ -87,12 +89,14 @@ public final class NeiRecipePages {
     private final List<NeiPage> forging;
     private final List<NeiPage> anvil;
     private final List<NeiPage> harvester;
+    private final List<NeiPage> cradle;
     private final List<NeiPage> facade;
     private final List<NeiPage> all;
     private final Item facadeItem;
     private final ItemStack catalystForge;
     private final ItemStack catalystAnvil;
     private final ItemStack catalystHarvester;
+    private final ItemStack catalystCradle;
     private final ItemStack catalystFacade;
 
     public NeiRecipePages() {
@@ -100,16 +104,20 @@ public final class NeiRecipePages {
         forging = Collections.unmodifiableList(buildForging());
         anvil = Collections.unmodifiableList(buildAnvil());
         harvester = Collections.unmodifiableList(buildHarvester());
+        cradle = Collections.unmodifiableList(buildCradle());
         facade = Collections.unmodifiableList(buildFacade(facadeItem));
-        List<NeiPage> pages = new ArrayList<NeiPage>(forging.size() + anvil.size() + harvester.size() + facade.size());
+        List<NeiPage> pages = new ArrayList<NeiPage>(
+            forging.size() + anvil.size() + harvester.size() + cradle.size() + facade.size());
         pages.addAll(forging);
         pages.addAll(anvil);
         pages.addAll(harvester);
+        pages.addAll(cradle);
         pages.addAll(facade);
         all = Collections.unmodifiableList(pages);
         catalystForge = blockStack(ForgeBlocks.STAR_FORGE);
         catalystAnvil = blockStack(ForgeBlocks.STAR_ANVIL);
         catalystHarvester = skyBlockStack();
+        catalystCradle = blockStack(Cradle.STELLAR_CRADLE);
         catalystFacade = facadeItem == null ? null : new ItemStack(facadeItem, 1, 0);
     }
 
@@ -147,6 +155,9 @@ public final class NeiRecipePages {
         if (kind == NeiPage.Kind.FACADE) {
             return facade;
         }
+        if (kind == NeiPage.Kind.CRADLE) {
+            return cradle;
+        }
         return harvester;
     }
 
@@ -160,6 +171,10 @@ public final class NeiRecipePages {
 
     public List<NeiPage> harvester() {
         return harvester;
+    }
+
+    public List<NeiPage> cradle() {
+        return cradle;
     }
 
     public List<NeiPage> facade() {
@@ -176,6 +191,9 @@ public final class NeiRecipePages {
         if (kind == NeiPage.Kind.FACADE) {
             return HANDLER_FACADE;
         }
+        if (kind == NeiPage.Kind.CRADLE) {
+            return HANDLER_CRADLE;
+        }
         return HANDLER_HARVESTER;
     }
 
@@ -183,14 +201,16 @@ public final class NeiRecipePages {
     public ItemStack catalyst(NeiPage.Kind kind) {
         ItemStack value = kind == NeiPage.Kind.STAR_FORGING ? catalystForge
             : kind == NeiPage.Kind.STAR_ANVIL ? catalystAnvil
-                : kind == NeiPage.Kind.FACADE ? catalystFacade : catalystHarvester;
+                : kind == NeiPage.Kind.FACADE ? catalystFacade
+                    : kind == NeiPage.Kind.CRADLE ? catalystCradle : catalystHarvester;
         return value == null ? null : value.copy();
     }
 
     public boolean isCatalyst(NeiPage.Kind kind, ItemStack target) {
         ItemStack value = kind == NeiPage.Kind.STAR_FORGING ? catalystForge
             : kind == NeiPage.Kind.STAR_ANVIL ? catalystAnvil
-                : kind == NeiPage.Kind.FACADE ? catalystFacade : catalystHarvester;
+                : kind == NeiPage.Kind.FACADE ? catalystFacade
+                    : kind == NeiPage.Kind.CRADLE ? catalystCradle : catalystHarvester;
         return value != null && target != null && value.getItem() != null && value.getItem() == target.getItem();
     }
 
@@ -553,6 +573,56 @@ public final class NeiRecipePages {
             }
             return facadeFallback;
         }
+    }
+
+    private static List<NeiPage> buildCradle() {
+        List<NeiPage> pages = new ArrayList<NeiPage>();
+        Item cradleItem = Cradle.blockItem(Cradle.STELLAR_CRADLE);
+        if (cradleItem != null) {
+            pages.add(
+                new NeiPage(
+                    NeiPage.Kind.CRADLE,
+                    "cradle:build",
+                    "stellar_cradle",
+                    Collections.<NeiPage.Slot>emptyList(),
+                    new ItemStack(cradleItem, 1, 0),
+                    0L,
+                    TIERS[0],
+                    ForgeRecipe.Event.NORMAL,
+                    null,
+                    null,
+                    null,
+                    null));
+        }
+        pages.add(
+            new NeiPage(
+                NeiPage.Kind.CRADLE,
+                "cradle:chronon",
+                "chronon",
+                Collections.<NeiPage.Slot>emptyList(),
+                new ItemStack(ForgeMaterials.CHRONON, 1, 0),
+                0L,
+                TIERS[0],
+                ForgeRecipe.Event.NORMAL,
+                null,
+                null,
+                null,
+                null));
+        pages.add(
+            new NeiPage(
+                NeiPage.Kind.CRADLE,
+                "cradle:star_life",
+                "red_dwarf_seed",
+                Collections.<NeiPage.Slot>emptyList(),
+                new ItemStack(ForgeMaterials.RED_DWARF_SEED, 1, 0),
+                0L,
+                SccTier.RED_DWARF,
+                ForgeRecipe.Event.NORMAL,
+                null,
+                null,
+                null,
+                null));
+        return pages;
     }
 
     private static List<NeiPage> buildHarvester() {

@@ -9,7 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -98,6 +101,52 @@ class OrderWorkerTest {
                 "boom",
                 error.get()
                     .getMessage());
+        } finally {
+            worker.close();
+        }
+    }
+
+    @Test
+    void completionDrainStopsAtTheTickBudgetAndKeepsTheRest() throws Exception {
+        OrderWorker worker = new OrderWorker("order-budget", 1);
+        try {
+            final AtomicInteger finished = new AtomicInteger();
+            final AtomicLong clock = new AtomicLong(0L);
+            for (int i = 0; i < 7; i++) {
+                worker.submit(new OrderWorker.Job<Void>() {
+
+                    @Override
+                    public Void run() {
+                        return null;
+                    }
+                }, new OrderWorker.Done<Void>() {
+
+                    @Override
+                    public void done(Void value, Throwable error) {
+                        finished.incrementAndGet();
+                        clock.addAndGet(1_000_000L);
+                    }
+                });
+            }
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (worker.pendingCompletions() < 7 && System.nanoTime() < deadline) {
+                Thread.sleep(2L);
+            }
+            assertEquals(7, worker.pendingCompletions());
+            final LongSupplier tickClock = new LongSupplier() {
+
+                @Override
+                public long getAsLong() {
+                    return clock.get();
+                }
+            };
+            // Each callback advances the clock by 1 ms; a 5 ms budget runs five of them.
+            assertEquals(5, worker.drain(5_000_000L, tickClock));
+            assertEquals(5, finished.get());
+            assertEquals(2, worker.pendingCompletions(), "the rest waits for the next tick");
+            assertEquals(2, worker.drain(5_000_000L, tickClock));
+            assertEquals(7, finished.get());
+            assertEquals(0, worker.pendingCompletions());
         } finally {
             worker.close();
         }

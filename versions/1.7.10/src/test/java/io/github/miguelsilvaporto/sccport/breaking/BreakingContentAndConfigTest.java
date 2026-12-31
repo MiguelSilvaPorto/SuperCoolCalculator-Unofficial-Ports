@@ -213,7 +213,7 @@ class BreakingContentAndConfigTest {
             "old overload must not require breaking item");
 
         assertEquals(
-            98,
+            100,
             ForgeRecipes.forging()
                 .size());
         ForgeRecipe forgeRed = ForgeRecipes.byId("breaking_calculator_red_dwarf");
@@ -238,7 +238,7 @@ class BreakingContentAndConfigTest {
             "forge:breaking_calculator_red_dwarf",
             page.get(0)
                 .id());
-        assertTrue(NeiRecipePages.NO_WAY_EXCEPTIONS.contains("chronon"));
+        assertFalse(NeiRecipePages.NO_WAY_EXCEPTIONS.contains("chronon"));
     }
 
     @Test

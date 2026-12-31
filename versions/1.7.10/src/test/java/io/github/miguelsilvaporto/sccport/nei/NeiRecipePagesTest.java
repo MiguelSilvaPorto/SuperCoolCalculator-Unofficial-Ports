@@ -76,13 +76,13 @@ class NeiRecipePagesTest {
     void forgePagesMirrorEveryStarForgeRecipeAndMatchInputsAndMatters() {
         NeiRecipePages index = new NeiRecipePages();
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(98, recipes.size());
+        assertEquals(100, recipes.size());
         assertEquals(
             recipes.size(),
             index.forging()
                 .size());
         assertEquals(
-            98,
+            100,
             index.pages(NeiPage.Kind.STAR_FORGING)
                 .size());
 
@@ -531,7 +531,7 @@ class NeiRecipePagesTest {
             assertTrue(index.isCatalyst(NeiPage.Kind.STAR_FORGING, forge));
             assertTrue(index.isCatalyst(NeiPage.Kind.STAR_ANVIL, anvil));
             assertEquals(
-                98,
+                100,
                 index.forUsage(NeiPage.Kind.STAR_FORGING, forge)
                     .size());
             assertEquals(
@@ -539,7 +539,7 @@ class NeiRecipePagesTest {
                 index.forUsage(NeiPage.Kind.STAR_ANVIL, anvil)
                     .size());
             assertEquals(
-                98,
+                100,
                 index.forUsage(forge)
                     .size());
             assertEquals(
@@ -558,9 +558,9 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(233, order.length);
+        assertEquals(258, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
-        assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
+        assertEquals(1, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
             assertTrue(tabNames.contains(exception), exception);
         }
@@ -610,6 +610,10 @@ class NeiRecipePagesTest {
             .definitions(io.github.miguelsilvaporto.sccport.gravity.GravityRecipes.GameItems.dummy())) {
             covered.add(definition.id());
         }
+        for (ForgeCrafting.Definition definition : io.github.miguelsilvaporto.sccport.orbit.OrbitRecipes
+            .definitions(io.github.miguelsilvaporto.sccport.orbit.OrbitRecipes.GameItems.dummy())) {
+            covered.add(definition.id());
+        }
         for (PartsRecipes.Definition definition : PartsRecipes.definitions()) {
             covered.add(definition.id());
         }
@@ -623,6 +627,7 @@ class NeiRecipePagesTest {
         covered.addAll(ToolsRecipes.recipeIds());
         covered.addAll(ProcessingWallBootstrap.conversionRecipeNames());
         covered.addAll(TransferBootstrap.conversionRecipeNames());
+        covered.addAll(io.github.miguelsilvaporto.sccport.cosmos.CosmosRecipes.obtainableIds());
         // Table recipes registered directly by SccPort, TerminalMod and ProcessingModules.
         covered.addAll(
             Arrays.asList(

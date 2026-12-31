@@ -23,6 +23,8 @@ import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
 import io.github.miguelsilvaporto.sccport.client.CableWireRenderer;
 import io.github.miguelsilvaporto.sccport.client.FacadeXray;
+import io.github.miguelsilvaporto.sccport.client.RenderPass;
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlockAccess;
 import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.parts.BlockRedstoneEmitter;
 import io.github.miguelsilvaporto.sccport.terminal.client.BlockModelRenderer;
@@ -71,7 +73,36 @@ public final class AcceleratorRenderer implements ISimpleBlockRenderingHandler {
         if (!(block instanceof BlockJobAccelerator)) {
             return false;
         }
+        int pass = RenderPass.current();
         BlockJobAccelerator accelerator = (BlockJobAccelerator) block;
+        TileEntity tile = FacadeBlockAccess.tileAt(world, x, y, z);
+        Block facade = null;
+        if (tile instanceof FacadeHost) {
+            FacadeHost host = (FacadeHost) tile;
+            if (host.hasFacade() && !FacadeXray.hidesFacade()) {
+                facade = host.facadeBlock();
+            }
+        }
+        if (facade != null) {
+            boolean can;
+            try {
+                can = facade.canRenderInPass(pass);
+            } catch (RuntimeException | LinkageError ignored) {
+                can = false;
+            }
+            if (pass != 0) {
+                return can && CableRenderer.renderFacadeBlock(world, x, y, z, facade, renderer);
+            }
+            if (!can) {
+                return false;
+            }
+            if (CableRenderer.renderFacadeBlock(world, x, y, z, facade, renderer)) {
+                return true;
+            }
+        }
+        if (pass != 0) {
+            return false;
+        }
         int metadata = world.getBlockMetadata(x, y, z);
         int brightness;
         try {
@@ -82,14 +113,6 @@ public final class AcceleratorRenderer implements ISimpleBlockRenderingHandler {
         boolean savedAO = renderer.enableAO;
         renderer.enableAO = false;
         try {
-            TileEntity tile = world.getTileEntity(x, y, z);
-            if (tile instanceof FacadeHost) {
-                FacadeHost host = (FacadeHost) tile;
-                Block facade = host.hasFacade() && !FacadeXray.hidesFacade() ? host.facadeBlock() : null;
-                if (facade != null && CableRenderer.renderFacadeBlock(world, x, y, z, facade, renderer)) {
-                    return true;
-                }
-            }
             Tessellator tessellator = Tessellator.instance;
             tessellator.setBrightness(brightness);
             drawBody(tessellator, x, y, z, accelerator.rendererIcons(metadata), true, brightness);

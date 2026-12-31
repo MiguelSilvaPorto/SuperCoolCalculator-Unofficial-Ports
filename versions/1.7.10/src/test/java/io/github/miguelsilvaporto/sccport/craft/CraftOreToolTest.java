@@ -289,7 +289,7 @@ class CraftOreToolTest {
         Ingredient anySaw = Ingredient.of(toolTemplate(sawA, toolDamage()), toolTemplate(sawB, toolDamage()));
         TestRecipeSource source = new TestRecipeSource();
         CraftRecipe recipeA = recipe(realA, stack(cheapMaterial, 1));
-        CraftRecipe recipeB = recipe(realB, stack(expensiveMaterial, 2));
+        CraftRecipe recipeB = recipe(realB, stack(expensiveMaterial, 1), stack(expensiveMaterial, 1));
         source.add(recipeA)
             .add(recipeB)
             .add(CraftRecipe.of(stack(out, 1), Ingredient.of(stack(base, 1)), anySaw));

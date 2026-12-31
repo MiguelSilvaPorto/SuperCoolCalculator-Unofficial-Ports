@@ -20,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.forge.ForgePower;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -461,13 +462,13 @@ public final class SccSecurity {
     }
 
     public static void say(EntityPlayer player, String key, Object... args) {
+        SccNotices.actionBar(player, key, args);
+    }
+
+    public static void warn(EntityPlayer player, String key, Object... args) {
         if (player != null) {
             player.addChatMessage(
                 new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
         }
-    }
-
-    public static void warn(EntityPlayer player, String key, Object... args) {
-        say(player, key, args);
     }
 }

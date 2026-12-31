@@ -5,8 +5,13 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 
 /**
@@ -94,8 +99,10 @@ public final class ProcessingSettings {
     private int modules = 0;
     private boolean alsoJei = false;
     private boolean ownBook = false;
-    private boolean fuelItem = true;
-    private boolean fuelFluid = false;
+    /** What the player chose; an item or a fluid, never both. */
+    private ItemKey fuelItem;
+    private FluidKey fuelFluid;
+    private boolean fuelEnergy;
     private final SideModes sides = new SideModes();
 
     public boolean autoPull() {
@@ -246,20 +253,32 @@ public final class ProcessingSettings {
         alsoJei = value;
     }
 
-    public boolean fuelItem() {
+    /** The chosen fuel; null when none is chosen or it is a fluid. */
+    public ItemKey fuelItem() {
         return fuelItem;
     }
 
-    public void setFuelItem(boolean value) {
+    public void setFuelItem(ItemKey value) {
         fuelItem = value;
+        fuelFluid = null;
     }
 
-    public boolean fuelFluid() {
+    public FluidKey fuelFluid() {
         return fuelFluid;
     }
 
-    public void setFuelFluid(boolean value) {
+    public void setFuelFluid(FluidKey value) {
         fuelFluid = value;
+        fuelItem = null;
+    }
+
+    /** Is the machine kept full of energy from the network? */
+    public boolean fuelEnergy() {
+        return fuelEnergy;
+    }
+
+    public void setFuelEnergy(boolean value) {
+        fuelEnergy = value;
     }
 
     public SideModes sides() {
@@ -290,8 +309,9 @@ public final class ProcessingSettings {
         modules = 0;
         alsoJei = false;
         ownBook = false;
-        fuelItem = true;
-        fuelFluid = false;
+        fuelItem = null;
+        fuelFluid = null;
+        fuelEnergy = false;
         for (int kind = 0; kind < SideModes.TYPES; kind++) {
             sides.reset(kind);
         }
@@ -314,8 +334,9 @@ public final class ProcessingSettings {
             && modules == 0
             && !alsoJei
             && !ownBook
-            && fuelItem
-            && !fuelFluid
+            && fuelItem == null
+            && fuelFluid == null
+            && !fuelEnergy
             && !sidesManual();
     }
 
@@ -343,8 +364,16 @@ public final class ProcessingSettings {
         tag.setInteger("modules", modules);
         tag.setBoolean("alsoJei", alsoJei);
         tag.setBoolean("ownBook", ownBook);
-        tag.setBoolean("fuelItem", fuelItem);
-        tag.setBoolean("fuelFluid", fuelFluid);
+        if (fuelItem != null) {
+            tag.setTag(
+                "fuel",
+                fuelItem.toStack(1)
+                    .writeToNBT(new NBTTagCompound()));
+        }
+        if (fuelFluid != null) {
+            tag.setString("fuelFluidName", fuelFluid.getName());
+        }
+        tag.setBoolean("fuelEnergy", fuelEnergy);
         sides.writeToNBT(tag, "sides");
     }
 
@@ -391,12 +420,14 @@ public final class ProcessingSettings {
         if (tag.hasKey("ownBook")) {
             ownBook = tag.getBoolean("ownBook");
         }
-        if (tag.hasKey("fuelItem")) {
-            fuelItem = tag.getBoolean("fuelItem");
+        // Older versions only had switches and burnt whatever they found; those have to be chosen anew.
+        if (tag.hasKey("fuel", 10)) {
+            setFuelItem(ItemKey.of(ItemStack.loadItemStackFromNBT(tag.getCompoundTag("fuel"))));
+        } else if (tag.hasKey("fuelFluidName")) {
+            Fluid fluid = FluidRegistry.getFluid(tag.getString("fuelFluidName"));
+            setFuelFluid(fluid == null ? null : FluidKey.of(fluid, null));
         }
-        if (tag.hasKey("fuelFluid")) {
-            fuelFluid = tag.getBoolean("fuelFluid");
-        }
+        fuelEnergy = tag.getBoolean("fuelEnergy");
         sides.readFromNBT(tag, "sides");
     }
 

@@ -84,7 +84,7 @@ public final class RecipeIdentity {
             }
             writeFluids(out, recipe.getFluidInputs());
             writeFluids(out, recipe.getFluidOutputs());
-            List<ItemStack> leftovers = recipe.getLeftovers();
+            List<ItemStack> leftovers = recipe.leftoversView();
             List<byte[]> encodedLeftovers = new ArrayList<byte[]>(leftovers.size());
             for (ItemStack leftover : leftovers) {
                 encodedLeftovers.add(
@@ -108,6 +108,69 @@ public final class RecipeIdentity {
                 out.writeBoolean(recipe.isCircuitFree());
                 out.writeInt(recipe.getGtEut());
                 out.writeInt(recipe.getGtDuration());
+            }
+            // Only recipes with timing/chance/extra outputs add to the hash, so older identities
+            // of plain recipes stay unchanged.
+            boolean extended = recipe.getDurationTicks() != 0 || recipe.getEuPerTick() != 0L
+                || !recipe.getChanceOutputs()
+                    .isEmpty()
+                || !recipe.getChanceFluidOutputs()
+                    .isEmpty();
+            out.writeBoolean(extended);
+            if (extended) {
+                out.writeInt(recipe.getDurationTicks());
+                out.writeLong(recipe.getEuPerTick());
+                List<byte[]> itemChances = new ArrayList<byte[]>();
+                for (CraftRecipe.ItemOutput output : recipe.getChanceOutputs()) {
+                    ByteArrayOutputStream itemBytes = new ByteArrayOutputStream();
+                    DataOutputStream itemOut = new DataOutputStream(itemBytes);
+                    StackData data = StackData.capture(
+                        output.getItem()
+                            .toStack(1),
+                        names);
+                    byte[] stack = data == null ? new byte[0] : data.canonicalBytes();
+                    itemOut.writeInt(stack.length);
+                    itemOut.write(stack);
+                    itemOut.writeInt(output.getCount());
+                    itemOut.writeInt(output.getChance());
+                    itemOut.flush();
+                    itemChances.add(itemBytes.toByteArray());
+                }
+                RawInput.sortUnsigned(itemChances);
+                out.writeInt(itemChances.size());
+                for (byte[] encoded : itemChances) {
+                    out.writeInt(encoded.length);
+                    out.write(encoded);
+                }
+                List<byte[]> fluidChances = new ArrayList<byte[]>();
+                for (CraftRecipe.FluidOutput output : recipe.getChanceFluidOutputs()) {
+                    ByteArrayOutputStream fluidBytes = new ByteArrayOutputStream();
+                    DataOutputStream fluidOut = new DataOutputStream(fluidBytes);
+                    NbtCodec.writeString(
+                        fluidOut,
+                        output.getFluid()
+                            .getName());
+                    byte[] tag = NbtCodec.encode(
+                        output.getFluid()
+                            .getTag());
+                    if (tag == null) {
+                        fluidOut.writeBoolean(false);
+                    } else {
+                        fluidOut.writeBoolean(true);
+                        fluidOut.writeInt(tag.length);
+                        fluidOut.write(tag);
+                    }
+                    fluidOut.writeLong(output.getAmount());
+                    fluidOut.writeInt(output.getChance());
+                    fluidOut.flush();
+                    fluidChances.add(fluidBytes.toByteArray());
+                }
+                RawInput.sortUnsigned(fluidChances);
+                out.writeInt(fluidChances.size());
+                for (byte[] encoded : fluidChances) {
+                    out.writeInt(encoded.length);
+                    out.write(encoded);
+                }
             }
             out.flush();
             return RecipeSnapshot.hex(

@@ -6,13 +6,19 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 import io.netty.buffer.ByteBuf;
 
@@ -38,8 +44,12 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int CYCLE_ALL_SIDES = 18;
     public static final int SIDES_OFF = 19;
     public static final int SIDES_AUTO = 20;
-    public static final int TOGGLE_FUEL_ITEM = 21;
-    public static final int TOGGLE_FUEL_FLUID = 22;
+    /** {@code a}: one of the FUEL numbers; {@code b} and {@code c}: id and damage of an item or id of a fluid. */
+    public static final int CHOOSE_FUEL = 21;
+    public static final int TOGGLE_FUEL_ENERGY = 22;
+    public static final int FUEL_CLEAR = 0;
+    public static final int FUEL_ITEM = 1;
+    public static final int FUEL_FLUID = 2;
     public static final int SET_SIDE = 23;
     public static final int TOGGLE_REPEAT = 24;
     public static final int TOGGLE_OWN_BOOK = 25;
@@ -177,7 +187,7 @@ public final class ProcessingActionMessage implements IMessage {
             }
             case ADJUST_FUEL_KEEP: {
                 int before = settings.fuelKeep();
-                long next = (long) before + clampStep(c);
+                long next = (long) before + Math.max(-64, Math.min(64, c));
                 settings.setFuelKeep(
                     (int) Math.max(ProcessingSettings.FUEL_KEEP_MIN, Math.min(ProcessingSettings.FUEL_KEEP_MAX, next)));
                 changed = settings.fuelKeep() != before;
@@ -266,13 +276,14 @@ public final class ProcessingActionMessage implements IMessage {
                     .reset(a);
                 changed = true;
                 break;
-            case TOGGLE_FUEL_ITEM:
-                settings.setFuelItem(!settings.fuelItem());
-                changed = true;
+            case CHOOSE_FUEL:
+                changed = settings.supplyModule() && chooseFuel(settings);
                 break;
-            case TOGGLE_FUEL_FLUID:
-                settings.setFuelFluid(!settings.fuelFluid());
-                changed = true;
+            case TOGGLE_FUEL_ENERGY:
+                if (settings.supplyModule()) {
+                    settings.setFuelEnergy(!settings.fuelEnergy());
+                    changed = true;
+                }
                 break;
             case SET_SIDE:
                 if (a < 0 || a >= SideModes.TYPES
@@ -307,6 +318,27 @@ public final class ProcessingActionMessage implements IMessage {
             return -1;
         }
         return c;
+    }
+
+    private boolean chooseFuel(ProcessingSettings settings) {
+        if (a == FUEL_ITEM) {
+            Item item = Item.getItemById(b);
+            if (item == null || c < 0 || c > Short.MAX_VALUE) {
+                return false;
+            }
+            settings.setFuelItem(ItemKey.of(new ItemStack(item, 1, c)));
+            return true;
+        }
+        if (a == FUEL_FLUID) {
+            Fluid fluid = FluidRegistry.getFluid(b);
+            if (fluid == null) {
+                return false;
+            }
+            settings.setFuelFluid(FluidKey.of(fluid, null));
+            return true;
+        }
+        settings.setFuelItem(null);
+        return a == FUEL_CLEAR;
     }
 
     public static final class Handler implements IMessageHandler<ProcessingActionMessage, IMessage> {
@@ -388,6 +420,10 @@ public final class ProcessingActionMessage implements IMessage {
                     ProcessingNetwork.sendSync(player, calculator);
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Processing calculator action failed",
+                    ignored);
                 // forged or broken window actions must never disconnect or crash the player
             }
             return null;

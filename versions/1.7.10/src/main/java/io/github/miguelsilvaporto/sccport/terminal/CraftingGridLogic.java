@@ -17,7 +17,6 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 
-import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -148,7 +147,10 @@ public final class CraftingGridLogic {
         try {
             listener.crafted(given, matrix);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("A listener failed while an item was crafted in a terminal", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                "A listener failed while an item was crafted in a terminal",
+                e);
         }
     }
 
@@ -260,7 +262,10 @@ public final class CraftingGridLogic {
     }
 
     private static void logContainerFailure(RuntimeException e) {
-        SccPort.LOG.warn("An ingredient failed to tell what remains of it; nothing was crafted", e);
+        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+            "An ingredient failed to tell what remains of it; nothing was crafted",
+            e);
     }
 
     private static boolean sameKey(ItemKey first, ItemKey second) {
@@ -327,7 +332,10 @@ public final class CraftingGridLogic {
                     try {
                         listener.itemDestroyed(container.copy());
                     } catch (RuntimeException e) {
-                        SccPort.LOG.warn("A listener failed while a crafting tool broke", e);
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                            "A listener failed while a crafting tool broke",
+                            e);
                     }
                 }
                 continue;

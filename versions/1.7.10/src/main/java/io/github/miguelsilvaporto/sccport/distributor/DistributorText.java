@@ -6,6 +6,8 @@ import net.minecraft.util.ChatStyle;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
+
 /** Small translation helpers for distributor reasons, rules and chat messages. */
 public final class DistributorText {
 
@@ -79,7 +81,7 @@ public final class DistributorText {
                 key,
                 io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args));
             message.setChatStyle(new ChatStyle().setColor(color == null ? EnumChatFormatting.GOLD : color));
-            player.addChatMessage(message);
+            SccNotices.actionBar(player, message);
         } catch (Throwable ignored) {
             // A message must never break an interaction.
         }

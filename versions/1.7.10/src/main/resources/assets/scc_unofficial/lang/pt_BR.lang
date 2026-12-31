@@ -6,7 +6,7 @@ scc.tip.storage_connector=Coloca o baú ou tanque à frente na rede.
 scc.chat.number=%s
 scc.chat.one_decimal=%s
 tile.job_accelerator.name=Acelerador de Tarefas
-scc.tip.job_accelerator=Deixa todo dispositivo de fabricação automática da rede 25% mais rápido - os Calculadores de Fabricação fabricam mais rápido e as Calculadoras de Processamento inserem e coletam sem esperar. Contam até 8 (+200%, o triplo da velocidade). Cada um usa 5 FE/t e acende enquanto uma tarefa está em execução. Cada um também permite que mais 2 etapas independentes de um pedido rodem ao mesmo tempo.
+scc.tip.job_accelerator=Deixa todo dispositivo de fabricação automática da rede 25%% mais rápido - os Calculadores de Fabricação fabricam mais rápido e as Calculadoras de Processamento inserem e coletam sem esperar. Contam até 8 (+200%%, o triplo da velocidade). Cada um usa 5 FE/t e acende enquanto uma tarefa está em execução. Cada um também permite que mais 2 etapas independentes de um pedido rodem ao mesmo tempo.
 scc.gui.connector.title=Conector de Armazenamento
 scc.gui.connector.flow=Acesso:
 scc.gui.connector.flow.both=importar + exportar
@@ -309,17 +309,27 @@ scc.help.settings.values=agora %s, padrão %s, permitido %s
 scc.help.settings.file=Salvo em config/scc_unofficial_controller.cfg.
 scc.help.cmd.power=Liga ou desliga a necessidade de energia de todas as redes.
 scc.help.cmd.power.more=Sem on/off mostra o valor atual. Desligado: redes, máquinas e o Controlador de Rede funcionam sem FE. Padrão: on.
+scc.cmd.orbitvisuals.on=A animação da Formação Orbital está LIGADA para todos (orbitVisualsEnabled).
+scc.cmd.orbitvisuals.off=A animação da Formação Orbital está DESLIGADA para todos - os satélites continuam funcionando, só não são desenhados (orbitVisualsEnabled).
+scc.cmd.orbitvisuals.noperm=Você não tem permissão para mudar a configuração da animação orbital.
+scc.cmd.orbitvisuals.usage=Uso: /scc orbitvisuals [on|off|status]
 scc.help.cmd.settings=Mostra ou altera uma configuração do servidor.
 scc.help.cmd.settings.more=/scc <configuração> mostra o valor atual, /scc <configuração> <valor> altera na hora para todos e salva em config/scc_unofficial_controller.cfg. Configurações liga/desliga aceitam on ou off, as outras um número dentro do intervalo permitido. /scc help settings lista todas com padrão e significado.
 scc.help.cmd.list=Mostra todas as configurações do servidor com seus valores.
 scc.help.cmd.list.more=Escreve cada configuração e seu valor no chat.
 scc.help.cmd.network=Mostra os blocos e conectores de uma rede.
 scc.help.cmd.network.more=Sem posição, olha o bloco onde você está. Informa a quantidade de blocos e conectores e os vizinhos em chunks que não estão carregados.
+scc.help.cmd.orbitvisuals=Mostra ou esconde a animação da formação orbital para todos.
+scc.help.cmd.orbitvisuals.more=Desligado esconde os satélites em órbita para todos os jogadores (bom para gravações com muitos jogadores); os efeitos da formação continuam. A configuração é salva em config/scc_unofficial_controller.cfg (orbitVisualsEnabled) e enviada a todos de uma vez. Cada um ainda pode esconder os seus com F7 > Próprios satélites de constelação.
 scc.help.setting.power=A rede precisa de energia (FE)?
 scc.help.setting.requireController=Toda rede precisa de um Controlador de Rede?
 scc.help.setting.controllerCapacity=Quanto FE o controlador armazena.
 scc.help.setting.controllerTransfer=Quanto FE pode entrar por tick.
 scc.help.setting.powerFactor=Todos os custos de energia em porcentagem (100 = normal, 0 = grátis).
+scc.help.setting.orbitMagicResistPerStrength=Satélite Antimagia: porcentagem a menos de dano mágico por ponto de força (um satélite = 1).
+scc.help.setting.orbitMagicResistCap=Satélite Antimagia: redução máxima de dano mágico em porcentagem.
+scc.help.setting.orbitVisualsEnabled=Formação Orbital: mostrar os satélites em órbita para todos? Desligado esconde a animação para todos os jogadores (os efeitos da formação continuam). Comando: /scc orbitvisuals on|off|status.
+scc.help.setting.littleStarLightBlocks=A Estrelinha coloca blocos de luz invisíveis em lugares escuros (como até a 1.4.0)? Desligado = só brilha no cliente.
 scc.help.setting.orderTimeout=Autofabricação: segundos que um pedido em espera pode ficar parado antes de desistir, quando nem o Controlador de Rede nem o jogador (F7) escolheram um tempo (0 = embutido: 1 min, 6 min enquanto uma máquina ainda trabalha).
 scc.help.setting.orderTimeoutMax=Autofabricação: a espera mais longa que Controladores de Rede, jogadores (F7) e Calculadoras de Processamento podem escolher, em segundos (0 = sem limite, Nunca permitido).
 scc.help.setting.parallelSteps=Etapas independentes de um pedido que rodam ao mesmo tempo que seus próprios pedidos; cada Acelerador de Tarefas adiciona 2 (0 = uma etapa após a outra).
@@ -342,6 +352,36 @@ scc.help.setting.breakTicksYellowStar=Calculadora de Quebra (Estrela Amarela): t
 scc.help.setting.breakTicksBlueGiant=Calculadora de Quebra (Gigante Azul): ticks entre duas operações (20 = 1 s).
 scc.help.setting.breakTicksNeutronStar=Calculadora de Quebra (Estrela de Nêutrons): ticks entre duas operações (20 = 1 s).
 scc.help.setting.breakTicksSingularity=Calculadora de Quebra (Singularidade): ticks entre duas operações (20 = 1 s).
+scc.help.setting.calcTicksPerOperationBasic=Calculadoras e dispositivos (Básico): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationRedDwarf=Calculadoras e dispositivos (Anã Vermelha): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationYellowStar=Calculadoras e dispositivos (Estrela Amarela): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationBlueGiant=Calculadoras e dispositivos (Gigante Azul): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationNeutronStar=Calculadoras e dispositivos (Estrela de Nêutrons): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationSingularity=Calculadoras e dispositivos (Singularidade): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsBasic=Calculadoras (Básico): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsRedDwarf=Calculadoras (Anã Vermelha): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsYellowStar=Calculadoras (Estrela Amarela): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsBlueGiant=Calculadoras (Gigante Azul): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsNeutronStar=Calculadoras (Estrela de Nêutrons): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsSingularity=Calculadoras (Singularidade): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickBasic=Calculadoras e dispositivos (Básico): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickRedDwarf=Calculadoras e dispositivos (Anã Vermelha): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickYellowStar=Calculadoras e dispositivos (Estrela Amarela): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickBlueGiant=Calculadoras e dispositivos (Gigante Azul): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickNeutronStar=Calculadoras e dispositivos (Estrela de Nêutrons): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickSingularity=Calculadoras e dispositivos (Singularidade): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusBasic=Dispositivos de rede (Básico): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusRedDwarf=Dispositivos de rede (Anã Vermelha): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusYellowStar=Dispositivos de rede (Estrela Amarela): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusBlueGiant=Dispositivos de rede (Gigante Azul): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusNeutronStar=Dispositivos de rede (Estrela de Nêutrons): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusSingularity=Dispositivos de rede (Singularidade): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.cradleSpeed=Berço Estelar: velocidade da vida das estrelas, em porcentagem (100 = normal).
+scc.help.setting.cradleRange=Berço Estelar: alcance da interferência gravitacional e da fusão de buracos negros, em blocos.
+scc.help.setting.cradleHoleMerges=Berço Estelar: quantos outros buracos negros um buraco negro pode absorver (0 = nunca se fundem). Cada um aumenta o limite em cradleHoleMergeBonus.
+scc.help.setting.cradleHoleMergeBonus=Berço Estelar: FE/t a mais de limite por buraco negro absorvido (10.000 = 10 itens a mais comidos por segundo).
+scc.help.setting.cradleFoodPerChronon=Berço Estelar: quantos itens de alimento devorados geram um Chronon num buraco negro (0 = nenhum).
+scc.help.setting.cradleBlast=Berço Estelar: uma supernova fracassada explode e quebra blocos?
 scc.jei.star_forging=Forja Estelar
 scc.jei.star_forging.tip=Os pilares carregam a forja com esta quantidade de energia por item, e então a peça sobe um nível. Até 64 passam numa única reação.
 scc.jei.star_anvil=Bigorna Estelar
@@ -607,4 +647,198 @@ scc.help.setting.wormholeRemoteShared=Controle de Buraco de Minhoca: outros joga
 scc.help.setting.wormholePreview=Portal/Controle de Buraco de Minhoca: mostrar a imagem do destino dentro do portal?
 scc.help.setting.wormholeBlockedDimensions=Dimensões (ids separados por vírgula) onde a viagem por buraco de minhoca é bloqueada; none ou off limpa a lista.
 scc.cmd.security.usage=Uso: /scc trust <jogador> [direitos] | /scc untrust <jogador> | /scc rights
+key.scc.job_details=Detalhes do último pedido concluído
+scc.settings.autocraftNotices=Avisos de fabricação
+scc.settings.autocraftNotices.all=Todos
+scc.settings.autocraftNotices.errors=Só erros
+scc.settings.autocraftNotices.off=Desligado
+scc.gui.terminal.bar.jobs=Pedidos em andamento
+scc.gui.terminal.bar.jobs.tip=Mostra todos os pedidos em andamento, em espera e concluídos desta rede
+scc.gui.terminal.bar.explain=Por que espera?
+scc.gui.terminal.explain.tip=Explica no chat por que o pedido principal espera
+scc.gui.terminal.notices.tip=Avisos de fabricação: todos, só erros ou desligado
+scc.gui.crafting_terminal.stop.tip=Cancela todos os pedidos em andamento desta rede
+scc.msg.craft.stopped=%s pedidos em andamento cancelados
+scc.gui.jobs.strip.title=Pedidos
+scc.gui.jobs.strip.done=Concluído
+scc.gui.jobs.strip.take=Clique esquerdo: abrir a lista
+scc.gui.jobs.strip.dismiss=Clique direito: ocultar
+scc.gui.jobs.strip.tip=Clique: abrir a lista de pedidos
+scc.gui.jobs.title=Pedidos
+scc.gui.jobs.summary3=%s ativos - %s travados - %s fila
+scc.gui.jobs.speed=Velocidade %s%%
+scc.gui.jobs.loading=Carregando...
+scc.gui.jobs.none=Nenhum pedido em andamento
+scc.gui.jobs.none.waiting=Nada em espera
+scc.gui.jobs.filter=Só em espera
+scc.gui.jobs.filter.tip=Mostrar só pedidos na fila, pausados ou travados
+scc.gui.jobs.sort.new=Mais recentes
+scc.gui.jobs.sort.old=Mais antigos
+scc.gui.jobs.sort.state=Por estado
+scc.gui.jobs.sort.tip=Mudar a ordem da lista
+scc.gui.jobs.stop=Cancelar tudo
+scc.gui.jobs.sound=Som
+scc.gui.jobs.sound.tip=Tocar um som quando um pedido termina
+scc.gui.jobs.back=Voltar
+scc.gui.jobs.back.tip=Voltar para a lista
+scc.gui.jobs.pause=Pausar
+scc.gui.jobs.pause.tip=Pausar este pedido
+scc.gui.jobs.resume=Continuar
+scc.gui.jobs.resume.tip=Continuar este pedido
+scc.gui.jobs.cancel=Cancelar
+scc.gui.jobs.cancel.tip=Cancelar este pedido e devolver os itens
+scc.gui.jobs.unqueue.tip=Cancelar este pedido na fila
+scc.gui.jobs.up.tip=Mover para cima na fila
+scc.gui.jobs.down.tip=Mover para baixo na fila
+scc.gui.jobs.waiting=Esperando na fila
+scc.gui.jobs.progress=%s/%s (%s)
+scc.gui.jobs.step=%s [%s/%s] %s
+scc.gui.jobs.row.tip=Clique: abrir detalhes
+scc.gui.jobs.missing=Falta %sx %s (tem %s)
+scc.gui.jobs.missing.ae2=Falta %sx %s (estoque AE2)
+scc.gui.jobs.missing.rs=Falta %sx %s (estoque RS)
+scc.gui.jobs.eta=Termina em %s
+scc.gui.jobs.eta.estimating=Calculando...
+scc.gui.jobs.eta.wait=Esperando: %s
+scc.gui.jobs.eta.soon=Quase pronto
+scc.gui.jobs.eta.nopower=Sem energia
+scc.gui.jobs.st.run=%s - %s/%s
+scc.gui.jobs.st.missing=Falta %s
+scc.gui.jobs.st.missing.more=Falta %s (+%s)
+scc.gui.jobs.st.paused=Pausado
+scc.gui.jobs.st.queued=Na fila #%s
+scc.gui.jobs.detail.loading=Carregando...
+scc.gui.jobs.detail.gone=Este pedido terminou
+scc.gui.jobs.detail.step=Etapa %s/%s
+scc.gui.jobs.detail.power.on=Rede ligada
+scc.gui.jobs.detail.power.off=Rede desligada
+scc.gui.jobs.detail.owner=Dono: %s
+scc.gui.jobs.detail.ready=Pronto: %s de %s
+scc.gui.jobs.detail.ready.held=Guardado: %s de %s
+scc.gui.jobs.detail.branches=%s ramos
+scc.gui.jobs.detail.branch.tip=Abrir este ramo
+scc.gui.jobs.detail.steps=Etapas (%s)
+scc.gui.jobs.detail.inmachine=Nas máquinas
+scc.gui.jobs.detail.stock=Estoque para este pedido
+scc.gui.jobs.detail.mark.tip=Clique: destacar no mundo
+scc.gui.jobs.detail.marked=%s destacado no mundo
+scc.gui.jobs.detail.nomachine=Sem máquina para %s
+scc.gui.jobs.detail.m.busy=Ocupada
+scc.gui.jobs.detail.m.other=Em uso
+scc.gui.jobs.detail.m.turn=Aguardando a vez
+scc.gui.jobs.detail.m.ingredients=Aguardando ingredientes
+scc.gui.jobs.detail.m.result=Aguardando espaço na saída
+scc.gui.jobs.detail.m.full=Saída cheia
+scc.gui.jobs.detail.m.paused=Pausada
+scc.gui.jobs.detail.m.starting=Iniciando
+scc.gui.jobs.detail.m.free=Livre
+scc.msg.job.done=Pedido concluído: %sx %s
+scc.msg.job.failed=Pedido de %s falhou: %s
+scc.msg.job.reason.start=Aguardando para começar
+scc.msg.job.reason.queued=Esperando na fila
+scc.msg.job.reason.paused=Pausado
+scc.msg.job.reason.processing=Processando
+scc.msg.job.reason.crafting=Fabricando
+scc.msg.job.reason.waiting=Aguardando
+scc.msg.job.reason.active=Em execução
+scc.msg.job.reason.done=Concluído
+scc.msg.job.reason.cancelled=Cancelado
+scc.msg.job.reason.failed=Falhou
+scc.msg.job.reason.returning=Devolvendo itens
+scc.msg.job.reason.cancelling=Cancelando
+scc.msg.job.reason.missing=Faltam ingredientes
+scc.msg.job.reason.nomachine=Sem máquina
+scc.msg.job.reason.nocrafter=Sem fabricador
+scc.msg.job.reason.recipe=Sem receita
+scc.msg.job.reason.nomatch=Sem receita compatível
+scc.msg.job.reason.notrader=Sem comerciante
+scc.msg.job.reason.novillager=Sem aldeão
+scc.msg.job.reason.traderspent=Trocas esgotadas
+scc.msg.job.reason.empty=Nada para usar
+scc.msg.job.reason.stalled=Parado
+scc.msg.job.reason.nofuel=Sem combustível
+scc.msg.job.reason.machinefull=Máquina cheia
+scc.msg.job.reason.storagefull=Armazenamento cheio
+scc.msg.job.reason.nocpu=Sem CPU
+scc.msg.job.reason.locked=Travado
+scc.msg.job.reason.soldout=Esgotado
+scc.msg.job.reason.noaccess=Sem acesso
+scc.msg.job.reason.redstonewait=Aguardando redstone
+scc.msg.job.reason.flowwait=Aguardando fluxo
+scc.msg.job.reason.nopower=Sem energia
+scc.toast.job.done=Concluído em %s etapas
+scc.toast.job.done.time=Concluído em %s etapas em %s
+scc.toast.job.failed=Falhou: %s
+scc.gui.report.job.title=Por que espera?
+scc.gui.report.job.ingredients=Faltam ingredientes:
+scc.msg.explain.none=Nenhum pedido em andamento nesta rede.
+scc.msg.explain.job=%sx %s - etapa %s/%s
+scc.msg.explain.step=%s x%s - %s/%s feito
+scc.msg.explain.type=Tipo da etapa: %s
+scc.diag.job.missing.head=Faltam ingredientes.
+scc.diag.job.missing.fix=Adicione ou produza os itens que faltam.
+scc.diag.job.nomachine.head=Nenhuma máquina pode fazer esta etapa.
+scc.diag.job.nomachine.fix=Coloque uma máquina de processamento e conecte à rede.
+scc.diag.job.recipe.head=A receita está faltando.
+scc.diag.job.recipe.fix=Confira a receita no livro de receitas.
+scc.diag.job.nomatch.head=Nenhuma receita corresponde.
+scc.diag.job.nomatch.fix=Corrija as entradas da receita.
+scc.diag.job.notrader.head=Sem comerciante disponível.
+scc.diag.job.notrader.fix=Coloque uma estação de troca ou um aldeão.
+scc.diag.job.novillager.head=Sem aldeão disponível.
+scc.diag.job.novillager.fix=Traga um aldeão para perto da estação de troca.
+scc.diag.job.traderspent.head=As trocas acabaram.
+scc.diag.job.traderspent.fix=Use um aldeão novo.
+scc.diag.job.empty.head=Não há nada para usar.
+scc.diag.job.empty.fix=Coloque os itens necessários na rede.
+scc.diag.job.stalled.head=A máquina parou.
+scc.diag.job.stalled.fix=Limpe a máquina e tente de novo.
+scc.diag.job.nofuel.head=Sem combustível.
+scc.diag.job.nofuel.fix=Forneça combustível para a máquina.
+scc.diag.job.failed.head=O pedido falhou.
+scc.diag.job.failed.fix=Verifique a máquina e tente de novo.
+scc.diag.job.nocrafter.head=Nenhum fabricador conectado.
+scc.diag.job.nocrafter.fix=Conecte um Fabricador de Cálculo.
+scc.diag.job.machinefull.head=A máquina está cheia.
+scc.diag.job.machinefull.fix=Esvazie a saída da máquina.
+scc.diag.job.storagefull.head=O armazenamento de destino está cheio.
+scc.diag.job.storagefull.fix=Abra espaço no destino.
+scc.diag.job.nocpu.head=Nenhuma CPU de cálculo disponível.
+scc.diag.job.nocpu.fix=Adicione uma CPU de Cálculo.
+scc.diag.job.locked.head=A máquina está travada por outro pedido.
+scc.diag.job.locked.fix=Espere o outro pedido ou cancele-o.
+scc.diag.job.soldout.head=O item está esgotado.
+scc.diag.job.soldout.fix=Peça mais ou espere reposição.
+scc.diag.job.noaccess.head=Sem acesso à máquina.
+scc.diag.job.noaccess.fix=Confira direitos de segurança e conexão.
+scc.diag.job.redstonewait.head=Aguardando sinal de redstone.
+scc.diag.job.redstonewait.fix=Ligue o sinal de redstone.
+scc.diag.job.flowwait.head=Aguardando fluxo de itens.
+scc.diag.job.flowwait.fix=Desbloqueie a rota.
 scc.jei.facade=Dois caminhos para uma fachada. Quatro pepitas de ferro em volta de qualquer bloco inteiro, vanilla ou de mod, dão quatro fachadas com a aparência desse bloco. Quatro pepitas de ferro em volta de um meio vazio dão quatro fachadas em branco - fabrique uma em branco junto com qualquer bloco e ela assume a aparência desse bloco, uma por uma. Uma fachada em branco pode ser estampada uma vez; uma já estampada não é aceita, então uma fachada nunca é repintada perdendo o bloco antigo. Coloque uma num cabo com clique direito e o cabo some na parede - ela mantém o formato de um bloco inteiro, bloqueia a luz como uma parede e os blocos vizinhos se conectam a ela. A rede continua funcionando por baixo. A chave inglesa tira a fachada de novo com Shift + clique direito.
+
+# Diagnóstico e registro de falhas
+scc.cmd.report.noperm=Somente operadores podem usar /scc report.
+scc.cmd.report.done=Relatório escrito em %s (%s falhas no total).
+scc.cmd.report.failed=Não foi possível escrever o relatório: %s
+scc.cmd.report.usage=Uso: /scc report (também /scc relatorio)
+scc.help.cmd.report=Escreve um relatório de diagnóstico do mod inteiro para um desenvolvedor.
+scc.help.cmd.report.more=Cria logs/scc/scc-report-<data>.txt com versões, configurações, tempos de tick, redes, pedidos, últimos eventos e as últimas 50 falhas diferentes com suas contagens. Operadores usam /scc report; /scc relatorio é o mesmo comando. Um cliente conectado também grava suas próprias falhas num arquivo em sua pasta logs/scc.
+scc.diag.fault.chat=Algo no SCC falhou. Use /scc report para ver o que aconteceu.
+scc.help.setting.ae2Provider=A Antena de Rede oferece a uma rede AE2 encostada nela o que o SCC consegue fabricar, para os pedidos do AE2 usarem?
+scc.help.setting.factoryLog=Observatório Estelar: as redes registram a ocupação das máquinas (algumas máquinas por segundo, guardado por 30 dias)?
+scc.help.setting.meteors=Caem meteoros à noite (crateras, ou pegos por uma Colheitadeira Celeste)?
+scc.help.setting.meteorChance=Chance por jogador e por noite de cair um meteoro perto, em porcentagem.
+scc.help.setting.meteorsAvoidClaims=Meteoros evitam trechos reivindicados e áreas protegidas?
+scc.help.setting.meteorShowers=Toda noite de lua nova (veja meteorShowerEvery) é uma chuva de meteoros anunciada?
+scc.help.setting.meteorShowerEvery=Chuva de meteoros: a cada quantas noites de lua nova uma acontece (1 = toda lua nova, a cada 8 dias).
+scc.help.setting.meteorShowerMeteors=Chuva de meteoros: meteoros reais por jogador numa noite de chuva (0 = só estrelas cadentes no céu).
+scc.help.setting.chronoSkipCost=Relógio Cronológico: Chronon por noite pulada (sempre dia) ou dia pulado (sempre noite). 0 = grátis.
+scc.help.setting.chronoHoldCost=Relógio Cronológico: Chronon por dia em que a hora fixa é mantida. 0 = grátis.
+scc.help.setting.chronoWeatherCost=Relógio Cronológico: Chronon por mudança de clima. 0 = grátis.
+scc.help.cmd.meteor=Faz cair um meteoro.
+scc.help.cmd.meteor.more=Sem posição, cai a 24-48 blocos ao seu redor; com x y z, cai lá. Uma Colheitadeira Celeste próxima o captura; senão ele deixa uma cratera com um Meteorito - ou queima no ar onde os blocos são protegidos. No console do servidor a posição é obrigatória.
+scc.help.cmd.sky=Mostra a conjunção celeste atual e a próxima.
+scc.help.cmd.sky.more=Informa qual conjunção celeste está ativa agora, quanto tempo ainda dura e quando começa a próxima. Durante uma conjunção a Colheitadeira Celeste rende o dobro dos dois objetos celestes envolvidos (configuração conjunctions).
+
+scc.machine.status.nofuel=O forno não tem combustível

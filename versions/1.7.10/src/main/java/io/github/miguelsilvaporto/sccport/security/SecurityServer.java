@@ -134,6 +134,10 @@ public final class SecurityServer {
                 return online.getGameProfile();
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.SECURITY,
+                "Security server operation failed",
+                ignored);
             // Fall through to the profile cache when the player list is not readable.
         }
         try {
@@ -149,6 +153,10 @@ public final class SecurityServer {
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.SECURITY,
+                "Security server operation failed",
+                ignored);
             // No profile cache (or offline lookup failed): report unknown below.
         }
         return null;
@@ -158,6 +166,10 @@ public final class SecurityServer {
         try {
             return player.mcServer != null ? player.mcServer : MinecraftServer.getServer();
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.SECURITY,
+                "Security server operation failed",
+                ignored);
             return null;
         }
     }
@@ -252,6 +264,10 @@ public final class SecurityServer {
                     }
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.SECURITY,
+                    "Security server operation failed",
+                    ignored);
                 // A broken player list must not stop the window from showing the stored name.
             }
             try {
@@ -265,6 +281,10 @@ public final class SecurityServer {
                     }
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.SECURITY,
+                    "Security server operation failed",
+                    ignored);
                 // Fall back to the stored name.
             }
         }
@@ -278,6 +298,10 @@ public final class SecurityServer {
                 return profile.getName();
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.SECURITY,
+                "Security server operation failed",
+                ignored);
             // Use the command sender name below.
         }
         String name = player.getCommandSenderName();

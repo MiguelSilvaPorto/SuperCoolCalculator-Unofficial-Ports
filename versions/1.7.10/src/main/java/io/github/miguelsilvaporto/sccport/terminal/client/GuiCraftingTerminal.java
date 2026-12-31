@@ -22,13 +22,16 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingTerminalLayout;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingActionMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwork;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutMessage;
 
 /** Crafting Terminal window: the storage terminal plus the shared 3x3 grid and result slot. */
 @SideOnly(Side.CLIENT)
@@ -65,6 +68,27 @@ public class GuiCraftingTerminal extends GuiTerminal {
         super.initGui();
         CraftingTerminalNetwork.requestGridSync(terminalX, terminalY, terminalZ);
         NeiCraftingTransfer.ensure();
+    }
+
+    /** The crafting terminal's own bar entry: steps the storage rows through the original list. */
+    @Override
+    protected void buildExtraEntries(java.util.List<TerminalBar.Entry> entries) {
+        entries.add(TerminalBar.entry("layout", "sides", I18n.format("scc.gui.terminal.bar.layout"), new Runnable() {
+
+            @Override
+            public void run() {
+                int next = TerminalPreferences.nextCraftingRows(rows(), fitRows());
+                TerminalClientConfig.get()
+                    .setCraftingRows(next);
+                TerminalClientConfig.save();
+                container.applyLayout(cols(), next);
+                updateWindowState();
+                SccPort.network.sendToServer(new TerminalLayoutMessage(terminalX, terminalY, terminalZ, cols(), next));
+                buildTabs();
+            }
+        })
+            .state(Integer.toString(rows()))
+            .help(I18n.format("scc.gui.terminal.bar.layout.tip")));
     }
 
     public void handleGridMessage(CraftingGridSyncMessage message) {

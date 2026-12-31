@@ -11,12 +11,17 @@ import java.util.Locale;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.fluids.FluidContainerRegistry;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
@@ -105,12 +110,10 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private final SccButton[] cycleAllSides = new SccButton[ROUTE_KINDS.length];
     private final SccButton[] offAllSides = new SccButton[ROUTE_KINDS.length];
     private final SccButton[] autoAllSides = new SccButton[ROUTE_KINDS.length];
-    private SccButton fuelItemButton;
-    private SccButton fuelFluidButton;
-    private SccButton fuelKeepMinus;
-    private SccButton fuelKeepPlus;
-    private SccButton fuelFluidKeepMinus;
-    private SccButton fuelFluidKeepPlus;
+    private SccButton fuelButton;
+    private SccButton fuelMinus;
+    private SccButton fuelPlus;
+    private SccButton energyButton;
     private final List<TabButton> tabButtons = new ArrayList<TabButton>();
 
     private static final class TabButton {
@@ -713,46 +716,32 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                         14));
         }
 
-        fuelItemButton = addButton(
+        fuelButton = addButton(
+            new SccButton(tr("scc_processing.gui.supply.fuel"), this::pickFuel).bounds(
+                guiLeft + ProcessingCalculatorLayout.SUPPLY_FUEL_X,
+                guiTop + ProcessingCalculatorLayout.SUPPLY_FUEL_Y,
+                ProcessingCalculatorLayout.SUPPLY_FUEL_W,
+                14));
+        fuelMinus = addButton(
+            new SccButton("-", () -> changeFuel(-1)).bounds(
+                guiLeft + ProcessingCalculatorLayout.SUPPLY_MINUS_X,
+                guiTop + ProcessingCalculatorLayout.SUPPLY_FUEL_Y,
+                14,
+                14));
+        fuelPlus = addButton(
+            new SccButton("+", () -> changeFuel(1)).bounds(
+                guiLeft + ProcessingCalculatorLayout.SUPPLY_PLUS_X,
+                guiTop + ProcessingCalculatorLayout.SUPPLY_FUEL_Y,
+                14,
+                14));
+        energyButton = addButton(
             new SccButton(
-                tr("scc_processing.gui.supply.fuel_item"),
-                () -> { sendAction(ProcessingActionMessage.TOGGLE_FUEL_ITEM, 0, 0, 0); }).bounds(
+                tr("scc_processing.gui.supply.fe"),
+                () -> sendAction(ProcessingActionMessage.TOGGLE_FUEL_ENERGY, 0, 0, 0)).bounds(
                     guiLeft + 8,
-                    guiTop + ProcessingCalculatorLayout.SUPPLY_ITEM_Y,
-                    ProcessingCalculatorLayout.SUPPLY_BUTTON_W,
+                    guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y,
+                    ProcessingCalculatorLayout.SUPPLY_FE_W,
                     14));
-        fuelFluidButton = addButton(
-            new SccButton(
-                tr("scc_processing.gui.supply.fuel_fluid"),
-                () -> { sendAction(ProcessingActionMessage.TOGGLE_FUEL_FLUID, 0, 0, 0); }).bounds(
-                    guiLeft + 8,
-                    guiTop + ProcessingCalculatorLayout.SUPPLY_FLUID_Y,
-                    ProcessingCalculatorLayout.SUPPLY_BUTTON_W,
-                    14));
-        fuelKeepMinus = addButton(
-            new SccButton("-", () -> sendAction(ProcessingActionMessage.ADJUST_FUEL_KEEP, 0, 0, -1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.SUPPLY_KEEP_MINUS_X,
-                guiTop + ProcessingCalculatorLayout.SUPPLY_KEEP_ITEM_BTN_Y,
-                14,
-                14));
-        fuelKeepPlus = addButton(
-            new SccButton("+", () -> sendAction(ProcessingActionMessage.ADJUST_FUEL_KEEP, 0, 0, 1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.SUPPLY_KEEP_PLUS_X,
-                guiTop + ProcessingCalculatorLayout.SUPPLY_KEEP_ITEM_BTN_Y,
-                14,
-                14));
-        fuelFluidKeepMinus = addButton(
-            new SccButton("-", () -> sendAction(ProcessingActionMessage.ADJUST_FUEL_FLUID, 0, 0, -1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.SUPPLY_KEEP_MINUS_X,
-                guiTop + ProcessingCalculatorLayout.SUPPLY_KEEP_FLUID_BTN_Y,
-                14,
-                14));
-        fuelFluidKeepPlus = addButton(
-            new SccButton("+", () -> sendAction(ProcessingActionMessage.ADJUST_FUEL_FLUID, 0, 0, 1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.SUPPLY_KEEP_PLUS_X,
-                guiTop + ProcessingCalculatorLayout.SUPPLY_KEEP_FLUID_BTN_Y,
-                14,
-                14));
     }
 
     private static int nextSideMode(ProcessingSettings shown, int kind, int face) {
@@ -1045,6 +1034,11 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 return;
             }
         }
+        if (mouseButton == 0 && overFuelSlot(mouseX, mouseY)) {
+            SccButton.clickSound();
+            pickFuel();
+            return;
+        }
         if (tab == TAB_PATTERN && mouseButton == 0) {
             int action = patternActionAt(mouseX, mouseY);
             if (action == 100) {
@@ -1193,6 +1187,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         SccGui.panel(left, top, IMAGE_W, IMAGE_H, SccGui.BG);
         SccGui.header(left + 1, top + 1, IMAGE_W - 2, 14);
         drawTabs(left, top, shown);
+        if (tab == TAB_SUPPLY) {
+            renderSupply(left, top);
+        }
         if (tab == TAB_MAIN) {
             SccGui.inset(left + 6, top + RECIPE_Y - 2, IMAGE_W - 12, RECIPE_CELL + 4);
             renderRecipes(left, top, mouseX, mouseY);
@@ -1489,43 +1486,30 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             }
         }
 
-        if (fuelItemButton != null) {
-            fuelItemButton.hidden(!supplyTab);
-            fuelItemButton.selected(shown.fuelItem());
-            fuelItemButton.describe(
-                tr("scc_processing.gui.supply.fuel_item"),
-                tr(shown.fuelItem() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
-                tr("scc_processing.gui.supply.fuel_item.tip"));
-            fuelFluidButton.hidden(!supplyTab);
-            fuelFluidButton.selected(shown.fuelFluid());
-            fuelFluidButton.describe(
-                tr("scc_processing.gui.supply.fuel_fluid"),
-                tr(shown.fuelFluid() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
-                tr("scc_processing.gui.supply.fuel_fluid.tip"));
-            fuelKeepMinus.hidden(!supplyTab);
-            fuelKeepMinus.active(hasSettings && shown.fuelKeep() > ProcessingSettings.FUEL_KEEP_MIN);
-            fuelKeepMinus.describe(
-                tr("scc_processing.gui.supply.fuel_keep", Integer.valueOf(shown.fuelKeep())),
-                null,
-                tr("scc_processing.gui.supply.fuel_keep.tip"));
-            fuelKeepPlus.hidden(!supplyTab);
-            fuelKeepPlus.active(hasSettings && shown.fuelKeep() < ProcessingSettings.FUEL_KEEP_MAX);
-            fuelKeepPlus.describe(
-                tr("scc_processing.gui.supply.fuel_keep", Integer.valueOf(shown.fuelKeep())),
-                null,
-                tr("scc_processing.gui.supply.fuel_keep.tip"));
-            fuelFluidKeepMinus.hidden(!supplyTab);
-            fuelFluidKeepMinus.active(hasSettings && shown.fuelFluidKeep() > ProcessingSettings.FUEL_FLUID_KEEP_MIN);
-            fuelFluidKeepMinus.describe(
-                tr("scc_processing.gui.supply.fuel_fluid_keep", Integer.valueOf(shown.fuelFluidKeep())),
-                null,
-                tr("scc_processing.gui.supply.fuel_fluid_keep.tip"));
-            fuelFluidKeepPlus.hidden(!supplyTab);
-            fuelFluidKeepPlus.active(hasSettings && shown.fuelFluidKeep() < ProcessingSettings.FUEL_FLUID_KEEP_MAX);
-            fuelFluidKeepPlus.describe(
-                tr("scc_processing.gui.supply.fuel_fluid_keep", Integer.valueOf(shown.fuelFluidKeep())),
-                null,
-                tr("scc_processing.gui.supply.fuel_fluid_keep.tip"));
+        if (fuelButton != null) {
+            boolean fluid = shown.fuelFluid() != null;
+            fuelButton.hidden(!supplyTab);
+            fuelButton.active(hasSettings);
+            fuelButton
+                .describe(tr("scc_processing.gui.supply.fuel"), fuelName(shown), tr("scc_processing.gui.supply.fuel.tip"));
+            String keeps = keepText(shown);
+            fuelMinus.hidden(!supplyTab);
+            fuelMinus.active(
+                hasSettings && (fluid ? shown.fuelFluidKeep() > ProcessingSettings.FUEL_FLUID_KEEP_MIN
+                    : shown.fuelKeep() > ProcessingSettings.FUEL_KEEP_MIN));
+            fuelMinus.describe(keeps, null, tr("scc_processing.gui.supply.amount.tip"));
+            fuelPlus.hidden(!supplyTab);
+            fuelPlus.active(
+                hasSettings && (fluid ? shown.fuelFluidKeep() < ProcessingSettings.FUEL_FLUID_KEEP_MAX
+                    : shown.fuelKeep() < ProcessingSettings.FUEL_KEEP_MAX));
+            fuelPlus.describe(keeps, null, tr("scc_processing.gui.supply.amount.tip"));
+            energyButton.hidden(!supplyTab);
+            energyButton.active(hasSettings);
+            energyButton.selected(shown.fuelEnergy());
+            energyButton.describe(
+                tr("scc_processing.gui.supply.fe"),
+                tr(shown.fuelEnergy() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+                tr("scc_processing.gui.supply.fe.tip"));
         }
 
         startButton.active(hasRecipe && !working && hasSettings);
@@ -2014,6 +1998,137 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         text().wrapped(hint, 8, ProcessingCalculatorLayout.ROUTING_HINT_Y, IMAGE_W - 16, 2, SccGui.MUTED, 9);
     }
 
+    private static String keepText(ProcessingSettings shown) {
+        return shown.fuelFluid() != null
+            ? tr("scc_processing.gui.supply.keep_fluid", SccGui.num(shown.fuelFluidKeep()))
+            : tr("scc_processing.gui.supply.keep", Integer.valueOf(shown.fuelKeep()));
+    }
+
+    private static String fuelName(ProcessingSettings shown) {
+        if (shown.fuelFluid() != null) {
+            return new FluidStack(
+                shown.fuelFluid()
+                    .getFluid(),
+                1).getLocalizedName();
+        }
+        return shown.fuelItem() == null ? tr("scc_processing.gui.supply.nofuel")
+            : shown.fuelItem()
+                .toStack(1)
+                .getDisplayName();
+    }
+
+    /** Fuel for a click with this item: a lava bucket is fuel for a furnace, and liquid for a machine with a tank. */
+    private boolean chooseFuel(Object dragged) {
+        ItemStack stack = dragged instanceof ItemStack[] && ((ItemStack[]) dragged).length > 0
+            ? ((ItemStack[]) dragged)[0]
+            : dragged instanceof ItemStack ? (ItemStack) dragged : null;
+        FluidStack fluid = dragged instanceof FluidStack ? (FluidStack) dragged : null;
+        ProcessingClientState.Snapshot state = snapshot();
+        boolean furnace = state != null && state.settings()
+            .fuelFluid() == null && state.fuelInside() >= 0;
+        if (stack != null && !furnace) {
+            fluid = FluidContainerRegistry.getFluidForFilledItem(stack);
+        }
+        if (fluid != null && fluid.getFluid() != null) {
+            sendAction(
+                ProcessingActionMessage.CHOOSE_FUEL,
+                ProcessingActionMessage.FUEL_FLUID,
+                FluidRegistry.getFluidID(fluid.getFluid()),
+                0);
+            return true;
+        }
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
+        sendAction(
+            ProcessingActionMessage.CHOOSE_FUEL,
+            ProcessingActionMessage.FUEL_ITEM,
+            Item.getIdFromItem(stack.getItem()),
+            stack.getItemDamage());
+        return true;
+    }
+
+    private void pickFuel() {
+        if (isShiftKeyDown()) {
+            sendAction(ProcessingActionMessage.CHOOSE_FUEL, ProcessingActionMessage.FUEL_CLEAR, 0, 0);
+        } else {
+            chooseFuel(mc.thePlayer.inventory.getItemStack());
+        }
+    }
+
+    private void changeFuel(int direction) {
+        int step = direction * (isCtrlKeyDown() ? 64 : isShiftKeyDown() ? 8 : 1);
+        sendAction(
+            viewSettings().fuelFluid() != null ? ProcessingActionMessage.ADJUST_FUEL_FLUID
+                : ProcessingActionMessage.ADJUST_FUEL_KEEP,
+            0,
+            0,
+            step);
+    }
+
+    private boolean overFuelSlot(int mouseX, int mouseY) {
+        int x = guiLeft + 8;
+        int y = guiTop + ProcessingCalculatorLayout.SUPPLY_FUEL_Y - 2;
+        return tab == TAB_SUPPLY && mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18;
+    }
+
+    /** An item or fluid dragged out of NEI onto the fuel. */
+    boolean dropFuelAt(int mouseX, int mouseY, Object dragged) {
+        boolean button = tab == TAB_SUPPLY && mouseX >= guiLeft + ProcessingCalculatorLayout.SUPPLY_FUEL_X
+            && mouseX < guiLeft + ProcessingCalculatorLayout.SUPPLY_FUEL_X + ProcessingCalculatorLayout.SUPPLY_FUEL_W
+            && mouseY >= guiTop + ProcessingCalculatorLayout.SUPPLY_FUEL_Y
+            && mouseY < guiTop + ProcessingCalculatorLayout.SUPPLY_FUEL_Y + 14;
+        return (button || overFuelSlot(mouseX, mouseY)) && chooseFuel(dragged);
+    }
+
+    /** The chosen fuel and the bar of the machine's energy. */
+    private void renderSupply(int left, int top) {
+        ProcessingSettings shown = viewSettings();
+        int x = left + 8;
+        int y = top + ProcessingCalculatorLayout.SUPPLY_FUEL_Y - 2;
+        SccGui.slot(x, y);
+        IIcon fluid = shown.fuelFluid() == null ? null
+            : shown.fuelFluid()
+                .getFluid()
+                .getStillIcon();
+        if (fluid != null) {
+            int color = shown.fuelFluid()
+                .getFluid()
+                .getColor();
+            mc.getTextureManager()
+                .bindTexture(TextureMap.locationBlocksTexture);
+            GL11.glColor4f((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
+            drawTexturedModelRectFromIcon(x + 1, y + 1, fluid, 16, 16);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        } else if (shown.fuelItem() != null) {
+            SccGui.item(
+                itemRender,
+                fontRendererObj,
+                mc.getTextureManager(),
+                shown.fuelItem()
+                    .toStack(1),
+                x + 1,
+                y + 1);
+        }
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null && state.feRoom() > 0L) {
+            int bar = left + ProcessingCalculatorLayout.SUPPLY_BAR_X;
+            int barY = top + ProcessingCalculatorLayout.SUPPLY_FE_Y + 4;
+            SccGui.inset(bar, barY, ProcessingCalculatorLayout.SUPPLY_BAR_W, 6);
+            int filled = (int) Math.round(
+                (ProcessingCalculatorLayout.SUPPLY_BAR_W - 2)
+                    * Math.min(1.0D, (double) state.feInside() / state.feRoom()));
+            if (filled > 0) {
+                SccGui.rectAmongItems(
+                    bar + 1,
+                    barY + 1,
+                    bar + 1 + filled,
+                    barY + 5,
+                    shown.fuelEnergy() ? SccGui.WARN : SccGui.MUTED);
+            }
+        }
+    }
+
     private void drawSupplyTab(ProcessingSettings shown) {
         text().text(
             tr("scc_processing.gui.supply.title"),
@@ -2021,32 +2136,43 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             ProcessingCalculatorLayout.SUPPLY_TITLE_Y,
             IMAGE_W - 16,
             SccGui.ACCENT);
+        boolean fluid = shown.fuelFluid() != null;
+        boolean chosen = fluid || shown.fuelItem() != null;
+        text().centered(
+            fluid ? shown.fuelFluidKeep() % 1000 == 0 ? shown.fuelFluidKeep() / 1000 + "B"
+                : String.format(java.util.Locale.ROOT, "%.1fB", Double.valueOf(shown.fuelFluidKeep() / 1000.0D))
+                : Integer.toString(shown.fuelKeep()),
+            ProcessingCalculatorLayout.SUPPLY_MINUS_X + 14,
+            ProcessingCalculatorLayout.SUPPLY_FUEL_Y + 3,
+            ProcessingCalculatorLayout.SUPPLY_PLUS_X - ProcessingCalculatorLayout.SUPPLY_MINUS_X - 14,
+            chosen ? SccGui.ACCENT : SccGui.MUTED);
+        ProcessingClientState.Snapshot state = snapshot();
+        String line = fuelName(shown);
+        if (chosen && state != null && state.fuelInside() >= 0) {
+            line = tr("scc_processing.gui.supply.inside", SccGui.num(state.fuelInside()), line);
+        }
         text().text(
-            tr(shown.fuelItem() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
-            ProcessingCalculatorLayout.SUPPLY_STATE_X,
-            ProcessingCalculatorLayout.SUPPLY_ITEM_Y + 3,
-            ProcessingCalculatorLayout.SUPPLY_STATE_W,
-            shown.fuelItem() ? SccGui.GOOD : SccGui.MUTED);
-        text().text(
-            tr(shown.fuelFluid() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
-            ProcessingCalculatorLayout.SUPPLY_STATE_X,
-            ProcessingCalculatorLayout.SUPPLY_FLUID_Y + 3,
-            ProcessingCalculatorLayout.SUPPLY_STATE_W,
-            shown.fuelFluid() ? SccGui.GOOD : SccGui.MUTED);
-        text().text(
-            tr("scc_processing.gui.supply.fuel_keep", Integer.valueOf(shown.fuelKeep())),
+            line,
+            ProcessingCalculatorLayout.SUPPLY_FUEL_X,
+            ProcessingCalculatorLayout.SUPPLY_NAME_Y,
+            IMAGE_W - ProcessingCalculatorLayout.SUPPLY_FUEL_X - 8,
+            chosen ? SccGui.TEXT : SccGui.WARN);
+        if (state == null || state.feRoom() <= 0L) {
+            text().text(
+                tr("scc_processing.gui.supply.fe.none"),
+                ProcessingCalculatorLayout.SUPPLY_BAR_X,
+                ProcessingCalculatorLayout.SUPPLY_FE_Y + 3,
+                ProcessingCalculatorLayout.SUPPLY_BAR_W,
+                SccGui.MUTED);
+        }
+        text().wrapped(
+            tr("scc_processing.gui.supply.hint"),
             8,
-            ProcessingCalculatorLayout.SUPPLY_KEEP_ITEM_Y,
-            ProcessingCalculatorLayout.SUPPLY_KEEP_W,
-            SccGui.TEXT);
-        text().text(
-            tr("scc_processing.gui.supply.fuel_fluid_keep", Integer.valueOf(shown.fuelFluidKeep())),
-            8,
-            ProcessingCalculatorLayout.SUPPLY_KEEP_FLUID_Y,
-            ProcessingCalculatorLayout.SUPPLY_KEEP_W,
-            SccGui.TEXT);
-        String hint = tr("scc_processing.gui.supply.hint") + " " + tr("scc_processing.gui.supply.fluid_hint");
-        text().wrapped(hint, 8, ProcessingCalculatorLayout.SUPPLY_HINT_Y, IMAGE_W - 16, 3, SccGui.MUTED, 9);
+            ProcessingCalculatorLayout.SUPPLY_HINT_Y,
+            IMAGE_W - 16,
+            3,
+            SccGui.MUTED,
+            9);
     }
 
     @Override
@@ -2080,6 +2206,23 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                         mouseY);
                     return;
                 }
+            }
+            ProcessingClientState.Snapshot supply = tab == TAB_SUPPLY ? snapshot() : null;
+            if (supply != null && supply.feRoom() > 0L
+                && mouseX >= guiLeft + ProcessingCalculatorLayout.SUPPLY_BAR_X
+                && mouseX
+                    < guiLeft + ProcessingCalculatorLayout.SUPPLY_BAR_X + ProcessingCalculatorLayout.SUPPLY_BAR_W
+                && mouseY >= guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y
+                && mouseY < guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y + 14) {
+                drawTooltip(
+                    java.util.Collections.singletonList(
+                        tr(
+                            "scc_processing.gui.supply.fe.level",
+                            SccGui.num(supply.feInside()),
+                            SccGui.num(supply.feRoom()))),
+                    mouseX,
+                    mouseY);
+                return;
             }
             int hoveredTab = tabIndexAt(mouseX, mouseY);
             if (hoveredTab >= 0) {

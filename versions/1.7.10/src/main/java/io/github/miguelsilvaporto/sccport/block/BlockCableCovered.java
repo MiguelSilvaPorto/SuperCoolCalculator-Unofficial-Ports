@@ -20,6 +20,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlockAccess;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLight;
 
 /**
  * The same cable block while a facade covers it: one full cube for light, hit boxes and
@@ -41,7 +42,7 @@ public class BlockCableCovered extends BlockCable {
         super();
         this.opaque = opaque;
         this.renderPass = renderPass;
-        setLightOpacity(15);
+        setLightOpacity(opaque ? 15 : 0);
     }
 
     @Override
@@ -81,13 +82,28 @@ public class BlockCableCovered extends BlockCable {
     }
 
     @Override
+    public boolean canRenderInPass(int pass) {
+        if (opaque) {
+            return pass == 0;
+        }
+        return pass == 0 || pass == 1;
+    }
+
+    @Override
     public int getLightOpacity() {
-        return 15;
+        return opaque ? 15 : 0;
     }
 
     @Override
     public int getLightOpacity(IBlockAccess world, int x, int y, int z) {
-        return 15;
+        if (opaque) {
+            return 15;
+        }
+        TileEntityCable cable = FacadeBlockAccess.cableAt(world, x, y, z);
+        if (cable == null || !cable.hasFacade()) {
+            return 0;
+        }
+        return FacadeLight.opacity(world, x, y, z, cable.facadeBlock());
     }
 
     @Override

@@ -6,15 +6,61 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal;
 
+import java.util.UUID;
+
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 
 import io.github.miguelsilvaporto.sccport.wireless.WirelessRange;
 
+import cpw.mods.fml.common.Loader;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+
 /** Network Antenna: wireless terminal range and upgrade state. */
 public class TileEntityNetworkAntenna extends TileEntity {
 
+    private static Class<? extends TileEntityNetworkAntenna> kind = TileEntityNetworkAntenna.class;
+
     private final WirelessRange range = new WirelessRange();
+    private UUID placer;
+    private String placerName = "";
+
+    /** The antenna of this game, chosen once while the mod loads: with AE2 it can also join an ME network. */
+    static Class<? extends TileEntityNetworkAntenna> chooseKind() {
+        if (Loader.isModLoaded("appliedenergistics2")) {
+            try {
+                kind = Class.forName("io.github.miguelsilvaporto.sccport.terminal.Ae2AntennaTile")
+                    .asSubclass(TileEntityNetworkAntenna.class);
+            } catch (ClassNotFoundException | LinkageError e) {
+                SccLog.warning(SccLog.Part.COMPAT, "The Network Antenna cannot join ME networks of this AE2", e);
+            }
+        }
+        return kind;
+    }
+
+    static TileEntityNetworkAntenna create() {
+        try {
+            return kind.newInstance();
+        } catch (InstantiationException | IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Who placed the antenna; null for one from an older version. */
+    public UUID placer() {
+        return placer;
+    }
+
+    String placerName() {
+        return placerName;
+    }
+
+    void setPlacer(EntityPlayer player) {
+        placer = player.getUniqueID();
+        placerName = player.getCommandSenderName();
+        markDirty();
+    }
 
     public WirelessRange rangeState() {
         return range;
@@ -45,12 +91,25 @@ public class TileEntityNetworkAntenna extends TileEntity {
     public void writeToNBT(NBTTagCompound tag) {
         super.writeToNBT(tag);
         range.writeToNBT(tag);
+        if (placer != null) {
+            tag.setString("placer", placer.toString());
+            tag.setString("placerName", placerName);
+        }
     }
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag);
         range.readFromNBT(tag);
+        placer = null;
+        placerName = tag.getString("placerName");
+        if (tag.hasKey("placer")) {
+            try {
+                placer = UUID.fromString(tag.getString("placer"));
+            } catch (IllegalArgumentException broken) {
+                placerName = "";
+            }
+        }
     }
 
     @Override

@@ -43,15 +43,15 @@ class FourthVersionWormholeTest extends WormholeTestBase {
         assertTrue(
             WormholeTestWorld.GATE.onBlockActivated(world, 0, GATE_Y, 0, stranger, 1, 0.5F, 0.5F, 0.5F),
             "the click is consumed");
-        assertTrue(stranger.messages.size() > 0, "a refused gate window must tell the player");
-        assertEquals("scc.msg.security.denied", stranger.lastMessageKey());
+        assertTrue(stranger.actionBars.size() > 0, "a refused gate window must tell the player");
+        assertEquals("scc.msg.security.denied", stranger.lastActionBarKey());
         assertEquals(-1, stranger.openedGui, "a refused gate window must not open");
 
         fixture.controller.trust(stranger.id, "Stranger", SccSecurity.Right.BUILD.bit());
-        stranger.messages.clear();
+        stranger.actionBars.clear();
         assertTrue(WormholeTestWorld.GATE.onBlockActivated(world, 0, GATE_Y, 0, stranger, 1, 0.5F, 0.5F, 0.5F));
         assertEquals(WormholeMod.GUI_GATE, stranger.openedGui);
-        assertFalse(stranger.messages.contains("scc.msg.security.denied"));
+        assertFalse(stranger.actionBars.contains("scc.msg.security.denied"));
     }
 
     @Test
@@ -64,7 +64,7 @@ class FourthVersionWormholeTest extends WormholeTestBase {
         WormholeTravel.mover = mover;
         assertTrue(WormholeTravel.jump(player, 0, 0, GATE_Y, 0, 0, 2, GATE_Y, 0));
         Object cost = null;
-        for (net.minecraft.util.IChatComponent message : player.messages) {
+        for (net.minecraft.util.IChatComponent message : player.actionBars) {
             if (message instanceof net.minecraft.util.ChatComponentTranslation
                 && "scc.msg.wormhole.jumped".equals(((net.minecraft.util.ChatComponentTranslation) message).getKey())) {
                 Object[] args = ((net.minecraft.util.ChatComponentTranslation) message).getFormatArgs();
@@ -93,11 +93,11 @@ class FourthVersionWormholeTest extends WormholeTestBase {
         fixture.gateA.refresh();
         WormholeRemote.openList(stranger, remote);
         assertEquals(-1, stranger.openedGui);
-        assertEquals("scc.msg.security.denied", stranger.lastMessageKey());
+        assertEquals("scc.msg.security.denied", stranger.lastActionBarKey());
         fixture.controller.trust(stranger.id, "Stranger", SccSecurity.Right.BUILD.bit());
-        stranger.messages.clear();
+        stranger.actionBars.clear();
         WormholeRemote.openList(stranger, remote);
         assertEquals(WormholeMod.GUI_REMOTE, stranger.openedGui);
-        assertNull(stranger.lastMessageKey());
+        assertNull(stranger.lastActionBarKey());
     }
 }

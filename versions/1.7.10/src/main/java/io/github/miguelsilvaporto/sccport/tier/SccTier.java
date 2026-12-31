@@ -20,19 +20,44 @@ public enum SccTier {
     public static final long UNLIMITED_ENERGY_RATE = 9007199254740991L;
 
     private final String id;
-    private final int ticksPerOperation;
-    private final int parallelJobs;
-    private final long energyPerTick;
-    private final int rangeBonus;
+    private final int builtInTicksPerOperation;
+    private final int builtInParallelJobs;
+    private final long builtInEnergyPerTick;
+    private final int builtInRangeBonus;
     private final int color;
+    private volatile int ticksPerOperation;
+    private volatile int parallelJobs;
+    private volatile long energyPerTick;
+    private volatile int rangeBonus;
 
     SccTier(String id, int ticksPerOperation, int parallelJobs, long energyPerTick, int rangeBonus, int color) {
         this.id = id;
+        this.builtInTicksPerOperation = ticksPerOperation;
+        this.builtInParallelJobs = parallelJobs;
+        this.builtInEnergyPerTick = energyPerTick;
+        this.builtInRangeBonus = rangeBonus;
+        this.color = color;
         this.ticksPerOperation = ticksPerOperation;
         this.parallelJobs = parallelJobs;
         this.energyPerTick = energyPerTick;
         this.rangeBonus = rangeBonus;
-        this.color = color;
+    }
+
+    /**
+     * Applies the server settings the same way original {@code SccBalance.withConfig} did:
+     * positive ticks/jobs and non-negative energy/range override the tier, anything else keeps
+     * the built-in value. Running machines read these fields every tick, so changes apply at once.
+     */
+    public void applyBalance(long ticks, long jobs, long energy, long range) {
+        ticksPerOperation = ticks > 0L ? (int) Math.min(72000L, ticks) : builtInTicksPerOperation;
+        parallelJobs = jobs > 0L ? (int) Math.min(4096L, jobs) : builtInParallelJobs;
+        energyPerTick = energy >= 0L ? Math.min(UNLIMITED_ENERGY_RATE, energy) : builtInEnergyPerTick;
+        rangeBonus = range >= 0L ? (int) Math.min(1000000L, range) : builtInRangeBonus;
+    }
+
+    /** Restores the values from the mod's balance table. */
+    public void resetBalance() {
+        applyBalance(-1L, -1L, -1L, -1L);
     }
 
     public String id() {

@@ -2,6 +2,8 @@ package io.github.miguelsilvaporto.sccport.forge;
 
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.lang.TextFormat;
+
 /** Localization helper with an English fallback for texts loaded by {@link ForgeLang}. */
 public final class ForgeText {
 
@@ -11,7 +13,7 @@ public final class ForgeText {
         try {
             String translated = StatCollector.translateToLocal(key);
             if (translated != null && !translated.isEmpty() && !translated.equals(key)) {
-                return translated;
+                return TextFormat.unescapedPercent(translated);
             }
         } catch (Throwable ignored) {
             // fall back

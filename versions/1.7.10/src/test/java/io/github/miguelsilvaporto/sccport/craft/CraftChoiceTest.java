@@ -357,7 +357,7 @@ class CraftChoiceTest {
         CraftPlan automatic = planWithChoices(
             stack(out, 1),
             2L,
-            stock(stack(base, 2), stack(materialA, 1), stack(materialB, 1)),
+            stock(stack(base, 2), stack(materialA, 100), stack(materialB, 1)),
             source,
             RecipeChoices.NONE);
         assertTrue(automatic.isPossible(), "missing=" + automatic.getMissingItems());
@@ -367,7 +367,7 @@ class CraftChoiceTest {
         CraftPlan fixed = planWithChoices(
             stack(out, 1),
             2L,
-            stock(stack(base, 2), stack(materialA, 1), stack(materialB, 1)),
+            stock(stack(base, 2), stack(materialA, 100), stack(materialB, 1)),
             source,
             fixChosen);
         assertTrue(fixed.isPossible(), "missing=" + fixed.getMissingItems());
@@ -475,10 +475,10 @@ class CraftChoiceTest {
                 .getMaxAmount(),
             "the fixed machine recipe limits the maximum to its own material");
         assertEquals(
-            4,
+            6,
             OrderMaxPlanner.evaluate(target, live, source, FluidStore.empty(), FluidOption.AUTO)
                 .getMaxAmount(),
-            "without the fixed choice the table recipe makes four");
+            "without the fixed choice both recipes can be mixed to make six");
     }
 
     @Test
@@ -529,6 +529,11 @@ class CraftChoiceTest {
 
     @Test
     void flowPriorityPrefersTheHigherPriorityRecipe() {
+        priorityWins(7, true);
+        priorityWins(-7, false);
+    }
+
+    private static void priorityWins(int priority, boolean wins) {
         Item out = TestItems.item();
         Item baseA = TestItems.item();
         Item baseB = TestItems.item();
@@ -545,7 +550,7 @@ class CraftChoiceTest {
                 0,
                 0,
                 0,
-                7,
+                priority,
                 0,
                 "",
                 null));
@@ -564,11 +569,11 @@ class CraftChoiceTest {
             plan.getSteps()
                 .size());
         assertEquals(
-            high.getId(),
+            (wins ? high : low).getId(),
             plan.getSteps()
                 .get(0)
                 .getRecipe()
                 .getId(),
-            "a positive flow priority must beat an equal recipe without it");
+            "priority " + priority + " against an equal recipe without one");
     }
 }

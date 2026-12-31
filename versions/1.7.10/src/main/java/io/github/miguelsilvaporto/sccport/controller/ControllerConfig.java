@@ -47,6 +47,22 @@ public final class ControllerConfig {
     public static final int MAX_BREAK_TICKS = 1200;
     public static final int[] DEFAULT_BREAK_BLOCKS = { 1, 1, 1, 4, 8, 16 };
     public static final int[] DEFAULT_BREAK_TICKS = { 40, 20, 10, 10, 10, 10 };
+    public static final long MIN_CALC_TICKS_PER_OPERATION = -1L;
+    public static final long MAX_CALC_TICKS_PER_OPERATION = 72000L;
+    public static final long MIN_CALC_PARALLEL_JOBS = -1L;
+    public static final long MAX_CALC_PARALLEL_JOBS = 4096L;
+    public static final long MIN_CALC_ENERGY_PER_TICK = -1L;
+    public static final long MAX_CALC_ENERGY_PER_TICK = SccTier.UNLIMITED_ENERGY_RATE;
+    public static final long MIN_CALC_RANGE_BONUS = -1L;
+    public static final long MAX_CALC_RANGE_BONUS = 1000000L;
+    public static final long DEFAULT_CALC_TICKS_PER_OPERATION = -1L;
+    public static final long DEFAULT_CALC_PARALLEL_JOBS = -1L;
+    public static final long DEFAULT_CALC_ENERGY_PER_TICK = -1L;
+    public static final long DEFAULT_CALC_RANGE_BONUS = -1L;
+    public static final long[] DEFAULT_CALC_TICKS = { -1L, -1L, -1L, -1L, -1L, -1L };
+    public static final long[] DEFAULT_CALC_PARALLEL = { -1L, -1L, -1L, -1L, -1L, -1L };
+    public static final long[] DEFAULT_CALC_ENERGY = { -1L, -1L, -1L, -1L, -1L, -1L };
+    public static final long[] DEFAULT_CALC_RANGE = { -1L, -1L, -1L, -1L, -1L, -1L };
     public static final int[] DEFAULT_OVERDRIVE_COSTS = { 1, 2, 4, 8 };
     public static final int DEFAULT_WORMHOLE_BASE = 1000;
     public static final int DEFAULT_WORMHOLE_PER_BLOCK = 10;
@@ -77,6 +93,54 @@ public final class ControllerConfig {
     public static final String[] BREAKING_TIERS = { "Basic", "RedDwarf", "YellowStar", "BlueGiant", "NeutronStar",
         "Singularity" };
 
+    public static final int DEFAULT_CRADLE_SPEED = 100;
+    public static final int DEFAULT_CRADLE_RANGE = 64;
+    public static final int DEFAULT_CRADLE_HOLE_MERGES = 1;
+    public static final int DEFAULT_CRADLE_HOLE_MERGE_BONUS = 10000;
+    public static final int DEFAULT_CRADLE_FOOD_PER_CHRONON = 40;
+    public static final boolean DEFAULT_CRADLE_BLAST = false;
+    public static final int MIN_CRADLE_SPEED = 1;
+    public static final int MAX_CRADLE_SPEED = 100000000;
+    public static final int MIN_CRADLE_RANGE = 0;
+    public static final int MAX_CRADLE_RANGE = 1024;
+    public static final int MIN_CRADLE_HOLE_MERGES = 0;
+    public static final int MAX_CRADLE_HOLE_MERGES = 1000;
+    public static final int MIN_CRADLE_HOLE_MERGE_BONUS = 0;
+    public static final int MAX_CRADLE_HOLE_MERGE_BONUS = 100000000;
+    public static final int MIN_CRADLE_FOOD_PER_CHRONON = 0;
+    public static final int MAX_CRADLE_FOOD_PER_CHRONON = 1000000;
+    public static final boolean DEFAULT_FACTORY_LOG = true;
+    public static final boolean DEFAULT_AE2_PROVIDER = true;
+    public static final boolean DEFAULT_METEORS = true;
+    public static final int DEFAULT_METEOR_CHANCE = 12;
+    public static final int MIN_METEOR_CHANCE = 0;
+    public static final int MAX_METEOR_CHANCE = 100;
+    public static final boolean DEFAULT_METEORS_AVOID_CLAIMS = true;
+    public static final boolean DEFAULT_METEOR_SHOWERS = true;
+    public static final int DEFAULT_METEOR_SHOWER_EVERY = 1;
+    public static final int MIN_METEOR_SHOWER_EVERY = 1;
+    public static final int MAX_METEOR_SHOWER_EVERY = 100;
+    public static final int DEFAULT_METEOR_SHOWER_METEORS = 4;
+    public static final int MIN_METEOR_SHOWER_METEORS = 0;
+    public static final int MAX_METEOR_SHOWER_METEORS = 20;
+    public static final boolean DEFAULT_LITTLE_STAR_LIGHT_BLOCKS = false;
+    public static final int DEFAULT_CHRONO_SKIP_COST = 1;
+    public static final int DEFAULT_CHRONO_HOLD_COST = 1;
+    public static final int DEFAULT_CHRONO_WEATHER_COST = 1;
+    public static final int MIN_CHRONO_COST = 0;
+    public static final int MAX_CHRONO_COST = 64;
+    public static final int DEFAULT_ORBIT_MAGIC_RESIST_PER_STRENGTH = 15;
+    public static final int DEFAULT_ORBIT_MAGIC_RESIST_CAP = 60;
+    public static final int MIN_ORBIT_MAGIC_RESIST = 0;
+    public static final int MAX_ORBIT_MAGIC_RESIST = 100;
+    public static final boolean DEFAULT_ORBIT_VISUALS_ENABLED = true;
+    /** Orbit-satellites task names for the same defaults. */
+    public static final int DEFAULT_ORBIT_MAGIC_PER_STRENGTH = DEFAULT_ORBIT_MAGIC_RESIST_PER_STRENGTH;
+    public static final int DEFAULT_ORBIT_MAGIC_CAP = DEFAULT_ORBIT_MAGIC_RESIST_CAP;
+    public static final boolean DEFAULT_ORBIT_VISUALS = DEFAULT_ORBIT_VISUALS_ENABLED;
+    public static final int MIN_ORBIT_MAGIC = MIN_ORBIT_MAGIC_RESIST;
+    public static final int MAX_ORBIT_MAGIC = MAX_ORBIT_MAGIC_RESIST;
+
     private static ControllerConfig global = new ControllerConfig();
 
     private boolean power = DEFAULT_POWER;
@@ -90,6 +154,10 @@ public final class ControllerConfig {
     private int parallelSteps = DEFAULT_PARALLEL_STEPS;
     private int[] breakBlocks = DEFAULT_BREAK_BLOCKS.clone();
     private int[] breakTicks = DEFAULT_BREAK_TICKS.clone();
+    private long[] calcTicksPerOperation = DEFAULT_CALC_TICKS.clone();
+    private long[] calcParallelJobs = DEFAULT_CALC_PARALLEL.clone();
+    private long[] calcEnergyPerTick = DEFAULT_CALC_ENERGY.clone();
+    private long[] calcRangeBonus = DEFAULT_CALC_RANGE.clone();
     private boolean overdrive = DEFAULT_OVERDRIVE;
     private int overdriveMax = DEFAULT_OVERDRIVE_MAX;
     private int overdriveRampSeconds = DEFAULT_OVERDRIVE_RAMP_SECONDS;
@@ -105,6 +173,27 @@ public final class ControllerConfig {
     private boolean wormholeRemoteShared = DEFAULT_WORMHOLE_REMOTE_SHARED;
     private boolean wormholePreview = DEFAULT_WORMHOLE_PREVIEW;
     private int[] wormholeBlockedDimensions = DEFAULT_WORMHOLE_BLOCKED_DIMENSIONS.clone();
+    private int cradleSpeed = DEFAULT_CRADLE_SPEED;
+    private int cradleRange = DEFAULT_CRADLE_RANGE;
+    private int cradleHoleMerges = DEFAULT_CRADLE_HOLE_MERGES;
+    private int cradleHoleMergeBonus = DEFAULT_CRADLE_HOLE_MERGE_BONUS;
+    private int cradleFoodPerChronon = DEFAULT_CRADLE_FOOD_PER_CHRONON;
+    private boolean cradleBlast = DEFAULT_CRADLE_BLAST;
+    private boolean factoryLog = DEFAULT_FACTORY_LOG;
+    private boolean ae2Provider = DEFAULT_AE2_PROVIDER;
+    private boolean meteors = DEFAULT_METEORS;
+    private int meteorChance = DEFAULT_METEOR_CHANCE;
+    private boolean meteorsAvoidClaims = DEFAULT_METEORS_AVOID_CLAIMS;
+    private boolean meteorShowers = DEFAULT_METEOR_SHOWERS;
+    private int meteorShowerEvery = DEFAULT_METEOR_SHOWER_EVERY;
+    private int meteorShowerMeteors = DEFAULT_METEOR_SHOWER_METEORS;
+    private boolean littleStarLightBlocks = DEFAULT_LITTLE_STAR_LIGHT_BLOCKS;
+    private int chronoSkipCost = DEFAULT_CHRONO_SKIP_COST;
+    private int chronoHoldCost = DEFAULT_CHRONO_HOLD_COST;
+    private int chronoWeatherCost = DEFAULT_CHRONO_WEATHER_COST;
+    private int orbitMagicResistPerStrength = DEFAULT_ORBIT_MAGIC_RESIST_PER_STRENGTH;
+    private int orbitMagicResistCap = DEFAULT_ORBIT_MAGIC_RESIST_CAP;
+    private boolean orbitVisualsEnabled = DEFAULT_ORBIT_VISUALS_ENABLED;
 
     public static ControllerConfig get() {
         return global;
@@ -112,6 +201,19 @@ public final class ControllerConfig {
 
     public static void setGlobal(ControllerConfig config) {
         global = config == null ? new ControllerConfig() : config;
+        global.applyToTiers();
+    }
+
+    /** Pushes the effective per-tier numbers into {@link SccTier} so machines see them at once. */
+    public void applyToTiers() {
+        for (SccTier tier : SccTier.values()) {
+            int index = tier.ordinal();
+            tier.applyBalance(
+                calcTicksPerOperation[index],
+                calcParallelJobs[index],
+                calcEnergyPerTick[index],
+                calcRangeBonus[index]);
+        }
     }
 
     public ControllerConfig copy() {
@@ -127,6 +229,10 @@ public final class ControllerConfig {
         copy.parallelSteps = parallelSteps;
         copy.breakBlocks = breakBlocks.clone();
         copy.breakTicks = breakTicks.clone();
+        copy.calcTicksPerOperation = calcTicksPerOperation.clone();
+        copy.calcParallelJobs = calcParallelJobs.clone();
+        copy.calcEnergyPerTick = calcEnergyPerTick.clone();
+        copy.calcRangeBonus = calcRangeBonus.clone();
         copy.overdrive = overdrive;
         copy.overdriveMax = overdriveMax;
         copy.overdriveRampSeconds = overdriveRampSeconds;
@@ -142,6 +248,27 @@ public final class ControllerConfig {
         copy.wormholeRemoteShared = wormholeRemoteShared;
         copy.wormholePreview = wormholePreview;
         copy.wormholeBlockedDimensions = wormholeBlockedDimensions.clone();
+        copy.cradleSpeed = cradleSpeed;
+        copy.cradleRange = cradleRange;
+        copy.cradleHoleMerges = cradleHoleMerges;
+        copy.cradleHoleMergeBonus = cradleHoleMergeBonus;
+        copy.cradleFoodPerChronon = cradleFoodPerChronon;
+        copy.cradleBlast = cradleBlast;
+        copy.factoryLog = factoryLog;
+        copy.ae2Provider = ae2Provider;
+        copy.meteors = meteors;
+        copy.meteorChance = meteorChance;
+        copy.meteorsAvoidClaims = meteorsAvoidClaims;
+        copy.meteorShowers = meteorShowers;
+        copy.meteorShowerEvery = meteorShowerEvery;
+        copy.meteorShowerMeteors = meteorShowerMeteors;
+        copy.littleStarLightBlocks = littleStarLightBlocks;
+        copy.chronoSkipCost = chronoSkipCost;
+        copy.chronoHoldCost = chronoHoldCost;
+        copy.chronoWeatherCost = chronoWeatherCost;
+        copy.orbitMagicResistPerStrength = orbitMagicResistPerStrength;
+        copy.orbitMagicResistCap = orbitMagicResistCap;
+        copy.orbitVisualsEnabled = orbitVisualsEnabled;
         return copy;
     }
 
@@ -240,6 +367,77 @@ public final class ControllerConfig {
 
     public void setBreakTicks(int tier, int value) {
         breakTicks[clampTier(tier)] = Math.max(MIN_BREAK_TICKS, Math.min(MAX_BREAK_TICKS, value));
+    }
+
+    public long calcTicksPerOperation(int tier) {
+        return calcTicksPerOperation[clampTier(tier)];
+    }
+
+    public long calcTicksPerOperation(SccTier tier) {
+        return calcTicksPerOperation(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setCalcTicksPerOperation(int tier, long value) {
+        calcTicksPerOperation[clampTier(tier)] = clampLong(
+            value,
+            MIN_CALC_TICKS_PER_OPERATION,
+            MAX_CALC_TICKS_PER_OPERATION);
+    }
+
+    public void setCalcTicksPerOperation(SccTier tier, long value) {
+        setCalcTicksPerOperation(tier == null ? 0 : tier.ordinal(), value);
+    }
+
+    public long calcParallelJobs(int tier) {
+        return calcParallelJobs[clampTier(tier)];
+    }
+
+    public long calcParallelJobs(SccTier tier) {
+        return calcParallelJobs(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setCalcParallelJobs(int tier, long value) {
+        calcParallelJobs[clampTier(tier)] = clampLong(value, MIN_CALC_PARALLEL_JOBS, MAX_CALC_PARALLEL_JOBS);
+    }
+
+    public void setCalcParallelJobs(SccTier tier, long value) {
+        setCalcParallelJobs(tier == null ? 0 : tier.ordinal(), value);
+    }
+
+    public long calcEnergyPerTick(int tier) {
+        return calcEnergyPerTick[clampTier(tier)];
+    }
+
+    public long calcEnergyPerTick(SccTier tier) {
+        return calcEnergyPerTick(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setCalcEnergyPerTick(int tier, long value) {
+        calcEnergyPerTick[clampTier(tier)] = clampLong(value, MIN_CALC_ENERGY_PER_TICK, MAX_CALC_ENERGY_PER_TICK);
+    }
+
+    public void setCalcEnergyPerTick(SccTier tier, long value) {
+        setCalcEnergyPerTick(tier == null ? 0 : tier.ordinal(), value);
+    }
+
+    public long calcRangeBonus(int tier) {
+        return calcRangeBonus[clampTier(tier)];
+    }
+
+    public long calcRangeBonus(SccTier tier) {
+        return calcRangeBonus(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setCalcRangeBonus(int tier, long value) {
+        calcRangeBonus[clampTier(tier)] = clampLong(value, MIN_CALC_RANGE_BONUS, MAX_CALC_RANGE_BONUS);
+    }
+
+    public void setCalcRangeBonus(SccTier tier, long value) {
+        setCalcRangeBonus(tier == null ? 0 : tier.ordinal(), value);
+    }
+
+    private static long clampLong(long value, long min, long max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     public boolean overdrive() {
@@ -428,8 +626,180 @@ public final class ControllerConfig {
         return text.toString();
     }
 
+    public int cradleSpeed() {
+        return cradleSpeed;
+    }
+
+    public void setCradleSpeed(int value) {
+        cradleSpeed = value < MIN_CRADLE_SPEED ? DEFAULT_CRADLE_SPEED : Math.min(MAX_CRADLE_SPEED, value);
+    }
+
+    public int cradleRange() {
+        return cradleRange;
+    }
+
+    public void setCradleRange(int value) {
+        cradleRange = value < MIN_CRADLE_RANGE ? DEFAULT_CRADLE_RANGE : Math.min(MAX_CRADLE_RANGE, value);
+    }
+
+    public int cradleHoleMerges() {
+        return cradleHoleMerges;
+    }
+
+    public void setCradleHoleMerges(int value) {
+        cradleHoleMerges = value < MIN_CRADLE_HOLE_MERGES ? DEFAULT_CRADLE_HOLE_MERGES
+            : Math.min(MAX_CRADLE_HOLE_MERGES, value);
+    }
+
+    public int cradleHoleMergeBonus() {
+        return cradleHoleMergeBonus;
+    }
+
+    public void setCradleHoleMergeBonus(int value) {
+        cradleHoleMergeBonus = value < MIN_CRADLE_HOLE_MERGE_BONUS ? DEFAULT_CRADLE_HOLE_MERGE_BONUS
+            : Math.min(MAX_CRADLE_HOLE_MERGE_BONUS, value);
+    }
+
+    public int cradleFoodPerChronon() {
+        return cradleFoodPerChronon;
+    }
+
+    public void setCradleFoodPerChronon(int value) {
+        cradleFoodPerChronon = value < MIN_CRADLE_FOOD_PER_CHRONON ? DEFAULT_CRADLE_FOOD_PER_CHRONON
+            : Math.min(MAX_CRADLE_FOOD_PER_CHRONON, value);
+    }
+
+    public boolean cradleBlast() {
+        return cradleBlast;
+    }
+
+    public void setCradleBlast(boolean value) {
+        cradleBlast = value;
+    }
+
     private static int clampTier(int tier) {
         return Math.max(0, Math.min(DEFAULT_BREAK_BLOCKS.length - 1, tier));
+    }
+
+    /** Does the Network Antenna offer what SCC can build to an ME network next to it? */
+    public boolean ae2Provider() {
+        return ae2Provider;
+    }
+
+    public void setAe2Provider(boolean value) {
+        ae2Provider = value;
+    }
+
+    public boolean factoryLog() {
+        return factoryLog;
+    }
+
+    public void setFactoryLog(boolean value) {
+        factoryLog = value;
+    }
+
+    public boolean meteors() {
+        return meteors;
+    }
+
+    public void setMeteors(boolean value) {
+        meteors = value;
+    }
+
+    public int meteorChance() {
+        return meteorChance;
+    }
+
+    public void setMeteorChance(int value) {
+        meteorChance = Math.max(MIN_METEOR_CHANCE, Math.min(MAX_METEOR_CHANCE, value));
+    }
+
+    public boolean meteorsAvoidClaims() {
+        return meteorsAvoidClaims;
+    }
+
+    public void setMeteorsAvoidClaims(boolean value) {
+        meteorsAvoidClaims = value;
+    }
+
+    public boolean meteorShowers() {
+        return meteorShowers;
+    }
+
+    public void setMeteorShowers(boolean value) {
+        meteorShowers = value;
+    }
+
+    public int meteorShowerEvery() {
+        return meteorShowerEvery;
+    }
+
+    public void setMeteorShowerEvery(int value) {
+        meteorShowerEvery = Math.max(MIN_METEOR_SHOWER_EVERY, Math.min(MAX_METEOR_SHOWER_EVERY, value));
+    }
+
+    public int meteorShowerMeteors() {
+        return meteorShowerMeteors;
+    }
+
+    public void setMeteorShowerMeteors(int value) {
+        meteorShowerMeteors = Math.max(MIN_METEOR_SHOWER_METEORS, Math.min(MAX_METEOR_SHOWER_METEORS, value));
+    }
+
+    public boolean littleStarLightBlocks() {
+        return littleStarLightBlocks;
+    }
+
+    public void setLittleStarLightBlocks(boolean value) {
+        littleStarLightBlocks = value;
+    }
+
+    public int chronoSkipCost() {
+        return chronoSkipCost;
+    }
+
+    public void setChronoSkipCost(int value) {
+        chronoSkipCost = Math.max(MIN_CHRONO_COST, Math.min(MAX_CHRONO_COST, value));
+    }
+
+    public int chronoHoldCost() {
+        return chronoHoldCost;
+    }
+
+    public void setChronoHoldCost(int value) {
+        chronoHoldCost = Math.max(MIN_CHRONO_COST, Math.min(MAX_CHRONO_COST, value));
+    }
+
+    public int chronoWeatherCost() {
+        return chronoWeatherCost;
+    }
+
+    public void setChronoWeatherCost(int value) {
+        chronoWeatherCost = Math.max(MIN_CHRONO_COST, Math.min(MAX_CHRONO_COST, value));
+    }
+
+    public int orbitMagicResistPerStrength() {
+        return orbitMagicResistPerStrength;
+    }
+
+    public void setOrbitMagicResistPerStrength(int value) {
+        orbitMagicResistPerStrength = Math.max(MIN_ORBIT_MAGIC_RESIST, Math.min(MAX_ORBIT_MAGIC_RESIST, value));
+    }
+
+    public int orbitMagicResistCap() {
+        return orbitMagicResistCap;
+    }
+
+    public void setOrbitMagicResistCap(int value) {
+        orbitMagicResistCap = Math.max(MIN_ORBIT_MAGIC_RESIST, Math.min(MAX_ORBIT_MAGIC_RESIST, value));
+    }
+
+    public boolean orbitVisualsEnabled() {
+        return orbitVisualsEnabled;
+    }
+
+    public void setOrbitVisualsEnabled(boolean value) {
+        orbitVisualsEnabled = value;
     }
 
     /** Reads a named setting from its text value; false when the name or value is not valid. */
@@ -503,6 +873,110 @@ public final class ControllerConfig {
             setWormholeBlockedDimensions(parsed);
             return true;
         }
+        if ("cradleBlast".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            cradleBlast = bool.booleanValue();
+            return true;
+        }
+        if ("cradleSpeed".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_SPEED || number > MAX_CRADLE_SPEED) {
+                return false;
+            }
+            cradleSpeed = number;
+            return true;
+        }
+        if ("cradleRange".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_RANGE || number > MAX_CRADLE_RANGE) {
+                return false;
+            }
+            cradleRange = number;
+            return true;
+        }
+        if ("cradleHoleMerges".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_HOLE_MERGES || number > MAX_CRADLE_HOLE_MERGES) {
+                return false;
+            }
+            cradleHoleMerges = number;
+            return true;
+        }
+        if ("cradleHoleMergeBonus".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_HOLE_MERGE_BONUS || number > MAX_CRADLE_HOLE_MERGE_BONUS) {
+                return false;
+            }
+            cradleHoleMergeBonus = number;
+            return true;
+        }
+        if ("cradleFoodPerChronon".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_FOOD_PER_CHRONON || number > MAX_CRADLE_FOOD_PER_CHRONON) {
+                return false;
+            }
+            cradleFoodPerChronon = number;
+            return true;
+        }
+        if ("ae2Provider".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            ae2Provider = bool.booleanValue();
+            return true;
+        }
+        if ("factoryLog".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            factoryLog = bool.booleanValue();
+            return true;
+        }
+        if ("meteors".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            meteors = bool.booleanValue();
+            return true;
+        }
+        if ("meteorsAvoidClaims".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            meteorsAvoidClaims = bool.booleanValue();
+            return true;
+        }
+        if ("meteorShowers".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            meteorShowers = bool.booleanValue();
+            return true;
+        }
+        if ("littleStarLightBlocks".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            littleStarLightBlocks = bool.booleanValue();
+            return true;
+        }
+        if ("orbitVisualsEnabled".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            orbitVisualsEnabled = bool.booleanValue();
+            return true;
+        }
         int tier = breakingTierOf(key, "breakBlocks");
         if (tier >= 0) {
             int number = parseInt(text);
@@ -519,6 +993,42 @@ public final class ControllerConfig {
                 return false;
             }
             setBreakTicks(tier, number);
+            return true;
+        }
+        tier = breakingTierOf(key, "calcTicksPerOperation");
+        if (tier >= 0) {
+            long number = parseLong(text);
+            if (number < MIN_CALC_TICKS_PER_OPERATION || number > MAX_CALC_TICKS_PER_OPERATION) {
+                return false;
+            }
+            setCalcTicksPerOperation(tier, number);
+            return true;
+        }
+        tier = breakingTierOf(key, "calcParallelJobs");
+        if (tier >= 0) {
+            long number = parseLong(text);
+            if (number < MIN_CALC_PARALLEL_JOBS || number > MAX_CALC_PARALLEL_JOBS) {
+                return false;
+            }
+            setCalcParallelJobs(tier, number);
+            return true;
+        }
+        tier = breakingTierOf(key, "calcEnergyPerTick");
+        if (tier >= 0) {
+            long number = parseLong(text);
+            if (number < MIN_CALC_ENERGY_PER_TICK || number > MAX_CALC_ENERGY_PER_TICK) {
+                return false;
+            }
+            setCalcEnergyPerTick(tier, number);
+            return true;
+        }
+        tier = breakingTierOf(key, "calcRangeBonus");
+        if (tier >= 0) {
+            long number = parseLong(text);
+            if (number < MIN_CALC_RANGE_BONUS || number > MAX_CALC_RANGE_BONUS) {
+                return false;
+            }
+            setCalcRangeBonus(tier, number);
             return true;
         }
         int step = overdriveCostStep(key);
@@ -641,6 +1151,62 @@ public final class ControllerConfig {
             wormholeRemoteOpen = number;
             return true;
         }
+        if ("meteorChance".equalsIgnoreCase(key)) {
+            if (number < MIN_METEOR_CHANCE || number > MAX_METEOR_CHANCE) {
+                return false;
+            }
+            meteorChance = number;
+            return true;
+        }
+        if ("meteorShowerEvery".equalsIgnoreCase(key)) {
+            if (number < MIN_METEOR_SHOWER_EVERY || number > MAX_METEOR_SHOWER_EVERY) {
+                return false;
+            }
+            meteorShowerEvery = number;
+            return true;
+        }
+        if ("meteorShowerMeteors".equalsIgnoreCase(key)) {
+            if (number < MIN_METEOR_SHOWER_METEORS || number > MAX_METEOR_SHOWER_METEORS) {
+                return false;
+            }
+            meteorShowerMeteors = number;
+            return true;
+        }
+        if ("chronoSkipCost".equalsIgnoreCase(key)) {
+            if (number < MIN_CHRONO_COST || number > MAX_CHRONO_COST) {
+                return false;
+            }
+            chronoSkipCost = number;
+            return true;
+        }
+        if ("chronoHoldCost".equalsIgnoreCase(key)) {
+            if (number < MIN_CHRONO_COST || number > MAX_CHRONO_COST) {
+                return false;
+            }
+            chronoHoldCost = number;
+            return true;
+        }
+        if ("chronoWeatherCost".equalsIgnoreCase(key)) {
+            if (number < MIN_CHRONO_COST || number > MAX_CHRONO_COST) {
+                return false;
+            }
+            chronoWeatherCost = number;
+            return true;
+        }
+        if ("orbitMagicResistPerStrength".equalsIgnoreCase(key)) {
+            if (number < MIN_ORBIT_MAGIC_RESIST || number > MAX_ORBIT_MAGIC_RESIST) {
+                return false;
+            }
+            orbitMagicResistPerStrength = number;
+            return true;
+        }
+        if ("orbitMagicResistCap".equalsIgnoreCase(key)) {
+            if (number < MIN_ORBIT_MAGIC_RESIST || number > MAX_ORBIT_MAGIC_RESIST) {
+                return false;
+            }
+            orbitMagicResistCap = number;
+            return true;
+        }
         return false;
     }
 
@@ -649,6 +1215,14 @@ public final class ControllerConfig {
             return Integer.parseInt(text);
         } catch (NumberFormatException exception) {
             return Integer.MIN_VALUE;
+        }
+    }
+
+    private static long parseLong(String text) {
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException exception) {
+            return Long.MIN_VALUE;
         }
     }
 
@@ -721,6 +1295,22 @@ public final class ControllerConfig {
         if (tier >= 0) {
             return "breakTicks" + BREAKING_TIERS[tier] + " = " + breakTicks[tier];
         }
+        tier = breakingTierOf(name, "calcTicksPerOperation");
+        if (tier >= 0) {
+            return "calcTicksPerOperation" + BREAKING_TIERS[tier] + " = " + calcTicksPerOperation[tier];
+        }
+        tier = breakingTierOf(name, "calcParallelJobs");
+        if (tier >= 0) {
+            return "calcParallelJobs" + BREAKING_TIERS[tier] + " = " + calcParallelJobs[tier];
+        }
+        tier = breakingTierOf(name, "calcEnergyPerTick");
+        if (tier >= 0) {
+            return "calcEnergyPerTick" + BREAKING_TIERS[tier] + " = " + calcEnergyPerTick[tier];
+        }
+        tier = breakingTierOf(name, "calcRangeBonus");
+        if (tier >= 0) {
+            return "calcRangeBonus" + BREAKING_TIERS[tier] + " = " + calcRangeBonus[tier];
+        }
         int step = overdriveCostStep(name);
         if (step > 0) {
             return "overdriveCost" + step + " = " + overdriveCost(step);
@@ -764,6 +1354,69 @@ public final class ControllerConfig {
         if ("wormholeBlockedDimensions".equalsIgnoreCase(name)) {
             return "wormholeBlockedDimensions = " + showDimensions(wormholeBlockedDimensions);
         }
+        if ("cradleBlast".equalsIgnoreCase(name)) {
+            return "cradleBlast = " + (cradleBlast ? "on" : "off");
+        }
+        if ("cradleSpeed".equalsIgnoreCase(name)) {
+            return "cradleSpeed = " + cradleSpeed;
+        }
+        if ("cradleRange".equalsIgnoreCase(name)) {
+            return "cradleRange = " + cradleRange;
+        }
+        if ("cradleHoleMerges".equalsIgnoreCase(name)) {
+            return "cradleHoleMerges = " + cradleHoleMerges;
+        }
+        if ("cradleHoleMergeBonus".equalsIgnoreCase(name)) {
+            return "cradleHoleMergeBonus = " + cradleHoleMergeBonus;
+        }
+        if ("cradleFoodPerChronon".equalsIgnoreCase(name)) {
+            return "cradleFoodPerChronon = " + cradleFoodPerChronon;
+        }
+        if ("ae2Provider".equalsIgnoreCase(name)) {
+            return "ae2Provider = " + (ae2Provider ? "on" : "off");
+        }
+        if ("factoryLog".equalsIgnoreCase(name)) {
+            return "factoryLog = " + (factoryLog ? "on" : "off");
+        }
+        if ("meteors".equalsIgnoreCase(name)) {
+            return "meteors = " + (meteors ? "on" : "off");
+        }
+        if ("meteorChance".equalsIgnoreCase(name)) {
+            return "meteorChance = " + meteorChance;
+        }
+        if ("meteorsAvoidClaims".equalsIgnoreCase(name)) {
+            return "meteorsAvoidClaims = " + (meteorsAvoidClaims ? "on" : "off");
+        }
+        if ("meteorShowers".equalsIgnoreCase(name)) {
+            return "meteorShowers = " + (meteorShowers ? "on" : "off");
+        }
+        if ("meteorShowerEvery".equalsIgnoreCase(name)) {
+            return "meteorShowerEvery = " + meteorShowerEvery;
+        }
+        if ("meteorShowerMeteors".equalsIgnoreCase(name)) {
+            return "meteorShowerMeteors = " + meteorShowerMeteors;
+        }
+        if ("littleStarLightBlocks".equalsIgnoreCase(name)) {
+            return "littleStarLightBlocks = " + (littleStarLightBlocks ? "on" : "off");
+        }
+        if ("chronoSkipCost".equalsIgnoreCase(name)) {
+            return "chronoSkipCost = " + chronoSkipCost;
+        }
+        if ("chronoHoldCost".equalsIgnoreCase(name)) {
+            return "chronoHoldCost = " + chronoHoldCost;
+        }
+        if ("chronoWeatherCost".equalsIgnoreCase(name)) {
+            return "chronoWeatherCost = " + chronoWeatherCost;
+        }
+        if ("orbitMagicResistPerStrength".equalsIgnoreCase(name)) {
+            return "orbitMagicResistPerStrength = " + orbitMagicResistPerStrength;
+        }
+        if ("orbitMagicResistCap".equalsIgnoreCase(name)) {
+            return "orbitMagicResistCap = " + orbitMagicResistCap;
+        }
+        if ("orbitVisualsEnabled".equalsIgnoreCase(name)) {
+            return "orbitVisualsEnabled = " + (orbitVisualsEnabled ? "on" : "off");
+        }
         return null;
     }
 
@@ -793,12 +1446,33 @@ public final class ControllerConfig {
         properties.setProperty("overdrive", Boolean.toString(overdrive));
         properties.setProperty("overdriveMax", Integer.toString(overdriveMax));
         properties.setProperty("overdriveRampSeconds", Integer.toString(overdriveRampSeconds));
+        properties.setProperty("factoryLog", Boolean.toString(factoryLog));
+        properties.setProperty("ae2Provider", Boolean.toString(ae2Provider));
+        properties.setProperty("meteors", Boolean.toString(meteors));
+        properties.setProperty("meteorChance", Integer.toString(meteorChance));
+        properties.setProperty("meteorsAvoidClaims", Boolean.toString(meteorsAvoidClaims));
+        properties.setProperty("meteorShowers", Boolean.toString(meteorShowers));
+        properties.setProperty("meteorShowerEvery", Integer.toString(meteorShowerEvery));
+        properties.setProperty("meteorShowerMeteors", Integer.toString(meteorShowerMeteors));
+        properties.setProperty("littleStarLightBlocks", Boolean.toString(littleStarLightBlocks));
+        properties.setProperty("chronoSkipCost", Integer.toString(chronoSkipCost));
+        properties.setProperty("chronoHoldCost", Integer.toString(chronoHoldCost));
+        properties.setProperty("chronoWeatherCost", Integer.toString(chronoWeatherCost));
+        properties.setProperty("orbitMagicResistPerStrength", Integer.toString(orbitMagicResistPerStrength));
+        properties.setProperty("orbitMagicResistCap", Integer.toString(orbitMagicResistCap));
+        properties.setProperty("orbitVisualsEnabled", Boolean.toString(orbitVisualsEnabled));
         for (int step = 1; step <= 4; step++) {
             properties.setProperty("overdriveCost" + step, Integer.toString(overdriveCost(step)));
         }
         for (int tier = 0; tier < BREAKING_TIERS.length; tier++) {
             properties.setProperty("breakBlocks" + BREAKING_TIERS[tier], Integer.toString(breakBlocks[tier]));
             properties.setProperty("breakTicks" + BREAKING_TIERS[tier], Integer.toString(breakTicks[tier]));
+            properties.setProperty(
+                "calcTicksPerOperation" + BREAKING_TIERS[tier],
+                Long.toString(calcTicksPerOperation[tier]));
+            properties.setProperty("calcParallelJobs" + BREAKING_TIERS[tier], Long.toString(calcParallelJobs[tier]));
+            properties.setProperty("calcEnergyPerTick" + BREAKING_TIERS[tier], Long.toString(calcEnergyPerTick[tier]));
+            properties.setProperty("calcRangeBonus" + BREAKING_TIERS[tier], Long.toString(calcRangeBonus[tier]));
         }
         properties.setProperty("wormholeBase", Integer.toString(wormholeBase));
         properties.setProperty("wormholePerBlock", Integer.toString(wormholePerBlock));
@@ -811,6 +1485,12 @@ public final class ControllerConfig {
         properties.setProperty("wormholeRemoteShared", Boolean.toString(wormholeRemoteShared));
         properties.setProperty("wormholePreview", Boolean.toString(wormholePreview));
         properties.setProperty("wormholeBlockedDimensions", showDimensions(wormholeBlockedDimensions));
+        properties.setProperty("cradleSpeed", Integer.toString(cradleSpeed));
+        properties.setProperty("cradleRange", Integer.toString(cradleRange));
+        properties.setProperty("cradleHoleMerges", Integer.toString(cradleHoleMerges));
+        properties.setProperty("cradleHoleMergeBonus", Integer.toString(cradleHoleMergeBonus));
+        properties.setProperty("cradleFoodPerChronon", Integer.toString(cradleFoodPerChronon));
+        properties.setProperty("cradleBlast", Boolean.toString(cradleBlast));
     }
 
     public static ControllerConfig load(Properties properties) {
@@ -830,7 +1510,12 @@ public final class ControllerConfig {
             "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
             "wormholeBase", "wormholePerBlock", "wormholeDimension", "wormholeCooldown", "wormholeLeashed",
             "wormholeRemoteCost", "wormholeRemoteCooldown", "wormholeRemoteOpen", "wormholeRemoteShared",
-            "wormholePreview", "wormholeBlockedDimensions" };
+            "wormholePreview", "wormholeBlockedDimensions", "cradleSpeed", "cradleRange", "cradleHoleMerges",
+            "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast", "factoryLog", "ae2Provider", "meteors",
+            "meteorChance",
+            "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors", "littleStarLightBlocks",
+            "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost", "orbitMagicResistPerStrength",
+            "orbitMagicResistCap", "orbitVisualsEnabled" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {
@@ -845,6 +1530,13 @@ public final class ControllerConfig {
             String ticks = properties.getProperty("breakTicks" + tier);
             if (ticks != null) {
                 config.apply("breakTicks" + tier, ticks);
+            }
+            for (String prefix : new String[] { "calcTicksPerOperation", "calcParallelJobs", "calcEnergyPerTick",
+                "calcRangeBonus" }) {
+                String value = properties.getProperty(prefix + tier);
+                if (value != null) {
+                    config.apply(prefix + tier, value);
+                }
             }
         }
         return config;

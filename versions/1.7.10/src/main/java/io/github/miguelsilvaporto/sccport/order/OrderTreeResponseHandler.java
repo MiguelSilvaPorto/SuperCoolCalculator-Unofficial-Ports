@@ -17,7 +17,10 @@ public final class OrderTreeResponseHandler implements IMessageHandler<OrderTree
         try {
             SccPort.proxy.handleOrderTree(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring craft tree answer", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Ignoring craft tree answer",
+                e);
         }
         return null;
     }

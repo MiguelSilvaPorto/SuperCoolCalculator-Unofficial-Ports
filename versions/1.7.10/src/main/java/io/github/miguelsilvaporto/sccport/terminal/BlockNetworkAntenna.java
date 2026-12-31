@@ -12,11 +12,11 @@ import java.util.List;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.IBlockAccess;
@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
@@ -52,7 +53,16 @@ public class BlockNetworkAntenna extends SettingsBlockContainer {
 
     @Override
     public TileEntity createNewTileEntity(World world, int metadata) {
-        return new TileEntityNetworkAntenna();
+        return TileEntityNetworkAntenna.create();
+    }
+
+    @Override
+    public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
+        super.onBlockPlacedBy(world, x, y, z, placer, stack);
+        TileEntity tile = world.isRemote ? null : world.getTileEntity(x, y, z);
+        if (tile instanceof TileEntityNetworkAntenna && placer instanceof EntityPlayer) {
+            ((TileEntityNetworkAntenna) tile).setPlacer((EntityPlayer) placer);
+        }
     }
 
     @Override
@@ -135,7 +145,7 @@ public class BlockNetworkAntenna extends SettingsBlockContainer {
                 y + 0.5D,
                 z + 0.5D,
                 io.github.miguelsilvaporto.sccport.sound.SoundCues.WIRELESS_LINK);
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.linked", x, y, z));
+            SccNotices.actionBar(player, "scc.msg.wireless.linked", x, y, z);
             return true;
         }
         if (upgrade >= 0) {

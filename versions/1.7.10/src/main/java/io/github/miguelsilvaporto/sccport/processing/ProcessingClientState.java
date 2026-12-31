@@ -78,6 +78,9 @@ public final class ProcessingClientState {
         private final String machineLines;
         private final String recipeId;
         private final int revision;
+        private final int fuelInside;
+        private final long feInside;
+        private final long feRoom;
 
         private Snapshot(NBTTagCompound tag) {
             NBTTagCompound copy = tag == null ? new NBTTagCompound() : (NBTTagCompound) tag.copy();
@@ -154,10 +157,27 @@ public final class ProcessingClientState {
             this.machineLines = copy.getString("machineLines");
             this.recipeId = copy.getString("recipeId");
             this.revision = copy.getInteger("revision");
+            this.fuelInside = copy.hasKey("fuelInside") ? copy.getInteger("fuelInside") : -1;
+            this.feInside = copy.getLong("feInside");
+            this.feRoom = copy.getLong("feRoom");
         }
 
         public ProcessingSettings settings() {
             return settings;
+        }
+
+        /** Fuel in the machine, items or mB; -1 when it takes none. */
+        public int fuelInside() {
+            return fuelInside;
+        }
+
+        public long feInside() {
+            return feInside;
+        }
+
+        /** 0 when the machine takes no energy. */
+        public long feRoom() {
+            return feRoom;
         }
 
         public SccTier tier() {

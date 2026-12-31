@@ -43,12 +43,30 @@ public final class TerminalPreferences {
     private static final String KEY_NETWORK_HUM = "networkHum";
     private static final String KEY_JOB_SOUND = "jobSound";
     private static final String KEY_JOB_SOUND_VOLUME = "jobSoundVolume";
+    private static final String KEY_JOB_TOAST = "jobToast";
+    private static final String KEY_AUTOCRAFT_NOTICES = "autocraftNotices";
     private static final String KEY_GEAR_CHARGE_WARNING = "gearChargeWarning";
     private static final String KEY_STAR_SOUNDS = "starSounds";
     private static final String KEY_MUTED_SOUNDS = "mutedSounds";
     private static final String KEY_MODULE_HUD = "moduleHud";
     private static final String KEY_MODULE_HUD_POS = "moduleHudPos";
     private static final String KEY_MODULE_FX = "moduleFx";
+    private static final String KEY_RECENT_ROW = "terminalRecentRow";
+    private static final String KEY_HIDDEN_CRAFTABLES = "hiddenCraftables";
+    private static final String KEY_CRAFTING_ROWS = "craftingRows";
+    private static final String KEY_WIRELESS_PICK = "wirelessPick";
+    private static final String KEY_WIRELESS_PICK_ORDER = "wirelessPickOrder";
+    private static final String KEY_PICK_KEEP_TOOLS = "pickKeepTools";
+
+    /** Row counts the crafting terminal layout button cycles through, as in the original. */
+    public static final int[] CRAFTING_ROWS = { 2, 3, 4, 5, 6, 8, 10, 12, 14, 16 };
+    public static final int MAX_HIDDEN_CRAFTABLES = 4096;
+    private static final String KEY_ORBIT_HIDE = "orbitHideFromOthers";
+    private static final String KEY_ORBIT_OWN = "orbitOwn";
+    private static final String KEY_ORBIT_STYLE = "orbitStyle";
+    private static final String KEY_ORBIT_SIZE = "orbitSize";
+    private static final String KEY_ORBIT_TRAIL = "orbitTrail";
+    private static final String KEY_LITTLE_STAR_GLOW = "littleStarGlow";
 
     /** Original default jobSoundVolume (JobSounds clamps it to 0..1). */
     public static final float DEFAULT_JOB_SOUND_VOLUME = 0.6F;
@@ -74,12 +92,27 @@ public final class TerminalPreferences {
     private boolean networkHum;
     private boolean jobSound = true;
     private float jobSoundVolume = DEFAULT_JOB_SOUND_VOLUME;
+    private boolean jobToast = true;
+    private String autocraftNotices = "all";
     private boolean gearChargeWarning = true;
     private boolean starSounds = true;
     private List<String> mutedSounds = new ArrayList<String>();
     private boolean moduleHud = true;
     private String moduleHudPos = "bottom_right";
     private boolean moduleFx = true;
+    private boolean recentRow = true;
+    private List<String> hiddenCraftables = new ArrayList<String>();
+    private int hiddenRevision;
+    private int craftingRows = 3;
+    private boolean wirelessPick = true;
+    private boolean wirelessPickOrder = true;
+    private boolean pickKeepTools = true;
+    private boolean orbitHideFromOthers;
+    private String orbitOwn = "third";
+    private String orbitStyle = "constellation";
+    private String orbitSize = "normal";
+    private boolean orbitTrail = true;
+    private boolean littleStarGlow = true;
 
     /** Default bar of the original 1.7.3 terminal. */
     public static List<String> defaultPinnedBar() {
@@ -219,6 +252,31 @@ public final class TerminalPreferences {
         jobSoundVolume = Float.isNaN(value) ? DEFAULT_JOB_SOUND_VOLUME : Math.max(0.0F, Math.min(1.0F, value));
     }
 
+    /** Original SccConfig.jobToast: show a toast when an order finishes or fails. */
+    public boolean isJobToast() {
+        return jobToast;
+    }
+
+    public void setJobToast(boolean jobToast) {
+        this.jobToast = jobToast;
+    }
+
+    /** Original SccConfig.autocraftNotices: all, errors or off. */
+    public String getAutocraftNotices() {
+        return autocraftNotices;
+    }
+
+    public void setAutocraftNotices(String value) {
+        autocraftNotices = normalizeNotices(value);
+    }
+
+    private static String normalizeNotices(String value) {
+        if ("errors".equals(value) || "off".equals(value)) {
+            return value;
+        }
+        return "all";
+    }
+
     /** Original SccConfig.gearChargeWarning: low battery warning below 10 %, default on. */
     public boolean isGearChargeWarning() {
         return gearChargeWarning;
@@ -287,6 +345,133 @@ public final class TerminalPreferences {
         this.moduleFx = moduleFx;
     }
 
+    /** Original SccConfig.terminalRecentRow: show the last orders row above the pinned items. */
+    public boolean isRecentRow() {
+        return recentRow;
+    }
+
+    public void setRecentRow(boolean recentRow) {
+        this.recentRow = recentRow;
+    }
+
+    /** Item registry names completely hidden from the craftable extras of the terminal. */
+    public List<String> getHiddenCraftables() {
+        return new ArrayList<String>(hiddenCraftables);
+    }
+
+    public boolean isHiddenCraftable(String itemId) {
+        return itemId != null && hiddenCraftables.contains(itemId);
+    }
+
+    public int hiddenCraftableCount() {
+        return hiddenCraftables.size();
+    }
+
+    /** Bumped whenever the hidden list changes, so open terminals reload their craftables. */
+    public int hiddenRevision() {
+        return hiddenRevision;
+    }
+
+    public void toggleHiddenCraftable(String itemId) {
+        String cleaned = cleanItemId(itemId);
+        if (cleaned == null) {
+            return;
+        }
+        if (!hiddenCraftables.remove(cleaned) && hiddenCraftables.size() < MAX_HIDDEN_CRAFTABLES) {
+            hiddenCraftables.add(cleaned);
+        }
+        hiddenRevision++;
+    }
+
+    public void unhideCraftable(String itemId) {
+        String cleaned = cleanItemId(itemId);
+        if (cleaned != null && hiddenCraftables.remove(cleaned)) {
+            hiddenRevision++;
+        }
+    }
+
+    public void clearHiddenCraftables() {
+        if (!hiddenCraftables.isEmpty()) {
+            hiddenCraftables.clear();
+            hiddenRevision++;
+        }
+    }
+
+    private static String cleanItemId(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 128) {
+            return null;
+        }
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+                || c >= '0' && c <= '9'
+                || c == '_'
+                || c == '-'
+                || c == '.'
+                || c == ':')) {
+                return null;
+            }
+        }
+        return trimmed;
+    }
+
+    /** Rows of the crafting terminal, one of {@link #CRAFTING_ROWS}. */
+    public int getCraftingRows() {
+        return craftingRows;
+    }
+
+    public void setCraftingRows(int rows) {
+        for (int allowed : CRAFTING_ROWS) {
+            if (allowed == rows) {
+                craftingRows = rows;
+                return;
+            }
+        }
+    }
+
+    /** Original SccConfig.wirelessPick: middle click pulls the block from the linked network. */
+    public boolean isWirelessPick() {
+        return wirelessPick;
+    }
+
+    public void setWirelessPick(boolean wirelessPick) {
+        this.wirelessPick = wirelessPick;
+    }
+
+    /** Original SccConfig.wirelessPickOrder: also order the block when the network has none. */
+    public boolean isWirelessPickOrder() {
+        return wirelessPickOrder;
+    }
+
+    public void setWirelessPickOrder(boolean wirelessPickOrder) {
+        this.wirelessPickOrder = wirelessPickOrder;
+    }
+
+    /** Original SccConfig.pickKeepTools: a held tool stays in the hand when picking a block. */
+    public boolean isPickKeepTools() {
+        return pickKeepTools;
+    }
+
+    public void setPickKeepTools(boolean pickKeepTools) {
+        this.pickKeepTools = pickKeepTools;
+    }
+
+    /** Next row count for the crafting terminal layout button; falls back to the smallest when it would not fit. */
+    public static int nextCraftingRows(int current, int maxRows) {
+        int next = CRAFTING_ROWS[0];
+        for (int i = 0; i < CRAFTING_ROWS.length; i++) {
+            if (CRAFTING_ROWS[i] == current) {
+                next = CRAFTING_ROWS[(i + 1) % CRAFTING_ROWS.length];
+                break;
+            }
+        }
+        return next > maxRows ? CRAFTING_ROWS[0] : next;
+    }
+
     public static String sanitizeCorner(String value) {
         if ("top_left".equals(value) || "top_right".equals(value)
             || "bottom_left".equals(value)
@@ -294,6 +479,81 @@ public final class TerminalPreferences {
             return value;
         }
         return "bottom_right";
+    }
+
+    /** Original SccConfig.orbitHideFromOthers: other players do not see your orbiting satellites. */
+    public boolean isOrbitHideFromOthers() {
+        return orbitHideFromOthers;
+    }
+
+    public void setOrbitHideFromOthers(boolean orbitHideFromOthers) {
+        this.orbitHideFromOthers = orbitHideFromOthers;
+    }
+
+    /** Original SccConfig.orbitOwn: own constellation satellites in never, third or always. */
+    public String getOrbitOwn() {
+        return orbitOwn;
+    }
+
+    public void setOrbitOwn(String orbitOwn) {
+        this.orbitOwn = sanitizeOrbitOwn(orbitOwn);
+    }
+
+    public static String sanitizeOrbitOwn(String value) {
+        if ("never".equals(value) || "always".equals(value) || "third".equals(value)) {
+            return value;
+        }
+        return "third";
+    }
+
+    /** Original SccConfig.orbitStyle: classic, constellation or halo. */
+    public String getOrbitStyle() {
+        return orbitStyle;
+    }
+
+    public void setOrbitStyle(String orbitStyle) {
+        this.orbitStyle = sanitizeOrbitStyle(orbitStyle);
+    }
+
+    public static String sanitizeOrbitStyle(String value) {
+        if ("classic".equals(value) || "halo".equals(value) || "constellation".equals(value)) {
+            return value;
+        }
+        return "constellation";
+    }
+
+    /** Original SccConfig.orbitSize: small, normal or large. */
+    public String getOrbitSize() {
+        return orbitSize;
+    }
+
+    public void setOrbitSize(String orbitSize) {
+        this.orbitSize = sanitizeOrbitSize(orbitSize);
+    }
+
+    public static String sanitizeOrbitSize(String value) {
+        if ("small".equals(value) || "large".equals(value) || "normal".equals(value)) {
+            return value;
+        }
+        return "normal";
+    }
+
+    /** Original SccConfig.orbitTrail: satellite light trails, default on. */
+    public boolean isOrbitTrail() {
+        return orbitTrail;
+    }
+
+    public void setOrbitTrail(boolean orbitTrail) {
+        this.orbitTrail = orbitTrail;
+    }
+
+    /** Original SccConfig.littleStarGlow: the Little Star companion's own glow, default on. */
+    public boolean isLittleStarGlow() {
+        return littleStarGlow;
+    }
+
+    public void setLittleStarGlow(boolean littleStarGlow) {
+        this.littleStarGlow = littleStarGlow;
     }
 
     /** Search history of the terminal, newest first. */
@@ -446,11 +706,46 @@ public final class TerminalPreferences {
         networkHum = readBoolean(properties, KEY_NETWORK_HUM, false);
         jobSound = readBoolean(properties, KEY_JOB_SOUND, true);
         jobSoundVolume = readFloat(properties, KEY_JOB_SOUND_VOLUME, DEFAULT_JOB_SOUND_VOLUME, 0.0F, 1.0F);
+        jobToast = readBoolean(properties, KEY_JOB_TOAST, true);
+        autocraftNotices = normalizeNotices(properties.getProperty(KEY_AUTOCRAFT_NOTICES));
         gearChargeWarning = readBoolean(properties, KEY_GEAR_CHARGE_WARNING, true);
         starSounds = readBoolean(properties, KEY_STAR_SOUNDS, true);
         moduleHud = readBoolean(properties, KEY_MODULE_HUD, true);
         moduleHudPos = sanitizeCorner(properties.getProperty(KEY_MODULE_HUD_POS));
         moduleFx = readBoolean(properties, KEY_MODULE_FX, true);
+        recentRow = readBoolean(properties, KEY_RECENT_ROW, true);
+        hiddenCraftables = new ArrayList<String>();
+        for (String id : splitComma(properties.getProperty(KEY_HIDDEN_CRAFTABLES))) {
+            String cleaned = cleanItemId(id);
+            if (cleaned != null && !hiddenCraftables.contains(cleaned)
+                && hiddenCraftables.size() < MAX_HIDDEN_CRAFTABLES) {
+                hiddenCraftables.add(cleaned);
+            }
+        }
+        hiddenRevision++;
+        craftingRows = 3;
+        String rowsText = properties.getProperty(KEY_CRAFTING_ROWS);
+        if (rowsText != null) {
+            try {
+                int parsed = Integer.parseInt(rowsText.trim());
+                for (int allowed : CRAFTING_ROWS) {
+                    if (allowed == parsed) {
+                        craftingRows = parsed;
+                    }
+                }
+            } catch (NumberFormatException ignored) {
+                // keep the default
+            }
+        }
+        wirelessPick = readBoolean(properties, KEY_WIRELESS_PICK, true);
+        wirelessPickOrder = readBoolean(properties, KEY_WIRELESS_PICK_ORDER, true);
+        pickKeepTools = readBoolean(properties, KEY_PICK_KEEP_TOOLS, true);
+        orbitHideFromOthers = readBoolean(properties, KEY_ORBIT_HIDE, false);
+        orbitOwn = sanitizeOrbitOwn(properties.getProperty(KEY_ORBIT_OWN));
+        orbitStyle = sanitizeOrbitStyle(properties.getProperty(KEY_ORBIT_STYLE));
+        orbitSize = sanitizeOrbitSize(properties.getProperty(KEY_ORBIT_SIZE));
+        orbitTrail = readBoolean(properties, KEY_ORBIT_TRAIL, true);
+        littleStarGlow = readBoolean(properties, KEY_LITTLE_STAR_GLOW, true);
         mutedSounds = new ArrayList<String>();
         for (String sound : splitComma(properties.getProperty(KEY_MUTED_SOUNDS))) {
             setMuted(sound, true);
@@ -496,12 +791,26 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_NETWORK_HUM, Boolean.toString(networkHum));
         properties.setProperty(KEY_JOB_SOUND, Boolean.toString(jobSound));
         properties.setProperty(KEY_JOB_SOUND_VOLUME, Float.toString(jobSoundVolume));
+        properties.setProperty(KEY_JOB_TOAST, Boolean.toString(jobToast));
+        properties.setProperty(KEY_AUTOCRAFT_NOTICES, autocraftNotices);
         properties.setProperty(KEY_GEAR_CHARGE_WARNING, Boolean.toString(gearChargeWarning));
         properties.setProperty(KEY_STAR_SOUNDS, Boolean.toString(starSounds));
         properties.setProperty(KEY_MUTED_SOUNDS, joinList(mutedSounds));
         properties.setProperty(KEY_MODULE_HUD, Boolean.toString(moduleHud));
         properties.setProperty(KEY_MODULE_HUD_POS, moduleHudPos);
         properties.setProperty(KEY_MODULE_FX, Boolean.toString(moduleFx));
+        properties.setProperty(KEY_RECENT_ROW, Boolean.toString(recentRow));
+        properties.setProperty(KEY_HIDDEN_CRAFTABLES, joinList(hiddenCraftables));
+        properties.setProperty(KEY_CRAFTING_ROWS, Integer.toString(craftingRows));
+        properties.setProperty(KEY_WIRELESS_PICK, Boolean.toString(wirelessPick));
+        properties.setProperty(KEY_WIRELESS_PICK_ORDER, Boolean.toString(wirelessPickOrder));
+        properties.setProperty(KEY_PICK_KEEP_TOOLS, Boolean.toString(pickKeepTools));
+        properties.setProperty(KEY_ORBIT_HIDE, Boolean.toString(orbitHideFromOthers));
+        properties.setProperty(KEY_ORBIT_OWN, orbitOwn);
+        properties.setProperty(KEY_ORBIT_STYLE, orbitStyle);
+        properties.setProperty(KEY_ORBIT_SIZE, orbitSize);
+        properties.setProperty(KEY_ORBIT_TRAIL, Boolean.toString(orbitTrail));
+        properties.setProperty(KEY_LITTLE_STAR_GLOW, Boolean.toString(littleStarGlow));
         properties.setProperty(KEY_SEARCH_HISTORY, encodeSearchHistory());
         properties.setProperty(KEY_PINNED_ITEMS, joinList(pinnedItems));
         properties.setProperty(KEY_WINDOW_POS, encodeWindowPos());
@@ -564,11 +873,26 @@ public final class TerminalPreferences {
         networkHum = false;
         jobSound = true;
         jobSoundVolume = DEFAULT_JOB_SOUND_VOLUME;
+        jobToast = true;
+        autocraftNotices = "all";
         gearChargeWarning = true;
         starSounds = true;
         moduleHud = true;
         moduleHudPos = "bottom_right";
         moduleFx = true;
+        recentRow = true;
+        hiddenCraftables = new ArrayList<String>();
+        hiddenRevision++;
+        craftingRows = 3;
+        wirelessPick = true;
+        wirelessPickOrder = true;
+        pickKeepTools = true;
+        orbitHideFromOthers = false;
+        orbitOwn = "third";
+        orbitStyle = "constellation";
+        orbitSize = "normal";
+        orbitTrail = true;
+        littleStarGlow = true;
         mutedSounds = new ArrayList<String>();
         searchHistory = new ArrayList<String>();
         pinnedItems = new ArrayList<String>();

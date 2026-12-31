@@ -30,6 +30,26 @@ public final class ProcessingOrderStore {
         return jobs.remove(job);
     }
 
+    /** Swaps a queued job with the next queued job in the given direction, skipping running jobs. */
+    public boolean move(ProcessingOrderJob job, int delta) {
+        int index = jobs.indexOf(job);
+        if (index < 0 || delta == 0) {
+            return false;
+        }
+        int step = delta > 0 ? 1 : -1;
+        int other = index + step;
+        while (other >= 0 && other < jobs.size()
+            && !jobs.get(other)
+                .isQueued()) {
+            other += step;
+        }
+        if (other < 0 || other >= jobs.size()) {
+            return false;
+        }
+        Collections.swap(jobs, index, other);
+        return true;
+    }
+
     public void clear() {
         jobs.clear();
     }

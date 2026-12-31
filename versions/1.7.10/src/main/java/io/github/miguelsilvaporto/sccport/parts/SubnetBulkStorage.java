@@ -91,6 +91,10 @@ public final class SubnetBulkStorage implements BulkStorage {
             cacheValid = true;
             return true;
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Subnet storage operation failed",
+                ignored);
             cachedRemote = Collections.emptyList();
             cachedRows = Collections.emptyMap();
             cacheValid = true;
@@ -218,6 +222,10 @@ public final class SubnetBulkStorage implements BulkStorage {
             int accepted = stack.stackSize - (remainder == null ? 0 : remainder.stackSize);
             return Math.max(0L, accepted);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Subnet storage operation failed",
+                ignored);
             return 0L;
         } finally {
             leave();
@@ -252,6 +260,10 @@ public final class SubnetBulkStorage implements BulkStorage {
             }
             return Math.min(amount, accepted);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Subnet storage operation failed",
+                ignored);
             return 0L;
         } finally {
             leave();
@@ -300,6 +312,10 @@ public final class SubnetBulkStorage implements BulkStorage {
             }
             return total;
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Subnet storage operation failed",
+                ignored);
             return 0L;
         } finally {
             leave();

@@ -21,6 +21,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.processing.RecipeNbt;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
@@ -31,7 +32,8 @@ import io.github.miguelsilvaporto.sccport.storage.ItemStore;
  */
 public final class CrafterJob {
 
-    public static final int RETRY_TICKS = 20;
+    /** The original retries a failed craft on the next tick; there is no retry pause between runs. */
+    public static final int RETRY_TICKS = 0;
 
     private final long owner;
     private final String playerName;
@@ -41,6 +43,10 @@ public final class CrafterJob {
     private final Map<ItemKey, Long> left;
     private final Map<FluidKey, Long> fluids;
     private final long[] stepCrafts;
+    private ItemKey[] stepOutputs;
+    private int[] stepOutputCounts;
+    private String[] stepTypes;
+    private Map<ItemKey, Long>[] stepInputs;
     private long remaining;
     private long total;
     private long done;
@@ -48,6 +54,12 @@ public final class CrafterJob {
     private transient long stepStart;
     private String status = "";
     private int retry;
+    private boolean paused;
+    private long born;
+    private String playerId = "";
+    private String origin = "order";
+    private String rule = "";
+    private boolean quiet;
 
     public CrafterJob(long owner, String playerName, CraftPlan plan) {
         if (plan == null || !plan.isPossible()) {
@@ -63,10 +75,15 @@ public final class CrafterJob {
         this.taken = copy(plan.getItemsTaken());
         this.left = copy(plan.getItemsLeft());
         this.fluids = copyFluids(plan.getFluidUsed());
-        this.stepCrafts = new long[Math.max(
+        int count = Math.max(
             1,
             plan.getSteps()
-                .size())];
+                .size());
+        this.stepCrafts = new long[count];
+        this.stepOutputs = new ItemKey[count];
+        this.stepOutputCounts = new int[count];
+        this.stepTypes = new String[count];
+        this.stepInputs = new Map[count];
         long sum = 0L;
         for (int i = 0; i < plan.getSteps()
             .size(); i++) {
@@ -74,6 +91,33 @@ public final class CrafterJob {
                 .get(i);
             long times = Math.max(0L, step.getTimes());
             stepCrafts[i] = times;
+            this.stepOutputs[i] = step.getRecipe() == null ? null
+                : step.getRecipe()
+                    .getOutputKey();
+            this.stepOutputCounts[i] = Math.max(
+                1,
+                step.getRecipe() == null ? 1
+                    : step.getRecipe()
+                        .getOutputCount());
+            this.stepTypes[i] = step.getRecipe() != null && step.getRecipe()
+                .isMachineRecipe() ? step.getRecipe()
+                    .getMachineType() : "minecraft:crafting";
+            Map<ItemKey, Long> perRun = new LinkedHashMap<ItemKey, Long>();
+            if (step.getItemsUsed() != null) {
+                for (Map.Entry<ItemKey, Long> entry : step.getItemsUsed()
+                    .entrySet()) {
+                    if (entry.getKey() == null || entry.getValue() == null) {
+                        continue;
+                    }
+                    long value = entry.getValue()
+                        .longValue();
+                    if (value > 0L) {
+                        long each = times > 0L ? (value + times - 1L) / times : value;
+                        perRun.put(entry.getKey(), Long.valueOf(Math.max(1L, each)));
+                    }
+                }
+            }
+            this.stepInputs[i] = perRun;
             try {
                 sum = Math.addExact(sum, times);
             } catch (ArithmeticException overflow) {
@@ -94,6 +138,37 @@ public final class CrafterJob {
         this.done = 0L;
         this.stepIndex = 0;
         this.stepStart = 0L;
+        this.fillStepDefaults();
+    }
+
+    private void fillStepDefaults() {
+        int count = this.stepCrafts.length;
+        if (this.stepOutputs == null || this.stepOutputs.length != count) {
+            this.stepOutputs = new ItemKey[count];
+        }
+        if (this.stepOutputCounts == null || this.stepOutputCounts.length != count) {
+            this.stepOutputCounts = new int[count];
+        }
+        if (this.stepTypes == null || this.stepTypes.length != count) {
+            this.stepTypes = new String[count];
+        }
+        if (this.stepInputs == null || this.stepInputs.length != count) {
+            this.stepInputs = new Map[count];
+        }
+        for (int i = 0; i < count; i++) {
+            if (this.stepOutputs[i] == null && i == count - 1) {
+                this.stepOutputs[i] = this.resultKey;
+            }
+            if (this.stepOutputCounts[i] <= 0) {
+                this.stepOutputCounts[i] = Math.max(1, this.amount);
+            }
+            if (this.stepTypes[i] == null || this.stepTypes[i].isEmpty()) {
+                this.stepTypes[i] = "minecraft:crafting";
+            }
+            if (this.stepInputs[i] == null) {
+                this.stepInputs[i] = new LinkedHashMap<ItemKey, Long>();
+            }
+        }
     }
 
     private CrafterJob(long owner, String playerName, ItemKey resultKey, int amount, Map<ItemKey, Long> taken,
@@ -159,6 +234,38 @@ public final class CrafterJob {
         return playerName;
     }
 
+    public String playerId() {
+        return playerId == null ? "" : playerId;
+    }
+
+    public void setPlayerId(String value) {
+        playerId = value == null ? "" : value;
+    }
+
+    public String origin() {
+        return origin == null || origin.isEmpty() ? "order" : origin;
+    }
+
+    public void setOrigin(String value) {
+        origin = value == null || value.isEmpty() ? "order" : value;
+    }
+
+    public String rule() {
+        return rule == null ? "" : rule;
+    }
+
+    public void setRule(String value) {
+        rule = value == null ? "" : value;
+    }
+
+    public boolean quiet() {
+        return quiet;
+    }
+
+    public void setQuiet(boolean value) {
+        quiet = value;
+    }
+
     public ItemKey resultKey() {
         return resultKey;
     }
@@ -185,6 +292,86 @@ public final class CrafterJob {
 
     public int stepCount() {
         return stepCrafts.length;
+    }
+
+    public boolean isPaused() {
+        return paused;
+    }
+
+    public long born() {
+        return born;
+    }
+
+    public void setBorn(long value) {
+        born = value;
+    }
+
+    public boolean setPaused(boolean value) {
+        if (paused == value || remaining <= 0L) {
+            return false;
+        }
+        paused = value;
+        return true;
+    }
+
+    public long stepCrafts(int index) {
+        return index >= 0 && index < stepCrafts.length ? stepCrafts[index] : 0L;
+    }
+
+    public ItemKey stepOutput(int index) {
+        return stepOutputs != null && index >= 0 && index < stepOutputs.length ? stepOutputs[index] : null;
+    }
+
+    public int stepOutputCount(int index) {
+        return stepOutputCounts != null && index >= 0 && index < stepOutputCounts.length ? stepOutputCounts[index] : 1;
+    }
+
+    public String stepType(int index) {
+        return stepTypes != null && index >= 0 && index < stepTypes.length && stepTypes[index] != null
+            ? stepTypes[index]
+            : "minecraft:crafting";
+    }
+
+    public Map<ItemKey, Long> stepInputs(int index) {
+        return stepInputs != null && index >= 0 && index < stepInputs.length && stepInputs[index] != null
+            ? stepInputs[index]
+            : java.util.Collections.<ItemKey, Long>emptyMap();
+    }
+
+    /** Runs already completed of the step at {@code index}. */
+    public long stepDone(int index) {
+        if (index < 0 || index >= stepCrafts.length) {
+            return 0L;
+        }
+        long before = 0L;
+        for (int i = 0; i < index; i++) {
+            before += stepCrafts[i];
+        }
+        if (index < stepIndex) {
+            return stepCrafts[index];
+        }
+        if (index > stepIndex) {
+            return 0L;
+        }
+        return Math.max(0L, Math.min(stepCrafts[index], done - before));
+    }
+
+    /** Current display status, using the original reason names. */
+    public String stateKey() {
+        if (paused) {
+            return "paused";
+        }
+        return status == null || status.isEmpty() ? "crafting" : status;
+    }
+
+    /** Estimated ticks left at the given tier speed and slot count, or -1 when paused. */
+    public long estimatedTicks(int speed, int parallelJobs) {
+        if (paused || remaining <= 0L) {
+            return paused ? -1L : 0L;
+        }
+        long slots = Math.max(1, parallelJobs);
+        long ticks = ((remaining + slots - 1L) / slots) * Math.max(1, speed);
+        return ticks > 0L ? ticks : 0L;
     }
 
     public String status() {
@@ -322,10 +509,28 @@ public final class CrafterJob {
         tag.setLong("Done", done);
         tag.setString("Status", status);
         tag.setInteger("Retry", retry);
+        tag.setBoolean("Paused", paused);
+        tag.setLong("Born", born);
+        tag.setString("PlayerId", playerId == null ? "" : playerId);
+        tag.setString("Origin", origin());
+        tag.setString("Rule", rule());
+        tag.setBoolean("Quiet", quiet);
         NBTTagList steps = new NBTTagList();
-        for (long count : stepCrafts) {
+        for (int i = 0; i < stepCrafts.length; i++) {
             NBTTagCompound value = new NBTTagCompound();
-            value.setLong("n", count);
+            value.setLong("n", stepCrafts[i]);
+            ItemKey output = stepOutput(i);
+            if (output != null) {
+                value.setTag("o", RecipeNbt.writeKey(output));
+            }
+            value.setInteger("c", stepOutputCount(i));
+            value.setString("t", stepType(i));
+            NBTTagCompound input = new NBTTagCompound();
+            Map<ItemKey, Long> perRun = stepInputs(i);
+            if (perRun != null && !perRun.isEmpty()) {
+                input = RecipeNbt.writeMap(perRun);
+            }
+            value.setTag("i", input);
             steps.appendTag(value);
         }
         tag.setTag("StepCrafts", steps);
@@ -357,7 +562,22 @@ public final class CrafterJob {
         long total = Math.max(1L, tag.getLong("Total"));
         long remaining = Math.max(0L, tag.getLong("Remaining"));
         long done = Math.max(0L, tag.getLong("Done"));
-        return new CrafterJob(
+        long[] counts = new long[Math.max(1, stepsTag.tagCount())];
+        ItemKey[] outputs = new ItemKey[counts.length];
+        int[] outputCounts = new int[counts.length];
+        String[] types = new String[counts.length];
+        Map<ItemKey, Long>[] inputs = new Map[counts.length];
+        for (int i = 0; i < stepsTag.tagCount() && i < 64; i++) {
+            NBTTagCompound row = stepsTag.getCompoundTagAt(i);
+            counts[i] = Math.max(0L, row.getLong("n"));
+            if (row.hasKey("o", 10)) {
+                outputs[i] = RecipeNbt.readKey(row.getCompoundTag("o"));
+            }
+            outputCounts[i] = Math.max(1, row.getInteger("c"));
+            types[i] = row.hasKey("t") ? row.getString("t") : "";
+            inputs[i] = row.hasKey("i", 10) ? RecipeNbt.readMap(row.getCompoundTag("i")) : null;
+        }
+        CrafterJob job = new CrafterJob(
             tag.getLong("Owner"),
             tag.getString("Player"),
             result,
@@ -365,12 +585,24 @@ public final class CrafterJob {
             readKeyMap(tag.getTagList("Taken", 10), "Item", "n"),
             readKeyMap(tag.getTagList("Left", 10), "Item", "n"),
             readFluidMap(tag.getTagList("Fluids", 10)),
-            steps,
+            counts,
             remaining,
             total,
             done,
             tag.getString("Status"),
             Math.max(0, tag.getInteger("Retry")));
+        job.paused = tag.getBoolean("Paused");
+        job.born = tag.getLong("Born");
+        job.playerId = tag.hasKey("PlayerId") ? tag.getString("PlayerId") : "";
+        job.origin = tag.hasKey("Origin") ? tag.getString("Origin") : "order";
+        job.rule = tag.hasKey("Rule") ? tag.getString("Rule") : "";
+        job.quiet = tag.getBoolean("Quiet");
+        job.stepOutputs = outputs;
+        job.stepOutputCounts = outputCounts;
+        job.stepTypes = types;
+        job.stepInputs = inputs;
+        job.fillStepDefaults();
+        return job;
     }
 
     private static NBTTagList writeKeyMap(Map<ItemKey, Long> map) {

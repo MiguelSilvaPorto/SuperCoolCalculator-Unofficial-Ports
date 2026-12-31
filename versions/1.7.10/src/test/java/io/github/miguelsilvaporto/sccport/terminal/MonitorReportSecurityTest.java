@@ -117,9 +117,11 @@ class MonitorReportSecurityTest {
         }
     }
 
-    private static final class RecordingPlayer extends EntityPlayerMP {
+    private static final class RecordingPlayer extends EntityPlayerMP
+        implements io.github.miguelsilvaporto.sccport.notice.ActionBarReceiver {
 
         List<String> messages;
+        List<String> actionBars;
 
         @SuppressWarnings("unused")
         private RecordingPlayer() {
@@ -136,6 +138,16 @@ class MonitorReportSecurityTest {
                     : component == null ? "" : component.getUnformattedText());
         }
 
+        @Override
+        public void showActionBar(IChatComponent component) {
+            if (actionBars == null) {
+                actionBars = new ArrayList<String>();
+            }
+            actionBars.add(
+                component instanceof ChatComponentTranslation ? ((ChatComponentTranslation) component).getKey()
+                    : component == null ? "" : component.getUnformattedText());
+        }
+
         static RecordingPlayer create(FakeWorld world, double x, double y, double z) {
             try {
                 RecordingPlayer player = (RecordingPlayer) UNSAFE.allocateInstance(RecordingPlayer.class);
@@ -144,6 +156,7 @@ class MonitorReportSecurityTest {
                 player.posY = y;
                 player.posZ = z;
                 player.messages = new ArrayList<String>();
+                player.actionBars = new ArrayList<String>();
                 return player;
             } catch (InstantiationException e) {
                 throw new IllegalStateException(e);
@@ -194,16 +207,17 @@ class MonitorReportSecurityTest {
         MessageContext ctx = context(player);
 
         handler.onMessage(new MonitorReportRequestMessage(0, 64, 0, -1), ctx);
-        assertEquals(2, player.messages.size(), "summary plus one report entry");
-        assertEquals("scc.msg.monitor.calculator_report", player.messages.get(0));
-        assertEquals("scc.msg.monitor.calculator_entry", player.messages.get(1));
+        assertEquals(2, player.actionBars.size(), "summary plus one report entry");
+        assertEquals("scc.msg.monitor.calculator_report", player.actionBars.get(0));
+        assertEquals("scc.msg.monitor.calculator_entry", player.actionBars.get(1));
+        assertTrue(player.messages.isEmpty());
         assertTrue(world.tileLookups > 0);
 
         handler.onMessage(new MonitorReportRequestMessage(0, 64, 0, -1), ctx);
-        assertEquals(2, player.messages.size(), "rapid repeats are rate limited");
+        assertEquals(2, player.actionBars.size(), "rapid repeats are rate limited");
 
         world.time = 20L;
         handler.onMessage(new MonitorReportRequestMessage(0, 64, 0, -1), ctx);
-        assertEquals(4, player.messages.size(), "a later request works again");
+        assertEquals(4, player.actionBars.size(), "a later request works again");
     }
 }

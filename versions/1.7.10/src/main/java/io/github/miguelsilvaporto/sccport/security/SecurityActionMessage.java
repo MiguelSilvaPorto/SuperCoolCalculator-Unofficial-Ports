@@ -168,6 +168,10 @@ public final class SecurityActionMessage implements IMessage {
                 EntityPlayerMP player = ctx.getServerHandler().playerEntity;
                 SecurityServer.handleAction(player, message);
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.SECURITY,
+                    "Security action failed",
+                    ignored);
                 // A stale or forged action must never disconnect or crash the player.
             }
             return null;

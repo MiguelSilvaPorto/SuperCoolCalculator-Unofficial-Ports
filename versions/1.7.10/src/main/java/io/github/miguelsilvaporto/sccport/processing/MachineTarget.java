@@ -92,6 +92,16 @@ public interface MachineTarget {
         }
     }
 
+    /** Maximum EU/t the machine accepts (32 for LV, 128 for MV, ...). */
+    default long voltage() {
+        return 32L;
+    }
+
+    /** True when the machine has energy to run; a present machine without power cannot work now. */
+    default boolean powered() {
+        return true;
+    }
+
     /** Item keys in the machine's tool slots and any tools the machine itself reports. */
     List<ItemKey> heldTools();
 
@@ -337,6 +347,14 @@ public interface MachineTarget {
     default boolean acceptsFuelItem(ItemKey key) {
         return false;
     }
+
+    /** Takes out what is left of a burnt fuel, such as the bucket of lava; null when there is nothing. */
+    default net.minecraft.item.ItemStack takeEmptyFuel(ItemKey fuel) {
+        return null;
+    }
+
+    /** Fuel that neither the machine nor the network takes ends up here, next to the machine. */
+    default void dropFuel(net.minecraft.item.ItemStack stack) {}
 
     default int insertFuelItem(ItemKey key, int count) {
         return 0;

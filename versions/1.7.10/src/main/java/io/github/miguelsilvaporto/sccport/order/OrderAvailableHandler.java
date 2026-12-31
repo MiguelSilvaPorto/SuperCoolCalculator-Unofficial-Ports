@@ -17,7 +17,10 @@ public final class OrderAvailableHandler implements IMessageHandler<OrderAvailab
         try {
             SccPort.proxy.handleOrderAvailable(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring available set chunk", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Ignoring available set chunk",
+                e);
         }
         return null;
     }

@@ -15,6 +15,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.BlockCableCovered;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.CableWiring;
@@ -51,6 +52,14 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId,
         RenderBlocks renderer) {
+        int pass = RenderPass.current();
+        // A plain cable or connector only exists in pass 0. Do not even touch the world in pass 1.
+        if (pass != 0 && !(block instanceof BlockCableCovered)) {
+            return false;
+        }
+        if (block instanceof BlockCableCovered && !block.canRenderInPass(pass)) {
+            return false;
+        }
         boolean savedAO = renderer.enableAO;
         renderer.enableAO = false;
         try {
@@ -58,16 +67,18 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
             tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
             if (block instanceof BlockCable) {
-                renderCableWorld(world, x, y, z, block, renderer);
-            } else if (block instanceof BlockStorageConnector) {
+                return renderCableWorld(world, x, y, z, block, renderer, pass);
+            }
+            if (block instanceof BlockStorageConnector) {
                 int facing = BlockStorageConnector.facingAt(world, x, y, z);
                 drawModel(x, y, z, PLATE_BOX, PLATE_UV, plateIcons(), facing, true);
                 renderConnectorWires(world, x, y, z, facing);
+                return true;
             }
+            return false;
         } finally {
             renderer.enableAO = savedAO;
         }
-        return true;
     }
 
     /**
@@ -94,17 +105,35 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
         return Math.max(a & 0xFFFF0000, b & 0xFFFF0000) | Math.max(a & 0xFFFF, b & 0xFFFF);
     }
 
-    private void renderCableWorld(IBlockAccess world, int x, int y, int z, Block block, RenderBlocks renderer) {
-        boolean hasCable = BlockCable.hasCable(world.getBlockMetadata(x, y, z));
-        int mask = hasCable ? CableWiring.armMaskForRender(world, x, y, z) : 0;
+    private boolean renderCableWorld(IBlockAccess world, int x, int y, int z, Block block, RenderBlocks renderer,
+        int pass) {
         TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
-        if (cable != null && cable.hasFacade() && !FacadeXray.hidesFacade()) {
-            Block facade = cable.facadeBlock();
-            if (facade != null && !BROKEN.contains(facade) && renderFacadeBlock(world, x, y, z, facade, renderer)) {
-                drawFacadeParts(world, x, y, z, block, cable);
-                return;
+        boolean hasFacade = cable != null && cable.hasFacade() && !FacadeXray.hidesFacade();
+        Block facade = hasFacade ? cable.facadeBlock() : null;
+        if (facade != null && !BROKEN.contains(facade)) {
+            if (facadeCanRender(facade, pass)) {
+                if (pass == 0) {
+                    if (renderFacadeBlock(world, x, y, z, facade, renderer)) {
+                        drawFacadeParts(world, x, y, z, block, cable);
+                        return true;
+                    }
+                } else if (pass == 1) {
+                    return renderFacadeBlock(world, x, y, z, facade, renderer);
+                }
+            } else {
+                if (pass == 1) {
+                    return false;
+                }
+                // The facade draws in another pass (stained glass is pass 1): in pass 0 only
+                // the plates and panels lifted above the facade are drawn.
+                return drawFacadeParts(world, x, y, z, block, cable);
             }
         }
+        if (pass != 0) {
+            return false;
+        }
+        boolean hasCable = BlockCable.hasCable(world.getBlockMetadata(x, y, z));
+        int mask = hasCable ? CableWiring.armMaskForRender(world, x, y, z) : 0;
         if (cable != null && cable.hasFacade()) {
             // Inside the facade it is dark; the cable seen through it takes the light from outside.
             int light = 0;
@@ -116,6 +145,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             Tessellator.instance.setBrightness(light);
         }
         IIcon[] cableIcons = cableIcons();
+        boolean drew = false;
         if (hasCable) {
             drawModel(x, y, z, CORE_BOX, CORE_UV, cableIcons, 2, true);
             for (int side = 0; side < 6; side++) {
@@ -123,9 +153,10 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                     drawModel(x, y, z, ARM_BOX, ARM_UV, cableIcons, side, true);
                 }
             }
+            drew = true;
         }
         if (cable == null) {
-            return;
+            return drew;
         }
         ConnectorState[] parts = cable.parts();
         for (int side = 0; side < 6; side++) {
@@ -136,6 +167,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             if (hasCable) {
                 drawModel(x, y, z, NECK_BOX, NECK_UV, cableIcons, side, true);
             }
+            drew = true;
         }
         TerminalPanelState[] panels = cable.panels();
         for (int side = 0; side < 6; side++) {
@@ -159,6 +191,16 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                     drawModel(x, y, z, PANEL_NECK_BOX, PANEL_NECK_UV, cableIcons, side, true);
                 }
             }
+            drew = true;
+        }
+        return drew;
+    }
+
+    private static boolean facadeCanRender(Block facade, int pass) {
+        try {
+            return facade.canRenderInPass(pass);
+        } catch (RuntimeException | LinkageError ignored) {
+            return false;
         }
     }
 
@@ -170,110 +212,116 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
      */
     public static boolean renderFacadeBlock(IBlockAccess world, int x, int y, int z, Block facade,
         RenderBlocks renderer) {
-        IBlockAccess view = FacadeBlockAccess.of(world);
-        IBlockAccess savedAccess = renderer.blockAccess;
-        boolean savedAO = renderer.enableAO;
-        boolean savedAllFaces = renderer.renderAllFaces;
-        boolean savedFlip = renderer.flipTexture;
-        boolean savedInside = renderer.renderFromInside;
-        boolean savedPartial = renderer.partialRenderBounds;
-        boolean savedLock = renderer.lockBlockBounds;
-        IIcon savedOverride = renderer.overrideBlockTexture;
-        int savedUvEast = renderer.uvRotateEast;
-        int savedUvWest = renderer.uvRotateWest;
-        int savedUvSouth = renderer.uvRotateSouth;
-        int savedUvNorth = renderer.uvRotateNorth;
-        int savedUvTop = renderer.uvRotateTop;
-        int savedUvBottom = renderer.uvRotateBottom;
-        double savedMinX = renderer.renderMinX;
-        double savedMinY = renderer.renderMinY;
-        double savedMinZ = renderer.renderMinZ;
-        double savedMaxX = renderer.renderMaxX;
-        double savedMaxY = renderer.renderMaxY;
-        double savedMaxZ = renderer.renderMaxZ;
-        double minX = facade.getBlockBoundsMinX();
-        double minY = facade.getBlockBoundsMinY();
-        double minZ = facade.getBlockBoundsMinZ();
-        double maxX = facade.getBlockBoundsMaxX();
-        double maxY = facade.getBlockBoundsMaxY();
-        double maxZ = facade.getBlockBoundsMaxZ();
-        try {
-            renderer.blockAccess = view;
-            renderer.enableAO = false;
+        synchronized (facade) {
+            IBlockAccess view = FacadeBlockAccess.of(world);
+            IBlockAccess savedAccess = renderer.blockAccess;
+            boolean savedAO = renderer.enableAO;
+            boolean savedAllFaces = renderer.renderAllFaces;
+            boolean savedFlip = renderer.flipTexture;
+            boolean savedInside = renderer.renderFromInside;
+            boolean savedPartial = renderer.partialRenderBounds;
+            boolean savedLock = renderer.lockBlockBounds;
+            IIcon savedOverride = renderer.overrideBlockTexture;
+            int savedUvEast = renderer.uvRotateEast;
+            int savedUvWest = renderer.uvRotateWest;
+            int savedUvSouth = renderer.uvRotateSouth;
+            int savedUvNorth = renderer.uvRotateNorth;
+            int savedUvTop = renderer.uvRotateTop;
+            int savedUvBottom = renderer.uvRotateBottom;
+            double savedMinX = renderer.renderMinX;
+            double savedMinY = renderer.renderMinY;
+            double savedMinZ = renderer.renderMinZ;
+            double savedMaxX = renderer.renderMaxX;
+            double savedMaxY = renderer.renderMaxY;
+            double savedMaxZ = renderer.renderMaxZ;
+            double minX = facade.getBlockBoundsMinX();
+            double minY = facade.getBlockBoundsMinY();
+            double minZ = facade.getBlockBoundsMinZ();
+            double maxX = facade.getBlockBoundsMaxX();
+            double maxY = facade.getBlockBoundsMaxY();
+            double maxZ = facade.getBlockBoundsMaxZ();
             try {
-                facade.setBlockBoundsBasedOnState(view, x, y, z);
-            } catch (RuntimeException | LinkageError ignored) {
-                // Keep the recorded full bounds when a broken block cannot compute them.
+                renderer.blockAccess = view;
+                renderer.enableAO = false;
+                try {
+                    facade.setBlockBoundsBasedOnState(view, x, y, z);
+                } catch (RuntimeException | LinkageError ignored) {
+                    // Keep the recorded full bounds when a broken block cannot compute them.
+                }
+                double boundMinX = facade.getBlockBoundsMinX();
+                double boundMinY = facade.getBlockBoundsMinY();
+                double boundMinZ = facade.getBlockBoundsMinZ();
+                double boundMaxX = facade.getBlockBoundsMaxX();
+                double boundMaxY = facade.getBlockBoundsMaxY();
+                double boundMaxZ = facade.getBlockBoundsMaxZ();
+                renderer.renderMinX = boundMinX;
+                renderer.renderMinY = boundMinY;
+                renderer.renderMinZ = boundMinZ;
+                renderer.renderMaxX = boundMaxX;
+                renderer.renderMaxY = boundMaxY;
+                renderer.renderMaxZ = boundMaxZ;
+                renderer.lockBlockBounds = true;
+                boolean partial = boundMinX > 0.0D || boundMinY > 0.0D
+                    || boundMinZ > 0.0D
+                    || boundMaxX < 1.0D
+                    || boundMaxY < 1.0D
+                    || boundMaxZ < 1.0D;
+                boolean fancyAO = false;
+                try {
+                    net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getMinecraft();
+                    fancyAO = minecraft != null && minecraft.gameSettings != null
+                        && minecraft.gameSettings.ambientOcclusion >= 2;
+                } catch (RuntimeException | LinkageError ignored) {
+                    // Headless tests have no client settings.
+                }
+                renderer.partialRenderBounds = fancyAO && partial;
+                boolean rendered = renderer.renderBlockByRenderType(facade, x, y, z);
+                if (!rendered) {
+                    rendered = renderer.renderStandardBlock(facade, x, y, z);
+                }
+                return rendered;
+            } catch (RuntimeException | LinkageError error) {
+                BROKEN.add(facade);
+                return false;
+            } finally {
+                facade
+                    .setBlockBounds((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ);
+                renderer.blockAccess = savedAccess;
+                renderer.enableAO = savedAO;
+                renderer.renderAllFaces = savedAllFaces;
+                renderer.flipTexture = savedFlip;
+                renderer.renderFromInside = savedInside;
+                renderer.partialRenderBounds = savedPartial;
+                renderer.lockBlockBounds = savedLock;
+                renderer.overrideBlockTexture = savedOverride;
+                renderer.uvRotateEast = savedUvEast;
+                renderer.uvRotateWest = savedUvWest;
+                renderer.uvRotateSouth = savedUvSouth;
+                renderer.uvRotateNorth = savedUvNorth;
+                renderer.uvRotateTop = savedUvTop;
+                renderer.uvRotateBottom = savedUvBottom;
+                renderer.renderMinX = savedMinX;
+                renderer.renderMinY = savedMinY;
+                renderer.renderMinZ = savedMinZ;
+                renderer.renderMaxX = savedMaxX;
+                renderer.renderMaxY = savedMaxY;
+                renderer.renderMaxZ = savedMaxZ;
             }
-            double boundMinX = facade.getBlockBoundsMinX();
-            double boundMinY = facade.getBlockBoundsMinY();
-            double boundMinZ = facade.getBlockBoundsMinZ();
-            double boundMaxX = facade.getBlockBoundsMaxX();
-            double boundMaxY = facade.getBlockBoundsMaxY();
-            double boundMaxZ = facade.getBlockBoundsMaxZ();
-            renderer.renderMinX = boundMinX;
-            renderer.renderMinY = boundMinY;
-            renderer.renderMinZ = boundMinZ;
-            renderer.renderMaxX = boundMaxX;
-            renderer.renderMaxY = boundMaxY;
-            renderer.renderMaxZ = boundMaxZ;
-            renderer.lockBlockBounds = true;
-            boolean partial = boundMinX > 0.0D || boundMinY > 0.0D
-                || boundMinZ > 0.0D
-                || boundMaxX < 1.0D
-                || boundMaxY < 1.0D
-                || boundMaxZ < 1.0D;
-            boolean fancyAO = false;
-            try {
-                net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getMinecraft();
-                fancyAO = minecraft != null && minecraft.gameSettings != null
-                    && minecraft.gameSettings.ambientOcclusion >= 2;
-            } catch (RuntimeException | LinkageError ignored) {
-                // Headless tests have no client settings.
-            }
-            renderer.partialRenderBounds = fancyAO && partial;
-            boolean rendered = renderer.renderBlockByRenderType(facade, x, y, z);
-            if (!rendered) {
-                rendered = renderer.renderStandardBlock(facade, x, y, z);
-            }
-            return rendered;
-        } catch (RuntimeException | LinkageError error) {
-            BROKEN.add(facade);
-            return false;
-        } finally {
-            facade.setBlockBounds((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ);
-            renderer.blockAccess = savedAccess;
-            renderer.enableAO = savedAO;
-            renderer.renderAllFaces = savedAllFaces;
-            renderer.flipTexture = savedFlip;
-            renderer.renderFromInside = savedInside;
-            renderer.partialRenderBounds = savedPartial;
-            renderer.lockBlockBounds = savedLock;
-            renderer.overrideBlockTexture = savedOverride;
-            renderer.uvRotateEast = savedUvEast;
-            renderer.uvRotateWest = savedUvWest;
-            renderer.uvRotateSouth = savedUvSouth;
-            renderer.uvRotateNorth = savedUvNorth;
-            renderer.uvRotateTop = savedUvTop;
-            renderer.uvRotateBottom = savedUvBottom;
-            renderer.renderMinX = savedMinX;
-            renderer.renderMinY = savedMinY;
-            renderer.renderMinZ = savedMinZ;
-            renderer.renderMaxX = savedMaxX;
-            renderer.renderMaxY = savedMaxY;
-            renderer.renderMaxZ = savedMaxZ;
         }
     }
 
     /** Connectors/panels on a facade are lifted slightly above it, as in the original. */
-    private static void drawFacadeParts(IBlockAccess world, int x, int y, int z, Block block, TileEntityCable cable) {
+    private static boolean drawFacadeParts(IBlockAccess world, int x, int y, int z, Block block,
+        TileEntityCable cable) {
         float lift = 0.03125F;
         float shrink = 1.0F - 2.0F * 0.009375F;
+        boolean drew = false;
         ConnectorState[] parts = cable.parts();
         for (int side = 0; side < 6; side++) {
             if (parts[side] != null) {
                 setSideBrightness(world, block, x, y, z, side);
                 drawModel(x, y, z, PLATE_BOX, PLATE_UV, plateIcons(), side, true, lift, shrink);
+                drew = true;
             }
         }
         TerminalPanelState[] panels = cable.panels();
@@ -310,7 +358,9 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                     lift,
                     shrink);
             }
+            drew = true;
         }
+        return drew;
     }
 
     private static void setSideBrightness(IBlockAccess world, Block block, int x, int y, int z, int side) {
@@ -401,34 +451,39 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             BlockIcons.terminalBack, BlockIcons.terminalSideL, BlockIcons.terminalSideR };
     }
 
-    private static IIcon[] storageMonitorIcons;
-    private static IIcon[] craftingMonitorIcons;
-    private static IIcon[] calculatorMonitorIcons;
+    private static volatile IIcon[] storageMonitorIcons;
+    private static volatile IIcon[] craftingMonitorIcons;
+    private static volatile IIcon[] calculatorMonitorIcons;
 
     private static IIcon[] monitorIcons(MonitorKind kind) {
         if (kind == MonitorKind.CRAFTING) {
-            if (craftingMonitorIcons == null || craftingMonitorIcons[2] != BlockIcons.craftingMonitorFront) {
-                craftingMonitorIcons = new IIcon[] { BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorTop,
+            IIcon[] cached = craftingMonitorIcons;
+            if (cached == null || cached[2] != BlockIcons.craftingMonitorFront) {
+                cached = new IIcon[] { BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorTop,
                     BlockIcons.craftingMonitorFront, BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorSide,
                     BlockIcons.craftingMonitorSide };
+                craftingMonitorIcons = cached;
             }
-            return craftingMonitorIcons;
+            return cached;
         }
         if (kind == MonitorKind.CALCULATOR) {
-            if (calculatorMonitorIcons == null || calculatorMonitorIcons[2] != BlockIcons.calculatorMonitorFront) {
-                calculatorMonitorIcons = new IIcon[] { BlockIcons.calculatorMonitorBack,
-                    BlockIcons.calculatorMonitorTop, BlockIcons.calculatorMonitorFront,
-                    BlockIcons.calculatorMonitorBack, BlockIcons.calculatorMonitorSide,
-                    BlockIcons.calculatorMonitorSide };
+            IIcon[] cached = calculatorMonitorIcons;
+            if (cached == null || cached[2] != BlockIcons.calculatorMonitorFront) {
+                cached = new IIcon[] { BlockIcons.calculatorMonitorBack, BlockIcons.calculatorMonitorTop,
+                    BlockIcons.calculatorMonitorFront, BlockIcons.calculatorMonitorBack,
+                    BlockIcons.calculatorMonitorSide, BlockIcons.calculatorMonitorSide };
+                calculatorMonitorIcons = cached;
             }
-            return calculatorMonitorIcons;
+            return cached;
         }
-        if (storageMonitorIcons == null || storageMonitorIcons[2] != BlockIcons.storageMonitorFront) {
-            storageMonitorIcons = new IIcon[] { BlockIcons.storageMonitorBack, BlockIcons.storageMonitorTop,
+        IIcon[] cached = storageMonitorIcons;
+        if (cached == null || cached[2] != BlockIcons.storageMonitorFront) {
+            cached = new IIcon[] { BlockIcons.storageMonitorBack, BlockIcons.storageMonitorTop,
                 BlockIcons.storageMonitorFront, BlockIcons.storageMonitorBack, BlockIcons.storageMonitorSide,
                 BlockIcons.storageMonitorSide };
+            storageMonitorIcons = cached;
         }
-        return storageMonitorIcons;
+        return cached;
     }
 
     /** Draws one model box made for the north side, turned to {@code facing}. The tessellator must be drawing. */

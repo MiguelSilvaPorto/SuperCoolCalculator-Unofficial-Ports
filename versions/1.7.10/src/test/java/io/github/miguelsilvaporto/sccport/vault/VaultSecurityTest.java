@@ -82,7 +82,8 @@ class VaultSecurityTest {
         FakePlayer stranger = FakePlayer.create(world, "Stranger", STRANGER.toString(), false)
             .at(0.5D, 65.0D, 0.5D);
         assertTrue(block.onBlockActivated(world, 0, 64, 0, stranger, 1, 0.5F, 0.5F, 0.5F));
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"));
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"));
+        assertTrue(stranger.messages.isEmpty());
     }
 
     @Test
@@ -107,12 +108,12 @@ class VaultSecurityTest {
             source.itemStore()
                 .stored(),
             "a refused drain moved items");
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"));
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"));
         ((TileEntityCalculatorController) world.getTileEntity(2, 64, 0))
             .trust(STRANGER, "Stranger", SccSecurity.Right.BUILD.bit());
-        stranger.messages.clear();
+        stranger.actionBars.clear();
         assertTrue(VaultDrain.drain(stranger, ref) > 0L, "trusted builder could not drain the vault");
-        assertFalse(stranger.messages.contains("scc.msg.security.denied"));
+        assertFalse(stranger.actionBars.contains("scc.msg.security.denied"));
     }
 
     @Test
@@ -144,10 +145,10 @@ class VaultSecurityTest {
         assertTrue(TierUpgrades.useOn(item, stack, stranger, world, 0, 64, 0));
         assertEquals(VaultStorage.block(VaultKind.ITEM, StorageTier.BASIC), world.getBlock(0, 64, 0));
         assertEquals(1, stack.stackSize, "refused upgrade ate the stone");
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"));
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"));
         ((TileEntityCalculatorController) world.getTileEntity(1, 64, 0))
             .trust(STRANGER, "Stranger", SccSecurity.Right.BUILD.bit());
-        stranger.messages.clear();
+        stranger.actionBars.clear();
         assertTrue(TierUpgrades.useOn(item, stack, stranger, world, 0, 64, 0));
         assertEquals(VaultStorage.block(VaultKind.ITEM, StorageTier.RED_DWARF), world.getBlock(0, 64, 0));
         assertEquals(0, stack.stackSize);

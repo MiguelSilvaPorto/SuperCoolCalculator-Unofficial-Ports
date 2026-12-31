@@ -14,7 +14,11 @@ import java.util.Map;
 
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.RenderItem;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.item.ItemStack;
 
 import org.lwjgl.opengl.GL11;
 
@@ -130,19 +134,240 @@ public final class SccGui {
     public static final int AE2_TEXT = 0xFFC9A9FF;
     public static final int RS_TEXT = 0xFF8FD3FF;
 
-    private SccGui() {}
+    /** GUI item icons are drawn at this depth by the item renderer. */
+    public static final float ITEM_Z = 200.0F;
+    /**
+     * Depth of overlays above an icon. The item renderer adds 50 to zLevel and a block model reaches
+     * about 16 further, so 280 clears a block icon at 200 while staying behind tooltips and the
+     * dialog window layer at 300 and the modal job window translated to 400.
+     */
+    public static final float ITEM_OVERLAY_Z = 280.0F;
+    /** Icon depth inside the modal order dialog and recipe tree windows. */
+    public static final float DIALOG_ITEM_Z = 300.0F;
+    private static final float OVERLAY_LIFT = ITEM_OVERLAY_Z - ITEM_Z;
+
+    /**
+     * Narrow receiver for the GL calls needed while an overlay is drawn over an item. Production uses
+     * {@link GlLayer}; tests replace it to record the depth of every call without touching a GL context.
+     */
+    public interface Layer {
+
+        void save();
+
+        void restore();
+
+        void push();
+
+        void translateZ(float z);
+
+        void pop();
+
+        void lighting(boolean enabled);
+
+        void pushMatrix();
+
+        void translate(float x, float y, float z);
+
+        void scale(float x, float y, float z);
+
+        void popMatrix();
+
+        void saveEnable();
+
+        void alphaTest(boolean enabled);
+
+        void restoreEnable();
+
+        void drawRect(int left, int top, int right, int bottom, int color);
+
+        void standardLighting(boolean enabled);
+
+        void depthTest(boolean enabled);
+
+        void color(float r, float g, float b, float a);
+    }
+
+    private static final class GlLayer implements Layer {
+
+        @Override
+        public void save() {
+            GL11.glPushAttrib(
+                GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_LIGHTING_BIT);
+        }
+
+        @Override
+        public void restore() {
+            GL11.glPopAttrib();
+        }
+
+        @Override
+        public void push() {
+            GL11.glPushMatrix();
+        }
+
+        @Override
+        public void translateZ(float z) {
+            GL11.glTranslatef(0.0F, 0.0F, z);
+        }
+
+        @Override
+        public void pop() {
+            GL11.glPopMatrix();
+        }
+
+        @Override
+        public void lighting(boolean enabled) {
+            if (enabled) {
+                GL11.glEnable(GL11.GL_LIGHTING);
+            } else {
+                GL11.glDisable(GL11.GL_LIGHTING);
+            }
+        }
+
+        @Override
+        public void pushMatrix() {
+            GL11.glPushMatrix();
+        }
+
+        @Override
+        public void translate(float x, float y, float z) {
+            GL11.glTranslatef(x, y, z);
+        }
+
+        @Override
+        public void scale(float x, float y, float z) {
+            GL11.glScalef(x, y, z);
+        }
+
+        @Override
+        public void popMatrix() {
+            GL11.glPopMatrix();
+        }
+
+        @Override
+        public void saveEnable() {
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+        }
+
+        @Override
+        public void alphaTest(boolean enabled) {
+            if (enabled) {
+                GL11.glEnable(GL11.GL_ALPHA_TEST);
+            } else {
+                GL11.glDisable(GL11.GL_ALPHA_TEST);
+            }
+        }
+
+        @Override
+        public void restoreEnable() {
+            GL11.glPopAttrib();
+        }
+
+        @Override
+        public void drawRect(int left, int top, int right, int bottom, int color) {
+            Gui.drawRect(left, top, right, bottom, color);
+        }
+
+        @Override
+        public void standardLighting(boolean enabled) {
+            if (enabled) {
+                RenderHelper.enableGUIStandardItemLighting();
+            } else {
+                RenderHelper.disableStandardItemLighting();
+            }
+        }
+
+        @Override
+        public void depthTest(boolean enabled) {
+            if (enabled) {
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+            } else {
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+            }
+        }
+
+        @Override
+        public void color(float r, float g, float b, float a) {
+            GL11.glColor4f(r, g, b, a);
+        }
+    }
+
+    private static final Layer GL_LAYER = new GlLayer();
+    private static Layer layer = GL_LAYER;
+
+    static void setLayerForTests(Layer value) {
+        layer = value == null ? GL_LAYER : value;
+    }
+
+    static Layer layerForTests() {
+        return layer;
+    }
+
+    /**
+     * Runs drawing code above icons drawn at {@link #ITEM_Z}: same matrix, lighting off, colour and depth state
+     * restored afterwards. This is the single overlay helper used by every window that paints bars, veils,
+     * marks or text over an item.
+     */
+    public static void aboveItem(Runnable draw) {
+        aboveItem(ITEM_Z, draw);
+    }
+
+    public static void aboveItem(float itemZ, Runnable draw) {
+        if (draw == null) {
+            return;
+        }
+        Layer target = layer;
+        target.save();
+        target.push();
+        target.translateZ(itemZ + OVERLAY_LIFT);
+        try {
+            target.lighting(false);
+            draw.run();
+        } finally {
+            target.pop();
+            target.restore();
+        }
+    }
+
+    /** Draws one item icon with the exact GL state restored afterwards. */
+    public static void item(RenderItem itemRender, FontRenderer font, TextureManager textureManager, ItemStack stack,
+        int x, int y) {
+        item(itemRender, font, textureManager, stack, x, y, ITEM_Z);
+    }
+
+    public static void item(RenderItem itemRender, FontRenderer font, TextureManager textureManager, ItemStack stack,
+        int x, int y, float itemZ) {
+        if (itemRender == null || textureManager == null || stack == null || stack.getItem() == null) {
+            return;
+        }
+        Layer target = layer;
+        target.save();
+        float oldZ = itemRender.zLevel;
+        try {
+            target.standardLighting(true);
+            target.depthTest(true);
+            target.color(1.0F, 1.0F, 1.0F, 1.0F);
+            itemRender.zLevel = itemZ;
+            itemRender.renderItemAndEffectIntoGUI(font, textureManager, stack, x, y);
+        } finally {
+            itemRender.zLevel = oldZ;
+            target.standardLighting(false);
+            target.restore();
+        }
+    }
 
     public static void rect(int left, int top, int right, int bottom, int color) {
         int alpha = color >>> 24;
         if (alpha > 0 && alpha < 26) {
             // The game leaves out everything fainter than a tenth: row bands and soft edges would not be there at all.
-            GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
-            GL11.glDisable(GL11.GL_ALPHA_TEST);
-            Gui.drawRect(left, top, right, bottom, color);
-            GL11.glPopAttrib();
+            Layer target = layer;
+            target.saveEnable();
+            target.alphaTest(false);
+            target.drawRect(left, top, right, bottom, color);
+            target.restoreEnable();
             return;
         }
-        Gui.drawRect(left, top, right, bottom, color);
+        layer.drawRect(left, top, right, bottom, color);
     }
 
     /**
@@ -215,9 +440,19 @@ public final class SccGui {
 
     /** The 7x7 craftable badge at an arbitrary position. */
     public static void craftBadgeAt(int x, int y) {
-        rect(x, y, x + 7, y + 7, BADGE_BG);
-        rect(x + 1, y + 3, x + 6, y + 4, ACCENT);
-        rect(x + 3, y + 1, x + 4, y + 6, ACCENT);
+        craftBadgeAt(x, y, ITEM_Z);
+    }
+
+    public static void craftBadgeAt(final int x, final int y, float itemZ) {
+        aboveItem(itemZ, new Runnable() {
+
+            @Override
+            public void run() {
+                rect(x, y, x + 7, y + 7, BADGE_BG);
+                rect(x + 1, y + 3, x + 6, y + 4, ACCENT);
+                rect(x + 3, y + 1, x + 4, y + 6, ACCENT);
+            }
+        });
     }
 
     public static void slotGrid(int x, int y, int columns, int rows) {
@@ -453,23 +688,36 @@ public final class SccGui {
     }
 
     public static void count(FontRenderer font, int x, int y, String text, boolean background, int color) {
+        countAt(font, x, y, text, background, color, ITEM_Z);
+    }
+
+    /** Draws a stack count above an item at {@code itemZ}; windows with deeper icons pass their icon depth. */
+    public static void countAt(final FontRenderer font, final int x, final int y, final String text,
+        final boolean background, final int color, float itemZ) {
         if (font == null || text == null || text.isEmpty()) {
             return;
         }
-        int width = font.getStringWidth(text);
-        float scale = 0.75F;
-        int scaledWidth = (int) Math.ceil(width * scale);
-        int scaledHeight = Math.max(1, (int) Math.ceil(7.0F * scale));
-        int textX = x + 16 - scaledWidth;
-        int textY = y + 16 - scaledHeight;
-        if (background) {
-            rect(textX - 1, textY - 1, x + 16, y + 16, COUNT_BG);
-        }
-        GL11.glPushMatrix();
-        GL11.glTranslatef(textX, textY, 0.0F);
-        GL11.glScalef(scale, scale, 1.0F);
-        font.drawString(text, 0, 0, color, false);
-        GL11.glPopMatrix();
+        aboveItem(itemZ, new Runnable() {
+
+            @Override
+            public void run() {
+                int width = font.getStringWidth(text);
+                float scale = 0.75F;
+                int scaledWidth = (int) Math.ceil(width * scale);
+                int scaledHeight = Math.max(1, (int) Math.ceil(7.0F * scale));
+                int textX = x + 16 - scaledWidth;
+                int textY = y + 16 - scaledHeight;
+                if (background) {
+                    rect(textX - 1, textY - 1, x + 16, y + 16, COUNT_BG);
+                }
+                Layer target = layer;
+                target.pushMatrix();
+                target.translate(textX, textY, 0.0F);
+                target.scale(scale, scale, 1.0F);
+                font.drawString(text, 0, 0, color, false);
+                target.popMatrix();
+            }
+        });
     }
 
     public static boolean clippedText(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
@@ -496,6 +744,16 @@ public final class SccGui {
         }
         TextFit.Fit fit = TextFit.single(text, Math.max(0, width - 4), ClientFont.width(font), true);
         int drawX = x + Math.max(2, (width - fit.width(ClientFont.width(font))) / 2);
+        ClientFont.draw(font, fit, drawX, y, color, false);
+        return fit;
+    }
+
+    public static TextFit.Fit fittedRight(FontRenderer font, String text, int rightX, int y, int maxWidth, int color) {
+        if (font == null) {
+            return new TextFit.Fit(text, "", 1.0F, false);
+        }
+        TextFit.Fit fit = TextFit.single(text, maxWidth, ClientFont.width(font), true);
+        int drawX = rightX - fit.width(ClientFont.width(font));
         ClientFont.draw(font, fit, drawX, y, color, false);
         return fit;
     }
@@ -647,6 +905,18 @@ public final class SccGui {
                 new String[] { "........", "........", "........", "##.##.##", "##.##.##", "........", "........",
                     "........" });
             map.put(
+                "orders",
+                new String[] { "..####..", "##.##.##", "#......#", "#.####.#", "#......#", "#.###..#", "#......#",
+                    "########" });
+            map.put(
+                "history",
+                new String[] { "........", "......#.", ".....##.", ".#..###.", ".##.###.", ".######.", ".######.",
+                    "########" });
+            map.put(
+                "layout",
+                new String[] { "########", "#......#", "########", "#......#", "########", "#..#...#", "#..#...#",
+                    "########" });
+            map.put(
                 "pin",
                 new String[] { "..####..", ".##..##.", ".##..##.", "..####..", ".######.", "...##...", "...##...",
                     "....#..." });
@@ -772,6 +1042,14 @@ public final class SccGui {
                 "refresh",
                 new String[] { "..####..", ".##..##.", ".#....#.", "........", "........", ".#....#.", ".##..##.",
                     "..####.." });
+            map.put(
+                "bell",
+                new String[] { "...##...", "..####..", ".######.", ".######.", ".######.", "########", "........",
+                    "...##..." });
+            map.put(
+                "question",
+                new String[] { ".####...", "#....#..", ".....#..", "....#...", "...#....", "........", "...#....",
+                    "........" });
             map.put(
                 "gear",
                 new String[] { "..#..#..", ".######.", ".##..##.", "##....##", "##....##", ".##..##.", ".######.",

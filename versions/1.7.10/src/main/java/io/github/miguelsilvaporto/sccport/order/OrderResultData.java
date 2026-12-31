@@ -106,6 +106,18 @@ public final class OrderResultData {
             Sound.NONE);
     }
 
+    public static OrderResultData queueFull(ItemKey target, int amount) {
+        return new OrderResultData(
+            Kind.BUSY,
+            OrderKeys.MSG_FAILED,
+            OrderKeys.REASON_QUEUE_FULL,
+            target,
+            amount,
+            0,
+            0L,
+            Sound.NONE);
+    }
+
     public Kind getKind() {
         return kind;
     }

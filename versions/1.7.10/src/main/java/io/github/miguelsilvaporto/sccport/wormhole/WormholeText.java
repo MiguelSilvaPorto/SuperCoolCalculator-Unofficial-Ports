@@ -16,6 +16,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 
 import io.github.miguelsilvaporto.sccport.lang.ChatNumbers;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 
 /** Chat notices, formatted numbers, gate names and dimension labels of the wormhole feature. */
 public final class WormholeText {
@@ -99,20 +100,25 @@ public final class WormholeText {
     }
 
     public static void say(EntityPlayer player, String key, Object... args) {
-        send(player, EnumChatFormatting.WHITE, key, args);
+        send(player, EnumChatFormatting.WHITE, true, key, args);
     }
 
     public static void warn(EntityPlayer player, String key, Object... args) {
-        send(player, EnumChatFormatting.RED, key, args);
+        send(player, EnumChatFormatting.RED, false, key, args);
     }
 
-    private static void send(EntityPlayer player, EnumChatFormatting colour, String key, Object... args) {
+    private static void send(EntityPlayer player, EnumChatFormatting colour, boolean actionBar, String key,
+        Object... args) {
         if (player == null || key == null) {
             return;
         }
         ChatComponentTranslation message = new ChatComponentTranslation(key, ChatNumbers.args(args));
         message.getChatStyle()
             .setColor(colour);
-        player.addChatMessage(message);
+        if (actionBar) {
+            SccNotices.actionBar(player, message);
+        } else {
+            player.addChatMessage(message);
+        }
     }
 }

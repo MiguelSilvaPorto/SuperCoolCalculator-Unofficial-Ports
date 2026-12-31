@@ -240,6 +240,10 @@ public final class TransferWorker {
             try {
                 energyTarget = host.energyTarget();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer worker operation failed",
+                    ignored);
                 energyTarget = null;
             }
         }
@@ -311,6 +315,10 @@ public final class TransferWorker {
                         failure = fluidResult.getStatus();
                     }
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                        "Transfer worker operation failed",
+                        ignored);
                     // A foreign tank must never stop the server tick.
                 }
             }
@@ -324,6 +332,10 @@ public final class TransferWorker {
             try {
                 energyNetwork = host.networkEnergy();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer worker operation failed",
+                    ignored);
                 energyNetwork = null;
             }
             if (energyNetwork != null) {
@@ -337,6 +349,10 @@ public final class TransferWorker {
                     energyRefused = energyResult.refused();
                     energyWantsExport = energyResult.wantsExport();
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                        "Transfer worker operation failed",
+                        ignored);
                     // A foreign energy block must never stop the server tick.
                 }
             }
@@ -384,6 +400,10 @@ public final class TransferWorker {
                 try {
                     sides[face] = host.fluidSide(face);
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                        "Transfer worker operation failed",
+                        ignored);
                     sides[face] = null;
                 }
             }
@@ -392,6 +412,10 @@ public final class TransferWorker {
             try {
                 sides[touched] = host.fluidSide(touched);
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                    "Transfer worker operation failed",
+                    ignored);
                 sides[touched] = null;
             }
         }

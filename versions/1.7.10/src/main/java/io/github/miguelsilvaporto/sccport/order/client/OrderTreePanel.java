@@ -28,9 +28,12 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
+import io.github.miguelsilvaporto.sccport.craft.ToolMaterials;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
 import io.github.miguelsilvaporto.sccport.order.OrderRecipeData;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeRequestMessage;
@@ -67,6 +70,7 @@ public final class OrderTreePanel {
     private boolean choicePending;
     private Runnable onChanged;
     private List<String> tooltipLines = Collections.emptyList();
+    private final List<Runnable> itemOverlays = new ArrayList<Runnable>();
 
     public OrderTreePanel(int terminalX, int terminalY, int terminalZ) {
         this.terminalX = terminalX;
@@ -397,6 +401,7 @@ public final class OrderTreePanel {
             return;
         }
         tooltipLines = Collections.emptyList();
+        itemOverlays.clear();
         int x = model.left();
         int y = model.top();
         SccGui.panel(x, y, OrderTreeModel.WIDTH, OrderTreeModel.HEIGHT, SccGui.BG);
@@ -431,7 +436,13 @@ public final class OrderTreePanel {
             drawPicker(font, mouseX, mouseY);
         }
         if (!tooltipLines.isEmpty()) {
-            SccGui.tooltip(font, tooltipLines, mouseX, mouseY, screenWidth, screenHeight);
+            SccGui.aboveItem(SccGui.DIALOG_ITEM_Z, new Runnable() {
+
+                @Override
+                public void run() {
+                    SccGui.tooltip(font, tooltipLines, mouseX, mouseY, screenWidth, screenHeight);
+                }
+            });
         }
     }
 
@@ -464,24 +475,37 @@ public final class OrderTreePanel {
             if (row == null) {
                 break;
             }
-            int rowY = listTop + slot * OrderTreeModel.ROW_H;
-            OrderTreeData.Node node = row.node();
-            if (model.getFocusItem() != null && model.getFocusItem()
-                .equals(node.getItem())) {
-                long elapsed = System.currentTimeMillis() - model.getFocusSince();
-                int alpha = elapsed < 2000L ? 34 + (int) (48.0D * (0.5D + 0.5D * Math.sin(elapsed / 120.0D))) : 34;
-                SccGui.rect(
-                    x + 6,
-                    rowY,
-                    x + OrderTreeModel.WIDTH - 10,
-                    rowY + OrderTreeModel.ROW_H,
-                    alpha << 24 | SccGui.WARN & 0xFFFFFF);
-                SccGui.outline(x + 6, rowY, OrderTreeModel.WIDTH - 16, OrderTreeModel.ROW_H, SccGui.WARN);
-            }
-            boolean hover = hovered == row;
-            if (hover) {
-                SccGui.rect(x + 6, rowY, x + OrderTreeModel.WIDTH - 10, rowY + OrderTreeModel.ROW_H, SccGui.ROW_HOVER);
-            }
+            final int rowY = listTop + slot * OrderTreeModel.ROW_H;
+            final OrderTreeData.Node node = row.node();
+            final boolean hover = hovered == row;
+            final boolean focused = model.getFocusItem() != null && model.getFocusItem()
+                .equals(node.getItem());
+            itemOverlays.add(new Runnable() {
+
+                @Override
+                public void run() {
+                    if (focused) {
+                        long elapsed = System.currentTimeMillis() - model.getFocusSince();
+                        int alpha = elapsed < 2000L ? 34 + (int) (48.0D * (0.5D + 0.5D * Math.sin(elapsed / 120.0D)))
+                            : 34;
+                        SccGui.rect(
+                            x + 6,
+                            rowY,
+                            x + OrderTreeModel.WIDTH - 10,
+                            rowY + OrderTreeModel.ROW_H,
+                            alpha << 24 | SccGui.WARN & 0xFFFFFF);
+                        SccGui.outline(x + 6, rowY, OrderTreeModel.WIDTH - 16, OrderTreeModel.ROW_H, SccGui.WARN);
+                    }
+                    if (hover) {
+                        SccGui.rect(
+                            x + 6,
+                            rowY,
+                            x + OrderTreeModel.WIDTH - 10,
+                            rowY + OrderTreeModel.ROW_H,
+                            SccGui.ROW_HOVER);
+                    }
+                }
+            });
             int color = colourOf(node.getKind());
             SccGui.rect(x + 6, rowY + 1, x + 8, rowY + OrderTreeModel.ROW_H - 1, color);
             int railX = x + 12;
@@ -502,17 +526,30 @@ public final class OrderTreePanel {
                 drawMarker(markerX, rowY + 9, !model.isCollapsed(row.path()));
             }
             int iconX = markerX + 7;
-            icons.add(
-                new Icon(
-                    node.getItem()
-                        .toStack(1),
-                    iconX,
-                    rowY + 1));
+            if (node.getItem() != null) {
+                icons.add(
+                    new Icon(
+                        node.getItem()
+                            .toStack(1),
+                        iconX,
+                        rowY + 1));
+            }
             int textX = iconX + 20;
-            String text = SccGui.num(node.getAmount()) + "\u00d7 "
-                + node.getItem()
+            String itemName = node.isFluid() ? OrderPlanData.fluidName(node.getFluid())
+                : node.getItem()
                     .toStack(1)
                     .getDisplayName();
+            if (node.isTool() && node.getItem() != null) {
+                String material = ToolMaterials.materialName(node.getItem());
+                if (material != null && !material.trim()
+                    .isEmpty()
+                    && !itemName.toLowerCase(java.util.Locale.ROOT)
+                        .contains(material.toLowerCase(java.util.Locale.ROOT))) {
+                    itemName = material + " " + itemName;
+                }
+            }
+            String text = node.isFluid() ? SccGui.num(node.getAmount()) + " mB " + itemName
+                : SccGui.num(node.getAmount()) + "\u00d7 " + itemName;
             if (node.getPart() > 0) {
                 text = text + "  (" + node.getPart() + "/" + node.getParts() + ")";
             }
@@ -520,7 +557,8 @@ public final class OrderTreePanel {
                 text = text + "  \u21b5";
             }
             if (node.isTool()) {
-                text = text + "  " + I18n.format("scc.gui.tree.tool");
+                boolean made = node.getRecipeId() != null;
+                text = text + "  " + I18n.format(made ? "scc.gui.tree.tool.made" : "scc.gui.tree.tool.used");
             }
             int rightEdge = x + OrderTreeModel.WIDTH - 14;
             if (model.hasSwap(row)) {
@@ -663,10 +701,15 @@ public final class OrderTreePanel {
     private List<String> rowTooltip(OrderTreeModel.Row row) {
         OrderTreeData.Node node = row.node();
         List<String> lines = new ArrayList<String>(8);
-        ItemStack stack = node.getItem()
-            .toStack(1);
-        lines.add(EnumChatFormatting.WHITE + stack.getDisplayName());
-        lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.need", SccGui.num(node.getAmount())));
+        ItemStack stack = node.getItem() == null ? null
+            : node.getItem()
+                .toStack(1);
+        lines.add(
+            EnumChatFormatting.WHITE
+                + (node.isFluid() ? OrderPlanData.fluidName(node.getFluid()) : stack.getDisplayName()));
+        lines.add(
+            EnumChatFormatting.GRAY + I18n
+                .format(node.isFluid() ? "scc.gui.tree.needFluid" : "scc.gui.tree.need", SccGui.num(node.getAmount())));
         if (node.getRecipeId() != null || node.getRuns() > 0) {
             long perRun = node.getRuns() > 0 ? Math.max(1L, node.getAmount() / node.getRuns()) : 1L;
             lines.add(
@@ -698,8 +741,16 @@ public final class OrderTreePanel {
         if (node.isRepeat()) {
             lines.add(EnumChatFormatting.YELLOW + I18n.format("scc.gui.tree.repeat"));
         }
-        if (node.isTool()) {
-            lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.tool.tip"));
+        if (node.isTool() && node.getItem() != null) {
+            boolean made = node.getRecipeId() != null;
+            lines.add(
+                EnumChatFormatting.GRAY
+                    + I18n.format(made ? "scc.gui.tree.tool.made.tip" : "scc.gui.tree.tool.used.tip"));
+            String material = ToolMaterials.materialName(node.getItem());
+            if (material != null && !material.trim()
+                .isEmpty()) {
+                lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.tool.material", material));
+            }
         }
         if (node.isFixedRecipe()) {
             lines.add(EnumChatFormatting.GOLD + I18n.format("scc.gui.tree.fixed"));
@@ -743,7 +794,19 @@ public final class OrderTreePanel {
                 && mouseY >= ey
                 && mouseY < ey + OrderTreeModel.OPTION_ROW;
             if (hover) {
-                SccGui.rect(left + 1, ey, left + width - 1, ey + OrderTreeModel.OPTION_ROW, SccGui.ROW_HOVER);
+                final int hoverTop = ey;
+                itemOverlays.add(new Runnable() {
+
+                    @Override
+                    public void run() {
+                        SccGui.rect(
+                            left + 1,
+                            hoverTop,
+                            left + width - 1,
+                            hoverTop + OrderTreeModel.OPTION_ROW,
+                            SccGui.ROW_HOVER);
+                    }
+                });
             }
             if (entry.getKind() == OrderTreeModel.OptionEntry.AUTO) {
                 boolean selected = model.optionFixedItem() == null && !model.optionFixedAny();
@@ -1009,12 +1072,18 @@ public final class OrderTreePanel {
             SccGui.rect(cardX + 5, cardY + height / 2 - 1, cardX + 8, cardY + height / 2 + 2, SccGui.ACCENT);
         }
         if (card.getRank() > 0) {
-            String rankText = "#" + card.getRank();
-            font.drawStringWithShadow(
-                rankText,
-                cardX + cardW - 4 - font.getStringWidth(rankText),
-                cardY + 2,
-                SccGui.WARN);
+            final String rankText = "#" + card.getRank();
+            itemOverlays.add(new Runnable() {
+
+                @Override
+                public void run() {
+                    font.drawStringWithShadow(
+                        rankText,
+                        cardX + cardW - 4 - font.getStringWidth(rankText),
+                        cardY + 2,
+                        SccGui.WARN);
+                }
+            });
         }
         long runs = (picker.getAmount() + card.getOutputCount() - 1L) / Math.max(1, card.getOutputCount());
         List<OrderRecipeData.Slot> slots = card.getSlots();
@@ -1026,7 +1095,15 @@ public final class OrderTreePanel {
             boolean hover = picker.slotHovered(layout, index, mouseX, mouseY);
             SccGui.slot(sx, sy);
             if (hover) {
-                SccGui.rect(sx + 1, sy + 1, sx + 17, sy + 17, SccGui.GRID_HOVER);
+                final int hoverX = sx;
+                final int hoverY = sy;
+                itemOverlays.add(new Runnable() {
+
+                    @Override
+                    public void run() {
+                        SccGui.rect(hoverX + 1, hoverY + 1, hoverX + 17, hoverY + 17, SccGui.GRID_HOVER);
+                    }
+                });
                 overSlot = true;
             }
             ItemKey shown = slot.getShownItem();
@@ -1040,8 +1117,16 @@ public final class OrderTreePanel {
                 craftable |= CraftableClient.isCraftable(option.getItem());
             }
             long need = slot.isTool() ? 1L : Math.max(1L, runs);
-            int stateColor = have >= need ? SccGui.GOOD : (craftable ? SccGui.TREE_CRAFT : SccGui.BAD);
-            SccGui.outline(sx, sy, 18, 18, stateColor);
+            final int stateColor = have >= need ? SccGui.GOOD : (craftable ? SccGui.TREE_CRAFT : SccGui.BAD);
+            final int outlineX = sx;
+            final int outlineY = sy;
+            itemOverlays.add(new Runnable() {
+
+                @Override
+                public void run() {
+                    SccGui.outline(outlineX, outlineY, 18, 18, stateColor);
+                }
+            });
             if (hover && shown != null) {
                 List<String> lines = new ArrayList<String>();
                 ItemStack stack = shown.toStack(1);
@@ -1091,16 +1176,31 @@ public final class OrderTreePanel {
         int machineY = cardY + (height - 18) / 2;
         boolean machineHover = picker.machineHovered(layout, mouseX, mouseY);
         SccGui.slot(machineX, machineY);
-        if (machineHover) {
-            SccGui.rect(machineX + 1, machineY + 1, machineX + 17, machineY + 17, SccGui.GRID_HOVER);
-        }
-        boolean machinePinned = card.getMachinePick() != null && card.isMachineChoosable();
-        if (machinePinned) {
-            SccGui.outline(machineX, machineY, 18, 18, SccGui.WARN);
-        }
-        if (!card.isMachineRunnable()) {
-            SccGui.outline(machineX, machineY, 18, 18, SccGui.BAD);
-        }
+        final int machineSlotX = machineX;
+        final int machineSlotY = machineY;
+        final boolean machineHovered = machineHover;
+        final boolean machinePinned = card.getMachinePick() != null && card.isMachineChoosable();
+        final boolean machineRunnable = card.isMachineRunnable();
+        itemOverlays.add(new Runnable() {
+
+            @Override
+            public void run() {
+                if (machineHovered) {
+                    SccGui.rect(
+                        machineSlotX + 1,
+                        machineSlotY + 1,
+                        machineSlotX + 17,
+                        machineSlotY + 17,
+                        SccGui.GRID_HOVER);
+                }
+                if (machinePinned) {
+                    SccGui.outline(machineSlotX, machineSlotY, 18, 18, SccGui.WARN);
+                }
+                if (!machineRunnable) {
+                    SccGui.outline(machineSlotX, machineSlotY, 18, 18, SccGui.BAD);
+                }
+            }
+        });
         ItemStack machineStack = machineStack(card.getMachineType());
         String machineLabel = machineName(card.getMachineType());
         if (machineStack != null) {
@@ -1268,16 +1368,28 @@ public final class OrderTreePanel {
     }
 
     private void drawIcons(FontRenderer font, List<Icon> icons) {
-        if (icons.isEmpty()) {
-            return;
-        }
-        beginItems();
-        try {
-            for (Icon icon : icons) {
-                renderItem(font, icon.stack, icon.x, icon.y);
+        if (!icons.isEmpty()) {
+            beginItems();
+            try {
+                for (Icon icon : icons) {
+                    renderItem(font, icon.stack, icon.x, icon.y);
+                }
+            } finally {
+                endItems();
             }
-        } finally {
-            endItems();
+        }
+        if (!itemOverlays.isEmpty()) {
+            final List<Runnable> pending = new ArrayList<Runnable>(itemOverlays);
+            itemOverlays.clear();
+            SccGui.aboveItem(SccGui.DIALOG_ITEM_Z, new Runnable() {
+
+                @Override
+                public void run() {
+                    for (Runnable draw : pending) {
+                        draw.run();
+                    }
+                }
+            });
         }
     }
 
@@ -1344,6 +1456,9 @@ public final class OrderTreePanel {
     private static String machineName(String machineType) {
         if (machineType == null || machineType.isEmpty()) {
             return I18n.format("tile.calculation_crafter.name");
+        }
+        if (CraftRecipe.AE2_TYPE.equals(machineType)) {
+            return I18n.format("scc_processing.machine.ae2");
         }
         try {
             Object block = Block.blockRegistry.getObject(machineType);

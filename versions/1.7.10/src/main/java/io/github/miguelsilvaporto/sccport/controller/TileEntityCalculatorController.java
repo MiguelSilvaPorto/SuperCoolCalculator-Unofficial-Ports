@@ -20,6 +20,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
@@ -31,12 +32,16 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import cofh.api.energy.IEnergyReceiver;
 import cpw.mods.fml.common.Optional;
-import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.craft.AutoCompress;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
+import io.github.miguelsilvaporto.sccport.order.OrderBook;
+import io.github.miguelsilvaporto.sccport.order.StockWatch;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -63,6 +68,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     private final ControllerEnergy energy = new ControllerEnergy();
     private final RecipeRules recipeRules = new RecipeRules();
     private final StandingOrders standingOrders = new StandingOrders();
+    private final OrderBook orderBook = new OrderBook();
+    private final StockWatch stockWatch = new StockWatch();
     private final Set<UUID> viewers = new LinkedHashSet<UUID>();
     private UUID owner;
     private String ownerName = "";
@@ -131,6 +138,16 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         return standingOrders;
     }
 
+    /** Order lists saved on this controller and shared by every terminal of the network. */
+    public OrderBook orderBook() {
+        return orderBook;
+    }
+
+    /** Farm watch histories saved on this controller. */
+    public StockWatch stockWatch() {
+        return stockWatch;
+    }
+
     @Override
     public NBTTagCompound captureSettings() {
         NBTTagCompound tag = new NBTTagCompound();
@@ -149,6 +166,18 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (upgradePriority != null && !upgradePriority.isEmpty()) {
             tag.setString("UpgradePriority", upgradePriority);
         }
+        if (!orderBook.isEmpty()) {
+            NBTTagList lists = orderBook.write();
+            tag.setTag("orderlists", lists);
+            NBTTagCompound counter = new NBTTagCompound();
+            orderBook.save(counter);
+            tag.setInteger("orderlistnext", counter.getInteger("orderlistnext"));
+        }
+        if (!stockWatch.isEmpty()) {
+            NBTTagCompound watchTag = new NBTTagCompound();
+            stockWatch.save(watchTag);
+            tag.setTag("stockwatch", watchTag.getTag("stockwatch"));
+        }
         return tag.hasNoTags() ? null : tag;
     }
 
@@ -160,6 +189,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         standingOrders.loadEncoded(tag.getString("rules"));
         recipeRules.loadFrom(RecipeRules.decode(tag.getString("reciperules")));
         upgradePriority = tag.getString("UpgradePriority");
+        orderBook.load(tag);
+        stockWatch.load(tag);
         markDirty();
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidate(worldObj);
@@ -271,7 +302,14 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
         try {
             return NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
+            SccLog.warning(
+                SccLog.Part.NETWORK,
+                "TileEntityCalculatorController.networkView",
+                "Could not open the network of the controller",
+                error,
+                SccLog.Context.at(worldObj, xCoord, yCoord, zCoord)
+                    .block("scc_unofficial:calculator_controller"));
             return null;
         }
     }
@@ -417,9 +455,22 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             }
             if (worldObj.getTotalWorldTime() % BILL_EVERY == 0L) {
                 bill();
+                if (!stockWatch.isEmpty()) {
+                    NetworkView watchView = networkView();
+                    if (watchView != null && stockWatch.tick(worldObj, watchView)) {
+                        markDirty();
+                    }
+                }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
             // A controller must never crash the server tick because of a foreign block entity.
+            SccLog.warning(
+                SccLog.Part.NETWORK,
+                "TileEntityCalculatorController.updateEntity",
+                "Controller tick failed at " + labelOf(),
+                error,
+                SccLog.Context.at(worldObj, xCoord, yCoord, zCoord)
+                    .block("scc_unofficial:calculator_controller"));
         }
     }
 
@@ -496,6 +547,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         BatteryPool pool = new BatteryPool(entries, ControllerHooks.energyPolicy());
 
         this.resting = leader != this;
+        boolean wasOnline = this.online;
         if (leader == this) {
             this.leadAt = "";
             List<ControllerEnergy> others = new ArrayList<ControllerEnergy>();
@@ -507,6 +559,14 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             ControllerEnergy.BillResult result = energy.bill(costs.rate, pool, others);
             this.ratePerTick = costs.rate;
             this.online = !config.power() || energy.isOnline();
+            if (wasOnline && !this.online) {
+                SccStory.record(view, SccStory.Kind.CONTROLLER_OFF, xCoord, yCoord, zCoord);
+                if (result.offlineNow() || energy.isPowerOffline()) {
+                    SccStory.record(view, SccStory.Kind.ENERGY_OUT, xCoord, yCoord, zCoord);
+                }
+            } else if (!wasOnline && this.online) {
+                SccStory.record(view, SccStory.Kind.CONTROLLER_ON, xCoord, yCoord, zCoord);
+            }
             this.usedLastSecond = result.charge();
             long fedNow = this.fedLastSecond;
             this.fedLastSecond = 0L;
@@ -589,7 +649,13 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                     }
                 }
             } catch (Throwable error) {
-                SccPort.LOG.warn("Controller {} standing order tick failed: {}", labelOf(), error.toString());
+                SccLog.warning(
+                    SccLog.Part.ORDER,
+                    "TileEntityCalculatorController.standingOrders",
+                    "Controller standing order tick failed at " + labelOf(),
+                    error,
+                    SccLog.Context.at(worldObj, xCoord, yCoord, zCoord)
+                        .block("scc_unofficial:calculator_controller"));
             }
         }
         updateActiveMetadata();
@@ -601,6 +667,52 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
 
     private String labelOf() {
         return xCoord + "/" + yCoord + "/" + zCoord;
+    }
+
+    /** Read-only lines for {@code /scc report}; no player names and no item contents. */
+    public static List<String> reportLines() {
+        List<String> lines = new ArrayList<String>();
+        synchronized (CONTROLLERS) {
+            IdentityHashMap<TileEntityCalculatorController, Boolean> seen = new IdentityHashMap<TileEntityCalculatorController, Boolean>();
+            for (Map.Entry<NetworkView, List<TileEntityCalculatorController>> entry : CONTROLLERS.entrySet()) {
+                String key = io.github.miguelsilvaporto.sccport.processing.WorldOrderHost.networkKeyOf(entry.getKey());
+                List<TileEntityCalculatorController> list = entry.getValue();
+                if (list == null) {
+                    continue;
+                }
+                for (TileEntityCalculatorController controller : list) {
+                    if (controller == null || seen.put(controller, Boolean.TRUE) != null) {
+                        continue;
+                    }
+                    lines.add(
+                        "controller network=" + key
+                            + " dim="
+                            + (controller.worldObj == null || controller.worldObj.provider == null ? 0
+                                : controller.worldObj.provider.dimensionId)
+                            + " pos="
+                            + controller.xCoord
+                            + ","
+                            + controller.yCoord
+                            + ","
+                            + controller.zCoord
+                            + " online="
+                            + controller.online
+                            + " power="
+                            + controller.powerEnabled
+                            + " stored="
+                            + controller.stored
+                            + " capacity="
+                            + controller.capacity
+                            + " transfer="
+                            + controller.transfer
+                            + " nodes="
+                            + controller.nodeCount
+                            + " rate="
+                            + controller.ratePerTick);
+                }
+            }
+        }
+        return lines;
     }
 
     private void dropAtController(ItemKey item, long amount) {
@@ -946,7 +1058,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if ("stop".equals(action)) {
             if (run != null && run.stop()) {
                 onRunFinished();
-                notify(player, new ChatComponentTranslation("scc.msg.upgrade.net.stopped"));
+                notifyBar(player, new ChatComponentTranslation("scc.msg.upgrade.net.stopped"));
                 markDirty();
                 syncNow();
             }
@@ -984,7 +1096,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             }
             if (plan.chosenBlocks() <= 0) {
                 clearPreview();
-                notify(player, new ChatComponentTranslation("scc.msg.upgrade.net.nostones"));
+                notifyBar(player, new ChatComponentTranslation("scc.msg.upgrade.net.nostones"));
                 syncNow();
                 return true;
             }
@@ -1000,14 +1112,14 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             clearPreview();
             IChatComponent tierName = new ChatComponentTranslation("scc.tier." + target.id());
             if (plan.chosenBlocks() >= plan.totalBlocks()) {
-                notify(
+                notifyBar(
                     player,
                     new ChatComponentTranslation(
                         "scc.msg.upgrade.net.started",
                         io.github.miguelsilvaporto.sccport.lang.ChatNumbers
                             .args(tierName, Integer.valueOf(plan.chosenBlocks()), Long.valueOf(plan.totalStones()))));
             } else {
-                notify(
+                notifyBar(
                     player,
                     new ChatComponentTranslation(
                         "scc.msg.upgrade.net.started.part",
@@ -1218,14 +1330,14 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             String kind = run.resultKind();
             if ("done".equals(kind)) {
                 if (run.reached() >= run.blocks()) {
-                    notify(
+                    notifyBar(
                         starter,
                         new ChatComponentTranslation(
                             "scc.msg.upgrade.net.done",
                             io.github.miguelsilvaporto.sccport.lang.ChatNumbers
                                 .args(Integer.valueOf(run.reached()), tierName)));
                 } else {
-                    notify(
+                    notifyBar(
                         starter,
                         new ChatComponentTranslation(
                             "scc.msg.upgrade.net.done.rest",
@@ -1273,7 +1385,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                                 "scc.msg.upgrade.net.halt.missing",
                                 missing == null ? new ChatComponentText("") : missing)));
                 }
-                notify(starter, message);
+                notifyBar(starter, message);
             }
         }
     }
@@ -1281,6 +1393,12 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     private static void notify(EntityPlayer player, IChatComponent message) {
         if (player != null && message != null) {
             player.addChatMessage(message);
+        }
+    }
+
+    private static void notifyBar(EntityPlayer player, IChatComponent message) {
+        if (player != null && message != null) {
+            SccNotices.actionBar(player, message);
         }
     }
 
@@ -1491,6 +1609,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (!recipeRules.isEmpty()) {
             tag.setString("reciperules", recipeRules.encode());
         }
+        orderBook.save(tag);
+        stockWatch.save(tag);
         String imported = recipeRules.importedText();
         if (!imported.isEmpty()) {
             tag.setString("rrimported", imported);
@@ -1539,6 +1659,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (tag.hasKey("rrimported")) {
             recipeRules.readImported(tag.getString("rrimported"));
         }
+        orderBook.load(tag);
+        stockWatch.load(tag);
         if (tag.hasKey("UpgradeRun")) {
             run = UpgradeRun.load(
                 tag.getCompoundTag("UpgradeRun"),

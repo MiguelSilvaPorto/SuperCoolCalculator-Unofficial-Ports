@@ -10,6 +10,7 @@ import net.minecraftforge.fluids.IFluidHandler;
 
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
@@ -57,6 +58,10 @@ public final class NetworkFluids implements TerminalFluids {
                 return null;
             }
             TileEntity tile = world.getTileEntity(x, y, z);
+            FluidSide me = StorageAccess.meFluids(tile, connector.targetSide());
+            if (me != null) {
+                return me;
+            }
             return tile instanceof IFluidHandler
                 ? new ForgeFluidSide(
                     (IFluidHandler) tile,

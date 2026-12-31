@@ -68,7 +68,8 @@ class FourthVersionSecurityTest {
             .at(0.5D, 65.0D, 0.5D);
         assertFalse(item.placeBlockAt(stack, stranger, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F, 0));
         assertEquals(world.air, world.getBlock(0, 64, 0), "a refused accelerator place changed the world");
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"));
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"));
+        assertTrue(stranger.messages.isEmpty());
         ((TileEntityCalculatorController) world.getTileEntity(1, 64, 0))
             .trust(STRANGER, "Stranger", SccSecurity.Right.BUILD.bit());
         assertTrue(item.placeBlockAt(stack, stranger, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F, 0));
@@ -85,7 +86,8 @@ class FourthVersionSecurityTest {
             .at(0.5D, 65.0D, 0.5D);
         assertFalse(item.placeBlockAt(stack, stranger, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F, 0));
         assertEquals(world.air, world.getBlock(0, 64, 0), "a refused gate place changed the world");
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"));
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"));
+        assertTrue(stranger.messages.isEmpty());
         ((TileEntityCalculatorController) world.getTileEntity(1, 64, 0))
             .trust(STRANGER, "Stranger", SccSecurity.Right.BUILD.bit());
         assertTrue(item.placeBlockAt(stack, stranger, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F, 0));

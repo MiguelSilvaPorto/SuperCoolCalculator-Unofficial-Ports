@@ -110,7 +110,7 @@ class WormholeRemoteTest extends WormholeTestBase {
         WirelessLink link = WirelessLink.read(stack);
         assertNotNull(link);
         assertTrue(link.matches(0, GATE_Y, 0, 0));
-        assertEquals("scc.msg.wormhole_remote.linked", player.lastMessageKey());
+        assertEquals("scc.msg.wormhole_remote.linked", player.lastActionBarKey());
 
         ItemStack untouched = new ItemStack(item, 1);
         world.isRemote = true;
@@ -140,7 +140,7 @@ class WormholeRemoteTest extends WormholeTestBase {
             setup.fixture.controller.energy()
                 .stored());
         assertTrue(WormholeTravel.remoteCooldownLeft(setup.player) > 0);
-        assertEquals("scc.msg.wormhole_remote.opened", setup.player.lastMessageKey());
+        assertEquals("scc.msg.wormhole_remote.opened", setup.player.lastActionBarKey());
         assertEquals(setup.player.getUniqueID(), portal.owner());
         assertEquals(0, portal.targetDimension());
         assertEquals(2, portal.targetX());
@@ -163,7 +163,7 @@ class WormholeRemoteTest extends WormholeTestBase {
         assertTrue(setup.world.hasEntity(setup.player));
         assertEquals(1, setup.mover.playerMoves);
         assertTrue(setup.player.posX < 5.0D, "player moved to the target gate");
-        assertEquals("scc.msg.wormhole_remote.arrived", setup.player.lastMessageKey());
+        assertEquals("scc.msg.wormhole_remote.arrived", setup.player.lastActionBarKey());
         assertTrue(WormholeTravel.cooldownLeft(setup.player) > 0);
         assertEquals(
             setup.storedBefore - expectedCost,
@@ -180,7 +180,7 @@ class WormholeRemoteTest extends WormholeTestBase {
         assertFalse(portal.used());
         assertEquals(0, setup.mover.playerMoves);
         assertEquals(PLAYER_X, setup.player.posX);
-        assertEquals("scc.msg.wormhole_remote.opened", setup.player.lastMessageKey());
+        assertEquals("scc.msg.wormhole_remote.opened", setup.player.lastActionBarKey());
     }
 
     @Test
@@ -196,9 +196,9 @@ class WormholeRemoteTest extends WormholeTestBase {
             setup.storedBefore,
             setup.fixture.controller.energy()
                 .stored());
-        assertEquals("scc.msg.wormhole_remote.refund", setup.player.lastMessageKey());
+        assertEquals("scc.msg.wormhole_remote.refund", setup.player.lastActionBarKey());
         assertEquals(1, countMessages(setup.player, "scc.msg.wormhole_remote.target_gone"));
-        assertEquals(1, countMessages(setup.player, "scc.msg.wormhole_remote.refund"));
+        assertEquals(1, countActionBars(setup.player, "scc.msg.wormhole_remote.refund"));
 
         portal.close("scc.msg.wormhole_remote.target_gone", true);
         assertEquals(
@@ -243,7 +243,7 @@ class WormholeRemoteTest extends WormholeTestBase {
             afterTravel,
             usedSetup.fixture.controller.energy()
                 .stored());
-        assertEquals(0, countMessages(usedSetup.player, "scc.msg.wormhole_remote.refund"));
+        assertEquals(0, countActionBars(usedSetup.player, "scc.msg.wormhole_remote.refund"));
     }
 
     @Test
@@ -255,7 +255,7 @@ class WormholeRemoteTest extends WormholeTestBase {
         assertFalse(portal.closing());
         tickPortal(portal, WormholePortalEntity.WATCH_CLOSING);
         assertTrue(portal.closing());
-        assertEquals("scc.msg.wormhole_remote.refund", gone.player.lastMessageKey());
+        assertEquals("scc.msg.wormhole_remote.refund", gone.player.lastActionBarKey());
         assertEquals(
             gone.storedBefore,
             gone.fixture.controller.energy()
@@ -267,7 +267,7 @@ class WormholeRemoteTest extends WormholeTestBase {
         NetworkCache.clear();
         tickPortal(second, WormholePortalEntity.WATCH_CLOSING);
         assertTrue(second.closing());
-        assertEquals("scc.msg.wormhole_remote.refund", offline.player.lastMessageKey());
+        assertEquals("scc.msg.wormhole_remote.refund", offline.player.lastActionBarKey());
         assertEquals(
             offline.storedBefore,
             offline.fixture.controller.energy()
@@ -298,7 +298,7 @@ class WormholeRemoteTest extends WormholeTestBase {
         assertTrue(portal.used());
         assertEquals(1, setup.mover.playerMoves);
         assertTrue(stranger.posX < 5.0D);
-        assertEquals("scc.msg.wormhole_remote.arrived", stranger.lastMessageKey());
+        assertEquals("scc.msg.wormhole_remote.arrived", stranger.lastActionBarKey());
     }
 
     @Test
@@ -405,8 +405,9 @@ class WormholeRemoteTest extends WormholeTestBase {
         ItemStack unlinked = new ItemStack(new ItemWormholeRemote(), 1);
         setup.player.hold(unlinked);
         setup.player.messages.clear();
+        setup.player.actionBars.clear();
         WormholeRemote.openList(setup.player, unlinked);
-        assertEquals("scc.msg.wormhole_remote.unlinked", setup.player.lastMessageKey());
+        assertEquals("scc.msg.wormhole_remote.unlinked", setup.player.lastActionBarKey());
         assertEquals(-1, setup.player.openedGui);
 
         setup.player.hold(setup.remote);
@@ -515,6 +516,16 @@ class WormholeRemoteTest extends WormholeTestBase {
     private static int countMessages(WormholeTestWorld.PlayerMP player, String key) {
         int count = 0;
         for (net.minecraft.util.IChatComponent message : player.messages) {
+            if (hasKey(message, key)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int countActionBars(WormholeTestWorld.PlayerMP player, String key) {
+        int count = 0;
+        for (net.minecraft.util.IChatComponent message : player.actionBars) {
             if (hasKey(message, key)) {
                 count++;
             }

@@ -25,6 +25,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -127,7 +128,8 @@ public final class BladeAbilities {
             return true;
         }
         if (notify) {
-            player.addChatMessage(
+            SccNotices.actionBar(
+                player,
                 new ChatComponentTranslation(
                     "scc.gear.msg.cooldown",
                     new ChatComponentTranslation("scc.gear.effect." + idOf(slot)),
@@ -183,7 +185,8 @@ public final class BladeAbilities {
         if (StellarGear.use(stack, cost, player)) {
             return true;
         }
-        player.addChatMessage(
+        SccNotices.actionBar(
+            player,
             new ChatComponentTranslation(
                 "scc.gear.msg.nopower",
                 io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(cost)));
@@ -504,7 +507,7 @@ public final class BladeAbilities {
             return false;
         }
         if (!takeChronon(player, stack)) {
-            player.addChatMessage(new ChatComponentTranslation("scc.gear.msg.nochronon"));
+            SccNotices.actionBar(player, "scc.gear.msg.nochronon");
             return false;
         }
         StellarGear.use(stack, StellarGear.FE_TIMESTOP, player);
@@ -548,7 +551,8 @@ public final class BladeAbilities {
         }
         ServerSounds.playAtEntity(world, player, SoundCues.BLADE_TIMESTOP_BELL);
         ServerSounds.playAtEntity(world, player, SoundCues.BLADE_TIMESTOP_DEACTIVATE);
-        player.addChatMessage(
+        SccNotices.actionBar(
+            player,
             new ChatComponentTranslation(
                 "scc.gear.msg.timestop",
                 io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(frozen),

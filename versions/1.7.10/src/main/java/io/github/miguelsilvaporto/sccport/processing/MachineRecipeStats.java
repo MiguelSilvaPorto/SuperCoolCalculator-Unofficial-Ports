@@ -21,7 +21,6 @@ public final class MachineRecipeStats {
         NO_INPUT,
         NO_OUTPUT,
         INPUT_CHANCE,
-        SPECIAL_REQUIREMENT,
         FLUID_AMOUNT,
         ALTERNATIVE_LIMIT,
         MALFORMED

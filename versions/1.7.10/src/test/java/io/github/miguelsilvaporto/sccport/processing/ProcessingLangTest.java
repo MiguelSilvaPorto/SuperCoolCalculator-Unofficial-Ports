@@ -123,16 +123,18 @@ class ProcessingLangTest {
         "scc_processing.face.west",
         "scc_processing.face.east",
         "scc_processing.gui.supply.title",
-        "scc_processing.gui.supply.fuel_item",
-        "scc_processing.gui.supply.fuel_fluid",
-        "scc_processing.gui.supply.fuel_item.tip",
-        "scc_processing.gui.supply.fuel_fluid.tip",
-        "scc_processing.gui.supply.fuel_keep",
-        "scc_processing.gui.supply.fuel_fluid_keep",
-        "scc_processing.gui.supply.fuel_keep.tip",
-        "scc_processing.gui.supply.fuel_fluid_keep.tip",
-        "scc_processing.gui.supply.hint",
-        "scc_processing.gui.supply.fluid_hint");
+        "scc_processing.gui.supply.fuel",
+        "scc_processing.gui.supply.fuel.tip",
+        "scc_processing.gui.supply.nofuel",
+        "scc_processing.gui.supply.keep",
+        "scc_processing.gui.supply.keep_fluid",
+        "scc_processing.gui.supply.amount.tip",
+        "scc_processing.gui.supply.inside",
+        "scc_processing.gui.supply.fe",
+        "scc_processing.gui.supply.fe.tip",
+        "scc_processing.gui.supply.fe.level",
+        "scc_processing.gui.supply.fe.none",
+        "scc_processing.gui.supply.hint");
 
     @Test
     void englishAndPortugueseHaveEveryProcessingTextAndTheSameKeys() throws Exception {

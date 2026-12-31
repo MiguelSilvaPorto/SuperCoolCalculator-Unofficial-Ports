@@ -13,7 +13,7 @@
 
 | Minecraft | Folder | Status |
 |---|---|---|
-| 1.7.10 (Forge, for GregTech: New Horizons) | [versions/1.7.10](versions/1.7.10) | Early work: loads in the game, adds no blocks or items yet |
+| 1.7.10 (Forge, for GregTech: New Horizons) | [versions/1.7.10](versions/1.7.10) | In progress: storage network, terminals, wireless links, orders/autocrafting, calculators, RF/FE energy, fluids, sky and Star Forge, Stellar Cradle, facades, security and diagnostics are implemented; game and dedicated-server checks still pending |
 | 1.12.2 (Forge) | - | Planned |
 | 1.20.1 (Forge) | - | Planned |
 

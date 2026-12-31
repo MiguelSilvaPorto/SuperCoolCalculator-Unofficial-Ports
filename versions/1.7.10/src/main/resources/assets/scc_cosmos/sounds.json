@@ -1,0 +1,17 @@
+{
+  "meteor_flyby": {
+    "category": "player",
+    "sounds": ["scc_cosmos:meteor_flyby"],
+    "subtitle": "subtitles.scc.meteor_flyby"
+  },
+  "meteor_impact": {
+    "category": "player",
+    "sounds": ["scc_cosmos:meteor_impact"],
+    "subtitle": "subtitles.scc.meteor_impact"
+  },
+  "meteor_catch": {
+    "category": "player",
+    "sounds": ["scc_cosmos:meteor_catch"],
+    "subtitle": "subtitles.scc.meteor_catch"
+  }
+}
