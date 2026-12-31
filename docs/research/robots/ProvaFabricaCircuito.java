@@ -110,7 +110,7 @@ public class ProvaFabricaCircuito {
     private static final int START_X = 14;
     private static final long RECIPE_WAIT_NANOS = 6L * 60L * 1_000_000_000L;
     private static final long PLAN_TIMEOUT_NANOS = 300L * 1_000_000_000L;
-    private static final long HARD_LIMIT_NANOS = 8L * 60L * 1_000_000_000L;
+    private static final long HARD_LIMIT_NANOS = 28L * 60L * 1_000_000_000L;
     private static final long STALL_TICKS = 20L * 60L;
     private static final long CANCEL_WAIT_TICKS = 20L * 30L;
     private static final long THIRD_ORDER_RESERVE_NANOS = 90L * 1_000_000_000L;
@@ -1223,8 +1223,8 @@ public class ProvaFabricaCircuito {
         phaseStartedNanos = planningStartedNanos;
         final PlanResult answer = new PlanResult();
         planningResult = answer;
-        final List<String> targetConstants = Arrays.asList("Circuit_Basic");
-        final List<String> targetLabels = Arrays.asList("Electronic Circuit (LV)");
+        final List<String> targetConstants = Arrays.asList("Circuit_Parts_Vacuum_Tube", "Circuit_Basic", "Circuit_Good");
+        final List<String> targetLabels = Arrays.asList("Vacuum Tube (ULV)", "Electronic Circuit (LV)", "Good Electronic Circuit (MV)");
         final Map<ItemKey, Long> template = new LinkedHashMap<ItemKey, Long>(rawStock);
         final Map<String, Object> maps = new LinkedHashMap<String, Object>(gtMaps);
         final List<String> types = new ArrayList<String>(supportedTypes);
@@ -1810,7 +1810,11 @@ public class ProvaFabricaCircuito {
         placeGtBlockFacing(requireGt("Hatch_Output_Bus_EV"), cx + 1, cy, cz, "barramento saida", ForgeDirection.EAST);
         placeGtBlockFacing(requireGt("Hatch_Input_EV"), cx - 1, cy, cz - 1, "entrada fluido", ForgeDirection.WEST);
         placeGtBlockFacing(requireGt("Hatch_Output_EV"), cx + 1, cy, cz - 1, "saida fluido", ForgeDirection.EAST);
-        placeGtBlockFacing(requireGt("Hatch_Maintenance"), cx - 1, cy, cz - 2, "manutencao", ForgeDirection.NORTH);
+        ItemStack maintenance = gt("Hatch_Maintenance_Auto", true);
+        if (maintenance == null) {
+            maintenance = requireGt("Hatch_Maintenance");
+        }
+        placeGtBlockFacing(maintenance, cx - 1, cy, cz - 2, "manutencao", ForgeDirection.NORTH);
         placeGtBlock(heatCasing, cx + 1, cy, cz - 2, "casing calor");
         placeGtBlockFacing(requireGt("Hatch_Energy_EV"), cx, cy, cz - 2, "energia", ForgeDirection.NORTH);
         TileEntity controller = poeGtAt("Machine_Multi_BlastFurnace", cx, cy, cz, "controlador alto-forno");
