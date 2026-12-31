@@ -33,6 +33,7 @@ import net.minecraft.world.WorldSettings;
 import net.minecraft.world.chunk.IChunkProvider;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
+import io.github.miguelsilvaporto.sccport.notice.ActionBarReceiver;
 import sun.misc.Unsafe;
 
 /** Player, world and items for the tests of this package, without starting Minecraft. */
@@ -107,6 +108,7 @@ final class ToolsTestSupport {
             player.inventory = new InventoryPlayer(player);
             player.capabilities = new PlayerCapabilities();
             player.messages = new ArrayList<String>();
+            player.actionBars = new ArrayList<String>();
             player.dropped = new ArrayList<ItemStack>();
             player.alive = true;
             return player;
@@ -143,9 +145,10 @@ final class ToolsTestSupport {
         }
     }
 
-    static final class TestPlayer extends EntityPlayer {
+    static final class TestPlayer extends EntityPlayer implements ActionBarReceiver {
 
         List<String> messages;
+        List<String> actionBars;
         List<ItemStack> dropped;
         boolean alive;
 
@@ -161,6 +164,13 @@ final class ToolsTestSupport {
         @Override
         public void addChatMessage(IChatComponent component) {
             messages.add(((ChatComponentTranslation) component).getKey());
+        }
+
+        @Override
+        public void showActionBar(IChatComponent component) {
+            actionBars.add(
+                component instanceof ChatComponentTranslation ? ((ChatComponentTranslation) component).getKey()
+                    : component == null ? "" : component.getUnformattedText());
         }
 
         @Override

@@ -40,6 +40,7 @@ import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.notice.ActionBarReceiver;
 import sun.misc.Unsafe;
 
 /** Headless world/player fixtures shared by the facade and security tests. */
@@ -367,13 +368,14 @@ public final class SecurityTestSupport {
         }
     }
 
-    public static final class FakePlayer extends EntityPlayerMP {
+    public static final class FakePlayer extends EntityPlayerMP implements ActionBarReceiver {
 
         public String name = "";
         public UUID id = new UUID(0L, 0L);
         public boolean operator;
         public boolean sneaking;
         public List<String> messages = new ArrayList<String>();
+        public List<String> actionBars = new ArrayList<String>();
         public List<ItemStack> dropped = new ArrayList<ItemStack>();
 
         @SuppressWarnings("unused")
@@ -381,7 +383,7 @@ public final class SecurityTestSupport {
             super(null, null, null, null);
         }
 
-        public static FakePlayer create(FakeWorld world, String name, String uuid, boolean operator) {
+        public static FakePlayer create(World world, String name, String uuid, boolean operator) {
             try {
                 FakePlayer player = (FakePlayer) UNSAFE.allocateInstance(FakePlayer.class);
                 player.name = name;
@@ -395,6 +397,7 @@ public final class SecurityTestSupport {
                 player.inventory = new InventoryPlayer(player);
                 player.capabilities = new PlayerCapabilities();
                 player.messages = new ArrayList<String>();
+                player.actionBars = new ArrayList<String>();
                 player.dropped = new ArrayList<ItemStack>();
                 Field profile = EntityPlayer.class.getDeclaredField("field_146106_i");
                 profile.setAccessible(true);
@@ -429,11 +432,19 @@ public final class SecurityTestSupport {
 
         @Override
         public void addChatMessage(IChatComponent component) {
+            messages.add(messageKey(component));
+        }
+
+        @Override
+        public void showActionBar(IChatComponent component) {
+            actionBars.add(messageKey(component));
+        }
+
+        private static String messageKey(IChatComponent component) {
             if (component instanceof ChatComponentTranslation) {
-                messages.add(((ChatComponentTranslation) component).getKey());
-            } else {
-                messages.add(component == null ? "" : component.getUnformattedText());
+                return ((ChatComponentTranslation) component).getKey();
             }
+            return component == null ? "" : component.getUnformattedText();
         }
 
         @Override

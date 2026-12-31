@@ -11,6 +11,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 
 /** Sneak + right-click on a Calculator/Crafting Monitor cycles slot Auto, 1..9. */
 public final class MonitorSlotGesture {
@@ -32,7 +33,8 @@ public final class MonitorSlotGesture {
             world.playSoundAtEntity(player, SccPort.MODID + ":ui_click", 0.45F, next == 0 ? 1.0F : 1.3F);
         }
         if (player != null) {
-            player.addChatMessage(
+            SccNotices.actionBar(
+                player,
                 next == 0 ? new ChatComponentTranslation("scc.msg.monitor.slot.auto")
                     : new ChatComponentTranslation("scc.msg.monitor.slot", Integer.valueOf(next)));
         }

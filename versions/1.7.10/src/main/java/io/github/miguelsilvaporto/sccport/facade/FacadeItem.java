@@ -15,7 +15,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
@@ -23,6 +22,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 
 /**
  * The facade item: blank or stamped with one block (and its damage value, for GregTech casings
@@ -188,8 +188,6 @@ public class FacadeItem extends Item {
     }
 
     public static void say(EntityPlayer player, String key) {
-        if (player != null) {
-            player.addChatMessage(new ChatComponentTranslation(key));
-        }
+        SccNotices.actionBar(player, key);
     }
 }

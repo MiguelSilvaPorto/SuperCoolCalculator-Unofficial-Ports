@@ -342,6 +342,30 @@ scc.help.setting.breakTicksYellowStar=Calculadora de Quebra (Estrela Amarela): t
 scc.help.setting.breakTicksBlueGiant=Calculadora de Quebra (Gigante Azul): ticks entre duas operações (20 = 1 s).
 scc.help.setting.breakTicksNeutronStar=Calculadora de Quebra (Estrela de Nêutrons): ticks entre duas operações (20 = 1 s).
 scc.help.setting.breakTicksSingularity=Calculadora de Quebra (Singularidade): ticks entre duas operações (20 = 1 s).
+scc.help.setting.calcTicksPerOperationBasic=Calculadoras e dispositivos (Básico): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationRedDwarf=Calculadoras e dispositivos (Anã Vermelha): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationYellowStar=Calculadoras e dispositivos (Estrela Amarela): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationBlueGiant=Calculadoras e dispositivos (Gigante Azul): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationNeutronStar=Calculadoras e dispositivos (Estrela de Nêutrons): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcTicksPerOperationSingularity=Calculadoras e dispositivos (Singularidade): ticks por etapa de trabalho, 1-72000 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsBasic=Calculadoras (Básico): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsRedDwarf=Calculadoras (Anã Vermelha): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsYellowStar=Calculadoras (Estrela Amarela): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsBlueGiant=Calculadoras (Gigante Azul): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsNeutronStar=Calculadoras (Estrela de Nêutrons): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcParallelJobsSingularity=Calculadoras (Singularidade): tarefas ao mesmo tempo, 1-4096 (-1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickBasic=Calculadoras e dispositivos (Básico): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickRedDwarf=Calculadoras e dispositivos (Anã Vermelha): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickYellowStar=Calculadoras e dispositivos (Estrela Amarela): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickBlueGiant=Calculadoras e dispositivos (Gigante Azul): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickNeutronStar=Calculadoras e dispositivos (Estrela de Nêutrons): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcEnergyPerTickSingularity=Calculadoras e dispositivos (Singularidade): FE por tick que um dispositivo move (0 = ilimitado, -1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusBasic=Dispositivos de rede (Básico): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusRedDwarf=Dispositivos de rede (Anã Vermelha): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusYellowStar=Dispositivos de rede (Estrela Amarela): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusBlueGiant=Dispositivos de rede (Gigante Azul): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusNeutronStar=Dispositivos de rede (Estrela de Nêutrons): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.calcRangeBonusSingularity=Dispositivos de rede (Singularidade): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
 scc.jei.star_forging=Forja Estelar
 scc.jei.star_forging.tip=Os pilares carregam a forja com esta quantidade de energia por item, e então a peça sobe um nível. Até 64 passam numa única reação.
 scc.jei.star_anvil=Bigorna Estelar

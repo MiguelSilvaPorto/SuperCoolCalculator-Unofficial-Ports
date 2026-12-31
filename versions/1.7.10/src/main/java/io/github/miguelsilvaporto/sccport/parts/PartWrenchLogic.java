@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.security.BlockSecurityTerminal;
@@ -253,9 +254,7 @@ public final class PartWrenchLogic {
     }
 
     private static void say(EntityPlayer player, String key, Object... args) {
-        if (player != null) {
-            player.addChatMessage(new ChatComponentTranslation(key, args));
-        }
+        SccNotices.actionBar(player, key, args);
     }
 
     public static boolean turn(World world, int x, int y, int z, EntityPlayer player) {
@@ -282,8 +281,7 @@ public final class PartWrenchLogic {
         afterTurn(world, x, y, z, block, turned);
         int facing = facingOf(block, turned);
         if (player != null) {
-            player.addChatMessage(
-                new ChatComponentTranslation("scc.msg.wrench.turned", new ChatComponentTranslation(sideName(facing))));
+            SccNotices.actionBar(player, "scc.msg.wrench.turned", new ChatComponentTranslation(sideName(facing)));
         }
         return true;
     }

@@ -76,7 +76,14 @@ public final class ControllerCommandLogic {
         "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "wormholeBase",
         "wormholePerBlock", "wormholeDimension", "wormholeCooldown", "wormholeLeashed", "wormholeRemoteCost",
         "wormholeRemoteCooldown", "wormholeRemoteOpen", "wormholeRemoteShared", "wormholePreview",
-        "wormholeBlockedDimensions" };
+        "wormholeBlockedDimensions", "calcTicksPerOperationBasic", "calcTicksPerOperationRedDwarf",
+        "calcTicksPerOperationYellowStar", "calcTicksPerOperationBlueGiant", "calcTicksPerOperationNeutronStar",
+        "calcTicksPerOperationSingularity", "calcParallelJobsBasic", "calcParallelJobsRedDwarf",
+        "calcParallelJobsYellowStar", "calcParallelJobsBlueGiant", "calcParallelJobsNeutronStar",
+        "calcParallelJobsSingularity", "calcEnergyPerTickBasic", "calcEnergyPerTickRedDwarf",
+        "calcEnergyPerTickYellowStar", "calcEnergyPerTickBlueGiant", "calcEnergyPerTickNeutronStar",
+        "calcEnergyPerTickSingularity", "calcRangeBonusBasic", "calcRangeBonusRedDwarf", "calcRangeBonusYellowStar",
+        "calcRangeBonusBlueGiant", "calcRangeBonusNeutronStar", "calcRangeBonusSingularity" };
 
     private ControllerCommandLogic() {}
 
@@ -106,6 +113,7 @@ public final class ControllerCommandLogic {
         if (!config.apply(name, value)) {
             return Result.failureKey("scc.cmd.controller.invalid", name, value);
         }
+        config.applyToTiers();
         return Result.success(config.show(name));
     }
 
@@ -201,6 +209,19 @@ public final class ControllerCommandLogic {
                 }
                 if (name.startsWith("breakTicks")) {
                     return ControllerConfig.MIN_BREAK_TICKS + "-" + ControllerConfig.MAX_BREAK_TICKS;
+                }
+                if (name.startsWith("calcTicksPerOperation")) {
+                    return ControllerConfig.MIN_CALC_TICKS_PER_OPERATION + "-"
+                        + ControllerConfig.MAX_CALC_TICKS_PER_OPERATION;
+                }
+                if (name.startsWith("calcParallelJobs")) {
+                    return ControllerConfig.MIN_CALC_PARALLEL_JOBS + "-" + ControllerConfig.MAX_CALC_PARALLEL_JOBS;
+                }
+                if (name.startsWith("calcEnergyPerTick")) {
+                    return ControllerConfig.MIN_CALC_ENERGY_PER_TICK + "-" + ControllerConfig.MAX_CALC_ENERGY_PER_TICK;
+                }
+                if (name.startsWith("calcRangeBonus")) {
+                    return ControllerConfig.MIN_CALC_RANGE_BONUS + "-" + ControllerConfig.MAX_CALC_RANGE_BONUS;
                 }
                 return null;
         }

@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
 import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLight;
 import io.github.miguelsilvaporto.sccport.facade.FacadeLook;
 import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
@@ -125,7 +126,7 @@ public class TileEntityCable extends TileEntity implements FacadeHost {
 
     private void refreshLight() {
         if (worldObj != null) {
-            worldObj.func_147451_t(xCoord, yCoord, zCoord);
+            BlockCable.refreshLight(worldObj, xCoord, yCoord, zCoord);
         }
     }
 
@@ -422,6 +423,9 @@ public class TileEntityCable extends TileEntity implements FacadeHost {
         if (worldObj != null && !worldObj.isRemote && worldObj.blockExists(xCoord, yCoord, zCoord)) {
             if (worldObj.getBlock(xCoord, yCoord, zCoord) instanceof BlockCable) {
                 hasCable = BlockCable.hasCable(worldObj.getBlockMetadata(xCoord, yCoord, zCoord));
+            }
+            if (facadeLook != null) {
+                FacadeLight.refreshLoaded(this);
             }
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }

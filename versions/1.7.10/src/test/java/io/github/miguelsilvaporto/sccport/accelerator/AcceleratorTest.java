@@ -102,7 +102,7 @@ class AcceleratorTest {
         assertFalse(block.canProvidePower(), "no redstone behaviour");
         assertFalse(block.isOpaqueCube());
         assertFalse(block.renderAsNormalBlock());
-        assertEquals(0, block.getRenderBlockPass());
+        assertEquals(1, block.getRenderBlockPass());
         assertEquals(2.0F, block.getBlockHardness(null, 0, 0, 0), 1.0E-6F);
         // 1.7.10 setResistance(6) gives explosion resistance 6 * 3 / 5 = 3.6, like other blocks.
         assertEquals(3.6F, block.getExplosionResistance(null), 1.0E-6F);

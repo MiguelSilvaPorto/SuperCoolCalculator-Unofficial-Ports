@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.tools.PocketActionMessage;
 import io.github.miguelsilvaporto.sccport.tools.StellarPocket;
@@ -71,7 +72,8 @@ public final class GuiPocketWheel extends GuiScreen {
         EntityPlayer player = mc.thePlayer;
         ItemStack pocket = StellarPocket.find(player);
         if (pocket == null) {
-            player.addChatMessage(
+            SccNotices.actionBar(
+                player,
                 new net.minecraft.util.ChatComponentTranslation("scc.pocket.none")
                     .setChatStyle(new net.minecraft.util.ChatStyle().setColor(EnumChatFormatting.GRAY)));
             return;

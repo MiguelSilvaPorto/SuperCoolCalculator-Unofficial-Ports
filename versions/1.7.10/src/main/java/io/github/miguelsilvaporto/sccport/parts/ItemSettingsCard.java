@@ -14,13 +14,13 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 
 public class ItemSettingsCard extends Item {
 
@@ -177,10 +177,7 @@ public class ItemSettingsCard extends Item {
     }
 
     private static void say(EntityPlayer player, String key, Object... args) {
-        if (player != null) {
-            player.addChatMessage(
-                new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
-        }
+        SccNotices.actionBar(player, key, args);
     }
 
     private static void markDirty(EntityPlayer player) {

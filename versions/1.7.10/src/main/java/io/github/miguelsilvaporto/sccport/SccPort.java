@@ -55,6 +55,7 @@ import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.facade.FacadeRecipes;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.notice.NoticeMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
@@ -167,6 +168,7 @@ public class SccPort {
         network.registerMessage(TerminalLayoutHandler.class, TerminalLayoutMessage.class, 4, Side.SERVER);
         network.registerMessage(TerminalLayoutSyncHandler.class, TerminalLayoutSyncMessage.class, 5, Side.CLIENT);
         network.registerMessage(TerminalReadingHandler.class, TerminalReadingMessage.class, 8, Side.CLIENT);
+        network.registerMessage(NoticeMessage.Handler.class, NoticeMessage.class, 9, Side.CLIENT);
 
         network.registerMessage(
             RecipeProgressMessage.Handler.class,
@@ -181,7 +183,7 @@ public class SccPort {
 
         cable = new BlockCable();
         cableCovered = new BlockCableCovered();
-        cableCoveredClear = new BlockCableCovered(false, 0);
+        cableCoveredClear = new BlockCableCovered(false, 1);
         storageConnector = new BlockStorageConnector();
         GameRegistry.registerBlock(cable, ItemCable.class, "cable");
         GameRegistry.registerBlock(cableCovered, null, "cable_covered");

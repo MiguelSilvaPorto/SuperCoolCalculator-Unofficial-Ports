@@ -270,13 +270,15 @@ class FacadeTest {
         assertTrue(tile.hasFacade());
         assertEquals(2, tile.facadeMeta());
         assertTrue(stamped.stackSize == 0 || player.inventory.mainInventory[0] == null);
-        assertTrue(player.messages.contains("scc.msg.facade.on"));
+        assertTrue(player.actionBars.contains("scc.msg.facade.on"));
+        assertTrue(player.messages.isEmpty(), "facade messages belong above the hotbar, not in chat");
 
         // A second facade is refused before anything is consumed.
         ItemStack second = FacadeItem.of(full, 2);
         assertFalse(facade.onItemUse(second, player, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F));
         assertEquals(1, second.stackSize);
-        assertTrue(player.messages.contains("scc.msg.facade.already"));
+        assertTrue(player.actionBars.contains("scc.msg.facade.already"));
+        assertTrue(player.messages.isEmpty());
 
         ConnectorState part = new ConnectorState();
         tile.addPart(2, part);
@@ -304,7 +306,8 @@ class FacadeTest {
             }
         }
         assertEquals(1, facadeCount, "the removed facade must be returned exactly once");
-        assertTrue(player.messages.contains("scc.msg.wrench.facade"));
+        assertTrue(player.actionBars.contains("scc.msg.wrench.facade"));
+        assertTrue(player.messages.isEmpty());
     }
 
     @Test
@@ -327,7 +330,7 @@ class FacadeTest {
         assertTrue(facade.onItemUse(stack, player, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F));
         assertFalse(cableTile.hasFacade(), "a stranger without BUILD must not apply a facade");
         assertEquals(1, stack.stackSize);
-        assertTrue(player.messages.contains("scc.msg.security.denied"));
+        assertTrue(player.actionBars.contains("scc.msg.security.denied"));
 
         controller.trust(player.id, "Builder", SccSecurityBuild());
         assertTrue(facade.onItemUse(stack, player, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F));
@@ -347,10 +350,11 @@ class FacadeTest {
         FakePlayer player = FakePlayer.create(world, "Builder", "00000000-0000-0000-0000-000000000003", false);
         ItemStack blank = new ItemStack(facade, 1, 0);
         assertFalse(facade.onItemUse(blank, player, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F));
-        assertTrue(player.messages.contains("scc.msg.facade.noblock"));
+        assertTrue(player.actionBars.contains("scc.msg.facade.noblock"));
         ItemStack stamped = FacadeItem.of(full, 0);
         assertFalse(facade.onItemUse(stamped, player, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F));
-        assertTrue(player.messages.contains("scc.msg.facade.nocable"));
+        assertTrue(player.actionBars.contains("scc.msg.facade.nocable"));
         assertEquals(1, stamped.stackSize);
+        assertTrue(player.messages.isEmpty());
     }
 }

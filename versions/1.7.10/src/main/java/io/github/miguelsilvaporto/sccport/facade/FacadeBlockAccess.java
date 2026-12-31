@@ -11,6 +11,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
@@ -39,24 +40,49 @@ public final class FacadeBlockAccess implements IBlockAccess {
 
     /** Finds the cable tile under a raw or already wrapped view. */
     public static TileEntityCable cableAt(IBlockAccess world, int x, int y, int z) {
+        TileEntity tile = tileAt(world, x, y, z);
+        return tile instanceof TileEntityCable ? (TileEntityCable) tile : null;
+    }
+
+    /**
+     * Looks a tile entity up without ever creating a default one (World.getTileEntity would call
+     * Chunk.func_150806_e). Light and chunk-loading lookups must stay side-effect free.
+     */
+    public static TileEntity tileAt(IBlockAccess world, int x, int y, int z) {
         IBlockAccess raw = world;
         while (raw instanceof FacadeBlockAccess) {
             raw = ((FacadeBlockAccess) raw).delegate;
         }
-        if (raw == null || raw instanceof World && !((World) raw).blockExists(x, y, z)) {
+        if (raw == null) {
             return null;
         }
-        return BlockCable.cableAt(raw, x, y, z);
+        if (raw instanceof World) {
+            World owner = (World) raw;
+            if (!owner.blockExists(x, y, z)) {
+                return null;
+            }
+            try {
+                Chunk chunk = owner.getChunkFromChunkCoords(x >> 4, z >> 4);
+                if (chunk != null) {
+                    TileEntity tile = chunk.getTileEntityUnsafe(x & 15, y, z & 15);
+                    return tile != null && !tile.isInvalid() ? tile : null;
+                }
+            } catch (RuntimeException ignored) {
+                // Headless worlds may have no chunk provider; fall back to their own lookup.
+            }
+        }
+        try {
+            return raw.getTileEntity(x, y, z);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     private TileEntityCable cableWithFacade(Block raw, int x, int y, int z) {
         if (!(raw instanceof BlockCable)) {
             return null;
         }
-        if (delegate instanceof World && !((World) delegate).blockExists(x, y, z)) {
-            return null;
-        }
-        TileEntity tile = delegate.getTileEntity(x, y, z);
+        TileEntity tile = tileAt(delegate, x, y, z);
         if (!(tile instanceof TileEntityCable)) {
             return null;
         }

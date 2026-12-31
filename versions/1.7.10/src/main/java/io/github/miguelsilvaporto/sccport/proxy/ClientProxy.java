@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.proxy;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -421,6 +422,37 @@ public class ClientProxy extends CommonProxy {
             @Override
             public void run() {
                 GuiSecurityTerminal.receive(view);
+            }
+        });
+    }
+
+    @Override
+    public void handleNotice(String json) {
+        if (json == null || json.isEmpty()) {
+            return;
+        }
+        IChatComponent component;
+        try {
+            component = IChatComponent.Serializer.func_150699_a(json);
+        } catch (RuntimeException ignored) {
+            return;
+        }
+        showActionBar(component);
+    }
+
+    @Override
+    public void showActionBar(final IChatComponent component) {
+        if (component == null) {
+            return;
+        }
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                Minecraft minecraft = Minecraft.getMinecraft();
+                if (minecraft != null && minecraft.ingameGUI != null) {
+                    minecraft.ingameGUI.func_110326_a(component.getFormattedText(), false);
+                }
             }
         });
     }

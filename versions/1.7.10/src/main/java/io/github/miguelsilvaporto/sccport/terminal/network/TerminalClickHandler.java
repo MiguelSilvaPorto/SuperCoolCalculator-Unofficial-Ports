@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.terminal.network;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -11,6 +10,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -136,7 +136,7 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
             .keepsWindowOpen(player, candidate, container.getX(), container.getY(), container.getZ(), crafting)) {
             return null;
         }
-        player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.inuse"));
+        SccNotices.actionBar(player, "scc.msg.wireless.inuse");
         return candidate;
     }
 }
