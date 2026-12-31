@@ -33,7 +33,8 @@ public final class OrderDialogModel {
     public static final int AMOUNT_Y = 72;
     public static final int AMOUNT_H = 14;
     public static final int AMOUNT_X = 52;
-    public static final int PRESET_Y = 30;
+    /** Below the slot of the item, which ends at 34; the original lets the buttons cover it. */
+    public static final int PRESET_Y = 36;
     public static final int MAX_AMOUNT = OrderLimits.MAX_AMOUNT;
     public static final int[] PRESETS = new int[] { 1, 8, 32, 64 };
 

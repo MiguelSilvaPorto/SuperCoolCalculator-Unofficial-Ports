@@ -20,6 +20,7 @@ public final class OrderDialogLayout {
         WindowLayout layout = new WindowLayout("OrderDialog", WIDTH, HEIGHT, metrics);
         layout.label(text.text("scc.gui.order.title"), 6, 4, WIDTH - 12, true);
         layout.label(itemName, 26, 21, WIDTH - 34, true);
+        layout.button("item", "", 5, 16, 18, 18);
         int fieldY = OrderDialogModel.AMOUNT_Y;
         layout.label(
             text.text("scc.gui.order.amount"),
