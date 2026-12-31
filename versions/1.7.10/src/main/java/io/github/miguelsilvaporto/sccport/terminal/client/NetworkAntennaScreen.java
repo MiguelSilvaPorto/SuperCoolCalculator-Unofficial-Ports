@@ -237,8 +237,8 @@ public final class NetworkAntennaScreen extends SccContainerScreen<ContainerNetw
         ClientFont.draw(
             fontRendererObj,
             fit,
-            guiLeft + xSize - 10 - fit.width(metrics),
-            guiTop + STAGE_Y + 4,
+            xSize - 10 - fit.width(metrics),
+            STAGE_Y + 4,
             0xFFE8EDF5,
             false);
         ItemStack stack = linkStack();
@@ -259,20 +259,20 @@ public final class NetworkAntennaScreen extends SccContainerScreen<ContainerNetw
         String powerText = StatCollector
             .translateToLocalFormatted("scc.gui.antenna.power", WirelessText.formatPower(power));
         if (linkable) {
-            SccGui.fittedText(fontRendererObj, hint, guiLeft + 8, guiTop + HINT_Y, xSize - 16, color);
-            SccGui.fittedText(fontRendererObj, powerText, guiLeft + 8, guiTop + POWER_Y, xSize - 16, SccGui.WARN);
+            SccGui.fittedText(fontRendererObj, hint, 8, HINT_Y, xSize - 16, color);
+            SccGui.fittedText(fontRendererObj, powerText, 8, POWER_Y, xSize - 16, SccGui.WARN);
         } else {
-            int sx = guiLeft + 7 + 5;
-            int sy = guiTop + BUTTON_Y + 8;
+            int sx = 7 + 5;
+            int sy = BUTTON_Y + 8;
             StarFx.disc(sx, sy, 2, color);
-            int textX = guiLeft + 7 + 14;
+            int textX = 7 + 14;
             TextFit.Wrapped wrapped = TextFit.wrap(hint, xSize - 14 - 20, 2, metrics);
-            ClientFont.drawWrapped(fontRendererObj, wrapped, textX, guiTop + BUTTON_Y + 6, 9, color);
+            ClientFont.drawWrapped(fontRendererObj, wrapped, textX, BUTTON_Y + 6, 9, color);
             SccGui.fittedText(
                 fontRendererObj,
                 powerText,
                 textX,
-                guiTop + BUTTON_Y + 39 - 14,
+                BUTTON_Y + 39 - 14,
                 xSize - 14 - 20,
                 SccGui.WARN);
         }

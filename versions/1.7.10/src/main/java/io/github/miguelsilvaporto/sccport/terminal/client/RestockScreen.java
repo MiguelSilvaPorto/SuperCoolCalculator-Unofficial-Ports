@@ -446,13 +446,12 @@ public final class RestockScreen extends SccContainerScreen<ContainerRestock> {
     @Override
     protected void drawWindowForeground(int mouseX, int mouseY) {
         drawTitle();
-        SccGui
-            .fittedText(fontRendererObj, tr("scc.gui.restock.hint"), guiLeft + 4, guiTop + 20, xSize - 8, SccGui.MUTED);
+        SccGui.fittedText(fontRendererObj, tr("scc.gui.restock.hint"), 4, 20, xSize - 8, SccGui.MUTED);
         SccGui.clippedText(
             fontRendererObj,
             tr("scc.gui.restock.magnet.row"),
-            guiLeft + 8,
-            guiTop + MAGNET_Y + 2,
+            8,
+            MAGNET_Y + 2,
             48,
             magnet ? SccGui.TEXT : SccGui.MUTED);
         String text = pattern == null ? "" : pattern.getText();
@@ -460,24 +459,24 @@ public final class RestockScreen extends SccContainerScreen<ContainerRestock> {
             SccGui.clippedText(
                 fontRendererObj,
                 tr("scc.gui.restock.pattern"),
-                guiLeft + PATTERN_X + 2,
-                guiTop + PATTERN_Y + 2,
+                PATTERN_X + 2,
+                PATTERN_Y + 2,
                 xSize - 72,
                 SccGui.HINT_TEXT);
         } else if (pattern != null) {
             SccGui.clippedText(
                 fontRendererObj,
                 text + (pattern.isFocused() && (System.currentTimeMillis() / 500L) % 2L == 0L ? "_" : ""),
-                guiLeft + PATTERN_X + 2,
-                guiTop + PATTERN_Y + 2,
+                PATTERN_X + 2,
+                PATTERN_Y + 2,
                 xSize - 72,
                 SccGui.TEXT);
         }
         SccGui.clippedText(
             fontRendererObj,
             tr("scc.gui.restock.feed.row"),
-            guiLeft + 8,
-            guiTop + FEED_Y + 2,
+            8,
+            FEED_Y + 2,
             48,
             feed ? SccGui.TEXT : SccGui.MUTED);
     }
