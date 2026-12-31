@@ -715,12 +715,11 @@ cannot be broken by non-owner/non-OP while security is on. `PlayerInteractEvent`
   position.
 - No off-hand wrench xray (1.7.10 has no off-hand); main hand only, local player only.
 - Connected textures: facade-side neighbours see a stateless `FacadeBlockAccess` view (so
-  blocks using `getIcon(world...)` / `shouldSideBeRendered` connect in all facade-to-real
-  and facade-to-facade cases, including Tinkers' glass and Angelica icon-based CTM), and
-  Chisel/CTMLib real blocks use the optional `IFacade` on `BlockCable`. Mods that compare
-  `IBlockAccess.getBlock` by identity without asking `IFacade` cannot see a facade from the
-  real block side (for example a Tinkers connected glass block next to a facade of itself;
-  a glass facade itself does connect, and Tinkers panes use the solid side).
+  blocks using `getIcon(world...)` / `shouldSideBeRendered` connect in facade-to-facade cases
+  and Angelica icon-based CTM), and Chisel/CTMLib real blocks use the optional `IFacade` on
+  `BlockCable`. Real blocks themselves still read the raw `World`/`ChunkCache`; vanilla glass
+  and Tinkers' connected glass compare `IBlockAccess.getBlock` by identity, so they do not see
+  a facade from the real-block side. Section 5.5 explains why and what a mixin would require.
 - No FTB Teams / WTHIT / JEI; Security Terminal shows players only; NEI pages are read-only
   page data. The security window has no team button/team rows and no FTB messages.
 - Message action bar uses chat.
@@ -730,3 +729,68 @@ cannot be broken by non-owner/non-OP while security is on. `PlayerInteractEvent`
   `ADD_TEAM`/`SET_TEAM`/`REMOVE_TEAM` actions are not present. Offline trusted names resolve
   from the server profile cache without blocking HTTP lookups; an uncached name reports
   "No player called ...".
+
+### 5.5 Why real glass faces cannot be hidden without a mixin
+
+The remaining visual problem is on the **real** glass side, not on the facade's own
+`FacadeBlockAccess` view. A real `Blocks.glass`, `Blocks.stained_glass`, or
+`tconstruct.smeltery.blocks.GlassBlockConnected` block is rendered by its own
+`shouldSideBeRendered(IBlockAccess, int, int, int, int)`, which is called with the real
+`World` or `ChunkCache`:
+
+- `BlockBreakable.shouldSideBeRendered` reads `worldIn.getBlock(x, y, z)` and
+  `worldIn.getBlockMetadata(x, y, z)` for the neighbour. Its glass special case compares
+  `block == this` (where `this` is `Blocks.glass` or `Blocks.stained_glass`) and the
+  metadata; otherwise it calls `Block.shouldSideBeRendered`, which only asks the neighbour
+  for `isOpaqueCube()`. The position next to the real glass must hold `BlockCableCovered`
+  (or a Job Accelerator / Wormhole Gate block) so the tile entity, cable, parts, wrench,
+  collision, light and drops keep working; it cannot also be the `Blocks.glass` instance.
+  `getBlock` is a world/chunk method, not a per-block hook, and Forge 1.7.10 has no hook for
+  neighbour face culling or block lookup during chunk rendering. Giving the clear covered
+  block `isOpaqueCube() == true` would make it cull **every** neighbouring block face (holes
+  in walls) and break light/solidity semantics, not just hide glass-to-glass faces.
+- Tinkers' `GlassBlockConnected.shouldSideBeRendered` returns false only when
+  `worldIn.getBlock(...) == this`. `GlassBlockConnected.getConnectedBlockTexture` /
+  `GlassBlockConnectedMeta.getConnectedBlockTexture` call `shouldConnectToBlock` for every
+  neighbour; `GlassBlockConnected` compares `block == this` and the Meta subclass additionally
+  compares metadata. They never ask Chisel's `IFacade` (which our `BlockCable` implements) and
+  do not use our `FacadeBlockAccess`; `FacadeBlockAccess` only wraps the view passed to the
+  facade's own renderer. Chisel/CTMLib consult `IFacade`, but vanilla glass and Tinkers do not.
+- `IBlockAccess` is passed by the renderer to each block render call; replacing it globally
+  for real blocks would require changing `World`/`ChunkCache.getBlock` (coremod, mixin or a
+  new dependency), and returning the facade block globally would also break tile-entity
+  lookup, network logic, collision and every other mod's world view. `ISimpleBlockRenderingHandler`
+  only runs for the render type of the block being rendered; it cannot change another mod's
+  block's face decision. `FacadeFaces.hidesNeighborFace` from the original is not available
+  as a 1.7.10 Forge hook.
+
+A UniMixins mixin (GTNH already ships UniMixins/SpongePowered Mixin) would need at least:
+
+1. A mixin config in the mod (`mixins.sccport.json`, `refmap`, client-side mixin package) and
+   a late/optional mixin for Tinkers; no new library is needed if UniMixins is accepted, but
+   this task explicitly forbids adding a mixin.
+2. A client mixin into `net.minecraft.block.BlockBreakable` (SRG target
+   `func_149646_a`, signature `(Lnet/minecraft/world/IBlockAccess;IIII)Z`), at HEAD or
+   redirecting its `getBlock`/`getBlockMetadata` calls. It would ask a small safe helper
+   (without creating tiles during chunk load) whether `(x, y, z)` is a covered facade and,
+   if so, treat the neighbour as that facade block and metadata: hide the face when the
+   facade is the same glass block/meta (or an opaque facade), and otherwise delegate to the
+   facade's own `shouldSideBeRendered`. This is needed for both clear and opaque covered
+   blocks and the facade host blocks.
+3. Optional Tinkers mixins into `tconstruct.smeltery.blocks.GlassBlockConnected` and
+   `GlassBlockConnectedMeta` (both `shouldSideBeRendered` and `shouldConnectToBlock`, or a
+   redirect of the `IBlockAccess.getBlock` calls in `getConnectedBlockTexture` and
+   `shouldSideBeRendered`) so a covered facade of the same Tinkers glass/meta counts as
+   `block == this` for face culling and connected textures. They must be optional (separate
+   mixin config or `@Pseudo`/conditional plugin) because Tinkers is not a hard dependency.
+
+Risks of doing that: SRG/obfuscated method and field names differ between Forge/MCP
+versions and production jars; a wrong target fails at class-load or silently does nothing;
+the helper runs for every face of every glass block (must short-circuit cheaply and never
+create tiles while lighting/chunk loading); redirecting world lookups changes neighbours
+for every mod sharing vanilla glass, and can conflict with Angelica/OptiFine/CTM renderers
+that replace or call these methods from worker threads; Tinkers class names and
+`shouldConnectToBlock` signatures are Tinkers-version-specific and must be optional;
+server/client split means the mixin must be client-only and safe in a dedicated server
+environment. For these reasons the port leaves the remaining glass face as documented here
+instead of adding a mixin or coremod.
