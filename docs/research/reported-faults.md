@@ -1,6 +1,6 @@
 # Reported faults and fixes
 
-Source: task 81 (`C:/Users/Miguel Silva Porto/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/task81.md`), reports against the original SCC 1.7.3 compared with this port.
+Source: task 81, reports against the original SCC 1.7.3 compared with this port.
 
 | Report | Fault here | Test | Fix |
 | --- | --- | --- | --- |

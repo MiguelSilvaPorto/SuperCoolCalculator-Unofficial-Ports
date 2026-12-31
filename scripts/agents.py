@@ -29,6 +29,8 @@ SECRETS = [
     re.compile(r"BEGIN [A-Z0-9 ]*PRIVATE KEY", re.IGNORECASE),
     re.compile(r"(?i)api[_-]?key\s*=\s*[\"'][^\"']+[\"']"),
 ]
+# A folder of somebody's computer names a person; the project is public. Write paths from the root of the project.
+PERSONAL = re.compile(r"(?i)(?:\b[a-z]:|(?<![\w.])/[a-z])[/\\]+users[/\\]+(?!user\b|public\b|[<%$*{\[(])[^/\\\s\"'`]")
 MAIN = "refs/heads/main"
 REMOTE_MAIN = "refs/remotes/origin/main"
 SAVE_SECONDS = 10
@@ -604,6 +606,26 @@ def scan_secrets(branch, remote):
         raise Stop("possible secrets in commits not on the remote yet:\n" + "\n".join(found))
 
 
+def scan_personal_paths(sha):
+    """Looks at the result only: a path that a later commit took out again does not stop the task."""
+    found = []
+    diff = git("diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", f"{MAIN}...{sha}")
+    path, number, inside = None, 0, False
+    for raw in diff.stdout.splitlines():
+        if raw.startswith("diff --git "):
+            path, inside = None, False
+        elif not inside and raw.startswith("+++ "):
+            path = raw[4:].strip().removeprefix("b/")
+        elif raw.startswith("@@ ") and (m := HUNK.match(raw)):
+            number, inside = int(m.group(1)), True
+        elif inside and raw.startswith("+"):
+            if PERSONAL.search(raw[1:]):
+                found.append(f"{path}:{number}: folder of a person")
+            number += 1
+    if found:
+        raise Stop("the project is public; write paths from the root of the project instead:\n" + "\n".join(found))
+
+
 def cmd_send(a):
     """Pushes the branch of a task and nothing else. main and the task stay as they are."""
     data = load()
@@ -626,6 +648,7 @@ def cmd_send(a):
         if not contains(sha, remote):
             raise Stop(f"origin/{branch} has commits that are not here; nothing was pushed")
     scan_secrets(sha, remote)
+    scan_personal_paths(sha)
     p = git("push", "origin", f"{sha}:refs/heads/{branch}", check=False)
     if p.returncode:
         raise Stop("push lost a race or was refused; nothing was forced\n" + (p.stderr or p.stdout).strip())
@@ -784,6 +807,9 @@ def join_and_publish(slug, t, a):
             raise Stop("conflict with main in " + ", ".join(hits) + "; join main in the worktree and solve it there")
         tested = out("rev-parse", "HEAD", cwd=wt)
         ready_for(tested)
+        if has_remote():  # before the long test: main is what everybody reads
+            scan_secrets(tested, start)
+            scan_personal_paths(tested)
         for folder, command in ([(".", a.test)] if a.test else tests(changed(t), wt)):
             run_test(wt / folder, command, a.minutes)
         if out("rev-parse", "HEAD", cwd=wt) != tested or lines("status", "--porcelain", cwd=wt):
