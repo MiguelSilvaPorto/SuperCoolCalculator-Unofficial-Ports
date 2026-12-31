@@ -6,20 +6,40 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal;
 
+import java.util.UUID;
+
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 
+import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
+import io.github.miguelsilvaporto.sccport.wireless.WirelessReceivers;
 
 /** Wireless Receiver: remembers the transmitter it is bound to and validates it without chunk loads. */
 public class TileEntityWirelessReceiver extends TileEntity implements BlockSettingsHost {
 
     private WirelessLink link;
+    private UUID owner;
+    private boolean booked;
+
+    public UUID owner() {
+        return owner;
+    }
+
+    public void setOwner(UUID value) {
+        if (value == null ? owner != null : !value.equals(owner)) {
+            owner = value;
+            markDirty();
+            book();
+        }
+    }
 
     public boolean linked() {
         return link != null;
@@ -35,6 +55,7 @@ public class TileEntityWirelessReceiver extends TileEntity implements BlockSetti
             link = next;
             markDirty();
             changed();
+            book();
         }
     }
 
@@ -80,6 +101,7 @@ public class TileEntityWirelessReceiver extends TileEntity implements BlockSetti
             link = null;
             markDirty();
             changed();
+            book();
         }
     }
 
@@ -87,6 +109,12 @@ public class TileEntityWirelessReceiver extends TileEntity implements BlockSetti
         if (worldObj != null && !worldObj.isRemote) {
             worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
             NetworkCache.invalidate(worldObj);
+        }
+    }
+
+    private void book() {
+        if (worldObj != null && !worldObj.isRemote) {
+            WirelessReceivers.note(worldObj, xCoord, yCoord, zCoord, owner, link);
         }
     }
 
@@ -178,6 +206,28 @@ public class TileEntityWirelessReceiver extends TileEntity implements BlockSetti
         if (world.getTotalWorldTime() % 20L != 0L) {
             return;
         }
+        if (!receiver.booked) {
+            receiver.booked = true;
+            WirelessReceivers data = WirelessReceivers.get(world);
+            if (data != null) {
+                WirelessLink pending = data.takePending(world, receiver.xCoord, receiver.yCoord, receiver.zCoord);
+                if (pending != null) {
+                    receiver.link(pending.x(), pending.y(), pending.z(), pending.dimension());
+                }
+            }
+        }
+        if (receiver.owner == null) {
+            try {
+                NetworkView view = NetworkCache.view(world, receiver.xCoord, receiver.yCoord, receiver.zCoord);
+                TileEntityCalculatorController controller = SccSecurity.firstController(view);
+                if (controller != null && controller.owner() != null) {
+                    receiver.setOwner(controller.owner());
+                }
+            } catch (Throwable ignored) {
+                // A networkless receiver simply stays ownerless until visited again.
+            }
+        }
+        receiver.book();
         TileEntityWirelessTransmitter transmitter = receiver.transmitter(world);
         boolean shouldBeActive = transmitter != null;
         if (shouldBeActive) {
@@ -206,11 +256,22 @@ public class TileEntityWirelessReceiver extends TileEntity implements BlockSetti
         if (link != null) {
             writeTag(tag, link);
         }
+        if (owner != null) {
+            tag.setString("scc_receiver_owner", owner.toString());
+        }
     }
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag);
         link = readTag(tag);
+        owner = null;
+        if (tag.hasKey("scc_receiver_owner", 8)) {
+            try {
+                owner = UUID.fromString(tag.getString("scc_receiver_owner"));
+            } catch (IllegalArgumentException ignored) {
+                owner = null;
+            }
+        }
     }
 }

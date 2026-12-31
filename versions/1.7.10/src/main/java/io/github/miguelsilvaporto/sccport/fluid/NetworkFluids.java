@@ -70,6 +70,16 @@ public final class NetworkFluids implements TerminalFluids {
         }
     }
 
+    /** Readable side of the network, used by the wireless restock fluid refill. */
+    public FluidNetwork storedNetwork() {
+        return stored;
+    }
+
+    /** Writable side of the network. */
+    public FluidNetwork openNetwork() {
+        return open;
+    }
+
     @Override
     public Map<TerminalFluidKey, Long> list() {
         if (stored.size() == 0) {

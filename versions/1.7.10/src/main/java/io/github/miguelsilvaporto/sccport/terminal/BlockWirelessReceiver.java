@@ -30,9 +30,11 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
+import io.github.miguelsilvaporto.sccport.wireless.WirelessReceivers;
 
 /** Wireless Receiver: continues a network at the place it is bound to a Wireless Transmitter. */
 public class BlockWirelessReceiver extends SettingsBlockContainer {
@@ -115,6 +117,29 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
             return;
         }
         NetworkCache.invalidate(world);
+        if (!(world.getTileEntity(x, y, z) instanceof TileEntityWirelessReceiver)) {
+            return;
+        }
+        TileEntityWirelessReceiver receiver = (TileEntityWirelessReceiver) world.getTileEntity(x, y, z);
+        if (placer instanceof EntityPlayer) {
+            receiver.setOwner(((EntityPlayer) placer).getUniqueID());
+        }
+        receiver.copyLinkFromItem(stack);
+        if (receiver.linked() && placer instanceof EntityPlayer) {
+            TileEntityWirelessTransmitter transmitter = receiver.transmitter(world);
+            if (transmitter != null && !SccSecurity.check(
+                (EntityPlayer) placer,
+                transmitter.getWorldObj(),
+                transmitter.xCoord,
+                transmitter.yCoord,
+                transmitter.zCoord,
+                SccSecurity.Right.BUILD)) {
+                receiver.unlink();
+            }
+        }
+        if (!receiver.linked() && placer instanceof EntityPlayer) {
+            WirelessReceivers.linkNew((EntityPlayer) placer, receiver);
+        }
     }
 
     @Override
@@ -134,8 +159,13 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
         ItemStack held = player.getCurrentEquippedItem();
         boolean receiverItem = held != null && Block.getBlockFromItem(held.getItem()) == this;
         if (receiverItem && WirelessLink.readReceiver(held) != null) {
-            receiver.copyLinkFromItem(held);
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.receiver.relinked"));
+            if (wirelessReceiverClearance(world, held, player)) {
+                receiver.copyLinkFromItem(held);
+                if (receiver.owner() == null) {
+                    receiver.setOwner(player.getUniqueID());
+                }
+                player.addChatMessage(new ChatComponentTranslation("scc.msg.receiver.relinked"));
+            }
             return true;
         }
         if (player.isSneaking() && held == null) {
@@ -148,6 +178,22 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
             return true;
         }
         tellStatus(player, receiver);
+        return true;
+    }
+
+    private static boolean wirelessReceiverClearance(World world, ItemStack held, EntityPlayer player) {
+        WirelessLink link = WirelessLink.readReceiver(held);
+        if (link == null) {
+            return true;
+        }
+        World target = link.dimension() == world.provider.dimensionId ? world
+            : DimensionManager.getWorld(link.dimension());
+        if (target != null && target.blockExists(link.x(), link.y(), link.z())) {
+            TileEntity tile = target.getTileEntity(link.x(), link.y(), link.z());
+            if (tile instanceof TileEntityWirelessTransmitter) {
+                return SccSecurity.check(player, target, link.x(), link.y(), link.z(), SccSecurity.Right.BUILD);
+            }
+        }
         return true;
     }
 
@@ -214,6 +260,7 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
         super.breakBlock(world, x, y, z, block, metadata);
         if (world != null && !world.isRemote) {
             NetworkCache.invalidate(world);
+            WirelessReceivers.forget(world, x, y, z);
         }
     }
 

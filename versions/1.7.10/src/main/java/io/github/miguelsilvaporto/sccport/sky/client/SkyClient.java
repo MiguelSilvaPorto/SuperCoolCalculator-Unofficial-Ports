@@ -29,6 +29,7 @@ public final class SkyClient {
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntitySkyHarvester.class, new SkyHarvesterRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarQuarry.class, new StarQuarryRenderer());
         MinecraftForge.EVENT_BUS.register(new Events());
+        MinecraftForge.EVENT_BUS.register(new QuarrySurveyOverlay());
     }
 
     public static final class Events {

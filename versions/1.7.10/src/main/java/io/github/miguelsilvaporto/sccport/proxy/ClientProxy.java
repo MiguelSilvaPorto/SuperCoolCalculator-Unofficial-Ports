@@ -453,6 +453,14 @@ public class ClientProxy extends CommonProxy {
         }
     }
 
+    @Override
+    public void openSurvey(net.minecraft.item.ItemStack stack) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft != null && io.github.miguelsilvaporto.sccport.sky.QuarrySurveyItem.survey(stack) != null) {
+            minecraft.displayGuiScreen(new io.github.miguelsilvaporto.sccport.sky.client.QuarrySurveyScreen(stack));
+        }
+    }
+
     @SubscribeEvent
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         CraftableClient.clear();

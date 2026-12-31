@@ -23,6 +23,12 @@ import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
 /** Server-only rules binding wireless terminal items to loaded Network Antennas. */
 public final class WirelessAccess {
 
+    /** Filter used when looking for a terminal item on the player. */
+    public interface TerminalFilter {
+
+        boolean accept(ItemStack stack);
+    }
+
     private WirelessAccess() {}
 
     public static boolean open(EntityPlayer player, ItemStack stack, boolean crafting) {
@@ -139,5 +145,70 @@ public final class WirelessAccess {
 
     public static boolean validFor(EntityPlayer player, int x, int y, int z, boolean crafting) {
         return findValidTerminalStack(player, x, y, z, crafting) != null;
+    }
+
+    /**
+     * Finds a linked wireless terminal in the player's inventory. Works on both sides because it
+     * only reads item tags and never looks at the world. A crafting terminal is preferred, as in
+     * the original findAny.
+     */
+    public static ItemStack findAny(EntityPlayer player) {
+        if (player == null || player.inventory == null) {
+            return null;
+        }
+        ItemStack fallback = null;
+        for (int i = 0; i < player.inventory.getSizeInventory(); i++) {
+            ItemStack stack = player.inventory.getStackInSlot(i);
+            if (stack == null || !(stack.getItem() instanceof WirelessTerminalItem)
+                || WirelessLink.read(stack) == null) {
+                continue;
+            }
+            if (((WirelessTerminalItem) stack.getItem()).crafting()) {
+                return stack;
+            }
+            if (fallback == null) {
+                fallback = stack;
+            }
+        }
+        return fallback;
+    }
+
+    /** Finds the first linked terminal accepted by {@code filter}, crafting terminal first. */
+    public static ItemStack find(EntityPlayer player, TerminalFilter filter) {
+        if (player == null || player.inventory == null || filter == null) {
+            return null;
+        }
+        ItemStack fallback = null;
+        for (int i = 0; i < player.inventory.getSizeInventory(); i++) {
+            ItemStack stack = player.inventory.getStackInSlot(i);
+            if (stack == null || !(stack.getItem() instanceof WirelessTerminalItem)
+                || WirelessLink.read(stack) == null
+                || !filter.accept(stack)) {
+                continue;
+            }
+            if (((WirelessTerminalItem) stack.getItem()).crafting()) {
+                return stack;
+            }
+            if (fallback == null) {
+                fallback = stack;
+            }
+        }
+        return fallback;
+    }
+
+    /** The antenna a terminal is linked to, or null when unlinked, gone or unloaded. */
+    public static TileEntityNetworkAntenna antenna(EntityPlayer player, ItemStack stack) {
+        if (player == null || player.worldObj == null || stack == null) {
+            return null;
+        }
+        return findAntenna(player.worldObj, WirelessLink.read(stack));
+    }
+
+    /** Range check from the linked antenna to the player. */
+    public static boolean inRange(EntityPlayer player, TileEntityNetworkAntenna antenna) {
+        if (player == null || player.worldObj == null || player.worldObj.provider == null || antenna == null) {
+            return false;
+        }
+        return antenna.reaches(player.worldObj.provider.dimensionId, player.posX, player.posY + 0.5D, player.posZ);
     }
 }

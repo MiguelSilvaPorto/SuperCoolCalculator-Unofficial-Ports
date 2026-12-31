@@ -70,6 +70,8 @@ public class CommonProxy {
 
     public void openStarChart() {}
 
+    public void openSurvey(net.minecraft.item.ItemStack stack) {}
+
     public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {}
 
     public void handleSparkMessage(SparkMessage message) {}

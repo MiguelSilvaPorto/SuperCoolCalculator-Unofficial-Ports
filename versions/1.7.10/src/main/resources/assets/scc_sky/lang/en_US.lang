@@ -1,12 +1,8 @@
-
-# Sky objects
 scc.sky.red_dwarf=Red Dwarf
 scc.sky.yellow_star=Yellow Star
 scc.sky.blue_giant=Blue Giant
 scc.sky.neutron_star=Neutron Star
 scc.sky.singularity=Singularity
-
-# Lenses
 item.lens_basic.name=Harvester Lens (Basic)
 item.lens_red_dwarf.name=Harvester Lens (Red Dwarf)
 item.lens_yellow_star.name=Harvester Lens (Yellow Star)
@@ -25,8 +21,6 @@ scc.lens.objects=Reaches %s of the five sky objects:
 scc.lens.speed=Harvests %sx as fast
 scc.lens.energy=Uses %s FE/t while harvesting
 scc.lens.photons=Makes %s FE/t in photon mode
-
-# Star Chart and harvester windows
 scc.gui.chart.title=Star Chart
 scc.gui.chart.sky=In the sky
 scc.gui.chart.peak=Highest in
@@ -69,8 +63,6 @@ scc.gui.harvester.moon.7=Waxing gibbous
 scc.gui.harvester.moon.tip=Full moon doubles the Neutron Star, new moon the Singularity.
 scc.gui.harvester.map=Sky map
 scc.gui.harvester.map.tip=The whole sky seen from below: the middle is straight up, the rim is the horizon, north at the top. Dotted lines are the beams that are running.
-
-# Blocks and items
 tile.sky_harvester.name=Sky Harvester
 tile.big_sky_harvester.name=Big Sky Harvester
 tile.huge_sky_harvester.name=Huge Sky Harvester
@@ -91,8 +83,6 @@ item.quarry_card_fill.name=Quarry Card (Fill Holes)
 item.quarry_card_orbital.name=Quarry Card (Orbital)
 item.quarry_card_filter.name=Quarry Card (Filter)
 item.quarry_survey_tool.name=Quarry Survey Tool
-
-# Sky Harvester window
 scc.gui.harvester.title=Sky Harvester
 scc.gui.harvester.lens=Lens
 scc.gui.harvester.lens.tip=Insert a harvester lens here.
@@ -135,8 +125,6 @@ scc.gui.harvester.state.photonoff=Photon mode is off on this server
 scc.gui.harvester.state.photons=Making power
 scc.gui.harvester.state.nonetwork=No network to feed
 scc.gui.harvester.state.powerfull=Network is full
-
-# Star Quarry window and messages
 scc.gui.quarry.title=Star Quarry
 scc.gui.quarry.f.0=Width
 scc.gui.quarry.f.1=Length
@@ -217,7 +205,7 @@ scc.gui.quarry.st.unloaded=Waiting for loaded chunks
 scc.gui.quarry.st.orbital=Orbital haul
 scc.quarry.notice.done=Star Quarry at %s %s %s is done.
 scc.quarry.notice.filled=Star Quarry at %s %s %s finished and filled the pit.
-scc.msg.survey.linked=Linked to %s at %s %s %s (max %s per side).
+scc.msg.survey.linked=Linked to the %s Star Quarry at %s %s %s - the glowing box shows its reach (areas up to %s×%s).
 scc.tip.quarry_survey.unlinked=Unlinked. Shift right-click a Star Quarry to link it.
 scc.tip.quarry_survey.linked=Linked to %s %s %s %s
 scc.tip.quarry_survey.size=Allows up to %s blocks per side
@@ -235,14 +223,39 @@ scc.tip.quarry_card.filter.black=Blacklist: listed items are skipped
 scc.tip.quarry_card.filter.white=Whitelist: only listed items are mined
 scc.tip.quarry_card.cost=+%s%% energy per block
 scc.tip.quarry_card.orbital_cost=Every haul costs %s FE
-
-# Sounds
 subtitles.scc.harvester_beam=Sky Harvester hums
 subtitles.scc.harvester_collect=Star matter arrives
 subtitles.scc.harvester_pulse=Neutron Star pulses
 subtitles.scc.lens_insert=Lens clicks in
-
-# Containers and defaults
 container.scc_sky.harvester=Sky Harvester
 container.scc_sky.quarry=Star Quarry
 scc.gui.quarry.fill.default=Cobblestone
+scc.gui.survey.area=Area %s × %s × %s · Y %s down to %s
+scc.gui.survey.hint=Put the tool into the quarry's survey slot to apply it.
+scc.gui.survey.limits=Side up to %s (tier %s) · depth %s
+scc.gui.survey.linked=%s Star Quarry at %s %s %s
+scc.gui.survey.map=Top view
+scc.gui.survey.map.tip=North is up. Frame: the quarry's reach. Green: the area. Gold: the core - the arrow points to where the pit goes.
+scc.gui.survey.offset=Offset
+scc.gui.survey.range=From %s to %s
+scc.gui.survey.reset=Quarry's area
+scc.gui.survey.reset.tip=Back to the area the quarry has now (or to points A and B if it is not loaded).
+scc.gui.survey.size=Size
+scc.gui.survey.step=Drag the slider, turn the mouse wheel (Shift ±16, Ctrl ±64) or click the number to type.
+scc.msg.survey.a=Point A set at %s %s %s - now mark the opposite corner (at most %s×%s).
+scc.msg.survey.b=Area set: %s × %s, %s deep, top layer Y %s. Put the tool into the quarry's survey slot.
+scc.msg.survey.dimension=The linked quarry is in another dimension.
+scc.msg.survey.reach=Out of reach of the quarry (%s) - pick a block inside the glowing box.
+scc.msg.survey.reset=Points cleared.
+scc.msg.survey.toofar=Too far from point A - the area may be at most %s×%s.
+scc.msg.survey.unlinked=Shift + right-click a Star Quarry first to link the tool.
+scc.tip.survey.area=Area: %s × %s, %s deep, top layer Y %s
+scc.tip.survey.link=Shift + right-click a Star Quarry: link it and see how far it reaches.
+scc.tip.survey.linked=Linked: %s Star Quarry at %s %s %s
+scc.tip.survey.max=Up to %s×%s with the survey bonus (tier: %s), %s layers deep
+scc.tip.survey.none=Not linked - Shift + right-click a Star Quarry.
+scc.tip.survey.pointa=Point A at %s %s %s - now mark the opposite corner.
+scc.tip.survey.points=Shift + right-click two blocks: the corners of the area (top = the higher one, as deep as the tier allows).
+scc.tip.survey.reset=Shift + right-click the air: clear the points.
+scc.tip.survey.slot=Put it into the quarry's survey slot to apply the area - while it sits there the area may be bigger (survey bonus).
+scc.tip.survey.window=Right-click: fine-tune offset and size in a window.

@@ -7,6 +7,9 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
 import io.github.miguelsilvaporto.sccport.wireless.WirelessRange;
@@ -39,6 +42,24 @@ public class TileEntityNetworkAntenna extends TileEntity {
         if (worldObj != null && !worldObj.isRemote) {
             worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
         }
+    }
+
+    @Override
+    public Packet getDescriptionPacket() {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("range", range.rangeUpgrades());
+        tag.setBoolean("infinite", range.infinite());
+        tag.setBoolean("dimensional", range.dimensional());
+        return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
+    }
+
+    @Override
+    public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity packet) {
+        if (packet == null || packet.func_148857_g() == null) {
+            return;
+        }
+        NBTTagCompound tag = packet.func_148857_g();
+        range.readFromNBT(tag);
     }
 
     @Override
