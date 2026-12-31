@@ -31,9 +31,12 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.jobs.JobActivity;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.order.OrderChoices;
+import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderMaxPlanner;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
+import io.github.miguelsilvaporto.sccport.order.OrderQueue;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -343,7 +346,9 @@ public final class RequesterOrders {
         final Map<ItemKey, Long> stock;
         final FluidStore fluids;
         try {
-            stock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(view.list()));
+            stock = Collections.unmodifiableMap(
+                io.github.miguelsilvaporto.sccport.order.OrderReservations
+                    .stockForPlanning(world, view, view.list()));
             fluids = new TransferFluidStore(new NetworkFluids(view)).snapshot();
         } catch (Throwable ignored) {
             row.state = "norecipe";
@@ -471,6 +476,57 @@ public final class RequesterOrders {
                 }
                 return;
             }
+            if (OrderQueue.available(world)
+                && (OrderQueue.hasMachineStep(plan) || CrafterOrderRouting.hasWorkingCrafter(world, live))) {
+                OrderQueue.Request request = new OrderQueue.Request();
+                request.x = tile.xCoord;
+                request.y = tile.yCoord;
+                request.z = tile.zCoord;
+                request.networkKey = WorldOrderHost.networkKeyOf(live);
+                request.target = key;
+                request.amount = (int) Math.min(amount, OrderLimits.MAX_AMOUNT);
+                EntityPlayer owner = tile.ownerPlayer();
+                request.ownerName = owner == null ? "" : owner.getCommandSenderName();
+                request.ownerId = tile.owner() == null ? "" : tile.owner()
+                    .toString();
+                request.origin = "requester";
+                request.quiet = quiet;
+                request.plan = plan;
+                request.view = live;
+                OrderQueue.Outcome outcome = OrderQueue.submit(world, request, plan);
+                if (outcome == OrderQueue.Outcome.STARTED || outcome == OrderQueue.Outcome.QUEUED) {
+                    row.inFlight = false;
+                    row.waiting = 0;
+                    row.jobId = request.assignedId;
+                    row.clearGap();
+                    row.have = live.count(key);
+                    row.state = "order";
+                    int ticks = Math.max(1, row.intervalSeconds()) * 20;
+                    row.period = ticks;
+                    row.nextAt = now + ticks;
+                    tile.markSync();
+                    if (!quiet) {
+                        notifyOwner(tile, row, key, amount, true);
+                    }
+                    if (activity != null) {
+                        activity.finish(true, "done", quiet);
+                    }
+                    return;
+                }
+                if (outcome == OrderQueue.Outcome.FULL) {
+                    row.inFlight = false;
+                    row.waiting = 0;
+                    row.state = "low";
+                    int ticks = Math.max(1, row.intervalSeconds()) * 20;
+                    row.period = ticks;
+                    row.nextAt = now + ticks;
+                    tile.markSync();
+                    if (activity != null) {
+                        activity.finish(false, "low", quiet);
+                    }
+                    return;
+                }
+            }
             ExecutionResult result = null;
             try {
                 result = CraftExecutor.execute(plan, live, new TransferFluidStore(new NetworkFluids(live)));
@@ -550,7 +606,14 @@ public final class RequesterOrders {
         }
     }
 
-    private static int backoffSeconds(RequesterRow row, boolean job) {
+    static void jobEndedFailed(TileEntityRequester tile, RequesterRow row, ItemKey key) {
+        if (tile == null || row == null || key == null) {
+            return;
+        }
+        notifyOwner(tile, row, key, (int) Math.min(row.amount, Integer.MAX_VALUE), false);
+    }
+
+    static int backoffSeconds(RequesterRow row, boolean job) {
         int base = job ? 30 : 15;
         int count = job ? row.jobFails : row.fails;
         int exp = Math.max(0, Math.min(count - 1, 6));

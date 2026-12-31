@@ -6,6 +6,7 @@ scc_order.reason.norecipe=no recipe
 scc_order.reason.toocomplex=search too large
 scc_order.reason.failed=planning failed
 scc_order.reason.busy=too many requests, slow down
+scc_order.reason.queuefull=Too many jobs queued.
 scc_order.reason.execution=execution failed
 scc_order.reason.fluidstorage=needs fluid storage
 scc_order.msg.ordered=Ordered: %sx %s

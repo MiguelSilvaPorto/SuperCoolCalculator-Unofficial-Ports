@@ -13,6 +13,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJob;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
+import io.github.miguelsilvaporto.sccport.order.OrderQueue;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -28,6 +29,9 @@ public final class JobActions {
         }
         if (JobCatalog.find(world, view, source, id) == null) {
             return false;
+        }
+        if (OrderQueue.find(world, id) != null) {
+            return OrderQueue.act(world, view, id, op);
         }
         if (source == JobSource.PROCESSING) {
             if (op == JobDetailRequestMessage.OP_CANCEL) {
@@ -82,7 +86,11 @@ public final class JobActions {
             if (job == null || job.id <= 0L || job.source == null) {
                 continue;
             }
-            if (job.source == JobSource.PROCESSING) {
+            if (OrderQueue.find(world, job.id) != null) {
+                if (OrderQueue.cancel(world, view, job.id)) {
+                    stopped++;
+                }
+            } else if (job.source == JobSource.PROCESSING) {
                 if (ProcessingOrders.cancelById(world, job.id)) {
                     stopped++;
                 }

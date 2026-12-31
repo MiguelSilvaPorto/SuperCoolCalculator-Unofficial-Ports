@@ -17,6 +17,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJob;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
+import io.github.miguelsilvaporto.sccport.order.OrderQueue;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
@@ -61,6 +62,11 @@ public final class JobCatalog {
                 }
             }
         }
+        for (OrderQueue.Entry entry : OrderQueue.entries(world)) {
+            if (entry != null && entry.matches(world, view)) {
+                result.add(entry.view(world, view, detail));
+            }
+        }
         for (JobActivity.Entry entry : JobActivity.list(world)) {
             if (entry != null && entry.target != null && matchesKey(entry.networkKey, networkKey)) {
                 result.add(entry.view());
@@ -74,6 +80,12 @@ public final class JobCatalog {
             return null;
         }
         String networkKey = WorldOrderHost.networkKeyOf(view);
+        OrderQueue.Entry queued = OrderQueue.find(world, id);
+        if (queued != null && queued.matches(world, view)) {
+            if (source == JobSource.PROCESSING || source == JobSource.CRAFTER) {
+                return queued.view(world, view, true);
+            }
+        }
         if (source == JobSource.PROCESSING) {
             ProcessingOrderJob job = ProcessingOrders.byId(world, id);
             if (job == null || !matchesProcessing(world, view, networkKey, job)) {
@@ -529,7 +541,7 @@ public final class JobCatalog {
         JobView result = new JobView();
         result.id = job.owner();
         result.source = JobSource.CRAFTER;
-        result.origin = "order";
+        result.origin = job.origin();
         result.target = job.resultKey();
         result.amount = job.amount();
         result.owner = clean(job.playerName());

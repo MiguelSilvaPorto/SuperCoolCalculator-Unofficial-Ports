@@ -19,6 +19,8 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import io.github.miguelsilvaporto.sccport.jobs.JobEndLog;
+import io.github.miguelsilvaporto.sccport.order.OrderQueue;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -385,6 +387,41 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                     }
                     continue;
                 }
+                if (row.jobId > 0L) {
+                    if (OrderQueue.alive(worldObj, view, row.jobId)) {
+                        if (!"order".equals(row.state)) {
+                            row.state = "order";
+                            changed = true;
+                        }
+                        continue;
+                    }
+                    long endedId = row.jobId;
+                    row.jobId = 0L;
+                    JobEndLog.End end = JobEndLog.find(endedId, null);
+                    if (end != null && !end.ok() && !end.cancelled()) {
+                        row.jobFails = Math.min(row.jobFails + 1, 30);
+                        row.state = "jobfailed";
+                        String reason = end.reason();
+                        row.lastFail = reason == null || reason.isEmpty() ? "failed" : reason;
+                        int backoff = RequesterOrders.backoffSeconds(row, true) * 20;
+                        row.nextAt = now + backoff;
+                        row.period = backoff;
+                        if (!quiet) {
+                            RequesterOrders.jobEndedFailed(this, row, row.item);
+                        }
+                    } else {
+                        row.clearJobFails();
+                        row.clearGap();
+                        row.have = have;
+                        row.state = have >= row.amount ? "ok" : "low";
+                        int ticks = Math.max(1, row.intervalSeconds()) * 20;
+                        row.nextAt = now + ticks;
+                        row.period = ticks;
+                    }
+                    markSync();
+                    changed = true;
+                    continue;
+                }
                 if (row.inFlight) {
                     if (!"order".equals(row.state)) {
                         row.state = "order";
@@ -476,6 +513,7 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
             entry.setInteger("fails", row.fails);
             entry.setInteger("jobFails", row.jobFails);
             entry.setString("lastFail", row.lastFail == null ? "" : row.lastFail);
+            entry.setLong("jobId", row.jobId);
             list.appendTag(entry);
         }
         tag.setTag("rows", list);
@@ -548,6 +586,7 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
             row.fails = Math.max(0, entry.getInteger("fails"));
             row.jobFails = Math.max(0, entry.getInteger("jobFails"));
             row.lastFail = entry.getString("lastFail");
+            row.jobId = Math.max(0L, entry.getLong("jobId"));
         }
     }
 

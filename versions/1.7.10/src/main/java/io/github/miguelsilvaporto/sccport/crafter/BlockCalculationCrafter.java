@@ -170,6 +170,18 @@ public class BlockCalculationCrafter extends SettingsBlockContainer implements U
     }
 
     @Override
+    public void breakBlock(World world, int x, int y, int z, net.minecraft.block.Block block, int metadata) {
+        if (world != null && !world.isRemote) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (tile instanceof TileEntityCalculationCrafter) {
+                java.util.List<CrafterJob> jobs = ((TileEntityCalculationCrafter) tile).drainJobsForRequeue();
+                io.github.miguelsilvaporto.sccport.order.OrderQueue.requeueBroken(world, x, y, z, jobs);
+            }
+        }
+        super.breakBlock(world, x, y, z, block, metadata);
+    }
+
+    @Override
     public int getLightValue(net.minecraft.world.IBlockAccess world, int x, int y, int z) {
         try {
             return CrafterMeta.active(world.getBlockMetadata(x, y, z)) ? 7 : 0;

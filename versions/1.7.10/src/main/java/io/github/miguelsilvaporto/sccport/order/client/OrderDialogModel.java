@@ -398,7 +398,7 @@ public final class OrderDialogModel {
         }
         awaitingPlanNonce = 0;
         plan = data;
-        planDueAt = data.getKind() == OrderPlanData.Kind.PLAN ? -1L : 0L;
+        planDueAt = -1L;
         revision++;
         if (confirmWhenReady) {
             if (data.getKind() == OrderPlanData.Kind.PLAN && data.isPossible()) {
@@ -626,6 +626,11 @@ public final class OrderDialogModel {
             return false;
         }
         if (plan != null && plan.getKind() != OrderPlanData.Kind.PLAN) {
+            // A rate-limited or not-ready answer is retried; the click waits for the fresh plan.
+            confirmWhenReady = true;
+            awaitingPlanNonce = 0;
+            planDueAt = 0L;
+            revision++;
             return false;
         }
         confirmWhenReady = true;

@@ -56,6 +56,10 @@ public final class CrafterJob {
     private int retry;
     private boolean paused;
     private long born;
+    private String playerId = "";
+    private String origin = "order";
+    private String rule = "";
+    private boolean quiet;
 
     public CrafterJob(long owner, String playerName, CraftPlan plan) {
         if (plan == null || !plan.isPossible()) {
@@ -228,6 +232,38 @@ public final class CrafterJob {
 
     public String playerName() {
         return playerName;
+    }
+
+    public String playerId() {
+        return playerId == null ? "" : playerId;
+    }
+
+    public void setPlayerId(String value) {
+        playerId = value == null ? "" : value;
+    }
+
+    public String origin() {
+        return origin == null || origin.isEmpty() ? "order" : origin;
+    }
+
+    public void setOrigin(String value) {
+        origin = value == null || value.isEmpty() ? "order" : value;
+    }
+
+    public String rule() {
+        return rule == null ? "" : rule;
+    }
+
+    public void setRule(String value) {
+        rule = value == null ? "" : value;
+    }
+
+    public boolean quiet() {
+        return quiet;
+    }
+
+    public void setQuiet(boolean value) {
+        quiet = value;
     }
 
     public ItemKey resultKey() {
@@ -475,6 +511,10 @@ public final class CrafterJob {
         tag.setInteger("Retry", retry);
         tag.setBoolean("Paused", paused);
         tag.setLong("Born", born);
+        tag.setString("PlayerId", playerId == null ? "" : playerId);
+        tag.setString("Origin", origin());
+        tag.setString("Rule", rule());
+        tag.setBoolean("Quiet", quiet);
         NBTTagList steps = new NBTTagList();
         for (int i = 0; i < stepCrafts.length; i++) {
             NBTTagCompound value = new NBTTagCompound();
@@ -553,6 +593,10 @@ public final class CrafterJob {
             Math.max(0, tag.getInteger("Retry")));
         job.paused = tag.getBoolean("Paused");
         job.born = tag.getLong("Born");
+        job.playerId = tag.hasKey("PlayerId") ? tag.getString("PlayerId") : "";
+        job.origin = tag.hasKey("Origin") ? tag.getString("Origin") : "order";
+        job.rule = tag.hasKey("Rule") ? tag.getString("Rule") : "";
+        job.quiet = tag.getBoolean("Quiet");
         job.stepOutputs = outputs;
         job.stepOutputCounts = outputCounts;
         job.stepTypes = types;

@@ -193,7 +193,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
         } catch (RuntimeException ignored) {
             // A notification must never break the crafter tick.
         }
-        JobNotices.finished(worldObj, snapshot, ok, cancelled, false, reason, chatReason, detail);
+        JobNotices.finished(worldObj, snapshot, ok, cancelled, job.quiet(), reason, chatReason, detail);
     }
 
     public boolean isBusy() {
@@ -307,6 +307,11 @@ public class TileEntityCalculationCrafter extends TileEntity {
 
     public boolean startPlanJob(io.github.miguelsilvaporto.sccport.craft.CraftPlan plan, String playerName,
         long owner) {
+        return startPlanJob(plan, playerName, owner, "order", "", false, 0L, "");
+    }
+
+    public boolean startPlanJob(io.github.miguelsilvaporto.sccport.craft.CraftPlan plan, String playerName,
+        long owner, String origin, String rule, boolean quiet, long born, String playerId) {
         if (plan == null || !plan.isPossible() || plan.getTargetKey() == null) {
             return false;
         }
@@ -327,11 +332,27 @@ public class TileEntityCalculationCrafter extends TileEntity {
         if (jobs.isEmpty()) {
             pace = 1.0D;
         }
-        job.setBorn(worldObj == null ? 0L : worldObj.getTotalWorldTime());
+        job.setBorn(born > 0L ? born : (worldObj == null ? 0L : worldObj.getTotalWorldTime()));
+        job.setOrigin(origin);
+        job.setRule(rule);
+        job.setQuiet(quiet);
+        job.setPlayerId(playerId);
         jobs.add(job);
         horizon(job);
         sync();
         return true;
+    }
+
+    /** Removes every job without creating endings; the block was broken and the queue takes them again. */
+    public List<CrafterJob> drainJobsForRequeue() {
+        if (jobs.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<CrafterJob> taken = new ArrayList<CrafterJob>(jobs);
+        jobs.clear();
+        afterJobsChanged();
+        sync();
+        return taken;
     }
 
     /** Singularity Event Horizon: the first 256 crafts per game tick finish immediately. */

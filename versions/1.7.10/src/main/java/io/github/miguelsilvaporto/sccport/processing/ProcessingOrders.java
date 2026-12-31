@@ -135,6 +135,52 @@ public final class ProcessingOrders {
     /** Starts a persistent job and records which order source owns it. */
     public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
         CraftPlan plan, int patienceTicks, String origin) {
+        return startInternal(
+            world,
+            anchorX,
+            anchorY,
+            anchorZ,
+            player == null ? "" : player.getCommandSenderName(),
+            plan,
+            patienceTicks,
+            origin,
+            0L,
+            "");
+    }
+
+    /** Starts a job with the exact id and rule given by the queue. */
+    public static ProcessingOrderJob startWithId(World world, int anchorX, int anchorY, int anchorZ, String playerName,
+        CraftPlan plan, String origin, long id, String rule) {
+        return startInternal(
+            world,
+            anchorX,
+            anchorY,
+            anchorZ,
+            playerName,
+            plan,
+            patienceFor(world, anchorX, anchorY, anchorZ),
+            origin,
+            id,
+            rule);
+    }
+
+    public static ProcessingOrderJob startWithId(World world, int anchorX, int anchorY, int anchorZ, String playerName,
+        CraftPlan plan, int patienceTicks, String origin, long id, String rule) {
+        return startInternal(
+            world,
+            anchorX,
+            anchorY,
+            anchorZ,
+            playerName,
+            plan,
+            patienceTicks,
+            origin,
+            id,
+            rule);
+    }
+
+    private static ProcessingOrderJob startInternal(World world, int anchorX, int anchorY, int anchorZ,
+        String playerName, CraftPlan plan, int patienceTicks, String origin, long id, String rule) {
         if (world == null || world.isRemote || plan == null || !plan.isPossible()) {
             return null;
         }
@@ -143,11 +189,11 @@ public final class ProcessingOrders {
             return null;
         }
         ProcessingOrderJob job = ProcessingOrderJob.create(
-            allocateId(),
+            id > 0L ? id : allocateId(),
             anchorX,
             anchorY,
             anchorZ,
-            player == null ? "" : player.getCommandSenderName(),
+            playerName == null ? "" : playerName,
             plan,
             patienceTicks);
         if (job == null) {
@@ -158,6 +204,7 @@ public final class ProcessingOrders {
             return null;
         }
         job.setOrigin(origin);
+        job.setRule(rule);
         job.setBorn(world.getTotalWorldTime());
         if (activeCount(data.store.jobs()) >= ADMISSION_LIMIT) {
             job.setQueued(true);

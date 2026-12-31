@@ -520,6 +520,7 @@ public final class ProcessingOrderJob {
     private boolean paused;
     private boolean queued;
     private String origin = "order";
+    private String rule = "";
     private String message = "";
     private final Set<String> touched = new LinkedHashSet<String>();
     private final Map<String, int[]> reported = new LinkedHashMap<String, int[]>();
@@ -822,6 +823,14 @@ public final class ProcessingOrderJob {
 
     public void setOrigin(String value) {
         origin = value == null || value.isEmpty() ? "order" : value;
+    }
+
+    public String rule() {
+        return rule == null ? "" : rule;
+    }
+
+    public void setRule(String value) {
+        rule = value == null ? "" : value;
     }
 
     public List<Step> stepList() {
@@ -3305,6 +3314,7 @@ public final class ProcessingOrderJob {
         tag.setBoolean("paused", paused);
         tag.setBoolean("queued", queued);
         tag.setString("origin", origin());
+        tag.setString("rule", rule());
         tag.setTag("initialTake", RecipeNbt.writeMap(initialTake));
         tag.setTag("stock", stock.writeToNBT());
         NBTTagList touchedTag = new NBTTagList();
@@ -3441,6 +3451,7 @@ public final class ProcessingOrderJob {
         job.paused = tag.getBoolean("paused");
         job.queued = tag.getBoolean("queued");
         job.origin = tag.hasKey("origin") ? tag.getString("origin") : "order";
+        job.rule = tag.hasKey("rule") ? tag.getString("rule") : "";
         job.message = tag.getString("message");
         job.patienceTicks = Math.max(0, tag.getInteger("patience"));
         job.idleTicks = Math.max(0, tag.getInteger("idle"));

@@ -415,6 +415,11 @@ public final class OrderServer {
             }
         }
         try {
+            OrderQueue.tickServer();
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Order queue tick failed", e);
+        }
+        try {
             AvailableServer.tickServer();
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Available set tick failed", e);
@@ -533,7 +538,8 @@ public final class OrderServer {
                 sendPlan(player, encodeBoundedOrFallback(OrderPlanData.busy(nonce, targetKey, amount)));
                 return;
             }
-            liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
+            liveStock = Collections
+                .unmodifiableMap(OrderReservations.stockForPlanning(world, network, network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
             rules = ControllerRules.recipeRules(world, network);
@@ -705,7 +711,8 @@ public final class OrderServer {
                 PENDING_ORDERS.add(new PendingOrder(player, message, network, EPOCH.get()));
                 return;
             }
-            liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
+            liveStock = Collections
+                .unmodifiableMap(OrderReservations.stockForPlanning(world, network, network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
             rules = ControllerRules.recipeRules(world, network);
@@ -810,6 +817,33 @@ public final class OrderServer {
                             OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FLUID_STORAGE));
                         return;
                     }
+                    OrderQueue.Outcome queued = OrderQueue.available(world)
+                        ? OrderQueue.submit(world, queueRequest(player, network, x, y, z, targetKey, amount, plan), plan)
+                        : OrderQueue.Outcome.UNAVAILABLE;
+                    if (queued != OrderQueue.Outcome.UNAVAILABLE) {
+                        if (queued == OrderQueue.Outcome.FULL) {
+                            sendResult(player, OrderResultData.queueFull(targetKey, amount));
+                            return;
+                        }
+                        if (queued == OrderQueue.Outcome.FAILED) {
+                            sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+                            return;
+                        }
+                        refreshTerminal(player, network, x, y, z);
+                        long machineCrafts = 0L;
+                        for (CraftStep step : plan.getSteps()) {
+                            machineCrafts += step.getTimes();
+                        }
+                        sendResult(
+                            player,
+                            OrderResultData.ordered(
+                                targetKey,
+                                amount,
+                                plan.getSteps()
+                                    .size(),
+                                machineCrafts));
+                        return;
+                    }
                     ProcessingOrderJob job = ProcessingOrders.start(world, x, y, z, player, plan);
                     if (job == null) {
                         sendResult(player, OrderResultData.executionFailed(targetKey, amount));
@@ -829,6 +863,35 @@ public final class OrderServer {
                                 .size(),
                             machineCrafts));
                     return;
+                }
+                if (CrafterOrderRouting.hasWorkingCrafter(world, network) && OrderQueue.available(world)) {
+                    OrderQueue.Outcome queued = OrderQueue
+                        .submit(world, queueRequest(player, network, x, y, z, targetKey, amount, plan), plan);
+                    if (queued != OrderQueue.Outcome.UNAVAILABLE) {
+                        if (queued == OrderQueue.Outcome.FULL) {
+                            sendResult(player, OrderResultData.queueFull(targetKey, amount));
+                            return;
+                        }
+                        if (queued == OrderQueue.Outcome.FAILED) {
+                            sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+                            return;
+                        }
+                        long crafts = 0L;
+                        for (CraftStep step : plan.getSteps()) {
+                            crafts += step.getTimes();
+                        }
+                        refreshTerminal(player, network, x, y, z);
+                        RecentOrders.record(player, targetKey, amount);
+                        sendResult(
+                            player,
+                            OrderResultData.ordered(
+                                targetKey,
+                                amount,
+                                plan.getSteps()
+                                    .size(),
+                                crafts));
+                        return;
+                    }
                 }
                 CrafterOrderRouting.Result routed = CrafterOrderRouting
                     .route(world, network, plan, player.getCommandSenderName());
@@ -850,7 +913,12 @@ public final class OrderServer {
                     return;
                 }
                 if (routed.full()) {
-                    sendResult(player, OrderResultData.busy(targetKey, amount));
+                    // OrderQueue keeps waiting orders; only an unavailable queue still reports busy.
+                    if (CrafterOrderRouting.hasWorkingCrafter(world, network)) {
+                        sendResult(player, OrderResultData.queueFull(targetKey, amount));
+                    } else {
+                        sendResult(player, OrderResultData.busy(targetKey, amount));
+                    }
                     return;
                 }
                 ExecutionResult execution;
@@ -959,7 +1027,8 @@ public final class OrderServer {
 
     private static NetworkSnapshot snapshot(World world, int x, int y, int z) {
         NetworkView network = NetworkCache.view(world, x, y, z);
-        Map<ItemKey, Long> stock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
+        Map<ItemKey, Long> stock = Collections
+            .unmodifiableMap(OrderReservations.stockForPlanning(world, network, network.list()));
         FluidStore fluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
         NetworkMachines.Info machines = NetworkMachines.scan(world, network);
         RecipeRules rules = ControllerRules.recipeRules(world, network);
@@ -1607,6 +1676,28 @@ public final class OrderServer {
         if (isOnline(player) && data != null && data.length > 0) {
             OrderNetwork.sendTo(new OrderIngredientMessage(data), player);
         }
+    }
+
+    private static OrderQueue.Request queueRequest(EntityPlayerMP player, NetworkView network, int x, int y, int z,
+        ItemKey targetKey, int amount, CraftPlan plan) {
+        OrderQueue.Request request = new OrderQueue.Request();
+        request.x = x;
+        request.y = y;
+        request.z = z;
+        request.networkKey = WorldOrderHost.networkKeyOf(network);
+        request.target = targetKey;
+        request.amount = amount;
+        request.ownerName = player == null ? "" : player.getCommandSenderName();
+        try {
+            String id = OrderChoices.playerKey(player);
+            request.ownerId = id == null ? "" : id;
+        } catch (RuntimeException | LinkageError ignored) {
+            request.ownerId = "";
+        }
+        request.origin = "order";
+        request.plan = plan;
+        request.view = network;
+        return request;
     }
 
     private static boolean hasMachineStep(CraftPlan plan) {

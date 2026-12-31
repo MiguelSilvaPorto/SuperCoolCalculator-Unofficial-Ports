@@ -113,7 +113,10 @@ public final class WorldOrderHost implements ProcessingOrderHost {
                 key = "";
             } else {
                 Object world = first.worldKey();
-                String dimension = world instanceof World ? String.valueOf(((World) world).provider.dimensionId) : "";
+                World actual = world instanceof World ? (World) world : null;
+                String dimension = actual != null && actual.provider != null
+                    ? String.valueOf(actual.provider.dimensionId)
+                    : "";
                 key = dimension + ":" + first.x() + "," + first.y() + "," + first.z();
             }
             KEYS.put(view, key);

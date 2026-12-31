@@ -533,6 +533,27 @@ class OrderDialogModelTest {
     }
 
     @Test
+    void confirmDuringBusyPlanWaitsForTheNextPlanInsteadOfLosingTheOrder() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 8L, 1000L, 427, 240);
+        model.tick(1250L);
+        assertTrue(actions.calls.contains("plan"));
+        int firstNonce = actions.lastNonce;
+        model.onPlan(OrderPlanData.busy(firstNonce, key, 8));
+        assertFalse(model.confirm(), "a rate-limited plan cannot order yet");
+        assertTrue(model.isConfirmWhenReady(), "the confirm click waits for the next plan");
+        actions.calls.clear();
+        model.tick(3000L);
+        assertTrue(actions.calls.contains("plan"), "the waiting dialog asks for the plan again later");
+        int retryNonce = actions.lastNonce;
+        model.onPlan(possible(key, 8, retryNonce));
+        assertTrue(actions.calls.contains("order"), "the waiting confirm places the order once the plan is ready");
+        assertEquals(8, actions.lastAmount);
+        assertFalse(model.isOpen());
+    }
+
+    @Test
     void outsideClickCancelAndEscapeCloseTheDialog() {
         Recorder actions = new Recorder();
         OrderDialogModel model = new OrderDialogModel(actions);
