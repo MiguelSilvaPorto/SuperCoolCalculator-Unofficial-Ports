@@ -33,6 +33,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentLine;
 import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
@@ -50,7 +51,6 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalEntry;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalFilters;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalFlashes;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
-import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalLayout;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalListAssembler;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalListState;
@@ -697,15 +697,17 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             }
         }
         TerminalCell cell = getHoveredCell(mouseX, mouseY);
-        if (cell != null && cell.item() != null && cell.item()
-            .getKey() != null) {
+        if (cell != null && cell.item() != null
+            && cell.item()
+                .getKey() != null) {
             return cell.item()
                 .getKey()
                 .toStack(1);
         }
         Slot playerSlot = findPlayerSlot(mouseX, mouseY);
-        if (playerSlot != null && playerSlot.getStack() != null && playerSlot.getStack()
-            .getItem() != null) {
+        if (playerSlot != null && playerSlot.getStack() != null
+            && playerSlot.getStack()
+                .getItem() != null) {
             return playerSlot.getStack()
                 .copy();
         }

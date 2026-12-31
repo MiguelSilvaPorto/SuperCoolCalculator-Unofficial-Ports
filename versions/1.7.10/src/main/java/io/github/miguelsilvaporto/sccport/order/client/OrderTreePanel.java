@@ -174,8 +174,7 @@ public final class OrderTreePanel {
             int row = (int) ((mouseY - (optionTop + 2)) / OrderTreeModel.OPTION_ROW);
             if (row >= 0 && row < model.optionShown()) {
                 OrderTreeModel.OptionEntry entry = model.optionEntry(row);
-                if (entry != null && entry.getKind() == OrderTreeModel.OptionEntry.ITEM
-                    && entry.getItem() != null) {
+                if (entry != null && entry.getKind() == OrderTreeModel.OptionEntry.ITEM && entry.getItem() != null) {
                     return entry.getItem()
                         .toStack(1);
                 }
@@ -187,8 +186,9 @@ public final class OrderTreePanel {
             return target == null ? null : target.toStack(1);
         }
         OrderTreeModel.Row row = model.rowAt(mouseX, mouseY);
-        if (row != null && row.node() != null && row.node()
-            .getItem() != null) {
+        if (row != null && row.node() != null
+            && row.node()
+                .getItem() != null) {
             return row.node()
                 .getItem()
                 .toStack(1);

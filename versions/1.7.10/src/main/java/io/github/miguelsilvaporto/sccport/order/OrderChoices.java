@@ -231,6 +231,23 @@ public final class OrderChoices {
         }
     }
 
+    /** Marks or unmarks one item as a base resource for this player. */
+    public static void setBase(EntityPlayerMP player, ItemKey item, boolean base) {
+        if (player == null || item == null) {
+            return;
+        }
+        OrderChoicesData store = data(player);
+        String key = playerKey(player);
+        if (store == null || key == null) {
+            return;
+        }
+        try {
+            store.setBase(key, item, base);
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not save a base item choice", e);
+        }
+    }
+
     /** Saves one fixed ingredient (or clears it with a null choice). */
     public static void setIngredient(EntityPlayerMP player, String ingredientKey,
         RecipeChoices.IngredientChoice choice) {

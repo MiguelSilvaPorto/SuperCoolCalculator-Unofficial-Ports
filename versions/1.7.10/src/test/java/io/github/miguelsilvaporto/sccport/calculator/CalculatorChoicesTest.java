@@ -39,10 +39,8 @@ class CalculatorChoicesTest {
         RecipeChoices cycled = CalculatorChoices.cycleRecipe(source, marked, key);
         assertFalse(cycled.isBase(key), "choosing a recipe removes the base mark like the original");
         assertEquals(first.getId(), cycled.fixedRecipe(key));
-        RecipeChoices unknown = CalculatorChoices.cycleRecipe(
-            source,
-            start,
-            ItemKey.of(stack(CalculatorTestSupport.item(), 1)));
+        RecipeChoices unknown = CalculatorChoices
+            .cycleRecipe(source, start, ItemKey.of(stack(CalculatorTestSupport.item(), 1)));
         assertEquals(start, unknown, "an item without a recipe keeps the choices untouched");
     }
 

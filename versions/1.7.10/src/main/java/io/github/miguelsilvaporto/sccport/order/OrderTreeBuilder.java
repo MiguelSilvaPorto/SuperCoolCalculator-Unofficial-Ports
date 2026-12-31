@@ -49,6 +49,7 @@ public final class OrderTreeBuilder {
     private final Set<ItemKey> expanded = new LinkedHashSet<ItemKey>();
     private final boolean planPossible;
     private final boolean includeFluids;
+    private final boolean scopedExpansion;
     private final Map<FluidKey, Long> missingFluids;
     private int nodes;
 
@@ -66,6 +67,7 @@ public final class OrderTreeBuilder {
         this.missing = plan == null ? Collections.<ItemKey, Long>emptyMap() : plan.getMissingItems();
         this.planPossible = plan != null && plan.isPossible();
         this.includeFluids = includeFluids;
+        this.scopedExpansion = includeFluids;
         this.missingFluids = plan == null ? Collections.<FluidKey, Long>emptyMap() : plan.getMissingFluids();
         if (plan != null) {
             for (CraftStep step : plan.getSteps()) {
@@ -105,13 +107,7 @@ public final class OrderTreeBuilder {
         if (target == null || source == null) {
             return OrderTreeData.failed(nonce, target, amount, OrderKeys.REASON_FAILED);
         }
-        OrderTreeBuilder builder = new OrderTreeBuilder(
-            source,
-            choices,
-            rules,
-            plan,
-            planningStock,
-            includeFluids);
+        OrderTreeBuilder builder = new OrderTreeBuilder(source, choices, rules, plan, planningStock, includeFluids);
         OrderTreeData.Node root = builder.buildNode(target, Math.max(1, amount), true, false, null, false, false, 0);
         if (root == null) {
             return OrderTreeData.failed(nonce, target, amount, OrderKeys.REASON_FAILED);
@@ -247,8 +243,8 @@ public final class OrderTreeBuilder {
                 0);
         }
         long totalRuns = runsForSteps(steps, amount);
-        boolean repeat = expanded.contains(item);
-        boolean opened = !repeat && depth < MAX_DEPTH;
+        boolean repeat = scopedExpansion ? expanded.contains(item) : !expanded.add(item);
+        boolean opened = scopedExpansion && !repeat && depth < MAX_DEPTH;
         if (opened) {
             expanded.add(item);
         }
@@ -298,11 +294,7 @@ public final class OrderTreeBuilder {
                 long partAmount = Math.min(remaining, Math.max(1L, capacity));
                 long partRuns = Math.min(runsForAmount(partRecipe, partAmount), budget);
                 remainingStepRuns.put(step, Long.valueOf(budget - partRuns));
-                List<OrderTreeData.Node> partChildren = buildRecipeChildren(
-                    partRecipe,
-                    partRuns,
-                    step,
-                    depth + 1);
+                List<OrderTreeData.Node> partChildren = buildRecipeChildren(partRecipe, partRuns, step, depth + 1);
                 boolean partFixed = fixedId != null && fixedId.equals(partRecipe.getId())
                     || networkPick != null && networkPick.equals(partRecipe.getId());
                 allocatedRuns = saturatedAdd(allocatedRuns, partRuns);
@@ -492,7 +484,7 @@ public final class OrderTreeBuilder {
         long perRun = chosen.isSelfConsuming() && chosen.netGainPerRun() > 0L ? chosen.netGainPerRun()
             : Math.max(1, chosen.getOutputCount());
         long runs = Math.max(1L, ceilDiv(amount, perRun));
-        boolean repeat = expanded.contains(item);
+        boolean repeat = scopedExpansion ? expanded.contains(item) : !expanded.add(item);
         OrderTreeData.NodeKind kind = root ? OrderTreeData.NodeKind.TARGET : OrderTreeData.NodeKind.CRAFT;
         if (repeat || depth >= MAX_DEPTH) {
             return new OrderTreeData.Node(
@@ -515,7 +507,7 @@ public final class OrderTreeBuilder {
                 Collections.<OrderTreeData.Node>emptyList(),
                 0);
         }
-        boolean opened = !repeat && depth < MAX_DEPTH;
+        boolean opened = scopedExpansion && !repeat && depth < MAX_DEPTH;
         if (opened) {
             expanded.add(item);
         }
@@ -710,7 +702,9 @@ public final class OrderTreeBuilder {
             long bestUsed = 0L;
             for (Map.Entry<ItemKey, Long> entry : step.getItemsUsed()
                 .entrySet()) {
-                if (entry.getKey() != null && ingredient.matches(entry.getKey().toStack(1))
+                if (entry.getKey() != null && ingredient.matches(
+                    entry.getKey()
+                        .toStack(1))
                     && entry.getValue() != null
                     && entry.getValue()
                         .longValue() > bestUsed) {

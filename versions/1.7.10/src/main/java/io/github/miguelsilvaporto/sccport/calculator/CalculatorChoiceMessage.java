@@ -96,7 +96,9 @@ public final class CalculatorChoiceMessage implements IMessage {
                 valid = false;
                 return;
             }
-            if (operation < OP_CYCLE_RECIPE || operation > OP_LAST || itemId <= 0 || damage < 0
+            if (operation < OP_CYCLE_RECIPE || operation > OP_LAST
+                || itemId <= 0
+                || damage < 0
                 || damage > Short.MAX_VALUE) {
                 valid = false;
             }

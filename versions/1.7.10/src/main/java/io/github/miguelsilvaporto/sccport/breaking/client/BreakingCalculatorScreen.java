@@ -42,7 +42,8 @@ import io.github.miguelsilvaporto.sccport.tier.TierUpgrades;
 
 /** Client window of the Breaking Calculator. */
 @SideOnly(Side.CLIENT)
-public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingCalculatorMenu> implements ItemUnderMouse {
+public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingCalculatorMenu>
+    implements ItemUnderMouse {
 
     private static final int IMAGE_W = BreakingCalculatorMenu.WIDTH;
     private static final int IMAGE_H = BreakingCalculatorMenu.HEIGHT;

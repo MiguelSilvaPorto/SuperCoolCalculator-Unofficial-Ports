@@ -562,8 +562,9 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
         }
         int row = rowAt(mouseX, mouseY);
         int index = scroll + row;
-        if (row >= 0 && index >= 0 && index < tile.shown()
-            .size()) {
+        if (row >= 0 && index >= 0
+            && index < tile.shown()
+                .size()) {
             DistributorRow entry = tile.shown()
                 .get(index);
             ItemStack icon = DistributorIcons.stack(entry.blockName, entry.meta);

@@ -235,7 +235,10 @@ class CalculatorPlannerTest {
         ItemKey concretePlanks = ItemKey.of(stack(planks, 1));
         OrderTreeData.Node root = data.getRoot();
         assertNotNull(root);
-        assertEquals(3, root.getChildren().size());
+        assertEquals(
+            3,
+            root.getChildren()
+                .size());
         long woodLeaves = 0L;
         StringBuilder trace = new StringBuilder();
         for (CalculatorAnswerData.Step step : data.getSteps()) {
@@ -247,8 +250,13 @@ class CalculatorPlannerTest {
         for (OrderTreeData.Node child : root.getChildren()) {
             assertEquals(concretePlanks, child.getItem(), "the tree must name the concrete oak planks");
             assertFalse(
-                child.getChildren().isEmpty(),
-                "oak planks must open down to the wood; steps=" + trace + " kind=" + child.getKind() + " recipe=" + child.getRecipeId());
+                child.getChildren()
+                    .isEmpty(),
+                "oak planks must open down to the wood; steps=" + trace
+                    + " kind="
+                    + child.getKind()
+                    + " recipe="
+                    + child.getRecipeId());
             for (OrderTreeData.Node grand : child.getChildren()) {
                 assertEquals(ItemKey.of(stack(wood, 1)), grand.getItem());
                 woodLeaves += grand.getAmount();
@@ -297,11 +305,17 @@ class CalculatorPlannerTest {
         assertEquals(0L, amountOf(data.getBaseResources(), stack(base, 1)));
         OrderTreeData.Node root = data.getRoot();
         assertNotNull(root);
-        assertEquals(1, root.getChildren().size());
-        OrderTreeData.Node middleNode = root.getChildren().get(0);
+        assertEquals(
+            1,
+            root.getChildren()
+                .size());
+        OrderTreeData.Node middleNode = root.getChildren()
+            .get(0);
         assertEquals(OrderTreeData.NodeKind.MISSING, middleNode.getKind());
         assertNull(middleNode.getRecipeId());
-        assertTrue(middleNode.getChildren().isEmpty());
+        assertTrue(
+            middleNode.getChildren()
+                .isEmpty());
         assertEquals(5L, middleNode.getAmount());
     }
 

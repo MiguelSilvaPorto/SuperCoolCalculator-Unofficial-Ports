@@ -154,7 +154,10 @@ class OrderChoicesTest {
         for (int i = 0; i <= OrderChoicesData.MAX_CHOICES_PER_PLAYER; i++) {
             bases.add(ItemKey.of(OrderTestSupport.stack(new Item(), 1, i)));
         }
-        RecipeChoices tooMany = new RecipeChoices(many, Collections.<String, RecipeChoices.IngredientChoice>emptyMap(), bases);
+        RecipeChoices tooMany = new RecipeChoices(
+            many,
+            Collections.<String, RecipeChoices.IngredientChoice>emptyMap(),
+            bases);
         data.setChoices("player", tooMany);
         assertFalse(
             data.choices("player")

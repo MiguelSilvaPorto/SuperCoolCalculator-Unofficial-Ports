@@ -12,12 +12,12 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.crafter.ContainerGreatCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterText;
 import io.github.miguelsilvaporto.sccport.crafter.TileEntityGreatCrafter;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
-import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 

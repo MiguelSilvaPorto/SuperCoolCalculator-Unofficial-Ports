@@ -25,7 +25,6 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
-import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.terminal.ItemCountText;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
@@ -44,7 +43,8 @@ import io.github.miguelsilvaporto.sccport.transfer.TransferSettings;
 import io.github.miguelsilvaporto.sccport.transfer.TransferTier;
 
 @SideOnly(Side.CLIENT)
-public final class TransferCalculatorScreen extends SccContainerScreen<TransferCalculatorMenu> implements ItemUnderMouse {
+public final class TransferCalculatorScreen extends SccContainerScreen<TransferCalculatorMenu>
+    implements ItemUnderMouse {
 
     private static final int IMAGE_W = 176;
     private static final int IMAGE_H = 230;

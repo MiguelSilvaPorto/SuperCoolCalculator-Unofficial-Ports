@@ -140,11 +140,16 @@ class CalculatorMessageTest {
         assertNotNull(target);
         assertEquals(item, target.getItem());
         assertEquals("v", target.stackTagCompound.getString("k"));
-        assertEquals(CalculatorChoiceMessage.OP_TOGGLE_BASE, CalculatorChoiceMessage.toggleBase(stack).getOperation());
+        assertEquals(
+            CalculatorChoiceMessage.OP_TOGGLE_BASE,
+            CalculatorChoiceMessage.toggleBase(stack)
+                .getOperation());
         assertFalse(
             CalculatorChoiceMessage.toggleBase(new ItemStack(new Item()))
                 .isValid());
-        assertFalse(CalculatorChoiceMessage.cycleRecipe(null).isValid());
+        assertFalse(
+            CalculatorChoiceMessage.cycleRecipe(null)
+                .isValid());
         ByteBuf badOp = Unpooled.buffer();
         out.toBytes(badOp);
         badOp.setByte(0, 99);

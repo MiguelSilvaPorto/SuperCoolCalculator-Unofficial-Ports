@@ -157,9 +157,7 @@ public final class OrderTreeCodec {
         }
         boolean fluidNode = in.readBoolean();
         ItemKey item = fluidNode ? null : OrderWire.readKey(in, resolver);
-        io.github.miguelsilvaporto.sccport.craft.FluidKey fluid = fluidNode
-            ? OrderWire.readFluid(in, resolver)
-            : null;
+        io.github.miguelsilvaporto.sccport.craft.FluidKey fluid = fluidNode ? OrderWire.readFluid(in, resolver) : null;
         long amount = OrderBinary.readLong(in, 1L, Long.MAX_VALUE);
         int flags = in.readUnsignedByte();
         int kindOrdinal = flags & 0x3;

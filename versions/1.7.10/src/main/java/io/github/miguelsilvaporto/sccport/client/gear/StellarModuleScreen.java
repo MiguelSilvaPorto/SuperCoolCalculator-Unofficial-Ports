@@ -601,7 +601,9 @@ public final class StellarModuleScreen extends GuiScreen implements ItemUnderMou
     public ItemStack itemUnderMouse(int mouseX, int mouseY) {
         for (int i = icons.size() - 1; i >= 0; i--) {
             Icon icon = icons.get(i);
-            if (icon.stack != null && icon.stack.getItem() != null && mouseX >= icon.x && mouseX < icon.x + 18
+            if (icon.stack != null && icon.stack.getItem() != null
+                && mouseX >= icon.x
+                && mouseX < icon.x + 18
                 && mouseY >= icon.y
                 && mouseY < icon.y + 18) {
                 return icon.stack.copy();

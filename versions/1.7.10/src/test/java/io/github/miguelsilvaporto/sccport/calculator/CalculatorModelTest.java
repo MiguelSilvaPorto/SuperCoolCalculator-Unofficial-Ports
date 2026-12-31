@@ -145,9 +145,8 @@ class CalculatorModelTest {
         CalculatorInventory.add(carried, stack(item, 10));
         assertEquals(
             10L,
-            CalculatorInventory.amountOf(
-                carried,
-                ItemKey.of(stack(item, 1, net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE))),
+            CalculatorInventory
+                .amountOf(carried, ItemKey.of(stack(item, 1, net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE))),
             "an ore dictionary wildcard row must still find the carried concrete item");
         assertEquals(CalculatorInventory.TONE_MISSING, CalculatorInventory.haveTone(4000L, 5500L));
     }

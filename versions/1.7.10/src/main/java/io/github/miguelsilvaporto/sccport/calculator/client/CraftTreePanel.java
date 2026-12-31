@@ -81,8 +81,7 @@ public final class CraftTreePanel {
             color = SccGui.TEXT;
         }
         String name = fluid != null ? CalculatorText.fluidName(fluid) : CalculatorText.itemName(node.getItem());
-        String label = fluid != null
-            ? CalculatorText.grouped(node.getAmount()) + " mB " + name
+        String label = fluid != null ? CalculatorText.grouped(node.getAmount()) + " mB " + name
             : CalculatorText.grouped(node.getAmount()) + "x " + name;
         if (node.isTool()) {
             label = label + " " + text.text("scc.gui.tree.tool");
@@ -144,8 +143,7 @@ public final class CraftTreePanel {
         }
         OrderTreeData.Node node = row.node();
         FluidKey fluid = node.getFluid();
-        String name = fluid != null
-            ? (names == null ? CalculatorText.fluidName(fluid) : names.fluidName(fluid))
+        String name = fluid != null ? (names == null ? CalculatorText.fluidName(fluid) : names.fluidName(fluid))
             : (names == null ? CalculatorText.itemName(node.getItem()) : names.itemName(node.getItem()));
         lines.add(EnumChatFormatting.WHITE + name);
         String amount = fluid != null ? CalculatorText.grouped(node.getAmount()) + " mB"
