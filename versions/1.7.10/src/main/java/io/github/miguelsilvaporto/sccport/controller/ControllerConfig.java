@@ -13,6 +13,7 @@ public final class ControllerConfig {
 
     public static final boolean DEFAULT_POWER = true;
     public static final boolean DEFAULT_REQUIRE_CONTROLLER = true;
+    public static final boolean DEFAULT_SECURITY = false;
     public static final int DEFAULT_CONTROLLER_CAPACITY = 4000000;
     public static final int DEFAULT_CONTROLLER_TRANSFER = 100000;
     public static final int DEFAULT_POWER_FACTOR = 100;
@@ -51,6 +52,7 @@ public final class ControllerConfig {
 
     private boolean power = DEFAULT_POWER;
     private boolean requireController = DEFAULT_REQUIRE_CONTROLLER;
+    private boolean security = DEFAULT_SECURITY;
     private int controllerCapacity = DEFAULT_CONTROLLER_CAPACITY;
     private int controllerTransfer = DEFAULT_CONTROLLER_TRANSFER;
     private int powerFactor = DEFAULT_POWER_FACTOR;
@@ -75,6 +77,7 @@ public final class ControllerConfig {
         ControllerConfig copy = new ControllerConfig();
         copy.power = power;
         copy.requireController = requireController;
+        copy.security = security;
         copy.controllerCapacity = controllerCapacity;
         copy.controllerTransfer = controllerTransfer;
         copy.powerFactor = powerFactor;
@@ -103,6 +106,14 @@ public final class ControllerConfig {
 
     public void setRequireController(boolean value) {
         requireController = value;
+    }
+
+    public boolean security() {
+        return security;
+    }
+
+    public void setSecurity(boolean value) {
+        security = value;
     }
 
     public int controllerCapacity() {
@@ -229,6 +240,14 @@ public final class ControllerConfig {
                 return false;
             }
             requireController = bool.booleanValue();
+            return true;
+        }
+        if ("security".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            security = bool.booleanValue();
             return true;
         }
         if ("overdrive".equalsIgnoreCase(key)) {
@@ -369,6 +388,9 @@ public final class ControllerConfig {
         if ("requireController".equalsIgnoreCase(name)) {
             return "requireController = " + (requireController ? "on" : "off");
         }
+        if ("security".equalsIgnoreCase(name)) {
+            return "security = " + (security ? "on" : "off");
+        }
         if ("controllerCapacity".equalsIgnoreCase(name)) {
             return "controllerCapacity = " + controllerCapacity;
         }
@@ -424,6 +446,7 @@ public final class ControllerConfig {
         }
         properties.setProperty("power", Boolean.toString(power));
         properties.setProperty("requireController", Boolean.toString(requireController));
+        properties.setProperty("security", Boolean.toString(security));
         properties.setProperty("controllerCapacity", Integer.toString(controllerCapacity));
         properties.setProperty("controllerTransfer", Integer.toString(controllerTransfer));
         properties.setProperty("powerFactor", Integer.toString(powerFactor));
@@ -453,9 +476,9 @@ public final class ControllerConfig {
         if ("5000".equals(properties.getProperty("controllerTransfer"))) {
             properties.setProperty("controllerTransfer", Integer.toString(DEFAULT_CONTROLLER_TRANSFER));
         }
-        String[] names = { "power", "requireController", "controllerCapacity", "controllerTransfer", "powerFactor",
-            "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds", "overdriveCost1",
-            "overdriveCost2", "overdriveCost3", "overdriveCost4" };
+        String[] names = { "power", "requireController", "security", "controllerCapacity", "controllerTransfer",
+            "powerFactor", "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds",
+            "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {

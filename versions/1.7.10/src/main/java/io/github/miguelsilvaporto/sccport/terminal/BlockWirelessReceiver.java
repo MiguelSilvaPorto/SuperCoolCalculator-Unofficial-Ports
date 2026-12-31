@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
@@ -31,11 +30,12 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
 
 /** Wireless Receiver: continues a network at the place it is bound to a Wireless Transmitter. */
-public class BlockWirelessReceiver extends BlockContainer {
+public class BlockWirelessReceiver extends SettingsBlockContainer {
 
     public static int renderId = 0;
 
@@ -113,10 +113,6 @@ public class BlockWirelessReceiver extends BlockContainer {
         super.onBlockPlacedBy(world, x, y, z, placer, stack);
         if (world == null || world.isRemote) {
             return;
-        }
-        TileEntity tile = world.getTileEntity(x, y, z);
-        if (tile instanceof TileEntityWirelessReceiver) {
-            ((TileEntityWirelessReceiver) tile).copyLinkFromItem(stack);
         }
         NetworkCache.invalidate(world);
     }

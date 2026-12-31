@@ -35,6 +35,7 @@ import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
 /** One persistent asynchronous order: table steps plus taught-machine steps. */
 public final class ProcessingOrderJob {
@@ -208,7 +209,8 @@ public final class ProcessingOrderJob {
             }
             Map<ItemKey, Long> outputs = new LinkedHashMap<ItemKey, Long>();
             long times = step.getTimes();
-            addCount(outputs, outputKey, (long) outputStack.stackSize * times);
+            // What a run takes of its own output is not in the used items, so only the gain is new.
+            addCount(outputs, outputKey, recipe.netGainPerRun() * times);
             for (ItemStack leftover : recipe.getLeftovers()) {
                 if (leftover != null && leftover.stackSize > 0 && leftover.getItem() != null) {
                     ItemKey key = ItemKey.of(leftover);
@@ -305,7 +307,8 @@ public final class ProcessingOrderJob {
                     step.recipe.circuit(),
                     step.recipe.specialItem(),
                     step.recipe.gtEut(),
-                    step.recipe.gtDuration());
+                    step.recipe.gtDuration(),
+                    step.recipe.gtSpecialValue());
                 parts.add(
                     new Step(
                         true,
@@ -576,6 +579,7 @@ public final class ProcessingOrderJob {
     private transient String networkKey = "";
     private transient Set<String> readyKinds = new HashSet<String>();
     private transient Set<String> nextReadyKinds = new HashSet<String>();
+    private transient List<MachineTarget> cachedPresentMachines;
     private transient boolean hasTicked;
     private transient long lastReportStamp;
     private transient boolean reportedOnce;
@@ -663,6 +667,9 @@ public final class ProcessingOrderJob {
         if (storage == null) {
             return false;
         }
+        if (!prepareNetwork(storage, this)) {
+            return false;
+        }
         Map<ItemKey, Long> available;
         try {
             available = storage.list();
@@ -700,8 +707,14 @@ public final class ProcessingOrderJob {
                 }
                 if (got < needed) {
                     rollback(storage, extracted);
-                    stock.clear();
-                    return false;
+                    if (stock.isEmpty()) {
+                        return false;
+                    }
+                    // The storage does not take everything back: the order goes on as a failed one
+                    // that returns its items as soon as there is room.
+                    message = Localized.key("scc_processing.msg.missing_table_materials", entry.getKey());
+                    startReturn(host, State.FAILED);
+                    return true;
                 }
             }
         }
@@ -720,7 +733,7 @@ public final class ProcessingOrderJob {
         return true;
     }
 
-    private static void rollback(ItemStore storage, Map<ItemKey, Long> extracted) {
+    private void rollback(ItemStore storage, Map<ItemKey, Long> extracted) {
         if (storage == null) {
             return;
         }
@@ -738,6 +751,7 @@ public final class ProcessingOrderJob {
                     break;
                 }
                 remaining -= moved;
+                stock.take(entry.getKey(), moved);
             }
         }
     }
@@ -1091,6 +1105,9 @@ public final class ProcessingOrderJob {
         if (host == null) {
             return;
         }
+        if (!prepareNetwork(host.storage(), this)) {
+            return;
+        }
         if (state == State.RETURNING) {
             List<ProcessingOrderHost.MachineSlot> slots = host.machines();
             recoverLedger(host, slots == null ? Collections.<ProcessingOrderHost.MachineSlot>emptyList() : slots);
@@ -1124,10 +1141,25 @@ public final class ProcessingOrderJob {
         if (slots == null) {
             slots = Collections.emptyList();
         }
+        boolean slotsStable = sameSlots(indexedSlots, slots);
+        if (!slotsStable || cachedPresentMachines == null) {
+            List<MachineTarget> present = new ArrayList<MachineTarget>(slots.size());
+            for (ProcessingOrderHost.MachineSlot slot : slots) {
+                if (slot != null && slot.target != null) {
+                    present.add(slot.target);
+                }
+            }
+            cachedPresentMachines = present;
+        }
+        facadeEngine.setPresentMachines(cachedPresentMachines);
+        for (MachineUse use : uses) {
+            if (use.engine != null) {
+                use.engine.setPresentMachines(cachedPresentMachines);
+            }
+        }
         lastSlots = slots;
         tickFluids = null;
         tickSeq++;
-        boolean slotsStable = sameSlots(indexedSlots, slots);
         if (!slotsStable) {
             Map<String, ProcessingOrderHost.MachineSlot> rebuilt = new HashMap<String, ProcessingOrderHost.MachineSlot>();
             for (ProcessingOrderHost.MachineSlot slot : slots) {
@@ -1831,12 +1863,14 @@ public final class ProcessingOrderJob {
     private Map<String, List<SlotInfo>> groupByType(List<SlotInfo> allSlots) {
         Map<String, List<SlotInfo>> byType = new HashMap<String, List<SlotInfo>>();
         for (SlotInfo info : allSlots) {
-            List<SlotInfo> list = byType.get(info.type);
-            if (list == null) {
-                list = new ArrayList<SlotInfo>();
-                byType.put(info.type, list);
+            for (String type : StructuredTarget.typesOf(info.target)) {
+                List<SlotInfo> list = byType.get(type);
+                if (list == null) {
+                    list = new ArrayList<SlotInfo>();
+                    byType.put(type, list);
+                }
+                list.add(info);
             }
-            list.add(info);
         }
         return byType;
     }
@@ -2025,7 +2059,7 @@ public final class ProcessingOrderJob {
 
     private boolean recipeMatches(Step step, MachineTarget target) {
         try {
-            return step.recipe != null && target != null && step.recipe.matchesMachine(target.machineType());
+            return step.recipe != null && target != null && StructuredTarget.matches(step.recipe, target);
         } catch (Throwable ignored) {
             return false;
         }
@@ -2161,9 +2195,21 @@ public final class ProcessingOrderJob {
         return true;
     }
 
+    private static boolean prepareNetwork(ItemStore storage, Object owner) {
+        if (!(storage instanceof NetworkView)) {
+            return true;
+        }
+        NetworkView view = (NetworkView) storage;
+        view.keepFresh(owner);
+        return !view.isDiscovering() || view.readMissing();
+    }
+
     private boolean ensureFromNetwork(ItemStore storage, ItemKey key, long atLeast, long now) {
         if (key == null || atLeast <= 0L) {
             return true;
+        }
+        if (storage instanceof NetworkView && !prepareNetwork(storage, this)) {
+            return false;
         }
         long have = stock.count(key);
         if (have >= atLeast) {

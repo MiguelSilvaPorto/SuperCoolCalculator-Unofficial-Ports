@@ -6,6 +6,8 @@ import java.util.List;
 
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
 /** Immutable list of accepted item stacks for one ingredient slot. */
 public final class Ingredient {
 
@@ -49,6 +51,19 @@ public final class Ingredient {
                     .copy());
         }
         return copies;
+    }
+
+    /** True when this item is the only one the slot takes, so nothing else can stand in for it. */
+    public boolean takesOnly(ItemKey key) {
+        if (key == null) {
+            return false;
+        }
+        for (ItemStack stack : accepted) {
+            if (!key.equals(ItemKey.of(stack))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean matches(ItemStack stack) {

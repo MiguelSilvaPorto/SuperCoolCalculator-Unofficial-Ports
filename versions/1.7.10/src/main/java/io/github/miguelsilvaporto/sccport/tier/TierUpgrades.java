@@ -17,6 +17,9 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
+
 /**
  * Rules and placed-block replacement for tier upgrades. Adapted from Super Cool Calculator 1.7.3
  * (MIT, XxRonaldxX), {@code de/scc/calculator/network/TierUpgrades.java} and
@@ -178,6 +181,9 @@ public final class TierUpgrades {
         if (world.isRemote) {
             return true;
         }
+        if (!SccSecurity.checkNear(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+            return true;
+        }
         Upgradable upgradable = (Upgradable) clicked;
         Block target = upgradable.upgradedBlock(item.to());
         int cost = upgradable.upgradeCost();
@@ -187,6 +193,7 @@ public final class TierUpgrades {
         }
         if (!creative) {
             stack.stackSize -= cost;
+            PlayerItems.changed(player);
         }
         send(player, "scc.msg.upgrade.done", tierComponent(item.to()));
         return true;

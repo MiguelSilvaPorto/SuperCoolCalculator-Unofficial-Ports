@@ -11,6 +11,8 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 
@@ -101,8 +103,8 @@ public class StellarModuleItem extends Item {
                 } else {
                     moduleStack.stackSize--;
                 }
-                sync(player);
             }
+            PlayerItems.changed(player);
             ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_INSTALL_BEACON);
             ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_INSTALL_TABLE);
             player.addChatMessage(
@@ -122,8 +124,8 @@ public class StellarModuleItem extends Item {
                     } else {
                         GearInventory.giveOrDrop(player, new ItemStack(this, 1, 0));
                     }
-                    sync(player);
                 }
+                PlayerItems.changed(player);
                 ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_REMOVE_BEACON);
                 player.addChatMessage(
                     new ChatComponentTranslation(
@@ -136,15 +138,6 @@ public class StellarModuleItem extends Item {
             new ChatComponentTranslation(
                 "scc.module.msg.none",
                 new ChatComponentTranslation("scc.module." + module.id)));
-    }
-
-    private static void sync(EntityPlayer player) {
-        if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
-            net.minecraft.entity.player.EntityPlayerMP server = (net.minecraft.entity.player.EntityPlayerMP) player;
-            if (server.inventoryContainer != null) {
-                server.inventoryContainer.detectAndSendChanges();
-            }
-        }
     }
 
     private static java.util.List<ItemStack> gearStacks(EntityPlayer player) {
@@ -169,7 +162,7 @@ public class StellarModuleItem extends Item {
         String description = module.description();
         if (description != null && !description.isEmpty() && !description.startsWith("scc.")) {
             for (String line : description.split("\\\\n|\n")) {
-                tooltip.add(EnumChatFormatting.GRAY + line);
+                TooltipLines.add(tooltip, EnumChatFormatting.GRAY + line);
             }
         }
         StringBuilder fits = new StringBuilder();
@@ -179,15 +172,20 @@ public class StellarModuleItem extends Item {
             }
             fits.append(StatCollector.translateToLocal("scc.module.part." + kind.key()));
         }
-        tooltip.add(EnumChatFormatting.AQUA + StatCollector.translateToLocalFormatted("scc.module.tip.fits", fits));
+        TooltipLines.add(
+            tooltip,
+            EnumChatFormatting.AQUA + StatCollector.translateToLocalFormatted("scc.module.tip.fits", fits));
         String color = StellarGear.tierFormat(module.forgeTier)
             .toString();
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             color + StatCollector.translateToLocalFormatted("scc.module.tip.max", StellarModule.roman(module.max())));
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocalFormatted("scc.module.tip.load", module.load));
         for (int level = 1; level <= module.max(); level++) {
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 color + "  "
                     + StellarModule.roman(level)
                     + " "
@@ -198,10 +196,13 @@ public class StellarModuleItem extends Item {
                     + ModuleInfo.costText(module, level));
         }
         if (StellarGear.SHIFT.getAsBoolean()) {
-            tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.stack"));
-            tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.how"));
+            TooltipLines
+                .add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.stack"));
+            TooltipLines
+                .add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.how"));
         } else {
-            tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.shift"));
+            TooltipLines
+                .add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.shift"));
         }
     }
 }

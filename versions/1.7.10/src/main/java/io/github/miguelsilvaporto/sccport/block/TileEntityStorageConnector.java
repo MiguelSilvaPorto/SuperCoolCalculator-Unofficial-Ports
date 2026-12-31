@@ -6,6 +6,7 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -15,7 +16,7 @@ import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
  * Tile entity of a standalone Storage Connector block (a panel with no cable behind it yet).
  * Adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), StorageConnectorBlockEntity.
  */
-public class TileEntityStorageConnector extends TileEntity {
+public class TileEntityStorageConnector extends TileEntity implements BlockSettingsHost {
 
     private final ConnectorState state = new ConnectorState();
 
@@ -31,6 +32,39 @@ public class TileEntityStorageConnector extends TileEntity {
 
     public int facing() {
         return state.facing();
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        NBTTagCompound tag = new NBTTagCompound();
+        state.save(tag);
+        tag.removeTag("facing");
+        return tag.hasNoTags() ? null : tag;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound tag) {
+        int facing = state.facing();
+        state.load(tag == null ? new NBTTagCompound() : tag);
+        state.setFacing(facing);
+        markChanged();
+    }
+
+    @Override
+    public void writeSettingsToItem(net.minecraft.item.ItemStack stack) {
+        NBTTagCompound tag = captureSettings();
+        stack.setTagCompound(tag == null ? null : (NBTTagCompound) tag.copy());
+    }
+
+    @Override
+    public NBTTagCompound settingsFromItem(net.minecraft.item.ItemStack stack) {
+        if (stack == null || !stack.hasTagCompound()) {
+            return null;
+        }
+        NBTTagCompound root = (NBTTagCompound) stack.getTagCompound()
+            .copy();
+        root.removeTag("display");
+        return root.hasNoTags() ? null : root;
     }
 
     public void setFacing(int facing) {

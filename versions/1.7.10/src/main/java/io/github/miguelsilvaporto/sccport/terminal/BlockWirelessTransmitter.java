@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
@@ -30,12 +29,13 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
 
 /** Wireless Transmitter: sends the network by radio to bound Wireless Receivers. */
-public class BlockWirelessTransmitter extends BlockContainer {
+public class BlockWirelessTransmitter extends SettingsBlockContainer {
 
     public static int renderId = 0;
 
@@ -143,7 +143,7 @@ public class BlockWirelessTransmitter extends BlockContainer {
             WirelessLink.writeReceiver(bound, x, y, z, world.provider.dimensionId);
             PlayerItems.give(player, bound);
             player.addChatMessage(new ChatComponentTranslation("scc.msg.transmitter.bound", x, y, z));
-            player.inventory.markDirty();
+            PlayerItems.changed(player);
             if (player instanceof net.minecraft.entity.player.EntityPlayerMP
                 && ((net.minecraft.entity.player.EntityPlayerMP) player).playerNetServerHandler != null) {
                 ((net.minecraft.entity.player.EntityPlayerMP) player).updateHeldItem();
@@ -197,21 +197,6 @@ public class BlockWirelessTransmitter extends BlockContainer {
         if (world != null && !world.isRemote) {
             NetworkCache.invalidate(world);
         }
-    }
-
-    /** Drops while the tile entity still exists: the game removes it before it asks for the drops. */
-    @Override
-    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
-        if (world != null && !world.isRemote
-            && (player == null || player.capabilities == null || !player.capabilities.isCreativeMode)) {
-            dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
-        }
-        return super.removedByPlayer(world, player, x, y, z, willHarvest);
-    }
-
-    @Override
-    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
-        // removedByPlayer has dropped the block and its upgrades already.
     }
 
     @Override

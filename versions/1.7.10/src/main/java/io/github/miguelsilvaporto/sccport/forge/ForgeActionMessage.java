@@ -6,6 +6,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.netty.buffer.ByteBuf;
 
 /** Client-to-server window action for the Star Anvil and Star Forge. */
@@ -88,6 +89,10 @@ public class ForgeActionMessage implements IMessage {
                     return null;
                 }
                 if (player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D) > 64.0D) {
+                    return null;
+                }
+                if (!SccSecurity
+                    .checkNear(player, player.worldObj, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                     return null;
                 }
                 if (player.openContainer instanceof ContainerStarAnvil) {

@@ -229,7 +229,7 @@ class GregTechMultiProcessingTest {
         assertTrue(
             target.stallReason(recipe)
                 .toLowerCase()
-                .contains("output bus is full"));
+                .contains("output_bus_full"));
 
         // Mid-run maintenance stops the engine without losing the order; repairing resumes.
         FakeMultiTile runTile = readyTile();
@@ -568,11 +568,16 @@ class GregTechMultiProcessingTest {
         assertNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
         setField(recipe, "mOutputChances", new int[] { 10000, 5000 });
 
-        // Low gravity / cleanroom special values are read: the planner does not model the room.
+        // Low gravity shapes (-100/-300) are skipped as impossible, but cleanroom (-200) is kept.
         setField(recipe, "mSpecialValue", Integer.valueOf(-100));
-        assertNotNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
+        assertNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
+        setField(recipe, "mSpecialValue", Integer.valueOf(-300));
+        assertNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
         setField(recipe, "mSpecialValue", Integer.valueOf(-200));
-        assertNotNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
+        TaughtRecipe cleanroom = GregTechRecipes.convert(recipe, TYPE, "chemical_reactor");
+        assertNotNull(cleanroom, "cleanroom recipes are usable with a cleanroom pre-check");
+        assertTrue(cleanroom.needsCleanroom());
+        assertEquals(-200, cleanroom.gtSpecialValue());
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {

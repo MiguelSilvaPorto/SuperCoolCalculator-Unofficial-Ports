@@ -16,6 +16,7 @@ import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 
@@ -93,14 +94,41 @@ public final class TransferEngine {
      * orders items for a container that cannot take them.
      */
     public static int roomInContainer(IInventory container, int face, ItemStack prototype, int limit) {
+        return roomInContainer(container, face, prototype, limit, true);
+    }
+
+    /** The same; {@code otherFaces} is false when the sides are set by hand, as the export then uses only this one. */
+    public static int roomInContainer(IInventory container, int face, ItemStack prototype, int limit,
+        boolean otherFaces) {
         if (container == null || prototype == null
             || prototype.getItem() == null
             || limit <= 0
             || prototype.stackSize <= 0) {
             return 0;
         }
+        int touched = normalizeFace(face);
+        int room = roomOnFace(container, touched, prototype, limit);
+        if (room > 0 || !otherFaces
+            || !(container instanceof ISidedInventory)
+            || sideAcceptsInsert(container, touched, prototype)) {
+            return room;
+        }
+        int best = room;
+        for (int alternate = 0; alternate < SideModes.FACES; alternate++) {
+            if (alternate == touched) {
+                continue;
+            }
+            int other = roomOnFace(container, alternate, prototype, limit);
+            if (other > best) {
+                best = other;
+            }
+        }
+        return best;
+    }
+
+    private static int roomOnFace(IInventory container, int face, ItemStack prototype, int limit) {
         try {
-            ContainerAccess access = new ContainerAccess(container, normalizeFace(face));
+            ContainerAccess access = new ContainerAccess(container, face);
             if (access.size <= 0 || access.limit <= 0) {
                 return 0;
             }
@@ -121,8 +149,7 @@ public final class TransferEngine {
             request.stackSize = bound;
             ItemStack remainder = StorageLogic
                 .insert(java.util.Collections.<IInventory>singletonList(memory), request, true);
-            int accepted = bound - (remainder == null ? 0 : remainder.stackSize);
-            return Math.max(0, accepted);
+            return Math.max(0, bound - (remainder == null ? 0 : remainder.stackSize));
         } catch (Throwable ignored) {
             return 0;
         }
@@ -308,6 +335,30 @@ public final class TransferEngine {
             if (maxTake <= 0) {
                 continue;
             }
+            ItemKey currentKey = ItemKey.of(current);
+            if (canUseKeyedNetwork(call.network, currentKey)) {
+                KeyedInsertPlan plan = planKeyedInsert(call, currentKey, maxTake);
+                int accepted = plan.accepted;
+                if (accepted <= 0) {
+                    call.storageFull = true;
+                    if (call.moved == 0) {
+                        call.status = TransferStatus.STORAGE_FULL;
+                    }
+                    break;
+                }
+                SlotAfter afterKeyed = extractFromSlot(current, accepted);
+                if (!afterKeyed.ok) {
+                    continue;
+                }
+                call.containerWorking[slot] = afterKeyed.stack;
+                call.keyedPlans.add(plan);
+                call.moved += accepted;
+                budget -= accepted;
+                if (call.status == null) {
+                    call.status = TransferStatus.WORKING;
+                }
+                continue;
+            }
             if (call.remainingReads <= 0) {
                 break;
             }
@@ -378,17 +429,13 @@ public final class TransferEngine {
         if (!exportList.hasPositive()) {
             return budget;
         }
-        if (!hasAnyRoom(call)) {
+        if (!hasAnyRoomOnAnyFace(call)) {
             call.targetFull = true;
             if (call.moved == 0) {
                 call.status = TransferStatus.TARGET_FULL;
             }
             return budget;
         }
-        ContainerInsertMemory containerInsert = new ContainerInsertMemory(
-            call.containerWorking,
-            call.container,
-            call.access);
         int maxScan = Math.min(call.remainingReads, call.totalNetworkSlots);
         if (maxScan <= 0) {
             return budget;
@@ -431,6 +478,11 @@ public final class TransferEngine {
             if (current.getMaxStackSize() <= 0) {
                 continue;
             }
+            ContainerAccess itemAccess = insertAccessFor(call, current);
+            ContainerInsertMemory containerInsert = new ContainerInsertMemory(
+                call.containerWorking,
+                call.container,
+                itemAccess);
             ItemStack[] containerBackup = copyStacks(call.containerWorking);
             ItemStack input = current.copy();
             input.stackSize = allowed;
@@ -442,7 +494,7 @@ public final class TransferEngine {
                 if (call.moved == 0) {
                     call.status = TransferStatus.TARGET_FULL;
                 }
-                if (!hasAnyRoom(call)) {
+                if (!hasAnyRoomOnAnyFace(call)) {
                     break;
                 }
                 continue;
@@ -462,7 +514,7 @@ public final class TransferEngine {
             if (call.status == null) {
                 call.status = TransferStatus.WORKING;
             }
-            if (!hasAnyRoom(call)) {
+            if (!hasAnyRoomOnAnyFace(call)) {
                 call.targetFull = true;
                 break;
             }
@@ -612,7 +664,10 @@ public final class TransferEngine {
     }
 
     private boolean hasAnyRoom(Call call) {
-        ContainerAccess access = call.access;
+        return hasAnyRoom(call, call.access);
+    }
+
+    private boolean hasAnyRoom(Call call, ContainerAccess access) {
         if (access.limit <= 0) {
             return false;
         }
@@ -632,8 +687,76 @@ public final class TransferEngine {
         return false;
     }
 
+    private boolean hasAnyRoomOnAnyFace(Call call) {
+        if (hasAnyRoom(call)) {
+            return true;
+        }
+        if (!canFallbackOnSides(call)) {
+            return false;
+        }
+        for (int face = 0; face < SideModes.FACES; face++) {
+            if (face == call.access.face) {
+                continue;
+            }
+            try {
+                if (hasAnyRoom(call, new ContainerAccess(call.container, face))) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // An unreadable side cannot accept exports either.
+            }
+        }
+        return false;
+    }
+
+    private boolean canFallbackOnSides(Call call) {
+        return call.container instanceof ISidedInventory && !settings.sides()
+            .manual(SideModes.ITEMS);
+    }
+
+    private ContainerAccess insertAccessFor(Call call, ItemStack stack) {
+        if (!(call.container instanceof ISidedInventory)
+            || sideAcceptsInsert(call.container, call.access.face, stack)) {
+            return call.access;
+        }
+        if (!canFallbackOnSides(call)) {
+            return call.access;
+        }
+        for (int face = 0; face < SideModes.FACES; face++) {
+            if (face != call.access.face && sideAcceptsInsert(call.container, face, stack)) {
+                return new ContainerAccess(call.container, face);
+            }
+        }
+        return call.access;
+    }
+
+    private static boolean sideAcceptsInsert(IInventory container, int face, ItemStack stack) {
+        if (!(container instanceof ISidedInventory) || stack == null || stack.getItem() == null) {
+            return false;
+        }
+        try {
+            ContainerAccess access = new ContainerAccess(container, face);
+            ISidedInventory sided = (ISidedInventory) container;
+            for (int slot = 0; slot < access.size; slot++) {
+                if (access.accessible[slot] && sided.canInsertItem(slot, stack.copy(), face)) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+            // A throwing side check means this side cannot take the item.
+        }
+        return false;
+    }
+
     private static void commit(Call call) {
         // Network first, then container; rollback restores both snapshots if any write throws.
+        for (KeyedInsertPlan plan : call.keyedPlans) {
+            for (int i = 0; i < plan.parts.size(); i++) {
+                KeyedPart part = plan.parts.get(i);
+                part.inventory.applyDifference(-1, null, part.key.toStack(part.amount));
+                call.keyedApplied.add(part);
+            }
+        }
         for (Map.Entry<SlotRef, ItemStack> entry : call.networkPlanned.entrySet()) {
             SlotRef ref = entry.getKey();
             if (ref.inventory instanceof KeyedNetworkInventory) {
@@ -658,6 +781,14 @@ public final class TransferEngine {
     }
 
     private static void rollback(Call call) {
+        for (int i = call.keyedApplied.size() - 1; i >= 0; i--) {
+            KeyedPart part = call.keyedApplied.get(i);
+            try {
+                part.inventory.undoDifference(-1, null, part.key.toStack(part.amount));
+            } catch (Throwable ignored) {
+                // Best effort, like the slot-addressed rollback below.
+            }
+        }
         for (SlotRef ref : call.networkChanged) {
             ItemStack original = call.networkOriginal.get(ref);
             try {
@@ -687,6 +818,11 @@ public final class TransferEngine {
         }
         for (SlotRef ref : call.networkChanged) {
             marked.put(ref.inventory, Boolean.TRUE);
+        }
+        for (KeyedInsertPlan plan : call.keyedPlans) {
+            for (KeyedPart part : plan.parts) {
+                marked.put((IInventory) part.inventory, Boolean.TRUE);
+            }
         }
         for (IInventory inventory : marked.keySet()) {
             try {
@@ -861,6 +997,9 @@ public final class TransferEngine {
         final Map<SlotRef, ItemStack> networkPlanned = new LinkedHashMap<SlotRef, ItemStack>();
         final List<SlotRef> networkChanged = new ArrayList<SlotRef>();
         final List<Integer> containerChanged = new ArrayList<Integer>();
+        final List<KeyedInsertPlan> keyedPlans = new ArrayList<KeyedInsertPlan>();
+        final List<KeyedPart> keyedApplied = new ArrayList<KeyedPart>();
+        final IdentityHashMap<BulkStorage, Long> keyedReserved = new IdentityHashMap<BulkStorage, Long>();
         int remainingReads = 0;
         int moved;
         boolean storageFull;
@@ -911,6 +1050,131 @@ public final class TransferEngine {
         InventorySlot(int inventoryIndex, int slot) {
             this.inventoryIndex = inventoryIndex;
             this.slot = slot;
+        }
+    }
+
+    private static boolean canUseKeyedNetwork(List<IInventory> network, ItemKey key) {
+        if (key == null || network == null || network.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < network.size(); i++) {
+            IInventory inventory = network.get(i);
+            if (!(inventory instanceof BulkStorage) || !(inventory instanceof KeyedNetworkInventory)) {
+                return false;
+            }
+            try {
+                BulkStorage bulk = (BulkStorage) inventory;
+                if (!bulk.isKeyed() || bulk.roomKey(key) < 0L) {
+                    return false;
+                }
+            } catch (Throwable thrown) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static long keyedRoom(Call call, BulkStorage bulk, ItemKey key, long limit) {
+        long room;
+        try {
+            room = bulk.roomKey(key);
+        } catch (Throwable thrown) {
+            return 0L;
+        }
+        if (room < 0L) {
+            return 0L;
+        }
+        Long reserved = call.keyedReserved.get(bulk);
+        long used = reserved == null ? 0L : reserved.longValue();
+        long free = room - used;
+        if (free <= 0L) {
+            return 0L;
+        }
+        return Math.min(limit, free);
+    }
+
+    private static void reserveKeyed(Call call, BulkStorage bulk, int amount) {
+        Long old = call.keyedReserved.get(bulk);
+        long used = old == null ? 0L : old.longValue();
+        long next = used + amount;
+        if (next < used) {
+            next = Long.MAX_VALUE;
+        }
+        call.keyedReserved.put(bulk, Long.valueOf(next));
+    }
+
+    private static KeyedInsertPlan planKeyedInsert(Call call, ItemKey key, int amount) {
+        List<KeyedPart> parts = new ArrayList<KeyedPart>();
+        long remaining = amount;
+        for (int pass = 0; pass < 2 && remaining > 0L; pass++) {
+            for (int i = 0; i < call.network.size() && remaining > 0L; i++) {
+                IInventory inventory = call.network.get(i);
+                if (!canImportInto(inventory)) {
+                    continue;
+                }
+                BulkStorage bulk = (BulkStorage) inventory;
+                boolean contains;
+                try {
+                    contains = bulk.containsKey(key);
+                } catch (Throwable thrown) {
+                    continue;
+                }
+                if ((pass == 0) != contains) {
+                    continue;
+                }
+                long room = keyedRoom(call, bulk, key, remaining);
+                if (room <= 0L) {
+                    continue;
+                }
+                long simulated;
+                try {
+                    simulated = bulk.insertKey(key, room, true);
+                } catch (Throwable thrown) {
+                    continue;
+                }
+                if (simulated <= 0L) {
+                    continue;
+                }
+                if (simulated > room) {
+                    simulated = room;
+                }
+                int taken = (int) Math.min(Integer.MAX_VALUE, simulated);
+                if (taken <= 0) {
+                    continue;
+                }
+                parts.add(new KeyedPart((KeyedNetworkInventory) inventory, bulk, key, taken));
+                reserveKeyed(call, bulk, taken);
+                remaining -= taken;
+            }
+        }
+        return new KeyedInsertPlan(key, parts, amount - (int) remaining);
+    }
+
+    private static final class KeyedPart {
+
+        final KeyedNetworkInventory inventory;
+        final BulkStorage bulk;
+        final ItemKey key;
+        final int amount;
+
+        KeyedPart(KeyedNetworkInventory inventory, BulkStorage bulk, ItemKey key, int amount) {
+            this.inventory = inventory;
+            this.bulk = bulk;
+            this.key = key;
+            this.amount = amount;
+        }
+    }
+
+    private static final class KeyedInsertPlan {
+
+        final ItemKey key;
+        final List<KeyedPart> parts;
+        final int accepted;
+
+        KeyedInsertPlan(ItemKey key, List<KeyedPart> parts, int accepted) {
+            this.key = key;
+            this.parts = parts;
+            this.accepted = accepted;
         }
     }
 

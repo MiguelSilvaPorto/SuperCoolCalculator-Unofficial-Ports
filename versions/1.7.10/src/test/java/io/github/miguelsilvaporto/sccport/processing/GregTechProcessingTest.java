@@ -434,4 +434,27 @@ class GregTechProcessingTest {
         tile.meta.mProgresstime = 5;
         assertNull(target.stallReason(recipe));
     }
+
+    /**
+     * MTEBasicMachine counts mOutputBlocked up from the moment a new recipe finds no room until the output is
+     * empty again. It does not run meanwhile, so the result may be taken, and has to be.
+     */
+    @Test
+    void aMachineStoppedByAFullOutputIsEmptiedAndARunningOneIsNot() {
+        Item plate = item("blocked_plate");
+        GtTile tile = new GtTile();
+        TestStore store = new TestStore();
+        ProcessingEngine engine = new ProcessingEngine(store);
+        tile.meta.slots[7] = stack(plate, 64);
+        tile.meta.mOutputBlocked = 301;
+        tile.meta.mMaxProgresstime = 20;
+        tile.meta.mProgresstime = 5;
+        engine.tick(Arrays.<MachineTarget>asList(GregTechMachineTarget.wrap(tile, "gt@blocked")));
+        assertEquals(0L, store.count(key(plate)), "it still works on the last item");
+        tile.meta.mMaxProgresstime = 0;
+        tile.meta.mProgresstime = 0;
+        engine.tick(Arrays.<MachineTarget>asList(GregTechMachineTarget.wrap(tile, "gt@blocked")));
+        assertEquals(64L, store.count(key(plate)));
+        assertNull(tile.meta.slots[7]);
+    }
 }

@@ -13,6 +13,7 @@ import java.util.List;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Shared constants of the five star-coloured starlight block families. */
@@ -79,7 +80,7 @@ public final class Starlight {
         if (tooltip == null) {
             return;
         }
-        tooltip.add(chatColor(tier) + StatCollector.translateToLocal(TIP));
-        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal(TIP_DYE));
+        TooltipLines.add(tooltip, chatColor(tier) + StatCollector.translateToLocal(TIP));
+        TooltipLines.add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal(TIP_DYE));
     }
 }

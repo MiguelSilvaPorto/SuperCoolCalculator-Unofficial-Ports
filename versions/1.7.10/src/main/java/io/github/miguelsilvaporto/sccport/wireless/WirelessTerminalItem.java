@@ -16,6 +16,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 /** The Wireless Terminal and Wireless Crafting Terminal items. */
 public class WirelessTerminalItem extends Item {
@@ -45,16 +46,20 @@ public class WirelessTerminalItem extends Item {
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
         WirelessLink link = WirelessLink.read(stack);
         if (link == null) {
-            tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip.wireless.unlinked"));
+            TooltipLines
+                .add(tooltip, EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip.wireless.unlinked"));
         } else {
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 EnumChatFormatting.GRAY
                     + StatCollector.translateToLocalFormatted("scc.tip.wireless.linked", link.x(), link.y(), link.z()));
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 EnumChatFormatting.DARK_GRAY
                     + StatCollector.translateToLocalFormatted("scc.tip.wireless.dimension", link.dimension()));
         }
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             EnumChatFormatting.GRAY + StatCollector
                 .translateToLocal(crafting ? "scc.tip.wireless_crafting_terminal" : "scc.tip.wireless_terminal"));
     }

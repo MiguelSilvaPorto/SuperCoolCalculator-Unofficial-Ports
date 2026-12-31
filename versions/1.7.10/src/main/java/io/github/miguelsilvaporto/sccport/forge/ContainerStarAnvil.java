@@ -10,6 +10,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
@@ -201,9 +202,7 @@ public class ContainerStarAnvil extends SccContainer {
                 if (removed != null) {
                     ItemStack leftover = AnvilLogic.giveToMain(player.inventory.mainInventory, removed);
                     if (leftover != null && !player.worldObj.isRemote) {
-                        if (!player.inventory.addItemStackToInventory(leftover) && leftover.stackSize > 0) {
-                            player.entityDropItem(leftover, 0.5F);
-                        }
+                        PlayerItems.give(player, leftover);
                     }
                     tile.markDirty();
                     if (world != null) {

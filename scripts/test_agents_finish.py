@@ -102,6 +102,27 @@ class Hunt(unittest.TestCase):
 
     # ------------------------------------------------------------------ bugs
 
+    def test_finish_publishes_no_key_and_no_folder_of_a_person(self):
+        before = self.main(self.remote)
+        one = self.start("one")
+        self.commit(one, "notes.txt", "fine\nkey ghp_" + "test1234567890\n")
+        code, out = self.run_tool("finish", "one", "--test", "exit 0")
+        self.assertNotEqual(0, code)
+        self.assertIn("notes.txt:2", out)
+        self.assertNotIn("test1234567890", out)
+        two = self.start("two")
+        paths = ["C:/" + "Users/Jane Doe/x", "C:\\" + "Users\\JANEDO~1\\x", "/c/" + "Users/jane/x"]
+        self.commit(two, "paths.txt", "\n".join(["C:/" + "Users/USER/x", *paths]) + "\n")
+        code, out = self.run_tool("finish", "two", "--test", "exit 0")
+        self.assertNotEqual(0, code)
+        self.assertNotIn("paths.txt:1:", out)
+        for number in (2, 3, 4):
+            self.assertIn(f"paths.txt:{number}:", out)
+        self.assertEqual(before, self.main(self.remote))
+        self.commit(two, "paths.txt", "C:/" + "Users/USER/x\n")
+        self.run_tool("finish", "two", "--test", "exit 0", code=0)
+        self.assertTrue(self.in_remote("paths.txt"))
+
     def test_bug_local_main_ahead_is_published_silently(self):
         one = self.start("one", "--claim", "a.txt")
         self.commit(one, "b.txt", "task\n")
@@ -471,6 +492,45 @@ class Hunt(unittest.TestCase):
         self.assertFalse(self.in_main("a.txt"))
         blob = subprocess.run(["git", "show", "main:bin.dat"], cwd=self.repo, env=ENV, capture_output=True)
         self.assertEqual(b"\x00\xff\x01\x02", blob.stdout)
+
+    def joined(self):
+        """Five tasks; the first finishes with the work of 'part' and 'open' inside."""
+        f = {s: self.start(s) for s in ("whole", "part", "open", "apart", "fresh")}
+        self.commit(f["part"], "part.txt", "p\n")
+        self.commit(f["open"], "open.txt", "o\n")
+        self.commit(f["apart"], "apart.txt", "x\n")
+        (f["open"] / "open.txt").write_text("not saved\n")
+        for s in ("part", "open"):
+            sh("git", "merge", "-q", "--no-edit", f"agent/omp/{s}", cwd=f["whole"])
+        return f
+
+    def look(self, f):
+        self.assertFalse(f["whole"].exists())
+        self.assertFalse(f["part"].exists())
+        self.assertEqual("not saved\n", (f["open"] / "open.txt").read_text())
+        self.assertTrue((f["apart"] / "apart.txt").exists())
+        self.assertTrue(f["fresh"].exists())
+        left = sh("git", "branch", "--format=%(refname:short)", cwd=self.repo).stdout.split()
+        self.assertNotIn("agent/omp/part", left)
+        self.assertTrue({"agent/omp/open", "agent/omp/apart", "agent/omp/fresh"} <= set(left), left)
+
+    def test_bug_finish_leaves_the_worktrees_of_joined_tasks(self):
+        f = self.joined()
+        _, text = self.run_tool("finish", "whole", "--proof", "x", "--test", OK, code=0)
+        self.look(f)
+        self.assertIn("open is in main, but its folder stays", text)
+
+    def test_ok_tidy_removes_only_saved_work_that_is_in_main(self):
+        f = self.joined()
+        sh("git", "push", "-q", "origin", "agent/omp/whole:main", cwd=self.repo)
+        (f["part"] / "keep.secret").write_text("k")
+        with open(self.repo / ".git" / "info" / "exclude", "a") as e:
+            e.write("*.secret\n")
+        _, text = self.run_tool("tidy", code=0)
+        self.assertTrue((f["part"] / "keep.secret").exists(), text)
+        self.assertFalse(f["whole"].exists(), text)
+        self.run_tool("tidy", "--discard-ignored", code=0)
+        self.look(f)
 
     def test_ok_long_path_finish_removes_worktree(self):
         one = self.start("one", "--claim", "a.txt")

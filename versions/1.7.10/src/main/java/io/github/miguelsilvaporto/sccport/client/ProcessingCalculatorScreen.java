@@ -55,9 +55,11 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private static final int TAB_ROUTING = 1;
     private static final int TAB_SUPPLY = 2;
     private static final int TAB_PATTERN = 3;
+    private static final int TAB_INFO = 4;
     private static final int PATTERN_ROWS = 3;
     private static final int MODULE_BITS[] = { ProcessingModules.ROUTING, ProcessingModules.SUPPLY,
         ProcessingModules.PATTERN };
+    private static final int INFO_ROWS = 7;
 
     private final ProcessingCalculatorMenu menu;
     private final ProcessingSettings fallback = new ProcessingSettings();
@@ -65,6 +67,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private int selectedSlot = -1;
     private int tab = TAB_MAIN;
     private int patternScroll;
+    private int infoScroll;
 
     private SccButton prevPage;
     private SccButton nextPage;
@@ -75,11 +78,11 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private SccButton autoDrainButton;
     private SccButton lockButton;
     private SccButton reverseButton;
+    private SccButton repeatButton;
     private SccButton batchMinus;
     private SccButton batchPlus;
     private SccButton priorityMinus;
     private SccButton priorityPlus;
-    private SccButton bookButton;
     private SccButton jeiButton;
     private static final int[] ROUTE_KINDS = { SideModes.ITEMS, SideModes.FLUIDS };
     private static final String[] FACE_KEYS = { "scc_processing.face.down", "scc_processing.face.up",
@@ -277,7 +280,10 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
     private String machineName() {
         ProcessingClientState.Snapshot state = snapshot();
-        String name = state == null ? "" : state.targetBlock();
+        String name = state == null ? "" : state.structureBlock();
+        if (name == null || name.isEmpty() && state != null) {
+            name = state.targetBlock();
+        }
         if (name == null || name.isEmpty()) {
             TileEntityProcessingCalculator tile = clientTile();
             if (tile != null) {
@@ -407,6 +413,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         tabButtons.add(new TabButton(TAB_ROUTING, ProcessingSettings.MODULE_ROUTING));
         tabButtons.add(new TabButton(TAB_SUPPLY, ProcessingSettings.MODULE_SUPPLY));
         tabButtons.add(new TabButton(TAB_PATTERN, ProcessingSettings.MODULE_PATTERN));
+        tabButtons.add(new TabButton(TAB_INFO, 0));
         if (tab != TAB_MAIN && !tabVisible(tab)) {
             tab = TAB_MAIN;
         }
@@ -491,6 +498,14 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     guiTop + ProcessingCalculatorLayout.TOGGLE_Y,
                     ProcessingCalculatorLayout.REVERSE_W,
                     ProcessingCalculatorLayout.TOGGLE_H));
+        repeatButton = addButton(
+            new SccButton(
+                tr("scc_processing.gui.repeat"),
+                () -> { sendAction(ProcessingActionMessage.TOGGLE_REPEAT, 0, 0, 0); }).bounds(
+                    guiLeft + ProcessingCalculatorLayout.REPEAT_X,
+                    guiTop + ProcessingCalculatorLayout.TOGGLE_Y,
+                    ProcessingCalculatorLayout.REPEAT_W,
+                    ProcessingCalculatorLayout.TOGGLE_H));
 
         batchMinus = addButton(
             new SccButton("-", () -> sendAction(ProcessingActionMessage.ADJUST_BATCH, 0, 0, -1)).bounds(
@@ -517,12 +532,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 ProcessingCalculatorLayout.CONTROL_BTN,
                 ProcessingCalculatorLayout.CONTROL_BTN));
 
-        bookButton = addButton(
-            new SccButton("", () -> sendAction(ProcessingActionMessage.TOGGLE_OWN_BOOK, 0, 0, 0)).icon("link")
-                .bounds(guiLeft + 138, guiTop + 56, 16, 16));
         jeiButton = addButton(
             new SccButton("", () -> sendAction(ProcessingActionMessage.TOGGLE_ALSO_JEI, 0, 0, 0)).icon("eye")
-                .bounds(guiLeft + 156, guiTop + 56, 16, 16));
+                .bounds(guiLeft + 138, guiTop + 56, 16, 16));
 
         for (int k = 0; k < ROUTE_KINDS.length; k++) {
             final int kind = ROUTE_KINDS[k];
@@ -668,7 +680,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     }
 
     private boolean tabVisible(int index) {
-        if (index == TAB_MAIN) {
+        if (index == TAB_MAIN || index == TAB_INFO) {
             return true;
         }
         ProcessingSettings shown = viewSettings();
@@ -921,6 +933,25 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     @Override
     public void handleMouseInput() {
         int wheel = Mouse.getEventDWheel();
+        if (wheel != 0 && mc != null && tab == TAB_INFO) {
+            int mouseX = Mouse.getEventX() * width / mc.displayWidth;
+            int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
+            int lx = mouseX - guiLeft;
+            int ly = mouseY - guiTop;
+            if (lx >= 0 && lx < xSize && ly >= 32 && ly < ProcessingCalculatorMenu.INV_Y) {
+                ProcessingClientState.Snapshot state = snapshot();
+                int parts = state == null ? 0
+                    : state.structureParts()
+                        .size();
+                int max = Math.max(0, parts - INFO_ROWS);
+                if (wheel > 0 && infoScroll > 0) {
+                    infoScroll--;
+                } else if (wheel < 0 && infoScroll < max) {
+                    infoScroll++;
+                }
+                return;
+            }
+        }
         if (wheel != 0 && mc != null && tab == TAB_PATTERN) {
             int mouseX = Mouse.getEventX() * width / mc.displayWidth;
             int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
@@ -955,14 +986,14 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         } else if (tab == TAB_PATTERN) {
             renderPattern(left, top, shown, mouseX, mouseY);
         }
-        SccGui.slotsAround(left + 8, top + ProcessingCalculatorMenu.INV_Y, 9, 3);
-        SccGui.slotsAround(left + 8, top + ProcessingCalculatorMenu.HOTBAR_Y, 9, 1);
+        SccGui.slotsAround(left + ProcessingCalculatorLayout.SLOT_X, top + ProcessingCalculatorMenu.INV_Y, 9, 3);
+        SccGui.slotsAround(left + ProcessingCalculatorLayout.SLOT_X, top + ProcessingCalculatorMenu.HOTBAR_Y, 9, 1);
         updateButtons(shown);
     }
 
     private void drawTabs(int left, int top, ProcessingSettings shown) {
         String[] labels = { tr("scc_processing.tab.main"), tr("scc_processing.tab.routing"),
-            tr("scc_processing.tab.supply"), tr("scc_processing.tab.pattern") };
+            tr("scc_processing.tab.supply"), tr("scc_processing.tab.pattern"), tr("scc_processing.tab.info") };
         List<TabButton> visible = visibleTabs();
         int width = tabSlotWidth(visible.size());
         for (int i = 0; i < visible.size(); i++) {
@@ -1130,13 +1161,12 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         boolean main = tab == TAB_MAIN;
 
         for (SccButton button : new SccButton[] { prevPage, nextPage, startButton, cancelButton, forgetButton,
-            autoPullButton, autoDrainButton, lockButton, reverseButton, batchMinus, batchPlus, priorityMinus,
-            priorityPlus }) {
+            autoPullButton, autoDrainButton, lockButton, reverseButton, repeatButton, batchMinus, batchPlus,
+            priorityMinus, priorityPlus }) {
             if (button != null) {
                 button.hidden(!main);
             }
         }
-        bookButton.hidden(tab != TAB_PATTERN);
         jeiButton.hidden(tab != TAB_PATTERN);
 
         boolean routingTab = tab == TAB_ROUTING;
@@ -1229,13 +1259,17 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         autoPullButton.selected(shown.autoPull());
         autoPullButton.describe(
             tr("scc_processing.gui.auto_pull"),
-            tr(shown.autoPull() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+            tr(
+                shown.pullsFromAny() ? "scc_processing.gui.on"
+                    : shown.autoPull() ? "scc_processing.gui.on.known" : "scc_processing.gui.off"),
             tr("scc_processing.gui.auto_pull.tip"));
         autoDrainButton.active(hasSettings);
         autoDrainButton.selected(shown.autoDrain());
         autoDrainButton.describe(
             tr("scc_processing.gui.auto_drain"),
-            tr(shown.autoDrain() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+            tr(
+                shown.drainsFromAny() ? "scc_processing.gui.on"
+                    : shown.autoDrain() ? "scc_processing.gui.on.known" : "scc_processing.gui.off"),
             tr("scc_processing.gui.auto_drain.tip"));
         lockButton.icon(lockIcon(shown.lockMode()));
         lockButton.active(hasSettings);
@@ -1251,6 +1285,12 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             tr("scc_processing.gui.reverse"),
             tr(shown.reverseInsert() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
             tr("scc_processing.gui.reverse.tip"));
+        repeatButton.active(hasSettings);
+        repeatButton.selected(shown.repeatSame());
+        repeatButton.describe(
+            tr("scc_processing.gui.repeat"),
+            tr(shown.repeatSame() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+            tr("scc_processing.gui.repeat.tip"));
         batchMinus.active(hasSettings && shown.batchMultiplier() > ProcessingSettings.BATCH_MIN);
         batchPlus.active(hasSettings && shown.batchMultiplier() < ProcessingSettings.BATCH_MAX);
         batchMinus.describe(
@@ -1276,11 +1316,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         prevPage.describe(tr("scc_processing.gui.prev"), null, null);
         nextPage.describe(tr("scc_processing.gui.next"), null, null);
 
-        bookButton.icon("link");
-        bookButton.describe(
-            tr("scc_processing.gui.custom.book"),
-            tr(shown.ownBook() ? "scc_processing.gui.custom.book.own" : "scc_processing.gui.custom.book.shared"),
-            tr("scc_processing.gui.custom.book.tip"));
         jeiButton.icon("eye", shown.alsoJei());
         jeiButton.describe(
             tr("scc_processing.gui.custom.jei"),
@@ -1319,10 +1354,124 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         return "scc_processing.state." + status.toLowerCase(Locale.ROOT);
     }
 
+    private void drawInfoTab() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state == null) {
+            text().text(
+                tr("scc_processing.info.empty"),
+                ProcessingCalculatorLayout.MACHINE_X,
+                ProcessingCalculatorLayout.MACHINE_Y,
+                ProcessingCalculatorLayout.MACHINE_W,
+                SccGui.MUTED);
+            return;
+        }
+        String block = state.structureBlock();
+        if (block.isEmpty()) {
+            block = blockDisplayName(state.targetBlock());
+        } else {
+            block = blockDisplayName(block);
+        }
+        String title = tr("scc_processing.info.title", block.isEmpty() ? tr("scc_processing.gui.nomachine") : block);
+        text().text(
+            title,
+            ProcessingCalculatorLayout.MACHINE_X,
+            ProcessingCalculatorLayout.MACHINE_Y,
+            ProcessingCalculatorLayout.MACHINE_W,
+            SccGui.TEXT);
+        String stateKey = state.structureState();
+        String stateText = stateKey.isEmpty() ? tr("scc_processing.info.empty") : tr(stateKey);
+        int stateColor = "scc_processing.structure.formed".equals(stateKey) ? SccGui.GOOD : SccGui.WARN;
+        text().text(
+            tr("scc_processing.info.state", stateText),
+            ProcessingCalculatorLayout.STATUS_X,
+            ProcessingCalculatorLayout.STATUS_Y,
+            ProcessingCalculatorLayout.STATUS_W,
+            stateColor);
+        List<ProcessingClientState.StructurePart> parts = state.structureParts();
+        if (parts.isEmpty()) {
+            text().text(
+                tr("scc_processing.info.empty"),
+                ProcessingCalculatorLayout.MACHINE_X,
+                62,
+                ProcessingCalculatorLayout.MACHINE_W,
+                SccGui.MUTED);
+            return;
+        }
+        int max = Math.max(0, parts.size() - INFO_ROWS);
+        if (infoScroll > max) {
+            infoScroll = max;
+        }
+        if (infoScroll < 0) {
+            infoScroll = 0;
+        }
+        for (int row = 0; row < INFO_ROWS && infoScroll + row < parts.size(); row++) {
+            ProcessingClientState.StructurePart part = parts.get(infoScroll + row);
+            String role = tr("scc_processing.role." + part.role);
+            int y = 63 + row * 10;
+            List<String> flags = new ArrayList<String>();
+            if (!part.usable) {
+                flags.add(tr("scc_processing.info.flag_unusable"));
+            }
+            if (part.me) {
+                flags.add(tr("scc_processing.info.flag_me"));
+            }
+            if (part.voided) {
+                flags.add(tr("scc_processing.info.flag_void"));
+            }
+            if (part.crafting) {
+                flags.add(tr("scc_processing.info.flag_crafting"));
+            }
+            String line;
+            if (flags.isEmpty()) {
+                line = tr(
+                    "scc_processing.info.line",
+                    role,
+                    Integer.valueOf(part.number),
+                    Integer.valueOf(part.x),
+                    Integer.valueOf(part.y),
+                    Integer.valueOf(part.z));
+            } else {
+                StringBuilder joined = new StringBuilder();
+                for (String flag : flags) {
+                    if (joined.length() > 0) {
+                        joined.append("/");
+                    }
+                    joined.append(flag);
+                }
+                line = tr(
+                    "scc_processing.info.line_flags",
+                    role,
+                    Integer.valueOf(part.number),
+                    Integer.valueOf(part.x),
+                    Integer.valueOf(part.y),
+                    Integer.valueOf(part.z),
+                    joined.toString());
+            }
+            text()
+                .text(line, ProcessingCalculatorLayout.MACHINE_X, y, ProcessingCalculatorLayout.MACHINE_W, SccGui.TEXT);
+        }
+        if (parts.size() > INFO_ROWS) {
+            text().text(
+                tr(
+                    "scc_processing.info.scroll",
+                    Integer.valueOf(infoScroll + 1),
+                    Integer.valueOf(Math.min(parts.size(), infoScroll + INFO_ROWS)),
+                    Integer.valueOf(parts.size())),
+                ProcessingCalculatorLayout.MACHINE_X,
+                ProcessingCalculatorLayout.INFO_SCROLL_Y,
+                ProcessingCalculatorLayout.MACHINE_W,
+                SccGui.MUTED);
+        }
+    }
+
     @Override
     protected void drawWindowForeground(int mouseX, int mouseY) {
         super.drawWindowForeground(mouseX, mouseY);
         ProcessingSettings shown = viewSettings();
+        if (tab == TAB_INFO) {
+            drawInfoTab();
+            return;
+        }
         if (tab == TAB_MAIN) {
             String machine = machineName();
             String machineText = machine.isEmpty() ? tr("scc_processing.gui.nomachine")

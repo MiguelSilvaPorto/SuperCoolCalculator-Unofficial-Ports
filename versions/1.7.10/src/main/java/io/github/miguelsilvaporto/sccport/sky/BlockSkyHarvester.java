@@ -6,10 +6,10 @@
  */
 package io.github.miguelsilvaporto.sccport.sky;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
@@ -28,9 +28,11 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.forge.ForgeBlockIcons;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 
 /** Sky Harvester core: single (1x1), Big (3x3) and Huge (5x5) variants. */
-public class BlockSkyHarvester extends BlockContainer {
+public class BlockSkyHarvester extends SettingsBlockContainer {
 
     public static final int META_FORMED = 1;
 
@@ -256,6 +258,15 @@ public class BlockSkyHarvester extends BlockContainer {
     }
 
     @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
+        drops.add(
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings
+                .stackFor(this, world == null ? null : world.getTileEntity(x, y, z)));
+        return drops;
+    }
+
+    @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
         if (world != null && !world.isRemote) {
             unform(world, x, y, z, harvesterSize);
@@ -266,6 +277,9 @@ public class BlockSkyHarvester extends BlockContainer {
                 List<ItemStack> drops = harvester.drain();
                 for (ItemStack stack : drops) {
                     if (stack == null || stack.stackSize <= 0) {
+                        continue;
+                    }
+                    if (WrenchDrops.record(stack)) {
                         continue;
                     }
                     EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);

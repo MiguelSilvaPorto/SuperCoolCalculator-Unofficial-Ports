@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 import io.netty.buffer.ByteBuf;
 
@@ -30,7 +31,6 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int START_RECIPE = 10;
     public static final int CANCEL_TASK = 11;
     public static final int OPEN_CUSTOM_EDITOR = 12;
-    public static final int TOGGLE_OWN_BOOK = 13;
     public static final int TOGGLE_ALSO_JEI = 14;
     public static final int INSTALL_MODULE = 15;
     public static final int REMOVE_MODULE = 16;
@@ -41,6 +41,7 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int TOGGLE_FUEL_ITEM = 21;
     public static final int TOGGLE_FUEL_FLUID = 22;
     public static final int SET_SIDE = 23;
+    public static final int TOGGLE_REPEAT = 24;
 
     private int x;
     private int y;
@@ -148,6 +149,10 @@ public final class ProcessingActionMessage implements IMessage {
                 settings.setReverseInsert(!settings.reverseInsert());
                 changed = true;
                 break;
+            case TOGGLE_REPEAT:
+                settings.setRepeatSame(!settings.repeatSame());
+                changed = true;
+                break;
             case ADJUST_BATCH: {
                 int before = settings.batchMultiplier();
                 long next = (long) before + clampStep(c);
@@ -194,10 +199,6 @@ public final class ProcessingActionMessage implements IMessage {
             }
             case CANCEL_TASK:
                 changed = tile.cancelTask();
-                break;
-            case TOGGLE_OWN_BOOK:
-                settings.setOwnBook(!settings.ownBook());
-                changed = true;
                 break;
             case TOGGLE_ALSO_JEI:
                 settings.setAlsoJei(!settings.alsoJei());
@@ -308,6 +309,9 @@ public final class ProcessingActionMessage implements IMessage {
                 }
                 TileEntity tile = world.getTileEntity(message.x, message.y, message.z);
                 if (!(tile instanceof TileEntityProcessingCalculator)) {
+                    return null;
+                }
+                if (!SccSecurity.check(player, world, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                     return null;
                 }
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;

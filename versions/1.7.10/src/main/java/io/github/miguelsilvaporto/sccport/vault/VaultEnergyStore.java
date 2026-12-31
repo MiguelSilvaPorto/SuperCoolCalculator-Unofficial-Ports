@@ -11,6 +11,30 @@ public final class VaultEnergyStore {
     private long capacity;
     private long stored;
     private final Runnable changed;
+    private long version;
+    private boolean damaged;
+
+    /** The contents at one moment, safe to write on another thread. */
+    static final class Snapshot implements VaultStoreSnapshot {
+
+        private final long stored;
+
+        Snapshot(long stored) {
+            this.stored = stored;
+        }
+
+        @Override
+        public long stored() {
+            return stored;
+        }
+
+        @Override
+        public NBTTagCompound toTag() {
+            NBTTagCompound target = new NBTTagCompound();
+            target.setLong("fe", stored);
+            return target;
+        }
+    }
 
     public VaultEnergyStore(long capacity, Runnable changed) {
         this.capacity = capacity;
@@ -35,6 +59,28 @@ public final class VaultEnergyStore {
         return stored;
     }
 
+    public boolean isDamaged() {
+        return damaged;
+    }
+
+    public void markDamaged() {
+        damaged = true;
+        stored = 0L;
+        version++;
+    }
+
+    public long contentVersion() {
+        return version;
+    }
+
+    public int kinds() {
+        return stored > 0L || damaged ? 1 : 0;
+    }
+
+    public Snapshot snapshot() {
+        return new Snapshot(stored);
+    }
+
     public long capacityExact() {
         return capacity < 0L ? Long.MAX_VALUE : capacity;
     }
@@ -48,7 +94,7 @@ public final class VaultEnergyStore {
 
     /** Adds up to {@code amount} FE; {@code simulate} leaves the store unchanged. */
     public long give(long amount, boolean simulate) {
-        if (amount <= 0L) {
+        if (amount <= 0L || damaged) {
             return 0L;
         }
         long accepted = Math.min(amount, room());
@@ -57,6 +103,7 @@ public final class VaultEnergyStore {
         }
         if (!simulate) {
             stored += accepted;
+            version++;
             changed.run();
         }
         return accepted;
@@ -64,7 +111,7 @@ public final class VaultEnergyStore {
 
     /** Removes up to {@code amount} FE; {@code simulate} leaves the store unchanged. */
     public long take(long amount, boolean simulate) {
-        if (amount <= 0L) {
+        if (amount <= 0L || damaged) {
             return 0L;
         }
         long taken = Math.min(amount, stored);
@@ -73,6 +120,7 @@ public final class VaultEnergyStore {
         }
         if (!simulate) {
             stored -= taken;
+            version++;
             changed.run();
         }
         return taken;
@@ -113,7 +161,10 @@ public final class VaultEnergyStore {
     }
 
     public void load(NBTTagCompound source) {
+        damaged = false;
+        version++;
         if (source == null) {
+            stored = 0L;
             return;
         }
         byte type = source.func_150299_b("fe");

@@ -6,10 +6,14 @@
  */
 package io.github.miguelsilvaporto.sccport.parts;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
@@ -26,6 +30,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.order.OrderChoices;
+import io.github.miguelsilvaporto.sccport.order.OrderMaxPlanner;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -37,24 +42,181 @@ public final class RequesterOrders {
 
     public static final int MAX_ORDER = 100000;
     public static final int MAX_BACKOFF_SECONDS = 600;
+    /** A parked write is abandoned after this many turns, so a changing network cannot hold it for ever. */
+    private static final int MAX_PENDING_TICKS = 1200;
 
     private static OrderWorker worker;
     private static int active;
+    private static final List<PendingRequest> PENDING = new ArrayList<PendingRequest>();
+
+    private static final class PendingRequest {
+
+        final TileEntityRequester tile;
+        final int rowIndex;
+        final long requestedAmount;
+        final boolean quiet;
+        final int token;
+        int attempts;
+
+        PendingRequest(TileEntityRequester tile, int rowIndex, long requestedAmount, boolean quiet, int token) {
+            this.tile = tile;
+            this.rowIndex = rowIndex;
+            this.requestedAmount = requestedAmount;
+            this.quiet = quiet;
+            this.token = token;
+        }
+    }
 
     private RequesterOrders() {}
 
+    /** A planned requester order and the amount actually ordered (possibly a partial batch). */
+    public static final class PlannedOrder {
+
+        private final CraftPlan plan;
+        private final int amount;
+
+        PlannedOrder(CraftPlan plan, int amount) {
+            this.plan = plan;
+            this.amount = amount;
+        }
+
+        public CraftPlan getPlan() {
+            return plan;
+        }
+
+        public int getAmount() {
+            return amount;
+        }
+    }
+
+    /** Rounds a partial maximum down to a batch multiple when it reaches one batch. */
+    public static int partialAmount(int maxCraftable, int batchSize) {
+        if (maxCraftable <= 0) {
+            return 0;
+        }
+        int capped = Math.min(maxCraftable, MAX_ORDER);
+        if (batchSize > 0 && capped >= batchSize) {
+            capped = (capped / batchSize) * batchSize;
+        }
+        return Math.max(1, capped);
+    }
+
+    /**
+     * Plans an order for {@code amount}; when only part can be made because of missing
+     * ingredients the maximum craftable amount (rounded to the row batch) is ordered instead.
+     */
+    public static PlannedOrder planOrder(ItemStack target, int amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluids, RecipeChoices choices, int batchSize) {
+        return planOrder(target, amount, stock, source, fluids, choices, batchSize, RecipeRules.EMPTY);
+    }
+
+    public static PlannedOrder planOrder(ItemStack target, int amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluids, RecipeChoices choices, int batchSize, RecipeRules rules) {
+        CraftPlan plan = OrderPlanning.planCraft(
+            target,
+            amount,
+            stock,
+            source,
+            fluids,
+            FluidOption.AUTO,
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<ItemKey>emptySet(),
+            choices,
+            rules);
+        int ordered = amount;
+        if (plan != null && !plan.isPossible() && plan.hasMissing() && amount > 1) {
+            OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
+                target,
+                stock,
+                source,
+                fluids,
+                FluidOption.AUTO,
+                Collections.<ItemKey, Long>emptyMap(),
+                Collections.<ItemKey>emptySet(),
+                Collections.<String>emptySet(),
+                choices,
+                rules);
+            int partial = Math.min(partialAmount(max.getMaxAmount(), batchSize), amount);
+            if (partial > 0 && partial < amount) {
+                CraftPlan retry = OrderPlanning.planCraft(
+                    target,
+                    partial,
+                    stock,
+                    source,
+                    fluids,
+                    FluidOption.AUTO,
+                    Collections.<ItemKey, Long>emptyMap(),
+                    Collections.<ItemKey>emptySet(),
+                    choices,
+                    rules);
+                if (retry != null && retry.isPossible()) {
+                    plan = retry;
+                    ordered = partial;
+                }
+            }
+        }
+        return new PlannedOrder(plan, ordered);
+    }
+
     public static boolean hasPending() {
-        return worker != null && (active > 0 || worker.pendingCompletions() > 0);
+        return !PENDING.isEmpty() || worker != null && (active > 0 || worker.pendingCompletions() > 0);
     }
 
     /** Drains finished jobs; call once per server tick. Cheap when no order is active. */
     public static void tickServer() {
+        tickPending();
         if (!hasPending()) {
             return;
         }
         OrderWorker current = worker;
         if (current != null) {
             current.drain();
+        }
+    }
+
+    /** Advances the open reads of orders that lacked items only because the stock was not read yet. */
+    private static void tickPending() {
+        if (PENDING.isEmpty()) {
+            return;
+        }
+        Iterator<PendingRequest> waiting = PENDING.iterator();
+        while (waiting.hasNext()) {
+            PendingRequest pending = waiting.next();
+            TileEntityRequester tile = pending.tile;
+            if (tile == null || tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote) {
+                waiting.remove();
+                continue;
+            }
+            RequesterRow row = tile.row(pending.rowIndex);
+            if (row.requestId != pending.token) {
+                waiting.remove();
+                continue;
+            }
+            NetworkView live = tile.orderView();
+            if (live != null) {
+                live.keepFresh(tile);
+            }
+            boolean fresh;
+            try {
+                fresh = live == null || !live.isRefreshing() || live.readMissing();
+            } catch (Throwable ignored) {
+                waiting.remove();
+                abandonPending(tile, row);
+                continue;
+            }
+            if (!fresh) {
+                pending.attempts++;
+                if (pending.attempts > MAX_PENDING_TICKS) {
+                    waiting.remove();
+                    abandonPending(tile, row);
+                }
+                continue;
+            }
+            waiting.remove();
+            row.inFlight = false;
+            if (live != null) {
+                request(tile, pending.rowIndex, row, pending.requestedAmount, pending.quiet, true);
+            }
         }
     }
 
@@ -67,6 +229,7 @@ public final class RequesterOrders {
             }
             worker = null;
         }
+        PENDING.clear();
         active = 0;
     }
 
@@ -83,6 +246,11 @@ public final class RequesterOrders {
      */
     public static boolean request(final TileEntityRequester tile, final int rowIndex, final RequesterRow row,
         long wanted, final boolean quiet) {
+        return request(tile, rowIndex, row, wanted, quiet, false);
+    }
+
+    private static boolean request(final TileEntityRequester tile, final int rowIndex, final RequesterRow row,
+        long wanted, final boolean quiet, final boolean refreshed) {
         if (tile == null || row == null || row.item == null || row.inFlight || wanted <= 0L) {
             return false;
         }
@@ -96,11 +264,20 @@ public final class RequesterOrders {
             row.nextAt = world.getTotalWorldTime() + 100L;
             return false;
         }
+        view.keepFresh(tile);
         RecipeSource source = RecipePreparer.current();
         if (source == null || !source.isReady()) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
             return false;
+        }
+        if (!refreshed && view.isDiscovering() && !view.readMissing()) {
+            int token = ++row.requestId;
+            row.inFlight = true;
+            row.waiting = 600;
+            row.state = "order";
+            PENDING.add(new PendingRequest(tile, rowIndex, wanted, quiet, token));
+            return true;
         }
         final Map<ItemKey, Long> stock;
         final FluidStore fluids;
@@ -115,6 +292,7 @@ public final class RequesterOrders {
         final int amount = (int) Math.min(wanted, MAX_ORDER);
         final ItemKey key = row.item;
         final RecipeChoices choices = OrderChoices.choicesFor(world, tile.owner());
+        final int batch = row.batchSize();
         final RecipeRules rules = ControllerRules.recipeRules(world, view);
         final int token = ++row.requestId;
         row.inFlight = true;
@@ -123,27 +301,17 @@ public final class RequesterOrders {
         synchronized (RequesterOrders.class) {
             active++;
         }
-        worker().submit(new OrderWorker.Job<CraftPlan>() {
+        worker().submit(new OrderWorker.Job<PlannedOrder>() {
 
             @Override
-            public CraftPlan run() {
-                return OrderPlanning.planCraft(
-                    key.toStack(1),
-                    amount,
-                    stock,
-                    source,
-                    fluids,
-                    FluidOption.AUTO,
-                    Collections.<ItemKey, Long>emptyMap(),
-                    Collections.<ItemKey>emptySet(),
-                    choices,
-                    rules);
+            public PlannedOrder run() {
+                return planOrder(key.toStack(1), amount, stock, source, fluids, choices, batch, rules);
             }
-        }, new OrderWorker.Done<CraftPlan>() {
+        }, new OrderWorker.Done<PlannedOrder>() {
 
             @Override
-            public void done(CraftPlan plan, Throwable error) {
-                complete(tile, rowIndex, key, amount, quiet, token, plan, error);
+            public void done(PlannedOrder order, Throwable error) {
+                complete(tile, rowIndex, key, amount, quiet, token, order, error, refreshed);
             }
         });
         return true;
@@ -153,9 +321,11 @@ public final class RequesterOrders {
         active = Math.max(0, active - 1);
     }
 
-    private static void complete(TileEntityRequester tile, int rowIndex, ItemKey key, int amount, boolean quiet,
-        int token, CraftPlan plan, Throwable error) {
+    private static void complete(TileEntityRequester tile, int rowIndex, ItemKey key, int requestedAmount,
+        boolean quiet, int token, PlannedOrder order, Throwable error, boolean refreshed) {
         try {
+            CraftPlan plan = order == null ? null : order.getPlan();
+            int amount = order == null ? requestedAmount : order.getAmount();
             if (tile == null || tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote) {
                 return;
             }
@@ -176,6 +346,23 @@ public final class RequesterOrders {
             }
             if (error != null || plan == null || !plan.isPossible()) {
                 boolean missing = plan != null && plan.hasMissing();
+                if (missing && !refreshed) {
+                    NetworkView view = tile.orderView();
+                    if (view != null) {
+                        view.keepFresh(tile);
+                    }
+                    if (view != null && view.isRefreshing()) {
+                        if (view.readMissing()) {
+                            request(tile, rowIndex, row, requestedAmount, quiet, true);
+                            return;
+                        }
+                        row.inFlight = true;
+                        row.waiting = 600;
+                        row.state = "order";
+                        PENDING.add(new PendingRequest(tile, rowIndex, requestedAmount, quiet, token));
+                        return;
+                    }
+                }
                 row.jobFails = Math.min(row.jobFails + 1, 30);
                 row.fails = Math.min(row.fails + 1, 30);
                 row.state = missing ? "missing" : "norecipe";
@@ -232,6 +419,24 @@ public final class RequesterOrders {
             }
         } finally {
             finished();
+        }
+    }
+
+    private static void abandonPending(TileEntityRequester tile, RequesterRow row) {
+        if (row == null) {
+            return;
+        }
+        row.inFlight = false;
+        row.waiting = 0;
+        row.jobFails = Math.min(row.jobFails + 1, 30);
+        row.state = "jobfailed";
+        row.lastFail = Localized.translate("scc_parts.requester.fail.execution_failed");
+        long now = tile != null && tile.getWorldObj() != null ? tile.getWorldObj()
+            .getTotalWorldTime() : 0L;
+        row.nextAt = now + backoffSeconds(row, true) * 20L;
+        row.period = backoffSeconds(row, true) * 20;
+        if (tile != null) {
+            tile.markSync();
         }
     }
 

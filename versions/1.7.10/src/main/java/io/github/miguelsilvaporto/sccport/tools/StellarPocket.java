@@ -26,6 +26,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.oredict.OreDictionary;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 
 /** Pure-data pocket rules (NBT contents, fits, take/putAway/best tool) and server actions. */
@@ -260,7 +261,7 @@ public final class StellarPocket {
         }
         setContents(pocket, contents);
         inventory.mainInventory[selected] = picked;
-        inventory.markDirty();
+        PlayerItems.changed(player);
         playSound(player, 1.3F);
         return true;
     }
@@ -289,7 +290,7 @@ public final class StellarPocket {
         contents[empty] = hand;
         setContents(pocket, contents);
         inventory.mainInventory[selected] = null;
-        inventory.markDirty();
+        PlayerItems.changed(player);
         playSound(player, 0.9F);
         return true;
     }

@@ -7,6 +7,7 @@ scc_order.reason.toocomplex=busca grande demais
 scc_order.reason.failed=falha ao planejar
 scc_order.reason.busy=muitos pedidos, espere um pouco
 scc_order.reason.execution=falha ao executar
+scc_order.reason.fluidstorage=precisa de armazenamento de fluidos
 scc_order.msg.ordered=Pedido: %sx %s
 scc_order.msg.failed=Pedido falhou: %s
 subtitles.scc_order.order_placed=Pedido feito

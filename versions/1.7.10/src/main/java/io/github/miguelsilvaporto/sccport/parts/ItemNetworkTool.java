@@ -22,12 +22,14 @@ import net.minecraftforge.common.DimensionManager;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorConfig;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorEndpointFactory;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorPos;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorText;
 import io.github.miguelsilvaporto.sccport.distributor.TileEntityStellarDistributor;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.processing.DistributorClassifier;
 import io.github.miguelsilvaporto.sccport.processing.DistributorEndpoint;
 
@@ -112,7 +114,7 @@ public class ItemNetworkTool extends Item {
         }
         String line = StatCollector.translateToLocal("scc.tip.network_tool");
         if (line != null && !line.isEmpty() && !line.equals("scc.tip.network_tool")) {
-            tooltip.add(line);
+            TooltipLines.add(tooltip, line);
         }
         int[] bound = boundPos(stack);
         if (bound != null) {
@@ -120,7 +122,7 @@ public class ItemNetworkTool extends Item {
                 "scc.tip.network_tool.bound",
                 positionText(bound[0], bound[1], bound[2], bound[3]));
             if (text != null && !text.isEmpty() && !text.equals("scc.tip.network_tool.bound")) {
-                tooltip.add(EnumChatFormatting.GOLD + text);
+                TooltipLines.add(tooltip, EnumChatFormatting.GOLD + text);
             }
         }
     }
@@ -281,15 +283,6 @@ public class ItemNetworkTool extends Item {
     }
 
     private static void syncHeld(EntityPlayer player) {
-        try {
-            if (player instanceof EntityPlayerMP) {
-                ((EntityPlayerMP) player).inventoryContainer.detectAndSendChanges();
-            }
-            if (player.inventory != null) {
-                player.inventory.markDirty();
-            }
-        } catch (Throwable ignored) {
-            // Slot sync next tick still refreshes the item.
-        }
+        PlayerItems.changed(player);
     }
 }

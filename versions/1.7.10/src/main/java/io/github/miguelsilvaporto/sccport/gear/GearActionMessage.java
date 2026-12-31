@@ -6,6 +6,7 @@ import net.minecraft.item.ItemStack;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.netty.buffer.ByteBuf;
 
 /** Client request for one Stellar Gear settings action; the server checks the slot and action again. */
@@ -52,9 +53,7 @@ public final class GearActionMessage implements IMessage {
         if (!StellarGear.apply(stack, action)) {
             return false;
         }
-        if (player.inventoryContainer != null) {
-            player.inventoryContainer.detectAndSendChanges();
-        }
+        PlayerItems.changed(player);
         return true;
     }
 

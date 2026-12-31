@@ -761,6 +761,7 @@ class ContainerSlotConservationTest {
                 // Mode 0: placing, merging and swapping with a cursor over every slot.
                 TestPlayer player = build(box, menu, client);
                 Container container = box[0];
+                assertTrue(container instanceof SccContainer, prefix + " must use the shared click guard");
                 for (int slotId = 0; slotId < container.inventorySlots.size(); slotId++) {
                     Slot slot = container.getSlot(slotId);
                     ItemStack cursor = acceptedStack(slot, menu, slotId % menu.probes.length);

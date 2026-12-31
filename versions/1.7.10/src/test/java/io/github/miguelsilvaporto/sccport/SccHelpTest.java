@@ -41,9 +41,9 @@ class SccHelpTest {
 
     @Test
     void playersSeeOnlyWhatTheyMayUse() {
-        assertEquals(2, SccHelp.suggestions(false).length);
+        assertEquals(5, SccHelp.suggestions(false).length);
         assertEquals(
-            4,
+            7,
             SccHelp.lines(null, false)
                 .size());
         assertEquals(
@@ -52,6 +52,13 @@ class SccHelpTest {
                 .get(0)).getKey());
         assertEquals("/scc power ", SccHelp.fill(SccHelp.TOPICS[2]));
         assertEquals("/scc guide ", SccHelp.fill(SccHelp.TOPICS[SccHelp.TOPICS.length - 1]));
+        for (String word : new String[] { "trust", "untrust", "rights" }) {
+            assertEquals(
+                "scc.help.head",
+                ((ChatComponentTranslation) SccHelp.lines(word, false)
+                    .get(0)).getKey(),
+                word);
+        }
     }
 
     private static void check(List<IChatComponent> lines, Properties texts) {

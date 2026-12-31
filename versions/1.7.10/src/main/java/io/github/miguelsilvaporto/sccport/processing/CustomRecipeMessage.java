@@ -17,6 +17,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.netty.buffer.ByteBuf;
 
 /** Saves or deletes one own recipe; the server validates distance, block, module, slot and NBT. */
@@ -121,6 +122,9 @@ public final class CustomRecipeMessage implements IMessage {
                 }
                 TileEntity tile = world.getTileEntity(message.x, message.y, message.z);
                 if (!(tile instanceof TileEntityProcessingCalculator)) {
+                    return null;
+                }
+                if (!SccSecurity.check(player, world, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                     return null;
                 }
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;

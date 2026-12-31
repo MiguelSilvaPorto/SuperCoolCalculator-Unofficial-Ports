@@ -8,6 +8,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.vault.VaultDrain;
@@ -80,6 +81,9 @@ public class ConnectorActionMessage implements IMessage {
             ConnectorRef ref = ConnectorLookup
                 .find(player.worldObj, message.x, message.y, message.z, message.encodedSide);
             if (ref == null) {
+                return null;
+            }
+            if (!SccSecurity.check(player, player.worldObj, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                 return null;
             }
             apply(player, ref, message);

@@ -345,7 +345,8 @@ public final class QuarryEngine {
 
     private SccTier tier;
     private Stats stats;
-    private final int[] fields = new int[] { 8, 8, 8, 1, -3, 0 };
+    private static final int[] DEFAULT_FIELDS = new int[] { 8, 8, 8, 1, -3, 0 };
+    private final int[] fields = DEFAULT_FIELDS.clone();
     private final ItemStack[] slots = new ItemStack[MACHINE_SLOTS];
     private final List<ItemStack> overflow = new ArrayList<ItemStack>();
     private final Map<String, Long> found = new LinkedHashMap<String, Long>();
@@ -649,6 +650,51 @@ public final class QuarryEngine {
 
     public boolean running() {
         return running;
+    }
+
+    /** Settings only: area, running and refill switches; null when everything is default. */
+    public NBTTagCompound captureSettings() {
+        boolean customArea = !Arrays.equals(fields, DEFAULT_FIELDS);
+        if (!customArea && !running && !refillPit && !replaceFluids) {
+            return null;
+        }
+        NBTTagCompound tag = new NBTTagCompound();
+        if (customArea) {
+            tag.setIntArray("Area", fields.clone());
+        }
+        if (running) {
+            tag.setBoolean("Running", true);
+        }
+        if (refillPit) {
+            tag.setBoolean("Refill", true);
+        }
+        if (replaceFluids) {
+            tag.setBoolean("ReplaceFluids", true);
+        }
+        return tag;
+    }
+
+    public void applySettings(NBTTagCompound settings) {
+        NBTTagCompound tag = settings == null ? new NBTTagCompound() : settings;
+        int[] area = tag.getIntArray("Area");
+        if (area != null && area.length == FIELDS) {
+            System.arraycopy(area, 0, fields, 0, FIELDS);
+        } else {
+            System.arraycopy(DEFAULT_FIELDS, 0, fields, 0, FIELDS);
+        }
+        running = tag.getBoolean("Running");
+        refillPit = tag.getBoolean("Refill");
+        replaceFluids = tag.getBoolean("ReplaceFluids");
+        resetProgressForArea();
+        status = running ? "working" : "idle";
+        markDirty();
+        requestSync();
+    }
+
+    public void restoreEnergy(int value) {
+        energy = Math.max(0, value);
+        markDirty();
+        requestSync();
     }
 
     public String status() {
@@ -2204,6 +2250,15 @@ public final class QuarryEngine {
 
     /** Deterministic random loot table for a tier; tests can pass a fixed seed. */
     public static List<ItemStack> orbitalLoot(SccTier tier, Random random) {
+        return orbitalLoot(tier, random, 0);
+    }
+
+    /**
+     * Orbital loot with the same Fortune scaling as mining an ore block: each chosen drop gets
+     * the vanilla {@code 1 + bonus} multiplier, using only values already drawn for the roll so
+     * the no-Fortune sequence stays identical.
+     */
+    public static List<ItemStack> orbitalLoot(SccTier tier, Random random, int fortune) {
         SccTier t = tier == null ? SccTier.BASIC : tier;
         Random r = random == null ? new Random(1L) : random;
         int rolls;
@@ -2247,6 +2302,16 @@ public final class QuarryEngine {
                 }
             }
             int count = chosen.min + (chosen.max > chosen.min ? r.nextInt(chosen.max - chosen.min + 1) : 0);
+            if (fortune > 0) {
+                long mix = (long) chosen.weight * 1103515245L + (long) count * 12345L
+                    + (long) roll * 2654435761L
+                    + (long) fortune * 97L
+                    + (long) pick * 31L;
+                int bonus = (int) Math.floorMod(mix, (long) fortune + 2L) - 1;
+                if (bonus > 0) {
+                    count *= 1 + bonus;
+                }
+            }
             ItemStack stack = chosen.prototype.copy();
             stack.stackSize = count;
             loot.add(stack);
@@ -2267,7 +2332,9 @@ public final class QuarryEngine {
         lastCost = cost;
         Random random = new Random(
             world.gameTime() * 31L + (long) x * 73856093L + (long) y * 19349663L + (long) z * 83492791L + mined);
-        List<ItemStack> loot = orbitalLoot(tier, random);
+        boolean silk = has(QuarryCardItem.Kind.SILK);
+        int fortune = has(QuarryCardItem.Kind.FORTUNE) && !silk ? stats.fortune : 0;
+        List<ItemStack> loot = orbitalLoot(tier, random, fortune);
         int kinds = 0;
         for (ItemStack stack : loot) {
             if (stack == null || stack.stackSize <= 0) {

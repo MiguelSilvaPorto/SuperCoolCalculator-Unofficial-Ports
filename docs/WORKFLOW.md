@@ -29,7 +29,9 @@ The reviewer reads the diff, runs the checks below and then runs `finish <task> 
 2. it builds and tests each Minecraft version that changed, or its own tests when `scripts/` changed; texts need no test;
 3. if `main` moved meanwhile, it starts again;
 4. it moves `main` forward, on GitHub first, without ever forcing;
-5. it frees the files, hands them to the next task in the queue and removes the worktree and the branch.
+5. it frees the files, hands them to the next task in the queue and removes the worktree and the branch;
+6. it does the same for every other task whose commits came to `main` with this one. `tidy` does only this step. A folder with
+   open changes, or of a task that has no commit yet, stays.
 
 `drop <task>` ends a task without publishing; its branch stays.
 

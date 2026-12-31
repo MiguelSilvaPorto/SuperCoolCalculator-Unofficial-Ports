@@ -11,10 +11,8 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
-import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -30,6 +28,8 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.Upgradable;
@@ -39,7 +39,7 @@ import io.github.miguelsilvaporto.sccport.tier.Upgradable;
  * original, provides redstone when working, drops with every setting and taught recipe, and
  * has six tier blocks of one family for {@link Upgradable}.
  */
-public class BlockProcessingCalculator extends BlockContainer implements Upgradable {
+public class BlockProcessingCalculator extends SettingsBlockContainer implements Upgradable {
 
     public static final int META_ACTIVE = 8;
     private static final int META_FACING_MASK = 7;
@@ -275,18 +275,6 @@ public class BlockProcessingCalculator extends BlockContainer implements Upgrada
     }
 
     @Override
-    public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
-        super.onBlockPlacedBy(world, x, y, z, placer, stack);
-        if (world == null || stack == null || !stack.hasTagCompound()) {
-            return;
-        }
-        TileEntity tile = world.getTileEntity(x, y, z);
-        if (tile instanceof TileEntityProcessingCalculator) {
-            ((TileEntityProcessingCalculator) tile).readSettingsFromStack(stack);
-        }
-    }
-
-    @Override
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
         if (player == null || world == null || NetworkBlocks.placesPart(player)) {
@@ -297,6 +285,9 @@ public class BlockProcessingCalculator extends BlockContainer implements Upgrada
         }
         if (!(world.getTileEntity(x, y, z) instanceof TileEntityProcessingCalculator)) {
             return false;
+        }
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+            return true;
         }
         player.openGui(SccPort.instance, SccPort.GUI_PROCESSING, world, x, y, z);
         return true;

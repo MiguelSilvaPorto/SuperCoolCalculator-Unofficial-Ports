@@ -27,6 +27,31 @@ public final class StorageLogic {
 
     private StorageLogic() {}
 
+    /** One slot that really lost or gained items in a storage operation. */
+    static final class SlotChange {
+
+        final BulkStorage storage;
+        final int slot;
+        final boolean insert;
+        final long amount;
+
+        SlotChange(BulkStorage storage, int slot, boolean insert, long amount) {
+            this.storage = storage;
+            this.slot = slot;
+            this.insert = insert;
+            this.amount = amount;
+        }
+    }
+
+    /** Result of extracting from a known set of slots. */
+    static final class SlotExtraction {
+
+        long taken;
+        int attempted;
+        boolean storageFailed;
+        final List<SlotChange> changes = new ArrayList<SlotChange>();
+    }
+
     public static Map<ItemKey, Long> list(List<IInventory> inventories) {
         Operation operation = new Operation();
         return listResolved(resolveInventories(inventories, operation), operation);
@@ -39,12 +64,19 @@ public final class StorageLogic {
 
     public static ItemStack insert(List<IInventory> inventories, ItemStack input, boolean simulate) {
         Operation operation = new Operation();
-        return insertResolved(resolveInventories(inventories, operation), input, simulate, operation);
+        return insertResolved(resolveInventories(inventories, operation), input, simulate, operation, null);
     }
 
     public static ItemStack insert(Collection<? extends BulkStorage> storages, ItemStack input, boolean simulate) {
         Operation operation = new Operation();
-        return insertResolved(resolveStorages(storages, operation), input, simulate, operation);
+        return insertResolved(resolveStorages(storages, operation), input, simulate, operation, null);
+    }
+
+    /** Like {@link #insert(Collection, ItemStack, boolean)} and records every slot that changed. */
+    static ItemStack insert(Collection<? extends BulkStorage> storages, ItemStack input, boolean simulate,
+        List<SlotChange> changes) {
+        Operation operation = new Operation();
+        return insertResolved(resolveStorages(storages, operation), input, simulate, operation, changes);
     }
 
     /** Inserts up to {@code amount} and returns the accepted amount. */
@@ -74,14 +106,56 @@ public final class StorageLogic {
     /** Extracts up to {@code amount} and returns the extracted amount. */
     public static long extractBulk(List<IInventory> inventories, ItemStack prototype, long amount, boolean simulate) {
         Operation operation = new Operation();
-        return extractFrom(resolveInventories(inventories, operation), prototype, amount, simulate, operation);
+        return extractFrom(
+            resolveInventories(inventories, operation),
+            prototype,
+            ItemKey.of(prototype),
+            amount,
+            simulate,
+            operation,
+            null);
     }
 
     /** Extracts up to {@code amount} and returns the extracted amount. */
     public static long extractBulk(Collection<? extends BulkStorage> storages, ItemStack prototype, long amount,
         boolean simulate) {
         Operation operation = new Operation();
-        return extractFrom(resolveStorages(storages, operation), prototype, amount, simulate, operation);
+        return extractFrom(
+            resolveStorages(storages, operation),
+            prototype,
+            ItemKey.of(prototype),
+            amount,
+            simulate,
+            operation,
+            null);
+    }
+
+    /**
+     * Extracts by key without building a prototype stack when the storage is keyed; storages without
+     * a keyed index still get a prototype stack built lazily for their slot scan.
+     */
+    public static long extractKey(Collection<? extends BulkStorage> storages, ItemKey key, long amount,
+        boolean simulate) {
+        return extractKey(storages, key, amount, simulate, null);
+    }
+
+    /** Extracts by key and records every slot that lost items. */
+    static long extractKey(Collection<? extends BulkStorage> storages, ItemKey key, long amount, boolean simulate,
+        List<SlotChange> changes) {
+        if (key == null || amount <= 0L) {
+            return 0L;
+        }
+        Operation operation = new Operation();
+        return extractFrom(resolveStorages(storages, operation), null, key, amount, simulate, operation, changes);
+    }
+
+    /** Extracts by key from plain inventories; the prototype is only built if a slot scan is needed. */
+    public static long extractKey(List<IInventory> inventories, ItemKey key, long amount, boolean simulate) {
+        if (key == null || amount <= 0L) {
+            return 0L;
+        }
+        Operation operation = new Operation();
+        return extractFrom(resolveInventories(inventories, operation), null, key, amount, simulate, operation, null);
     }
 
     public static StorageSummary summarize(List<IInventory> inventories) {
@@ -106,8 +180,21 @@ public final class StorageLogic {
     static long countOne(BulkStorage storage, ItemKey wanted) {
         Operation operation = new Operation();
         long total = 0L;
+        if (wanted == null) {
+            return 0L;
+        }
         for (BulkStorage each : resolveStorages(Collections.singletonList(storage), operation)) {
             try {
+                if (each.isKeyed()) {
+                    long count = each.countKey(wanted);
+                    if (!operation.check(each)) {
+                        continue;
+                    }
+                    if (count > 0L) {
+                        total += count;
+                    }
+                    continue;
+                }
                 for (int slot = 0; slot < each.getSlotCount(); slot++) {
                     long count = each.isCreative(slot) ? 0L : each.getCount(slot);
                     if (count > 0L && wanted.matches(each.getPrototype(slot))) {
@@ -132,10 +219,25 @@ public final class StorageLogic {
             Map<ItemKey, Long> local = new LinkedHashMap<ItemKey, Long>();
             boolean ok = true;
             try {
-                int size = storage.getSlotCount();
+                boolean visited = false;
+                if (storage.isKeyed()) {
+                    visited = storage.visitKeys(new BulkStorage.KeyVisitor() {
+
+                        @Override
+                        public boolean accept(ItemKey key, long count) {
+                            if (key == null || count <= 0L) {
+                                return true;
+                            }
+                            Long current = local.get(key);
+                            local.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + count));
+                            return true;
+                        }
+                    });
+                }
                 if (!operation.check(storage)) {
                     ok = false;
                 }
+                int size = visited || !ok ? 0 : storage.getSlotCount();
                 for (int slot = 0; ok && slot < size; slot++) {
                     if (storage.isCreative(slot)) {
                         if (!operation.check(storage)) {
@@ -261,7 +363,7 @@ public final class StorageLogic {
     }
 
     private static ItemStack insertResolved(List<BulkStorage> storages, ItemStack input, boolean simulate,
-        Operation operation) {
+        Operation operation, List<SlotChange> changes) {
         if (!isNonEmpty(input)) {
             return null;
         }
@@ -274,7 +376,7 @@ public final class StorageLogic {
         }
 
         long remaining = input.stackSize;
-        remaining = insertInto(storages, input, remaining, simulate, operation);
+        remaining = insertInto(storages, input, key, remaining, simulate, operation, changes);
         if (remaining <= 0L) {
             return null;
         }
@@ -292,7 +394,7 @@ public final class StorageLogic {
         if (key == null) {
             return 0L;
         }
-        long remainder = insertInto(storages, prototype, amount, simulate, operation);
+        long remainder = insertInto(storages, prototype, key, amount, simulate, operation, null);
         return amount - remainder;
     }
 
@@ -311,7 +413,7 @@ public final class StorageLogic {
             return null;
         }
 
-        long extracted = extractFrom(storages, prototype, wanted, simulate, operation);
+        long extracted = extractFrom(storages, prototype, key, wanted, simulate, operation, null);
         if (extracted <= 0L) {
             return null;
         }
@@ -320,8 +422,8 @@ public final class StorageLogic {
         return result;
     }
 
-    private static long insertInto(List<BulkStorage> storages, ItemStack prototype, long amount, boolean simulate,
-        Operation operation) {
+    private static long insertInto(List<BulkStorage> storages, ItemStack prototype, ItemKey key, long amount,
+        boolean simulate, Operation operation, List<SlotChange> changes) {
         if (amount <= 0L) {
             return amount;
         }
@@ -339,6 +441,31 @@ public final class StorageLogic {
                 continue;
             }
             try {
+                if (storage.isKeyed()) {
+                    boolean contains = storage.containsKey(key);
+                    if (!operation.check(storage)) {
+                        continue;
+                    }
+                    if (contains) {
+                        long accepted = storage.insertKey(key, remaining, simulate);
+                        if (accepted > remaining) {
+                            accepted = remaining;
+                        }
+                        boolean stillOk = operation.check(storage);
+                        if (accepted > 0L) {
+                            remaining -= accepted;
+                            if (!simulate) {
+                                changed.add(storage);
+                            }
+                        }
+                        if (!stillOk) {
+                            continue;
+                        }
+                    } else {
+                        pendingEmpty.add(new SlotRef(storage, -1));
+                    }
+                    continue;
+                }
                 Iterator<Integer> iterator = storage.slotsForInsert(prototype)
                     .iterator();
                 while (remaining > 0L && iterator.hasNext()) {
@@ -380,6 +507,9 @@ public final class StorageLogic {
                             remaining -= accepted;
                             if (!simulate) {
                                 changed.add(storage);
+                                if (changes != null) {
+                                    changes.add(new SlotChange(storage, slot, true, accepted));
+                                }
                             }
                         }
                         if (!stillOk) {
@@ -398,9 +528,17 @@ public final class StorageLogic {
 
         // Second pass: use empty slots. Void upgrades are only considered after every normal
         // storage is full, and they never accept more than their real capacity.
-        remaining = insertPending(pendingEmpty, prototype, remaining, simulate, changed, operation);
-        remaining = insertPending(pendingVoidOccupied, prototype, remaining, simulate, changed, operation);
-        remaining = insertPending(pendingVoidEmpty, prototype, remaining, simulate, changed, operation);
+        remaining = insertPending(pendingEmpty, prototype, key, remaining, simulate, changed, operation, changes);
+        remaining = insertPending(
+            pendingVoidOccupied,
+            prototype,
+            key,
+            remaining,
+            simulate,
+            changed,
+            operation,
+            changes);
+        remaining = insertPending(pendingVoidEmpty, prototype, key, remaining, simulate, changed, operation, changes);
 
         if (!simulate) {
             markChanged(changed, operation);
@@ -408,8 +546,8 @@ public final class StorageLogic {
         return remaining;
     }
 
-    private static long insertPending(List<SlotRef> slots, ItemStack prototype, long remaining, boolean simulate,
-        Set<BulkStorage> changed, Operation operation) {
+    private static long insertPending(List<SlotRef> slots, ItemStack prototype, ItemKey key, long remaining,
+        boolean simulate, Set<BulkStorage> changed, Operation operation, List<SlotChange> changes) {
         for (SlotRef ref : slots) {
             if (remaining <= 0L) {
                 break;
@@ -419,24 +557,27 @@ public final class StorageLogic {
                 continue;
             }
             boolean creative = false;
-            try {
-                creative = storage.isCreative(ref.slot);
-            } catch (RuntimeException e) {
-                operation.fail(storage, e);
-                continue;
-            } catch (LinkageError e) {
-                operation.fail(storage, e);
-                continue;
-            }
-            if (!operation.check(storage)) {
-                continue;
-            }
-            if (creative) {
-                continue;
+            if (ref.slot >= 0) {
+                try {
+                    creative = storage.isCreative(ref.slot);
+                } catch (RuntimeException e) {
+                    operation.fail(storage, e);
+                    continue;
+                } catch (LinkageError e) {
+                    operation.fail(storage, e);
+                    continue;
+                }
+                if (!operation.check(storage)) {
+                    continue;
+                }
+                if (creative) {
+                    continue;
+                }
             }
             long accepted;
             try {
-                accepted = storage.insert(ref.slot, prototype, remaining, simulate);
+                accepted = ref.slot < 0 ? storage.insertKey(key, remaining, simulate)
+                    : storage.insert(ref.slot, prototype, remaining, simulate);
             } catch (RuntimeException e) {
                 operation.fail(storage, e);
                 continue;
@@ -452,6 +593,9 @@ public final class StorageLogic {
                 remaining -= accepted;
                 if (!simulate) {
                     changed.add(storage);
+                    if (changes != null && ref.slot >= 0) {
+                        changes.add(new SlotChange(storage, ref.slot, true, accepted));
+                    }
                 }
             }
             if (!stillOk) {
@@ -461,9 +605,9 @@ public final class StorageLogic {
         return remaining;
     }
 
-    private static long extractFrom(List<BulkStorage> storages, ItemStack prototype, long amount, boolean simulate,
-        Operation operation) {
-        if (amount <= 0L) {
+    private static long extractFrom(List<BulkStorage> storages, ItemStack prototype, ItemKey key, long amount,
+        boolean simulate, Operation operation, List<SlotChange> changes) {
+        if (key == null || amount <= 0L) {
             return 0L;
         }
         long remaining = amount;
@@ -475,7 +619,29 @@ public final class StorageLogic {
                 continue;
             }
             try {
-                Iterator<Integer> iterator = storage.slotsForExtract(prototype)
+                if (storage.isKeyed()) {
+                    long taken = storage.extractKey(key, remaining, simulate);
+                    if (taken > remaining) {
+                        taken = remaining;
+                    }
+                    boolean stillOk = operation.check(storage);
+                    if (taken > 0L) {
+                        remaining -= taken;
+                        extracted += taken;
+                        if (!simulate) {
+                            changed.add(storage);
+                        }
+                    }
+                    if (!stillOk) {
+                        continue;
+                    }
+                    continue;
+                }
+                ItemStack scan = prototype;
+                if (scan == null) {
+                    scan = key.toStack(1);
+                }
+                Iterator<Integer> iterator = storage.slotsForExtract(scan)
                     .iterator();
                 while (remaining > 0L && iterator.hasNext()) {
                     if (!operation.check(storage)) {
@@ -489,7 +655,7 @@ public final class StorageLogic {
                         }
                         continue;
                     }
-                    long taken = storage.extract(slot, prototype, remaining, simulate);
+                    long taken = storage.extract(slot, scan, remaining, simulate);
                     if (taken > remaining) {
                         taken = remaining;
                     }
@@ -499,6 +665,9 @@ public final class StorageLogic {
                         extracted += taken;
                         if (!simulate) {
                             changed.add(storage);
+                            if (changes != null) {
+                                changes.add(new SlotChange(storage, slot, false, taken));
+                            }
                         }
                     }
                     if (!stillOk) {
@@ -515,6 +684,76 @@ public final class StorageLogic {
             markChanged(changed, operation);
         }
         return extracted;
+    }
+
+    /**
+     * Extracts only from the given candidate slots of one storage, calling that storage's own
+     * extract method for each slot so its rules (sides, filters, drawers, other mods) still decide.
+     */
+    static SlotExtraction extractKnownSlots(BulkStorage storage, int[] slots, ItemKey key, long amount,
+        boolean simulate) {
+        SlotExtraction result = new SlotExtraction();
+        if (storage == null || key == null || amount <= 0L || slots == null || slots.length == 0) {
+            return result;
+        }
+        Operation operation = new Operation();
+        if (!begin(storage)) {
+            result.storageFailed = true;
+            return result;
+        }
+        ItemStack scan = key.toStack(1);
+        long remaining = amount;
+        Set<BulkStorage> changed = simulate ? null
+            : Collections.newSetFromMap(new IdentityHashMap<BulkStorage, Boolean>());
+        for (int index = 0; index < slots.length && remaining > 0L; index++) {
+            if (!operation.check(storage)) {
+                result.storageFailed = true;
+                break;
+            }
+            int slot = slots[index];
+            result.attempted++;
+            try {
+                if (storage.isCreative(slot)) {
+                    if (!operation.check(storage)) {
+                        result.storageFailed = true;
+                        break;
+                    }
+                    continue;
+                }
+                long taken = storage.extract(slot, scan, remaining, simulate);
+                if (taken < 0L) {
+                    taken = 0L;
+                }
+                if (taken > remaining) {
+                    taken = remaining;
+                }
+                boolean stillOk = operation.check(storage);
+                if (taken > 0L) {
+                    remaining -= taken;
+                    result.taken += taken;
+                    if (!simulate) {
+                        changed.add(storage);
+                        result.changes.add(new SlotChange(storage, slot, false, taken));
+                    }
+                }
+                if (!stillOk) {
+                    result.storageFailed = true;
+                    break;
+                }
+            } catch (RuntimeException e) {
+                operation.fail(storage, e);
+                result.storageFailed = true;
+                break;
+            } catch (LinkageError e) {
+                operation.fail(storage, e);
+                result.storageFailed = true;
+                break;
+            }
+        }
+        if (!simulate) {
+            markChanged(changed, operation);
+        }
+        return result;
     }
 
     private static List<BulkStorage> resolveInventories(List<IInventory> inventories, Operation operation) {

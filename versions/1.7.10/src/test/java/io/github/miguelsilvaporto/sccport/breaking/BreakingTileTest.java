@@ -583,6 +583,28 @@ class BreakingTileTest {
     }
 
     @Test
+    void blocksCarriedOverTheTimeLimitAreNotAWholeOperationMore() {
+        ControllerConfig config = ControllerConfig.get();
+        config.setBreakBlocks(0, 40);
+        config.setBreakTicks(0, 10);
+        Rig rig = new Rig(SccTier.BASIC);
+        for (int slot = 0; slot < 27; slot++) {
+            rig.source.setInventorySlotContents(slot, BreakingTestSupport.stack(BreakingTestSupport.STONE_ITEM, 64));
+        }
+        rig.filter(0, BreakingTestSupport.stack(BreakingTestSupport.STONE_ITEM, 1));
+        rig.tile.setInventorySlotContents(0, BreakingTestSupport.pickaxe());
+        rig.tile.workNanosBudget = 0L;
+        for (int tick = 1; tick <= 10; tick++) {
+            rig.tick();
+            assertTrue(rig.tile.brokenSinceLoad() <= 40L, "tick " + tick + ": " + rig.tile.brokenSinceLoad());
+        }
+        assertEquals(40L, rig.tile.brokenSinceLoad());
+        assertEquals(0, rig.tile.pendingBlocks());
+        rig.tick();
+        assertEquals(56L, rig.tile.brokenSinceLoad());
+    }
+
+    @Test
     void fullOutputLeavesSourceAndToolUntouched() {
         Rig rig = new Rig(SccTier.BASIC);
         rig.source(BreakingTestSupport.stack(BreakingTestSupport.STONE_ITEM, 2));

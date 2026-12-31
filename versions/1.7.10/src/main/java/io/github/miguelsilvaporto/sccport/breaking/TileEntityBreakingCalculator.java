@@ -28,6 +28,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterPower;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -40,7 +42,7 @@ import io.github.miguelsilvaporto.sccport.tier.BreakingGrade;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** The server block entity of one Breaking Calculator. */
-public class TileEntityBreakingCalculator extends TileEntity implements IInventory {
+public class TileEntityBreakingCalculator extends TileEntity implements IInventory, BlockSettingsHost {
 
     public static final int FILTER_SLOTS = BreakingFilters.SLOTS;
     public static final int GLOW_TICKS = 25;
@@ -68,9 +70,12 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
     private int odRetry;
     private transient double odAcc;
 
+    /** How long one tick may work; a test makes it shorter. */
+    transient long workNanosBudget = 10_000_000L;
     private int cooldown;
     private int next;
     private long broken;
+    private transient int carryBlocks;
     private transient long lastWorkedAt = Long.MIN_VALUE;
     private transient int glow;
     private transient boolean active;
@@ -119,6 +124,11 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
 
     public long brokenSinceLoad() {
         return broken;
+    }
+
+    /** Blocks left over from a pass that reached its time budget; they run on the next tick. */
+    public int pendingBlocks() {
+        return carryBlocks;
     }
 
     public String status() {
@@ -526,9 +536,73 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
 
     /** State carried by the dropped block item (filters and settings, never the tool). */
     public NBTTagCompound captureState() {
+        if (!hasItemSettings()) {
+            return null;
+        }
         NBTTagCompound tag = new NBTTagCompound();
-        writeSettings(tag);
+        tag.setString(
+            "tier",
+            grade.tier()
+                .id());
+        tag.setInteger("redstone", redstone);
+        tag.setBoolean("keepTool", keepTool);
+        if (overdriveOn) {
+            tag.setBoolean("overdrive", true);
+        }
+        if (odStep > 0) {
+            tag.setInteger("odStep", odStep);
+        }
+        if (odCredit > 0) {
+            tag.setInteger("odCredit", odCredit);
+        }
+        if (odStarved) {
+            tag.setBoolean("odStarved", true);
+        }
+        NBTTagList list = new NBTTagList();
+        for (String entry : filters) {
+            list.appendTag(new NBTTagString(entry == null ? "" : entry));
+        }
+        tag.setTag("filterEntries", list);
         return tag;
+    }
+
+    private boolean hasItemSettings() {
+        if (redstone != 0 || !keepTool || overdriveOn || odStep > 0 || odCredit > 0 || odStarved) {
+            return true;
+        }
+        for (String entry : filters) {
+            if (entry != null && !entry.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        return captureState();
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settingsTag) {
+        applyState(settingsTag);
+    }
+
+    @Override
+    public void writeSettingsToItem(ItemStack stack) {
+        NBTTagCompound tag = captureState();
+        stack.setTagCompound(tag == null ? null : (NBTTagCompound) tag.copy());
+    }
+
+    @Override
+    public NBTTagCompound settingsFromItem(ItemStack stack) {
+        if (stack == null || !stack.hasTagCompound()) {
+            return null;
+        }
+        NBTTagCompound root = (NBTTagCompound) stack.getTagCompound()
+            .copy();
+        root.removeTag("display");
+        return root.hasNoTags() ? null : root;
     }
 
     private void writeSettings(NBTTagCompound tag) {
@@ -718,6 +792,8 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                 odAcc -= whole;
                 int budget = (int) Math.min((long) whole, Math.max(1L, (long) Math.ceil(currentRate())));
                 if (budget > 0) {
+                    budget += carryBlocks;
+                    carryBlocks = 0;
                     NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
                     if (!CrafterPower.powered(worldObj, view)) {
                         setStatus("shed");
@@ -734,12 +810,15 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                     cooldown = delay;
                     run = true;
                 }
-                if (run) {
+                // What a full tick left over goes on between two operations; it is no operation of its own.
+                if (run || carryBlocks > 0) {
+                    int budget = (run ? blocksPerOperation() : 0) + carryBlocks;
+                    carryBlocks = 0;
                     NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
                     if (!CrafterPower.powered(worldObj, view)) {
                         setStatus("shed");
                     } else {
-                        work(view, blocksPerOperation());
+                        work(view, budget);
                     }
                 }
             }
@@ -874,10 +953,18 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
         boolean energyOk = BreakingToolWear.charge(tool, worldObj, view, blocksThisPass, grade);
         ItemStack simTool = withBonusFortune(tool);
         int remaining = blocksThisPass;
+        int done = 0;
         boolean any = false;
         long now = worldObj.getTotalWorldTime();
+        long deadline = System.nanoTime() + workNanosBudget;
 
         while (remaining > 0) {
+            if (done >= 16 && System.nanoTime() >= deadline) {
+                // Never more than one operation, or a machine too fast for the server would pile up work for ever.
+                carryBlocks = Math.min(remaining, Math.max(blocksPerOperation(), (int) Math.ceil(currentRate())));
+                remaining = 0;
+                break;
+            }
             boolean broke = false;
             for (int offset = 0; offset < FILTER_SLOTS && remaining > 0; offset++) {
                 int slot = Math.floorMod(next + offset, FILTER_SLOTS);
@@ -895,6 +982,7 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                 }
                 next = (slot + 1) % FILTER_SLOTS;
                 remaining--;
+                done++;
                 broken++;
                 any = true;
                 broke = true;
@@ -1315,6 +1403,9 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
         if (worldObj == null || worldObj.isRemote) {
             return;
         }
+        if (WrenchDrops.record(stack)) {
+            return;
+        }
         EntityItem item = new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack.copy());
         item.delayBeforeCanPickup = 10;
         worldObj.spawnEntityInWorld(item);
@@ -1330,6 +1421,9 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
         tool = null;
         touch();
         if (world == null || world.isRemote) {
+            return;
+        }
+        if (WrenchDrops.record(dropped)) {
             return;
         }
         EntityItem item = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, dropped);

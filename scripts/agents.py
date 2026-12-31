@@ -29,6 +29,8 @@ SECRETS = [
     re.compile(r"BEGIN [A-Z0-9 ]*PRIVATE KEY", re.IGNORECASE),
     re.compile(r"(?i)api[_-]?key\s*=\s*[\"'][^\"']+[\"']"),
 ]
+# A folder of somebody's computer names a person; the project is public. Write paths from the root of the project.
+PERSONAL = re.compile(r"(?i)(?:\b[a-z]:|(?<![\w.])/[a-z])[/\\]+users[/\\]+(?!user\b|public\b|[<%$*{\[(])[^/\\\s\"'`]")
 MAIN = "refs/heads/main"
 REMOTE_MAIN = "refs/remotes/origin/main"
 SAVE_SECONDS = 10
@@ -604,6 +606,26 @@ def scan_secrets(branch, remote):
         raise Stop("possible secrets in commits not on the remote yet:\n" + "\n".join(found))
 
 
+def scan_personal_paths(sha):
+    """Looks at the result only: a path that a later commit took out again does not stop the task."""
+    found = []
+    diff = git("diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", f"{MAIN}...{sha}")
+    path, number, inside = None, 0, False
+    for raw in diff.stdout.splitlines():
+        if raw.startswith("diff --git "):
+            path, inside = None, False
+        elif not inside and raw.startswith("+++ "):
+            path = raw[4:].strip().removeprefix("b/")
+        elif raw.startswith("@@ ") and (m := HUNK.match(raw)):
+            number, inside = int(m.group(1)), True
+        elif inside and raw.startswith("+"):
+            if PERSONAL.search(raw[1:]):
+                found.append(f"{path}:{number}: folder of a person")
+            number += 1
+    if found:
+        raise Stop("the project is public; write paths from the root of the project instead:\n" + "\n".join(found))
+
+
 def cmd_send(a):
     """Pushes the branch of a task and nothing else. main and the task stay as they are."""
     data = load()
@@ -626,6 +648,7 @@ def cmd_send(a):
         if not contains(sha, remote):
             raise Stop(f"origin/{branch} has commits that are not here; nothing was pushed")
     scan_secrets(sha, remote)
+    scan_personal_paths(sha)
     p = git("push", "origin", f"{sha}:refs/heads/{branch}", check=False)
     if p.returncode:
         raise Stop("push lost a race or was refused; nothing was forced\n" + (p.stderr or p.stdout).strip())
@@ -784,6 +807,9 @@ def join_and_publish(slug, t, a):
             raise Stop("conflict with main in " + ", ".join(hits) + "; join main in the worktree and solve it there")
         tested = out("rev-parse", "HEAD", cwd=wt)
         ready_for(tested)
+        if has_remote():  # before the long test: main is what everybody reads
+            scan_secrets(tested, start)
+            scan_personal_paths(tested)
         for folder, command in ([(".", a.test)] if a.test else tests(changed(t), wt)):
             run_test(wt / folder, command, a.minutes)
         if out("rev-parse", "HEAD", cwd=wt) != tested or lines("status", "--porcelain", cwd=wt):
@@ -812,14 +838,54 @@ def publish(slug, tested):
 
 
 def leave(slug, t, a):
-    keep_precious(t, a.discard_ignored)
+    end(slug, t, a.proof, a.discard_ignored)
+    print(f"{slug} is in main: {t['published'][:9]}")
+    tidy(a.discard_ignored)
+
+
+def end(slug, t, proof, discard):
+    keep_precious(t, discard)
     remove(t, merged=True)
     with state() as data:
         data["tasks"].pop(slug, None)
     with open(common() / "agents" / "log.tsv", "a", encoding="utf-8") as f:
         f.write("\t".join([dt.datetime.now().isoformat(timespec="seconds"), slug, t["published"],
-                           (a.proof or "").replace("\t", " ").replace("\n", " ")]) + "\n")
-    print(f"{slug} is in main: {t['published'][:9]}")
+                           (proof or "").replace("\t", " ").replace("\n", " ")]) + "\n")
+
+
+def tidy(discard):
+    """Ends the tasks that reached main inside the branch of another task. Anything not saved keeps its folder."""
+    for slug, t in sorted(load()["tasks"].items()):
+        folder = Path(t["folder"])
+        p = git("rev-parse", "--verify", "-q", ref(t), check=False)
+        tip = p.stdout.strip()
+        # a task that has no commit of its own yet lies in main as well, but it has only begun
+        if p.returncode or tip == t.get("base", tip) or not contains(MAIN, tip) or folder == here_folder():
+            continue
+        try:
+            if folder.is_dir():
+                if out("branch", "--show-current", cwd=folder) != t["branch"]:
+                    raise Stop("the worktree is on another branch")
+                if open_files := lines("status", "--porcelain", cwd=folder):
+                    raise Stop(f"{len(open_files)} open changes")
+            keep_precious(t, discard)
+            with state() as data:
+                data["tasks"][slug]["published"] = t["published"] = tip
+                free(data, slug)
+            end(slug, t, "came with another task", discard)
+            print(f"{slug} was in main already: removed")
+        except (Stop, OSError) as e:
+            print(f"{slug} is in main, but its folder stays: {e}")
+
+
+def here_folder():
+    return Path(out("rev-parse", "--show-toplevel"))
+
+
+def cmd_tidy(a):
+    with locked("merge.lock", wait=3600):
+        newest_main()
+        tidy(a.discard_ignored)
 
 
 def cmd_drop(a):
@@ -863,6 +929,8 @@ def main(argv=None):
     c = s.add_parser("finish", help="join with main, test, publish, clean up")
     c.add_argument("task", nargs="?"); c.add_argument("--proof"); c.add_argument("--test")
     c.add_argument("--minutes", type=float, default=45, help="longest time for one test")
+    c.add_argument("--discard-ignored", action="store_true")
+    c = s.add_parser("tidy", help="remove the worktrees whose work came to main with another task")
     c.add_argument("--discard-ignored", action="store_true")
     a = p.parse_args(argv)
     try:

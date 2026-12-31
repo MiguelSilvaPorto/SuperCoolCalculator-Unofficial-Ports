@@ -300,6 +300,9 @@ public final class NeiRecipeAdapter {
             if (kind == NeiPage.Kind.STAR_ANVIL) {
                 return ForgeText.tr("scc.jei.star_anvil", "Star Anvil");
             }
+            if (kind == NeiPage.Kind.FACADE) {
+                return ForgeText.tr("item.facade.name", "Facade");
+            }
             return ForgeText.tr("scc.nei.harvester", "Sky Harvester");
         }
 
@@ -320,7 +323,15 @@ public final class NeiRecipeAdapter {
             if (kind == NeiPage.Kind.STAR_ANVIL) {
                 return 48;
             }
+            if (kind == NeiPage.Kind.FACADE) {
+                return 68;
+            }
             return 50;
+        }
+
+        private static boolean isFacadeCross(NeiPage page) {
+            return page != null && page.id()
+                .contains(":cross:");
         }
 
         private int slotX(NeiPage page, int slot) {
@@ -334,15 +345,45 @@ public final class NeiRecipeAdapter {
                 }
                 return slot == 0 ? 5 : slot == 1 ? 33 : 100;
             }
+            if (kind == NeiPage.Kind.FACADE) {
+                if (isFacadeCross(page)) {
+                    if (slot == 0) {
+                        return 27;
+                    }
+                    if (slot == 1) {
+                        return 5;
+                    }
+                    if (slot == 2) {
+                        return 49;
+                    }
+                    if (slot == 3) {
+                        return 27;
+                    }
+                    return 27;
+                }
+                return slot == 0 ? 5 : 27;
+            }
             return slot == 0 ? 5 : 100;
         }
 
-        private int slotY(int slot) {
+        private int slotY(NeiPage page, int slot) {
             if (kind == NeiPage.Kind.STAR_FORGING) {
                 return slot == 1 ? 24 : slot == 0 ? 4 : 14;
             }
             if (kind == NeiPage.Kind.STAR_ANVIL) {
                 return 12;
+            }
+            if (kind == NeiPage.Kind.FACADE) {
+                if (isFacadeCross(page)) {
+                    if (slot == 0) {
+                        return 4;
+                    }
+                    if (slot == 1 || slot == 2 || slot == 4) {
+                        return 24;
+                    }
+                    return 44;
+                }
+                return 20;
             }
             return 12;
         }
@@ -365,7 +406,7 @@ public final class NeiRecipeAdapter {
                                 slots.get(i)
                                     .stacks(),
                                 slotX(page, i),
-                                slotY(i));
+                                slotY(page, i));
                             if (positioned != null) {
                                 created.add(positioned);
                             }
@@ -389,8 +430,9 @@ public final class NeiRecipeAdapter {
                 synchronized (resultCache) {
                     cached = resultCache.get(key);
                     if (cached == null) {
-                        int x = kind == NeiPage.Kind.STAR_FORGING ? 70 : 100;
-                        int y = kind == NeiPage.Kind.STAR_FORGING ? 14 : 12;
+                        int x = kind == NeiPage.Kind.STAR_FORGING ? 70 : kind == NeiPage.Kind.FACADE ? 90 : 100;
+                        int y = kind == NeiPage.Kind.STAR_FORGING ? 14
+                            : kind == NeiPage.Kind.FACADE ? (isFacadeCross(page) ? 24 : 20) : 12;
                         cached = positioned(Collections.singletonList(page.result()), x, y);
                         if (cached != null) {
                             resultCache.put(key, cached);
@@ -485,6 +527,23 @@ public final class NeiRecipeAdapter {
                             0xFF000000 | page.tier()
                                 .color());
                     }
+                } else if (kind == NeiPage.Kind.FACADE) {
+                    if (isFacadeCross(page)) {
+                        int[] xs = { 5, 27, 49 };
+                        int[] ys = { 4, 24, 44 };
+                        for (int yi = 0; yi < ys.length; yi++) {
+                            for (int xi = 0; xi < xs.length; xi++) {
+                                drawSlot(xs[xi], ys[yi]);
+                            }
+                        }
+                        drawSlot(90, 24);
+                        drawArrow(68, 16, 86, 29, 0xFF404040);
+                    } else {
+                        drawSlot(5, 20);
+                        drawSlot(27, 20);
+                        drawSlot(90, 20);
+                        drawArrow(48, 16, 86, 29, 0xFF404040);
+                    }
                 } else {
                     drawSlot(5, 12);
                     drawSlot(100, 12);
@@ -546,6 +605,10 @@ public final class NeiRecipeAdapter {
                         32,
                         page.tier()
                             .color() & 0xFFFFFF);
+                } else if (kind == NeiPage.Kind.FACADE) {
+                    if (!isFacadeCross(page)) {
+                        drawText(font, "+", 22, 23, 0x808080);
+                    }
                 } else {
                     if (page.skyObject() != null) {
                         String sky = SkyText.tr(
@@ -640,6 +703,8 @@ public final class NeiRecipeAdapter {
                 tooltip.add(ForgeText.tr("scc.jei.star_forging.tip", "Star Forge recipe"));
             } else if (kind == NeiPage.Kind.STAR_ANVIL) {
                 tooltip.add(ForgeText.tr("scc.gear.anvil.upgrade.tip", "Star Anvil upgrade"));
+            } else if (kind == NeiPage.Kind.FACADE) {
+                tooltip.add(ForgeText.tr("item.facade.name", "Facade"));
             } else {
                 tooltip.add(ForgeText.tr("scc.jei.harvester_build", "Sky Harvester recipe"));
             }
@@ -661,8 +726,35 @@ public final class NeiRecipeAdapter {
                 && page.slot(1)
                     .matches(stack)) {
                         tooltip.add(ForgeText.tr("scc.jei.matter", "Star matter from the sky"));
+                    } else
+                if (kind == NeiPage.Kind.FACADE && page.matchesResult(stack)) {
+                    for (String line : wrapText(ForgeText.tr("scc.jei.facade", "Facade"), 44)) {
+                        tooltip.add(line);
                     }
+                }
             return tooltip;
+        }
+
+        private static List<String> wrapText(String text, int width) {
+            List<String> lines = new ArrayList<String>();
+            if (text == null || text.isEmpty()) {
+                return lines;
+            }
+            StringBuilder line = new StringBuilder();
+            for (String word : text.split(" ")) {
+                if (line.length() > 0 && line.length() + 1 + word.length() > width) {
+                    lines.add(line.toString());
+                    line.setLength(0);
+                }
+                if (line.length() > 0) {
+                    line.append(' ');
+                }
+                line.append(word);
+            }
+            if (line.length() > 0) {
+                lines.add(line.toString());
+            }
+            return lines;
         }
 
         private int[] arrowRect(NeiPage page) {
@@ -675,6 +767,9 @@ public final class NeiRecipeAdapter {
                     return new int[] { 68, 10, 30, 22 };
                 }
                 return new int[] { 54, 10, 44, 22 };
+            }
+            if (kind == NeiPage.Kind.FACADE) {
+                return isFacadeCross(page) ? new int[] { 68, 14, 20, 20 } : new int[] { 48, 14, 40, 20 };
             }
             return new int[] { 34, 10, 65, 24 };
         }

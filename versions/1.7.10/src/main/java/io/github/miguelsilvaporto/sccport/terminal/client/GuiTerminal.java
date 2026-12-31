@@ -10,8 +10,12 @@ package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -37,7 +41,6 @@ import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderDialog;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentRow;
-import io.github.miguelsilvaporto.sccport.order.client.OrderTerminalList;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
@@ -70,6 +73,7 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
@@ -89,6 +93,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private static final int CELL = TerminalLayout.CELL;
 
     private static final long NEI_SYNC_DELAY_MS = 250L;
+
+    private static final long LIST_NANOS_PER_PICTURE = 1_500_000L;
+    private static final int CRAFTABLE_PER_PICTURE = 300;
 
     protected final ContainerTerminal container;
     protected final int terminalX;
@@ -115,13 +122,19 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private int hiddenRevision = -1;
     private boolean availableRequested;
 
-    private List<TerminalEntry> allEntries = Collections.emptyList();
+    /** Craftable items that have a line even when none is stored. */
+    private final Set<ItemKey> shownCraftable = new LinkedHashSet<ItemKey>();
+    private Iterator<ItemKey> newCraftable = Collections.<ItemKey>emptyList()
+        .iterator();
+    private boolean rowsOld;
+    private int ticks;
     private List<OrderRecentLine> recentLines = Collections.emptyList();
-    private Map<ItemKey, Long> stock = Collections.emptyMap();
+    private final Map<ItemKey, Long> stock = listState.items();
     private boolean hasNetwork;
     private boolean limitReached;
     private boolean synced;
     private boolean awaitingFull;
+    private final TerminalReadingState readingState = new TerminalReadingState();
     private TerminalSearch.SortMode sortMode;
     private TerminalCategory category;
     private String filterMod;
@@ -289,10 +302,22 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         filterButton.tipLines(filterTooltipLines());
     }
 
+    public void handleReadingMessage(TerminalReadingMessage message) {
+        if (message == null || !message.isValid()) {
+            return;
+        }
+        readingState.message(message);
+        if (readingState.isReading()) {
+            awaitingFull = false;
+            assembler.reset();
+        }
+    }
+
     public void handleListMessage(TerminalListMessage message) {
         if (message == null || !message.isValid()) {
             return;
         }
+        readingState.listReceived();
         TerminalListAssembler.Complete complete = assembler.accept(
             message.getSequence(),
             message.getChunkIndex(),
@@ -304,20 +329,22 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return;
         }
         try {
-            boolean wasSynced = synced;
-            Map<ItemKey, Long> previous = wasSynced ? listState.snapshot() : null;
-            byte[] raw = TerminalItemCodec.decompress(complete.getData());
-            Map<ItemKey, Long> decoded = TerminalItemCodec.decode(raw);
-            listState.applyFull(complete.getSequence(), decoded);
-            if (wasSynced) {
-                recency.markDiff(previous, decoded);
-                flashes.recordFull(previous, decoded, System.currentTimeMillis());
+            // The first part of a list; the others follow as differences.
+            Map<ItemKey, Long> decoded = TerminalItemCodec.decode(TerminalItemCodec.unpack(complete.getData()));
+            if (synced) {
+                recency.markDiff(listState.items(), decoded);
             }
+            listState.applyFull(complete.getSequence(), decoded);
             hasNetwork = complete.hasNetwork();
             limitReached = complete.isLimitReached();
             synced = true;
             awaitingFull = false;
-            rebuildFromState();
+            for (TerminalEntry line : new ArrayList<TerminalEntry>(viewModel.all())) {
+                if (!decoded.containsKey(line.getKey())) {
+                    showCount(line.getKey(), 0L);
+                }
+            }
+            showChanges(decoded);
         } catch (IllegalArgumentException e) {
             SccPort.LOG.warn("Ignoring invalid terminal item list", e);
         }
@@ -327,23 +354,38 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         if (message == null || !message.isValid() || !synced || awaitingFull) {
             return;
         }
+        readingState.listReceived();
         try {
-            Map<ItemKey, Long> changes = TerminalItemCodec.decodeDelta(message.getData());
+            Map<ItemKey, Long> changes = TerminalItemCodec.decodeDelta(TerminalItemCodec.unpack(message.getData()));
             TerminalListState.ApplyResult result = listState
                 .applyDelta(message.getBaseVersion(), message.getVersion(), changes);
             if (result == TerminalListState.ApplyResult.GAP) {
                 requestResync();
                 return;
             }
-            recency.markChanges(changes);
-            flashes.recordChanges(changes, System.currentTimeMillis());
+            if (!message.isLoading()) {
+                recency.markChanges(changes);
+                flashes.recordChanges(changes, System.currentTimeMillis());
+            }
             hasNetwork = message.hasNetwork();
             limitReached = message.isLimitReached();
-            rebuildFromState();
+            showChanges(changes);
         } catch (IllegalArgumentException e) {
             SccPort.LOG.warn("Ignoring invalid terminal delta", e);
             requestResync();
         }
+    }
+
+    private void tickReading() {
+        if (!readingState.tick()) {
+            return;
+        }
+        if (!synced) {
+            synced = true;
+            hasNetwork = false;
+            limitReached = false;
+        }
+        requestResync();
     }
 
     private void requestResync() {
@@ -351,7 +393,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return;
         }
         awaitingFull = true;
-        SccPort.network.sendToServer(new TerminalResyncMessage(terminalX, terminalY, terminalZ));
+        if (SccPort.network != null) {
+            SccPort.network.sendToServer(new TerminalResyncMessage(terminalX, terminalY, terminalZ));
+        }
     }
 
     /** Made by the crafting table, or now possible with the machines of this network. */
@@ -369,28 +413,75 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         return result;
     }
 
-    private void rebuildFromState() {
-        stock = listState.snapshot();
-        List<ItemKey> craftableKeys;
+    private void showChanges(Map<ItemKey, Long> changes) {
+        for (Map.Entry<ItemKey, Long> change : changes.entrySet()) {
+            showCount(
+                change.getKey(),
+                change.getValue()
+                    .longValue());
+        }
+        rowsOld = true;
+    }
+
+    private void showCount(ItemKey key, long count) {
+        if (count > 0L || shownCraftable.contains(key)) {
+            viewModel.set(key, count);
+        } else {
+            viewModel.remove(key);
+        }
+    }
+
+    /** Compares the craftable items with those shown; new ones are taken in a few with each picture. */
+    private void reloadCraftable(boolean askNeiAgain) {
+        List<ItemKey> keys;
         if (!preferences.isShowCraftable()) {
-            craftableKeys = Collections.emptyList();
+            keys = Collections.emptyList();
         } else if (preferences.isOnlyAvailableCraftable()) {
-            craftableKeys = AvailableClient.keys(terminalX, terminalY, terminalZ);
+            keys = AvailableClient.keys(terminalX, terminalY, terminalZ);
         } else {
             machineOnly = machineOnlyKeys();
-            craftableKeys = CraftableClient.keys();
-            if (!machineOnly.isEmpty()) {
-                craftableKeys = new ArrayList<ItemKey>(craftableKeys);
-                craftableKeys.addAll(machineOnly);
+            keys = new ArrayList<ItemKey>(CraftableClient.keys());
+            keys.addAll(machineOnly);
+        }
+        Set<ItemKey> wanted = new LinkedHashSet<ItemKey>(keys);
+        Iterator<ItemKey> shown = shownCraftable.iterator();
+        while (shown.hasNext()) {
+            ItemKey key = shown.next();
+            if (askNeiAgain || !wanted.contains(key)) {
+                shown.remove();
+                TerminalEntry line = viewModel.get(key);
+                if (line != null && line.getCount() <= 0L) {
+                    viewModel.remove(key);
+                }
             }
         }
-        allEntries = TerminalSearch
-            .entries(NeiHidden.filterEntries(OrderTerminalList.merge(stock, craftableKeys, true)));
-        viewModel.setEntries(allEntries);
-        if (filterWindow.isOpen()) {
-            filterWindow.updateEntries(allEntries, filterMod);
+        wanted.removeAll(shownCraftable);
+        newCraftable = wanted.iterator();
+        rowsOld = true;
+    }
+
+    private void takeCraftable() {
+        if (!newCraftable.hasNext()) {
+            return;
         }
-        rebuildView();
+        Map<ItemKey, Long> some = new LinkedHashMap<ItemKey, Long>();
+        while (newCraftable.hasNext() && some.size() < CRAFTABLE_PER_PICTURE) {
+            some.put(newCraftable.next(), Long.valueOf(0L));
+        }
+        for (ItemKey key : NeiHidden.filterEntries(some)
+            .keySet()) {
+            shownCraftable.add(key);
+            if (viewModel.get(key) == null) {
+                viewModel.set(key, 0L);
+            }
+        }
+    }
+
+    /** The share of one picture for keeping the list in order. */
+    private void workOnList() {
+        takeCraftable();
+        viewModel.step(LIST_NANOS_PER_PICTURE);
+        scrollRow = Math.max(0, Math.min(scrollRow, maxScrollRow()));
     }
 
     private void syncModel() {
@@ -414,7 +505,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private List<TerminalEntry> view() {
-        return viewModel.getView();
+        return viewModel.view();
     }
 
     /** Items and fluids in the order of the grid. Made anew only when something changed. */
@@ -529,7 +620,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private int hoveredIndex(int mouseX, int mouseY) {
-        if (!synced || !hasNetwork) {
+        if (!readingState.listUsable(synced, hasNetwork)) {
             return -1;
         }
         int localX = mouseX - guiLeft;
@@ -728,7 +819,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                     preferences.setShowCraftable(next);
                     TerminalClientConfig.save();
                     scrollRow = 0;
-                    rebuildFromState();
+                    reloadCraftable(false);
                     buildTabs();
                 }
             })
@@ -745,7 +836,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                     preferences.setOnlyAvailableCraftable(next);
                     TerminalClientConfig.save();
                     scrollRow = 0;
-                    rebuildFromState();
+                    reloadCraftable(false);
                     buildTabs();
                 }
             })
@@ -897,19 +988,20 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return;
         }
         categoryMenu.close();
-        filterWindow.open(guiLeft + filterAnchorX(), guiTop + 32, allEntries, filterMod, new FilterWindow.ModChange() {
+        filterWindow
+            .open(guiLeft + filterAnchorX(), guiTop + 32, viewModel.all(), filterMod, new FilterWindow.ModChange() {
 
-            @Override
-            public void picked(String modId) {
-                filterMod = modId == null ? "" : modId;
-                preferences.setFilterMod(filterMod);
-                TerminalClientConfig.save();
-                filterWindow.setSelectedMod(filterMod);
-                scrollRow = 0;
-                rebuildView();
-                updateFilterButton();
-            }
-        });
+                @Override
+                public void picked(String modId) {
+                    filterMod = modId == null ? "" : modId;
+                    preferences.setFilterMod(filterMod);
+                    TerminalClientConfig.save();
+                    filterWindow.setSelectedMod(filterMod);
+                    scrollRow = 0;
+                    rebuildView();
+                    updateFilterButton();
+                }
+            });
     }
 
     @Override
@@ -1320,26 +1412,35 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     @Override
     public void updateScreen() {
         super.updateScreen();
+        tickReading();
         orderDialog.tick(System.currentTimeMillis());
         int hidden = NeiHidden.revision();
         if (hiddenRevision != hidden) {
             hiddenRevision = hidden;
-            rebuildFromState();
+            reloadCraftable(true);
         }
         if (craftableRevision != CraftableClient.revision()) {
             craftableRevision = CraftableClient.revision();
-            rebuildFromState();
+            reloadCraftable(false);
         }
         if (availableRevision != AvailableClient.revision()) {
             availableRevision = AvailableClient.revision();
             if (preferences.isOnlyAvailableCraftable()
                 || preferences.isShowCraftable() && !machineOnly.equals(machineOnlyKeys())) {
-                rebuildFromState();
+                reloadCraftable(false);
             }
         }
         if (recentRevision != OrderRecentClient.revision()) {
             recentRevision = OrderRecentClient.revision();
             rebuildView();
+        }
+        ticks++;
+        if (rowsOld && ticks % 5 == 0) {
+            rowsOld = false;
+            rebuildView();
+        }
+        if (filterWindow.isOpen() && ticks % 20 == 0) {
+            filterWindow.updateEntries(viewModel.all(), filterMod);
         }
         searchField.settle(System.currentTimeMillis());
         if (neiSyncAt > 0L && System.currentTimeMillis() >= neiSyncAt) {
@@ -1352,6 +1453,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     public void onGuiClosed() {
+        readingState.closed();
         orderDialog.close();
         searchField.remember();
         if (lastSearchDirty) {
@@ -1593,6 +1695,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void drawWindowBackground(float partialTicks, int mouseX, int mouseY) {
+        workOnList();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         int left = guiLeft;
         int top = guiTop;
@@ -1726,13 +1829,19 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         int listTop = listY();
         int height = listRows() * CELL;
         int gridCenter = TerminalLayout.GRID_X + width / 2;
-        if (synced && !hasNetwork) {
+        if (readingState.isReading()) {
+            drawPlateText(
+                I18n.format("gui.scc_unofficial.terminal.reading", Integer.valueOf(readingState.percent())),
+                gridCenter,
+                listTop + height / 2 - 5,
+                SccGui.MUTED);
+        } else if (synced && !hasNetwork) {
             drawPlateText(
                 I18n.format("gui.scc_unofficial.terminal.nonetwork"),
                 gridCenter,
                 listTop + height / 2 - 5,
                 SccGui.MUTED);
-        } else if (synced && hasNetwork && cells().isEmpty()) {
+        } else if (synced && hasNetwork && cells().isEmpty() && !viewModel.isBusy()) {
             String message;
             boolean storageEmpty = !TerminalFilters.any(filterMod) && category == TerminalCategory.ALL
                 && fullQuery.trim()
@@ -1788,7 +1897,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         int rowCount = listRows();
         int visibleSlots = columns * rowCount;
         List<TerminalCell> shown = cells();
-        boolean drawGrid = synced && hasNetwork && !shown.isEmpty();
+        boolean drawGrid = readingState.listUsable(synced, hasNetwork) && !shown.isEmpty();
         boolean drawPins = pinRows() > 0;
         boolean drawRecent = recentRows() > 0;
         if (drawGrid || drawPins || drawRecent) {

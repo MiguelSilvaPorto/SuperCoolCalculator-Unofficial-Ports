@@ -299,7 +299,10 @@ public final class OrderTreeBuilder {
                 if (partRecipe == null) {
                     continue;
                 }
-                long partAmount = saturatedMultiply(Math.max(1L, partRecipe.getOutputCount()), step.getTimes());
+                long perRun = partRecipe.isSelfConsuming() && partRecipe.netGainPerRun() > 0L
+                    ? partRecipe.netGainPerRun()
+                    : Math.max(1L, partRecipe.getOutputCount());
+                long partAmount = saturatedMultiply(perRun, step.getTimes());
                 List<OrderTreeData.Node> partChildren = buildRecipeChildren(
                     partRecipe,
                     step.getTimes(),
@@ -473,7 +476,9 @@ public final class OrderTreeBuilder {
                     0);
             }
         }
-        long runs = Math.max(1L, ceilDiv(amount, Math.max(1, chosen.getOutputCount())));
+        long perRun = chosen.isSelfConsuming() && chosen.netGainPerRun() > 0L ? chosen.netGainPerRun()
+            : Math.max(1, chosen.getOutputCount());
+        long runs = Math.max(1L, ceilDiv(amount, perRun));
         boolean repeat = !expanded.add(item);
         OrderTreeData.NodeKind kind = root ? OrderTreeData.NodeKind.TARGET : OrderTreeData.NodeKind.CRAFT;
         if (repeat || depth >= MAX_DEPTH) {
@@ -523,8 +528,7 @@ public final class OrderTreeBuilder {
         List<OrderTreeData.Node> children = new ArrayList<OrderTreeData.Node>();
         int omitted = 0;
         for (Ingredient ingredient : recipe.getIngredients()) {
-            if (recipe.isMachineRecipe() && recipe.isSelfConsuming()
-                && containsItem(ingredient, recipe.getOutputKey())) {
+            if (recipe.isSelfConsuming() && ingredient.takesOnly(recipe.getOutputKey())) {
                 continue;
             }
             if (nodes >= OrderLimits.MAX_TREE_NODES) {

@@ -115,6 +115,12 @@ class TierItemsAndRecipesTest {
             assertTranslated(en, key);
             assertTranslated(pt, key);
         }
+        String dimensional = en.get("scc.tip.dimensional_upgrade");
+        assertTrue(dimensional.contains("Network Antenna") && dimensional.contains("works across dimensions"));
+        assertTrue(
+            dimensional.contains("Wireless Transmitter") && dimensional.contains("own dimension"),
+            "wireless transmitter does not bridge dimensions in this port: " + dimensional);
+        assertFalse(dimensional.contains("wireless transmitter: no range limit, works across dimensions"));
     }
 
     private static Map<String, String> readLang(String resource) throws IOException {

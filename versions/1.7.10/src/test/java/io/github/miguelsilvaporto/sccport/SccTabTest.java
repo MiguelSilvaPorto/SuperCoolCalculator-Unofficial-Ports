@@ -25,12 +25,21 @@ class SccTabTest {
         }
         assertEquals(SccTab.ORDER.length, SccTab.place("scc_parts:something_new"));
 
+        assertTrue(SccTab.place("scc_parts:requester") < SccTab.place("scc_logic:logic_calculator"));
+        assertTrue(SccTab.place("scc_logic:logic_calculator") < SccTab.place("scc_parts:interface"));
         String[] breaking = { "scc_unofficial:wall_transfer_calculator_singularity", "scc_breaking:breaking_calculator",
             "scc_breaking:breaking_calculator_red_dwarf", "scc_breaking:breaking_calculator_yellow_star",
             "scc_breaking:breaking_calculator_blue_giant", "scc_breaking:breaking_calculator_neutron_star",
             "scc_breaking:breaking_calculator_singularity", "scc_unofficial:item_storage" };
         for (int i = 1; i < breaking.length; i++) {
             assertTrue(SccTab.place(breaking[i - 1]) < SccTab.place(breaking[i]), breaking[i]);
+        }
+        String[] gravity = { "scc_unofficial:star_anvil", "scc_gravity:gravity_gauntlet", "scc_gravity:star_lasso",
+            "scc_gravity:star_bubble", "scc_gravity:gravity_grenade", "scc_unofficial:star_shield",
+            "scc_gravity:little_star", "scc_unofficial:star_shard", "scc_gravity:gravity_lift",
+            "scc_unofficial:starlight" };
+        for (int i = 1; i < gravity.length; i++) {
+            assertTrue(SccTab.place(gravity[i - 1]) < SccTab.place(gravity[i]), gravity[i]);
         }
     }
 }

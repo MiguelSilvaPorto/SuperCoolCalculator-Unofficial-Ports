@@ -8,6 +8,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.netty.buffer.ByteBuf;
 
 /** Client-to-server Stellar Distributor window action. */
@@ -106,6 +107,9 @@ public final class DistributorActionMessage implements IMessage {
                 }
                 TileEntity tile = world.getTileEntity(message.x, message.y, message.z);
                 if (!(tile instanceof TileEntityStellarDistributor)) {
+                    return null;
+                }
+                if (!SccSecurity.check(player, world, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                     return null;
                 }
                 if (player.openContainer instanceof DistributorContainer) {

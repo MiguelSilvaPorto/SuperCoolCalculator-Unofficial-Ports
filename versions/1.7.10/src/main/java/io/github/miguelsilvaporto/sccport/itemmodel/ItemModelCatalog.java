@@ -20,7 +20,8 @@ public final class ItemModelCatalog {
         BOW,
         GUIDE,
         DESIGN_BRUSH,
-        PORTABLE_SCANNER
+        PORTABLE_SCANNER,
+        FACADE
     }
 
     public static final class Entry {
@@ -66,9 +67,11 @@ public final class ItemModelCatalog {
         "item/portable_scanner",
         false,
         Kind.PORTABLE_SCANNER);
+    /** The facade item: the original builtin/entity renderer draws facade_frame.json plus a stamped block cube. */
+    public static final Entry FACADE = new Entry("facade", "item/facade_frame", false, Kind.FACADE);
 
     public static final Entry[] ALL = { WIRELESS_TERMINAL, WIRELESS_CRAFTING_TERMINAL, WRENCH, NETWORK_TOOL,
-        SETTINGS_CARD, DRILL, BLADE, BOW, GUIDE, DESIGN_BRUSH, PORTABLE_SCANNER };
+        SETTINGS_CARD, DRILL, BLADE, BOW, GUIDE, DESIGN_BRUSH, PORTABLE_SCANNER, FACADE };
 
     private ItemModelCatalog() {}
 

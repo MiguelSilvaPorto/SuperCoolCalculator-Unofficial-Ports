@@ -10,6 +10,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 /**
  * One tier upgrade stone (step or Basic-to-higher shortcut). Adapted from Super Cool Calculator
@@ -56,9 +57,11 @@ public class TierUpgradeItem extends Item {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> tooltip, boolean advanced) {
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             EnumChatFormatting.GRAY + StatCollector
                 .translateToLocalFormatted("scc.tip.upgrade", TierUpgrades.tierName(from), TierUpgrades.tierName(to)));
-        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.tip.upgrade.keeps"));
+        TooltipLines
+            .add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.tip.upgrade.keeps"));
     }
 }

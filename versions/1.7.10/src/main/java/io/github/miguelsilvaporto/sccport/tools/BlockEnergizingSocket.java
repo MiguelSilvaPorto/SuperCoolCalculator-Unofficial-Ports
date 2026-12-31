@@ -9,7 +9,6 @@ package io.github.miguelsilvaporto.sccport.tools;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.item.EntityItem;
@@ -26,10 +25,13 @@ import net.minecraft.world.World;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Compact SCC base for RF receivers; 8 RF rod slots, internal buffer and beam renderer. */
-public class BlockEnergizingSocket extends BlockContainer {
+public class BlockEnergizingSocket extends SettingsBlockContainer {
 
     public static int renderId = -1;
 
@@ -107,7 +109,7 @@ public class BlockEnergizingSocket extends BlockContainer {
                     if (held.stackSize <= 0) {
                         player.inventory.mainInventory[player.inventory.currentItem] = null;
                     }
-                    player.inventory.markDirty();
+                    PlayerItems.changed(player);
                 }
                 world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, stepSound.func_150496_b(), 0.7F, 1.4F);
                 return true;
@@ -135,6 +137,9 @@ public class BlockEnergizingSocket extends BlockContainer {
             List<ItemStack> drops = socket.drainRods();
             for (ItemStack stack : drops) {
                 if (stack == null || stack.stackSize <= 0) {
+                    continue;
+                }
+                if (WrenchDrops.record(stack)) {
                     continue;
                 }
                 EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);

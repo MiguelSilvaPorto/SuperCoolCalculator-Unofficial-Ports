@@ -6,6 +6,7 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -35,7 +36,7 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     private boolean viewResolved;
 
     public WorldOrderHost(World world, int anchorX, int anchorY, int anchorZ) {
-        this(world, anchorX, anchorY, anchorZ, null);
+        this(world, anchorX, anchorY, anchorZ, new IdentityHashMap<NetworkView, List<MachineSlot>>());
     }
 
     WorldOrderHost(World world, int anchorX, int anchorY, int anchorZ,
@@ -47,7 +48,8 @@ public final class WorldOrderHost implements ProcessingOrderHost {
         this.sharedSlots = sharedSlots;
     }
 
-    private NetworkView view() {
+    /** The network of the anchor, looked up once for one tick of the order. */
+    NetworkView view() {
         if (viewResolved) {
             return cachedView;
         }

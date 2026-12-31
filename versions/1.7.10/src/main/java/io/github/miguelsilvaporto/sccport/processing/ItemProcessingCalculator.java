@@ -19,6 +19,9 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
+
 /** Item of the six Processing Calculator blocks. */
 public class ItemProcessingCalculator extends ItemBlock {
 
@@ -29,6 +32,9 @@ public class ItemProcessingCalculator extends ItemBlock {
     @Override
     public boolean placeBlockAt(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ, int metadata) {
+        if (!SccSecurity.checkJoin(player, world, x, y, z)) {
+            return false;
+        }
         ForgeDirection clicked = ForgeDirection.getOrientation(side);
         int facing = (clicked == ForgeDirection.UNKNOWN ? ForgeDirection.NORTH : clicked.getOpposite()).ordinal();
         return super.placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, facing);
@@ -36,7 +42,7 @@ public class ItemProcessingCalculator extends ItemBlock {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(StatCollector.translateToLocal(BlockProcessingCalculator.tooltipKey()));
+        TooltipLines.add(tooltip, StatCollector.translateToLocal(BlockProcessingCalculator.tooltipKey()));
     }
 
     @Override
@@ -51,13 +57,32 @@ public class ItemProcessingCalculator extends ItemBlock {
     /** Creates an item stack carrying every setting and taught recipe of a calculator. */
     public static ItemStack stackFor(Item item, NBTTagCompound state) {
         ItemStack stack = new ItemStack(item, 1, 0);
-        if (item == null) {
+        if (item == null || state == null || state.hasNoTags() || isDefaultState(state)) {
             return stack;
         }
-        if (state != null && !state.hasNoTags()) {
-            stack.setTagCompound((NBTTagCompound) state.copy());
-        }
+        stack.setTagCompound((NBTTagCompound) state.copy());
         return stack;
+    }
+
+    private static boolean isDefaultState(NBTTagCompound state) {
+        for (Object keyObject : state.func_150296_c()) {
+            String key = String.valueOf(keyObject);
+            if (!"settings".equals(key) && !"recipes".equals(key) && !"activeSlot".equals(key)) {
+                return false;
+            }
+        }
+        if (state.hasKey("recipes", 9) && state.getTagList("recipes", 10)
+            .tagCount() > 0) {
+            return false;
+        }
+        if (state.hasKey("activeSlot") && state.getInteger("activeSlot") >= 0) {
+            return false;
+        }
+        if (state.hasKey("settings", 10)) {
+            return new ProcessingSettings().writeToNBT()
+                .equals(state.getCompoundTag("settings"));
+        }
+        return true;
     }
 
     public static ItemStack stackFor(Item item, ProcessingSettings settings, RecipeBook book) {

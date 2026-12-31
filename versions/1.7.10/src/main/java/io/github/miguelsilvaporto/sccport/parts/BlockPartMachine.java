@@ -8,7 +8,6 @@ package io.github.miguelsilvaporto.sccport.parts;
 
 import java.util.ArrayList;
 
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
@@ -24,10 +23,11 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Full-block machine with a six-way front face: Constructor and Destructor. */
-public abstract class BlockPartMachine extends BlockContainer {
+public abstract class BlockPartMachine extends SettingsBlockContainer {
 
     @SideOnly(Side.CLIENT)
     private IIcon iconFront;
@@ -98,6 +98,15 @@ public abstract class BlockPartMachine extends BlockContainer {
             return;
         }
         world.setBlockMetadataWithNotify(x, y, z, PartFrontTurn.facingForPlacer(placer), 2);
+        if (placer instanceof EntityPlayer) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            EntityPlayer player = (EntityPlayer) placer;
+            if (tile instanceof TileEntityDestructor) {
+                ((TileEntityDestructor) tile).setOwner(player);
+            } else if (tile instanceof TileEntityConstructor) {
+                ((TileEntityConstructor) tile).setOwner(player);
+            }
+        }
         NetworkCache.invalidate(world);
     }
 
@@ -147,12 +156,15 @@ public abstract class BlockPartMachine extends BlockContainer {
     @Override
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
-        drops.add(new ItemStack(this, 1, 0));
+        drops.add(
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings
+                .stackFor(this, world == null ? null : world.getTileEntity(x, y, z)));
         return drops;
     }
 
     @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
-        return new ItemStack(this, 1, 0);
+        return io.github.miguelsilvaporto.sccport.settings.BlockSettings
+            .stackFor(this, world == null ? null : world.getTileEntity(x, y, z));
     }
 }

@@ -252,6 +252,14 @@ public interface MachineTarget {
         map.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + amount));
     }
 
+    static void addContentFluid(Map<FluidKey, Integer> map, FluidKey key, int amount) {
+        if (key == null || amount <= 0) {
+            return;
+        }
+        Integer current = map.get(key);
+        map.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + amount));
+    }
+
     /** True when the target can clear arbitrary leftovers from its input slots/fluids. */
     default boolean clearsLeftovers() {
         return false;
@@ -335,6 +343,19 @@ public interface MachineTarget {
 
     /** Releases the reservation if held by {@code owner}. */
     void release(Object owner);
+
+    /** The tile entity behind this view; another one at the same place means the chunk was loaded again. */
+    default Object machineObject() {
+        return this;
+    }
+
+    /**
+     * True for a machine this mod knows, whose finished results may be collected without being asked. False
+     * for a chest or an unknown machine, where the same slot may hold what the player put there.
+     */
+    default boolean recognised() {
+        return true;
+    }
 
     /**
      * Whether items still visible on an unavailable target may be taken back. Real tile

@@ -16,6 +16,7 @@ public final class OrderKeys {
     public static final String REASON_FAILED = "scc_order.reason.failed";
     public static final String REASON_BUSY = "scc_order.reason.busy";
     public static final String REASON_EXECUTION = "scc_order.reason.execution";
+    public static final String REASON_FLUID_STORAGE = "scc_order.reason.fluidstorage";
 
     public static final String MSG_ORDERED = "scc_order.msg.ordered";
     public static final String MSG_FAILED = "scc_order.msg.failed";

@@ -6,6 +6,7 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
@@ -27,6 +29,9 @@ import net.minecraftforge.common.util.ForgeDirection;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -41,7 +46,7 @@ import io.github.miguelsilvaporto.sccport.transfer.SideModes;
  * drives the world-free {@link ProcessingEngine} with items from the cable network. Nothing here
  * loads a chunk or runs when the calculator is idle and has no active task.
  */
-public class TileEntityProcessingCalculator extends TileEntity {
+public class TileEntityProcessingCalculator extends TileEntity implements BlockSettingsHost {
 
     private static final int[][] HORIZONTAL = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 
@@ -54,12 +59,15 @@ public class TileEntityProcessingCalculator extends TileEntity {
     private int syncRevision;
     private int engineCooldown;
     private int fuelCooldown;
+    private int idleCooldown;
     private int activeSlot = -1;
     private long lastRunsDone = -1L;
     private ProcessingEngine.Status lastStatus = ProcessingEngine.Status.IDLE;
     private String lastMessage = "";
     private boolean worked;
     private boolean externalActive;
+    /** False while the order shown here still waits for a machine. */
+    private boolean externalWorking;
     private String externalStatus = "";
     private String externalMessage = "";
     private long externalDelivered;
@@ -69,6 +77,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
     private long externalEtaTicks = -1L;
     private int externalStepMachines;
     private String externalMachineLines = "";
+    private transient long logicHoldUntil;
 
     public TileEntityProcessingCalculator() {
         this(SccTier.BASIC);
@@ -129,6 +138,16 @@ public class TileEntityProcessingCalculator extends TileEntity {
         return externalActive;
     }
 
+    /** Pauses this calculator until the given world time; called by Logic Calculator calc nodes. */
+    public void holdByLogic(long until) {
+        logicHoldUntil = until;
+    }
+
+    /** True while a Logic Calculator keeps this calculator paused. */
+    public boolean logicPaused() {
+        return worldObj != null && worldObj.getTotalWorldTime() < logicHoldUntil;
+    }
+
     /** Progress of an asynchronous order job driving the machine in front of this block. */
     public void setExternalTask(boolean working, String status, String message, long delivered, long target,
         long runsDone, long runsPlanned) {
@@ -143,6 +162,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         // Ownership stays true while an order job waits for a machine or works, so the window
         // shows progress and its Cancel button remains usable.
         externalActive = true;
+        externalWorking = working;
         externalStatus = status == null ? "" : status;
         externalMessage = message == null ? "" : message;
         externalDelivered = delivered;
@@ -193,6 +213,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
             return;
         }
         externalActive = false;
+        externalWorking = false;
         externalStatus = "";
         externalMessage = "";
         externalDelivered = 0L;
@@ -253,9 +274,21 @@ public class TileEntityProcessingCalculator extends TileEntity {
             }
         }
 
+        private NetworkView readyView() {
+            NetworkView current = view();
+            if (current == null) {
+                return null;
+            }
+            current.keepFresh(TileEntityProcessingCalculator.this);
+            if (current.isDiscovering() && !current.readMissing()) {
+                return null;
+            }
+            return current;
+        }
+
         @Override
         public long getAmount(FluidKey fluid) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             if (current == null || fluid == null) {
                 return 0L;
             }
@@ -270,7 +303,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
         @Override
         public long drain(FluidKey fluid, long amount, boolean simulate) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             if (current == null || fluid == null || amount <= 0L) {
                 return 0L;
             }
@@ -284,7 +317,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
         @Override
         public long fill(FluidKey fluid, long amount, boolean simulate) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             if (current == null || fluid == null || amount <= 0L) {
                 return 0L;
             }
@@ -298,25 +331,25 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
         @Override
         public Map<ItemKey, Long> list() {
-            NetworkView current = view();
+            NetworkView current = readyView();
             return current == null ? Collections.<ItemKey, Long>emptyMap() : current.list();
         }
 
         @Override
         public long count(ItemKey key) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             return current == null || key == null ? 0L : current.count(key);
         }
 
         @Override
         public ItemStack insert(ItemStack input, boolean simulate) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             return current == null ? input : current.insert(input, simulate);
         }
 
         @Override
         public ItemStack extract(ItemKey key, int amount, boolean simulate) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             return current == null ? null : current.extract(key, amount, simulate);
         }
     }
@@ -364,6 +397,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
                 return null;
             }
             String blockName = Block.blockRegistry.getNameForObject(block);
+            int kind = MachineTargets.kindOf(block, worldObj.getBlockMetadata(tx, ty, tz), tile);
             if ("minecraft:lit_furnace".equals(blockName)) {
                 // a furnace changes its block while it burns, but it is the same machine
                 blockName = FurnaceMachineTarget.TYPE;
@@ -380,7 +414,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
                 for (int i = 0; i < inputs.length; i++) {
                     inputs[i] = i;
                 }
-                String type = blockName == null || blockName.isEmpty() ? TaughtRecipe.ANY_MACHINE : blockName;
+                String type = MachineTargets.typeFor(blockName, kind);
                 target = new InventoryMachineTarget(
                     tile,
                     id,
@@ -388,11 +422,11 @@ public class TileEntityProcessingCalculator extends TileEntity {
                     inventory,
                     inputs,
                     new int[0],
-                    new int[] { size - 1 });
+                    new int[] { size - 1 }).unrecognised();
             } else {
                 ForgeDirection side = ForgeDirection.getOrientation(facing())
                     .getOpposite();
-                target = MachineTargets.wrap(tile, id, blockName, side);
+                target = MachineTargets.wrap(tile, id, blockName, kind, side);
             }
             return applyRouting(target, tile);
         } catch (Throwable ignored) {
@@ -495,6 +529,20 @@ public class TileEntityProcessingCalculator extends TileEntity {
         return Collections.singletonList(new ProcessingEngine.Offer(target, settings, redstonePowered()).at(x, y, z));
     }
 
+    private List<MachineTarget> presentMachines() {
+        List<ProcessingEngine.Offer> offers = machinesForFront();
+        if (offers.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<MachineTarget> present = new ArrayList<MachineTarget>(offers.size());
+        for (ProcessingEngine.Offer offer : offers) {
+            if (offer != null && offer.target != null) {
+                present.add(offer.target);
+            }
+        }
+        return present;
+    }
+
     public String targetMachineType() {
         MachineTarget target = machineInFront();
         if (target == null) {
@@ -527,6 +575,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         if (amount <= 0L) {
             amount = Math.max(1, settings.batchMultiplier());
         }
+        engine.setPresentMachines(presentMachines());
         engine.reset();
         engine.applySettings(settings);
         engine.setRedstonePowered(redstonePowered());
@@ -659,6 +708,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
     public void wake() {
         engineCooldown = 0;
         fuelCooldown = 0;
+        idleCooldown = 0;
     }
 
     private void setBlockActive(boolean active) {
@@ -682,6 +732,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
         boolean engineActive = engine.isActive();
         if (!engineActive && !externalActive) {
+            tickIdle();
             return;
         }
         Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
@@ -708,6 +759,10 @@ public class TileEntityProcessingCalculator extends TileEntity {
             }
         }
         if (!engineActive) {
+            if (!externalWorking) {
+                // The order may be waiting because of what lies in the machine.
+                tickIdle();
+            }
             return;
         }
         if (engineCooldown > 0) {
@@ -717,6 +772,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         engineCooldown = Math.max(0, cooldownTicks() - 1);
         engine.applySettings(settings);
         engine.setRedstonePowered(redstonePowered());
+        engine.setLogicPaused(logicPaused());
         try {
             // Its own chunk is loaded (the tile ticks); if the machine's chunk is unloaded,
             // leave the engine untouched and resume when that chunk comes back.
@@ -749,6 +805,66 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
     }
 
+    private void tickIdle() {
+        boolean waiting = engine.pendingReturns();
+        if (!settings.autoPull() && !settings.autoDrain() && !waiting) {
+            return;
+        }
+        if (idleCooldown > 0) {
+            idleCooldown--;
+            return;
+        }
+        idleCooldown = 19;
+        try {
+            if (waiting && engine.flushPending()) {
+                markDirty();
+            }
+            if (!worldObj.blockExists(targetX(), targetY(), targetZ())
+                || heldByAnother(targetX(), targetY(), targetZ())) {
+                return;
+            }
+            engine.applySettings(settings);
+            List<ProcessingEngine.Offer> machines = machinesForFront();
+            if (machines.isEmpty()) {
+                return;
+            }
+            engine.tickOffers(machines);
+        } catch (Throwable ignored) {
+            // a foreign machine must never break the idle tick
+        }
+    }
+
+    /**
+     * True while a task or an order still has its work in the machine in front. Claims only live in memory, so
+     * after a restart this looks at the saved tasks themselves. A neighbour that is not loaded may have one.
+     */
+    private boolean heldByAnother(int tx, int ty, int tz) {
+        for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS) {
+            int x = tx + direction.offsetX;
+            int y = ty + direction.offsetY;
+            int z = tz + direction.offsetZ;
+            if (x == xCoord && y == yCoord && z == zCoord || y < 0 || y > 255) {
+                continue;
+            }
+            if (!worldObj.blockExists(x, y, z)) {
+                return true;
+            }
+            TileEntity tile = worldObj.getTileEntity(x, y, z);
+            if (tile instanceof TileEntityProcessingCalculator) {
+                TileEntityProcessingCalculator other = (TileEntityProcessingCalculator) tile;
+                if (!other.engine.reservedMachineId()
+                    .isEmpty() && other.faces(tx, ty, tz)) {
+                    return true;
+                }
+            }
+        }
+        return ProcessingOrders.holdsMachine(worldObj, tx, ty, tz);
+    }
+
+    boolean faces(int x, int y, int z) {
+        return targetX() == x && targetY() == y && targetZ() == z;
+    }
+
     private void syncActiveState() {
         if (worldObj != null && !worldObj.isRemote) {
             Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
@@ -761,7 +877,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
     /** Called by the block before it is removed: cancel and return what can be returned now. */
     public void onBroken() {
-        if (!engine.isActive()) {
+        if (!engine.isActive() && !engine.pendingReturns()) {
             return;
         }
         engine.cancel();
@@ -786,9 +902,12 @@ public class TileEntityProcessingCalculator extends TileEntity {
                     int chunk = (int) Math.min(64L, count);
                     ItemStack stack = entry.getKey()
                         .toStack(chunk);
+                    count -= chunk;
+                    if (WrenchDrops.record(stack)) {
+                        continue;
+                    }
                     worldObj.spawnEntityInWorld(
                         new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack));
-                    count -= chunk;
                 }
             }
             engine.clearPendingReturns();
@@ -809,6 +928,40 @@ public class TileEntityProcessingCalculator extends TileEntity {
         book.writeToNBT(tag);
         tag.setInteger("activeSlot", activeSlot);
         return tag;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        if (settings.isDefault() && activeSlot < 0
+            && book.allStored()
+                .isEmpty()
+            && book.pendingCount() == 0) {
+            return null;
+        }
+        return captureState();
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound tag) {
+        applyState(tag);
+    }
+
+    @Override
+    public void writeSettingsToItem(ItemStack stack) {
+        NBTTagCompound tag = captureSettings();
+        stack.setTagCompound(tag == null ? null : (NBTTagCompound) tag.copy());
+    }
+
+    @Override
+    public NBTTagCompound settingsFromItem(ItemStack stack) {
+        if (stack == null || !stack.hasTagCompound()) {
+            return null;
+        }
+        NBTTagCompound root = stack.getTagCompound();
+        if (root.hasKey("settings", 10) || root.hasKey("recipes", 9) || root.hasKey("activeSlot")) {
+            return (NBTTagCompound) root.copy();
+        }
+        return BlockSettings.settingsOfItem(stack);
     }
 
     /** Reads settings and recipes from a captured state (tile NBT or item stack). */
@@ -848,6 +1001,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
         tag.setInteger("activeSlot", activeSlot);
         if (engine.isActive() || engine.recipe() != null
+            || engine.pendingReturns()
             || engine.foreignReport() != null && !engine.foreignReport()
                 .isEmpty()) {
             tag.setTag("engine", engine.writeToNBT());
@@ -875,6 +1029,39 @@ public class TileEntityProcessingCalculator extends TileEntity {
         tag.setString("targetBlock", targetBlockName());
         String machineType = targetMachineType();
         tag.setString("machineType", machineType == null ? "" : machineType);
+        MachineTarget front = machineInFront();
+        if (front instanceof StructuredTarget) {
+            StructuredTarget structured = (StructuredTarget) front;
+            String structureBlock = structured.structureBlockName();
+            String structureState = structured.structureStateKey();
+            tag.setString("structureBlock", structureBlock == null ? "" : structureBlock);
+            tag.setString("structureState", structureState == null ? "" : structureState);
+            NBTTagList parts = new NBTTagList();
+            List<StructuredTarget.StructureLine> lines = structured.structureLines();
+            if (lines != null) {
+                for (StructuredTarget.StructureLine line : lines) {
+                    if (line == null || line.role == null) {
+                        continue;
+                    }
+                    NBTTagCompound single = new NBTTagCompound();
+                    single.setString("role", line.role.id());
+                    single.setInteger("number", line.number);
+                    single.setInteger("x", line.x);
+                    single.setInteger("y", line.y);
+                    single.setInteger("z", line.z);
+                    single.setBoolean("usable", line.usable);
+                    single.setBoolean("me", line.me);
+                    single.setBoolean("voided", line.voided);
+                    single.setBoolean("crafting", line.crafting);
+                    parts.appendTag(single);
+                }
+            }
+            tag.setTag("structureParts", parts);
+        } else {
+            tag.setString("structureBlock", "");
+            tag.setString("structureState", "");
+            tag.setTag("structureParts", new NBTTagList());
+        }
         NBTTagCompound settingsTag = new NBTTagCompound();
         settings.writeToNBT(settingsTag);
         tag.setTag("settings", settingsTag);

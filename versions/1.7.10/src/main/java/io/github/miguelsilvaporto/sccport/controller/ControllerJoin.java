@@ -39,6 +39,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.logic.BlockLogicCalculator;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
@@ -325,6 +326,9 @@ public final class ControllerJoin {
             }
             if (block instanceof BlockBreakingCalculator) {
                 return ((BlockBreakingCalculator) block).rawPowerCostHundredths();
+            }
+            if (block instanceof BlockLogicCalculator) {
+                return 100;
             }
             if (block instanceof BlockCalculationCrafter) {
                 return CrafterProxy.rawCost((BlockCalculationCrafter) block, null);

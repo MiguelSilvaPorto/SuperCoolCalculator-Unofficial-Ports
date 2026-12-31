@@ -289,6 +289,54 @@ class InterfacePartsTest {
     }
 
     @Test
+    void interfacePutsNothingIntoANetworkThatIsStillBeingRead() {
+        Item a = item(64);
+        TestWorld world = new TestWorld();
+        List<TestChest> chests = new ArrayList<TestChest>();
+        for (int i = 0; i < 256; i++) {
+            world.put(i, 0, 0, new io.github.miguelsilvaporto.sccport.block.TileEntityCable(true), true);
+            world.put(i, 0, 1, new TileEntityStorageConnector(3), true);
+            TestChest chest = new TestChest(27);
+            chests.add(chest);
+            world.put(i, 0, 2, chest, false);
+        }
+        NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
+        assertEquals(
+            256,
+            view.storages()
+                .size());
+        view.advanceRefresh(0L);
+        assertTrue(view.isDiscovering(), "256 chests need more than one discovery turn");
+
+        InterfaceEngine engine = new InterfaceEngine();
+        assertEquals(7, engine.addToBufferDirect(0, stack(a, 7)));
+        List<ItemStack> leftovers = InterfaceNetwork.emptyInto(engine, view);
+        assertEquals(1, leftovers.size(), "the buffered stack must not go into a half-read network");
+        assertEquals(7, leftovers.get(0).stackSize);
+        int stored = 0;
+        for (TestChest chest : chests) {
+            stored += chest.totalItems();
+        }
+        assertEquals(0, stored, "no chest was written while the network was still being read");
+
+        int tick = 1;
+        while (view.isDiscovering() && tick < 100) {
+            view.advanceRefresh(tick++);
+        }
+        assertFalse(view.isDiscovering(), "discovery finished");
+        assertEquals(7, engine.addToBufferDirect(0, stack(a, 7)));
+        assertTrue(
+            InterfaceNetwork.emptyInto(engine, view)
+                .isEmpty(),
+            "once the reading is done the interface returns its buffer to the network");
+        stored = 0;
+        for (TestChest chest : chests) {
+            stored += chest.totalItems();
+        }
+        assertEquals(7, stored);
+    }
+
+    @Test
     void subnetBulkStorageExposesRemoteStockAndSurvivesCircle() {
         Item a = item(64);
         TestChest remote = new TestChest(2);

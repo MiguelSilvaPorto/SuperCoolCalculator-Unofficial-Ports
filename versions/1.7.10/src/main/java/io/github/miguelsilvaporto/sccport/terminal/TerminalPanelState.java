@@ -17,6 +17,7 @@ public final class TerminalPanelState {
     public static final int KIND_STORAGE_MONITOR = 2;
     public static final int KIND_CRAFTING_MONITOR = 3;
     public static final int KIND_CALCULATOR_MONITOR = 4;
+    public static final int KIND_SECURITY = 5;
 
     private final int kind;
     private final CraftingGridState grid;
@@ -35,7 +36,7 @@ public final class TerminalPanelState {
     }
 
     private static int normalizeKind(int kind) {
-        return kind >= KIND_TERMINAL && kind <= KIND_CALCULATOR_MONITOR ? kind : KIND_TERMINAL;
+        return kind >= KIND_TERMINAL && kind <= KIND_SECURITY ? kind : KIND_TERMINAL;
     }
 
     public int kind() {
@@ -62,6 +63,10 @@ public final class TerminalPanelState {
         return kind == KIND_CALCULATOR_MONITOR;
     }
 
+    public boolean security() {
+        return kind == KIND_SECURITY;
+    }
+
     public MonitorKind monitorKind() {
         return MonitorKind.byPanelKind(kind);
     }
@@ -69,6 +74,36 @@ public final class TerminalPanelState {
     /** Null for non-crafting panels; the shared grid for a Crafting Terminal panel. */
     public CraftingGridState gridState() {
         return grid;
+    }
+
+    /** Settings only: watched item/fluid and display, or report/slot/display; never counts or rates. */
+    public NBTTagCompound captureSettings() {
+        if (monitor != null) {
+            NBTTagCompound tag = monitor.wallSettings();
+            return tag.hasNoTags() ? null : tag;
+        }
+        if (calculator != null) {
+            NBTTagCompound tag = calculator.wallSettings();
+            String report = calculator.report();
+            if (report != null && !report.isEmpty()) {
+                tag.setString("Report", report);
+            }
+            return tag.hasNoTags() ? null : tag;
+        }
+        return null;
+    }
+
+    /** Applies settings carried by a monitor panel item. */
+    public void applySettings(NBTTagCompound settings) {
+        if (settings == null) {
+            return;
+        }
+        if (monitor != null) {
+            monitor.applyWallSettings(settings);
+        } else if (calculator != null) {
+            calculator.setReport(settings.getString("Report"));
+            calculator.applyWallSettings(settings);
+        }
     }
 
     /** Non-null only for a Storage Monitor panel. */

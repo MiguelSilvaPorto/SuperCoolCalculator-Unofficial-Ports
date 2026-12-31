@@ -81,6 +81,21 @@ final class ProcessingTestSupport {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    static void registerBlock(net.minecraft.block.Block block, String name) {
+        try {
+            RegistryNamespaced registry = net.minecraft.block.Block.blockRegistry;
+            Field objectsField = RegistrySimple.class.getDeclaredField("registryObjects");
+            objectsField.setAccessible(true);
+            ((Map<String, Object>) objectsField.get(registry)).put(name, block);
+            Field idMapField = RegistryNamespaced.class.getDeclaredField("underlyingIntegerMap");
+            idMapField.setAccessible(true);
+            ((ObjectIntIdentityMap) idMapField.get(registry)).func_148746_a(block, NEXT_ID.getAndIncrement());
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Could not register test block", e);
+        }
+    }
+
     private static void registerForTests(Item item, int id, String name) {
         try {
             RegistryNamespaced registry = Item.itemRegistry;
@@ -171,7 +186,7 @@ final class ProcessingTestSupport {
         return ItemKey.of(stack(item, 1, damage));
     }
 
-    static final class TestStore implements ItemStore {
+    static class TestStore implements ItemStore {
 
         private final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
 

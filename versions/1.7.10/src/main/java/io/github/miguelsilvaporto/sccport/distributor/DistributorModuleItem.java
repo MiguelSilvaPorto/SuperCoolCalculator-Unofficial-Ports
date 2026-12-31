@@ -8,6 +8,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+
 /** FE, Source and Charging modules of the Stellar Distributor; stackable to 16 like the original. */
 public class DistributorModuleItem extends Item {
 
@@ -55,10 +57,12 @@ public class DistributorModuleItem extends Item {
         }
         String tip = StatCollector.translateToLocal(kind.tipKey());
         if (tip != null && !tip.isEmpty() && !tip.equals(kind.tipKey())) {
-            tooltip.add(EnumChatFormatting.GRAY + tip);
+            TooltipLines.add(tooltip, EnumChatFormatting.GRAY + tip);
         }
         if (kind == Kind.SOURCE) {
-            tooltip.add(EnumChatFormatting.DARK_RED + StatCollector.translateToLocal("scc.tip.source_module.requires"));
+            TooltipLines.add(
+                tooltip,
+                EnumChatFormatting.DARK_RED + StatCollector.translateToLocal("scc.tip.source_module.requires"));
         }
     }
 

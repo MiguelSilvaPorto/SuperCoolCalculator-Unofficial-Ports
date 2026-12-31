@@ -25,6 +25,12 @@ public final class BlockIcons {
     public static IIcon craftingTerminalSideR;
     public static IIcon craftingTerminalTop;
     public static IIcon craftingTerminalBottom;
+    public static IIcon securityTerminalFront;
+    public static IIcon securityTerminalBack;
+    public static IIcon securityTerminalSideL;
+    public static IIcon securityTerminalSideR;
+    public static IIcon securityTerminalTop;
+    public static IIcon securityTerminalBottom;
     public static IIcon antennaSide;
     public static IIcon antennaParts;
     public static IIcon antennaTop;
@@ -72,6 +78,12 @@ public final class BlockIcons {
         craftingTerminalSideR = register.registerIcon(SccPort.MODID + ":crafting_terminal_side_r");
         craftingTerminalTop = register.registerIcon(SccPort.MODID + ":crafting_terminal_top");
         craftingTerminalBottom = register.registerIcon(SccPort.MODID + ":crafting_terminal_bottom");
+        securityTerminalFront = register.registerIcon(SccPort.MODID + ":security_terminal_front");
+        securityTerminalBack = register.registerIcon(SccPort.MODID + ":security_terminal_back");
+        securityTerminalSideL = register.registerIcon(SccPort.MODID + ":security_terminal_side_l");
+        securityTerminalSideR = register.registerIcon(SccPort.MODID + ":security_terminal_side_r");
+        securityTerminalTop = register.registerIcon(SccPort.MODID + ":security_terminal_top");
+        securityTerminalBottom = register.registerIcon(SccPort.MODID + ":security_terminal_bottom");
         antennaSide = register.registerIcon(SccPort.MODID + ":network_antenna");
         antennaParts = register.registerIcon(SccPort.MODID + ":network_antenna_parts");
         antennaTop = register.registerIcon(SccPort.MODID + ":network_antenna_top");

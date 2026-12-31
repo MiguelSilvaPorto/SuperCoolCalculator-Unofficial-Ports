@@ -16,6 +16,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.gear.GearChargeRules;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.github.miguelsilvaporto.sccport.gravity.PoweredGadget;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sound.client.FxSounds;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
@@ -70,8 +71,7 @@ public final class GearChargeWarning {
     }
 
     public static boolean watched(ItemStack stack) {
-        // Original: StellarGear.isGear || StarGadgets.isPowered. Gadgets are not built in this port.
-        return StellarGear.isGear(stack);
+        return StellarGear.isGear(stack) || PoweredGadget.is(stack);
     }
 
     private static void check(EntityPlayer player, String slot, ItemStack stack) {

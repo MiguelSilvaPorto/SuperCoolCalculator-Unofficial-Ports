@@ -49,6 +49,15 @@ public class TileEntityRedstoneEmitter extends TileEntity implements SettingsCar
     }
 
     @Override
+    public NBTTagCompound captureSettings() {
+        if (item == null && amount == RedstoneEmitterLogic.DEFAULT_AMOUNT
+            && mode == RedstoneEmitterLogic.MODE_AT_LEAST) {
+            return null;
+        }
+        return copySettings();
+    }
+
+    @Override
     public NBTTagCompound copySettings() {
         NBTTagCompound tag = new NBTTagCompound();
         if (item != null) {
@@ -138,6 +147,10 @@ public class TileEntityRedstoneEmitter extends TileEntity implements SettingsCar
             try {
                 NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
                 if (view != null) {
+                    view.keepFresh(this);
+                    if (view.isDiscovering() && !view.readMissing()) {
+                        return;
+                    }
                     stock = view.count(item);
                 }
             } catch (Throwable ignored) {

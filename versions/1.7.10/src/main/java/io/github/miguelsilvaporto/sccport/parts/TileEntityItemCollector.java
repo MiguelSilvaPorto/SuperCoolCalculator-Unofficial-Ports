@@ -7,7 +7,9 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
@@ -18,6 +20,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -31,11 +34,17 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
     public static final int DEFAULT_RANGE = 3;
     public static final int DEFAULT_EVERY = 10;
 
+    private static final int SWEEP_ENTITY_BUDGET = 64;
+    /** So many kinds may be refused before the network counts as full for this sweep. */
+    private static final int SWEEP_REFUSED_BUDGET = 16;
+    private static final long SWEEP_NANOS_BUDGET = 1_500_000L;
+
     private int range = DEFAULT_RANGE;
     private int every = DEFAULT_EVERY;
     private final ItemFilter filter = new ItemFilter();
     private long collected;
     private transient long nextSweep;
+    private transient int sweepTurn;
 
     public int range() {
         return range;
@@ -83,6 +92,14 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
     }
 
     @Override
+    public NBTTagCompound captureSettings() {
+        if (range == DEFAULT_RANGE && every == DEFAULT_EVERY && filter.isEmpty() && !filter.blacklist()) {
+            return null;
+        }
+        return copySettings();
+    }
+
+    @Override
     public NBTTagCompound copySettings() {
         NBTTagCompound tag = new NBTTagCompound();
         tag.setInteger("range", range);
@@ -120,11 +137,11 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
         if (now < nextSweep) {
             return;
         }
-        nextSweep = now + Math.max(1, every);
-        sweep(worldObj, now);
+        boolean more = sweep(worldObj, now);
+        nextSweep = now + (more ? 1L : (long) Math.max(1, every));
     }
 
-    private void sweep(World world, long now) {
+    private boolean sweep(World world, long now) {
         AxisAlignedBB box = AxisAlignedBB.getBoundingBox(
             xCoord - range,
             yCoord - range,
@@ -136,16 +153,29 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
         try {
             found = world.getEntitiesWithinAABB(EntityItem.class, box);
         } catch (Throwable ignored) {
-            return;
+            return false;
         }
         if (found == null || found.isEmpty()) {
-            return;
+            return false;
         }
         List<EntityItem> entities = new ArrayList<EntityItem>(found);
+        int total = entities.size();
+        int start = Math.floorMod(sweepTurn, total);
+        int checked = 0;
+        boolean more = false;
+        boolean full = false;
+        long deadline = System.nanoTime() + SWEEP_NANOS_BUDGET;
         NetworkView view = null;
         boolean changed = false;
+        Set<ItemKey> refused = null;
         try {
-            for (EntityItem entity : entities) {
+            for (; checked < total && checked < SWEEP_ENTITY_BUDGET; checked++) {
+                if (checked > 0 && (checked & 7) == 0 && System.nanoTime() >= deadline) {
+                    more = true;
+                    break;
+                }
+                int index = (start + checked) % total;
+                EntityItem entity = entities.get(index);
                 if (entity == null || entity.isDead || entity.delayBeforeCanPickup > 0) {
                     continue;
                 }
@@ -164,7 +194,16 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
                 }
                 if (view == null || view.storages()
                     .isEmpty()) {
+                    full = true;
                     break;
+                }
+                view.keepFresh(this);
+                if (view.isDiscovering() && !view.readMissing()) {
+                    break;
+                }
+                ItemKey key = ItemKey.of(stack);
+                if (refused != null && refused.contains(key)) {
+                    continue;
                 }
                 ItemStack before = stack.copy();
                 ItemStack remainder = PartMachineLogic.collectIntoStore(view, stack);
@@ -177,14 +216,31 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
                     } else {
                         entity.setEntityItemStack(remainder);
                     }
+                } else {
+                    // No storage takes this kind now, but one may take the next; a full network is still
+                    // not asked for everything that lies on the floor.
+                    if (refused == null) {
+                        refused = new HashSet<ItemKey>();
+                    }
+                    refused.add(key);
+                    if (refused.size() >= SWEEP_REFUSED_BUDGET) {
+                        full = true;
+                        checked++;
+                        break;
+                    }
                 }
             }
         } catch (Throwable ignored) {
             // One broken entity never stops the sweep.
         }
+        sweepTurn = total == 0 ? 0 : (start + checked) % Math.max(1, total);
+        if (!full && !more && checked < total) {
+            more = true;
+        }
         if (changed) {
             markSync();
         }
+        return more;
     }
 
     private void writeState(NBTTagCompound tag) {

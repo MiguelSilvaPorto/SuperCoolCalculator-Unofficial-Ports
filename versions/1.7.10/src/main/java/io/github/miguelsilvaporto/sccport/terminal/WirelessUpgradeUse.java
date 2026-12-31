@@ -65,7 +65,7 @@ final class WirelessUpgradeUse {
             if (held.stackSize <= 0) {
                 player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
             }
-            player.inventory.markDirty();
+            PlayerItems.changed(player);
             if (player instanceof net.minecraft.entity.player.EntityPlayerMP
                 && ((net.minecraft.entity.player.EntityPlayerMP) player).playerNetServerHandler != null) {
                 ((net.minecraft.entity.player.EntityPlayerMP) player).updateHeldItem();

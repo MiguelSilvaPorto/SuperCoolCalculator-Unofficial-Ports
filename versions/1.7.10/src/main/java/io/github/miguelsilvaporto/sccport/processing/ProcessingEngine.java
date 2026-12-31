@@ -11,6 +11,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -197,6 +198,7 @@ public final class ProcessingEngine {
     private Status status = Status.IDLE;
     private Phase phase = Phase.IDLE;
     private Status stopStatus = Status.IDLE;
+    private boolean logicPaused;
     private String message = "";
     private ItemKey problemItem;
     private MachineTarget machine;
@@ -236,6 +238,13 @@ public final class ProcessingEngine {
     private final Map<ItemKey, Long> lingeringTools = new LinkedHashMap<ItemKey, Long>();
     private ItemKey lingeringSpecial;
     private String lingeringMachineId = "";
+    /** The machines that were in the world at the last look, to find one again by its id. */
+    private List<MachineTarget> present = Collections.emptyList();
+    /** Exact per-bus/per-hatch ownership for structured multiblocks, saved in NBT. */
+    private final StructuredTarget.StructuredLedger structuredLedger = new StructuredTarget.StructuredLedger();
+    private boolean savedMachineMode;
+    private String savedMachineModeMachineId = "";
+    private int savedMachineModeValue;
 
     private final Set<ItemKey> insertedTools = new LinkedHashSet<ItemKey>();
     private final Set<ItemKey> insertedCircuits = new LinkedHashSet<ItemKey>();
@@ -318,6 +327,15 @@ public final class ProcessingEngine {
         return recipe;
     }
 
+    /** Logic Calculator pause: no new batch is prepared, results still come out. */
+    public void setLogicPaused(boolean value) {
+        logicPaused = value;
+    }
+
+    public boolean logicPaused() {
+        return logicPaused;
+    }
+
     public Status status() {
         return status;
     }
@@ -371,6 +389,12 @@ public final class ProcessingEngine {
         } catch (Throwable ignored) {
             return "";
         }
+    }
+
+    /** The machine this task works in, also after a restart when it has not been found again yet. */
+    public String reservedMachineId() {
+        String id = machineId();
+        return !isActive() ? "" : id.isEmpty() ? restoredMachineId : id;
     }
 
     public boolean hasMachine() {
@@ -509,9 +533,7 @@ public final class ProcessingEngine {
         pendingMainFluidUnits = 0L;
         fluidOutputFlushedUnits = 0L;
         runOutputTaken = 0L;
-        pendingReturns.clear();
         placedThisRun.clear();
-        pendingFluidReturns.clear();
         placedFluidsThisRun.clear();
         ownedInputs.clear();
         ownedFluids.clear();
@@ -524,6 +546,10 @@ public final class ProcessingEngine {
         ghostSaved = false;
         ghostMachineId = "";
         savedGhostCircuit = null;
+        structuredLedger.clear();
+        savedMachineMode = false;
+        savedMachineModeMachineId = "";
+        savedMachineModeValue = 0;
         message = "";
         foreignReport = "";
         problemItem = null;
@@ -581,6 +607,11 @@ public final class ProcessingEngine {
         return true;
     }
 
+    /** Tells which machines are in the world now. Without it the ones of the last tick count. */
+    public void setPresentMachines(List<MachineTarget> machines) {
+        present = machines == null ? Collections.<MachineTarget>emptyList() : machines;
+    }
+
     /**
      * The calculator of this machine is gone. The run that works is finished and counted, one that did not start is
      * taken back, then the task ends with fewer runs than planned and nothing left in the machine.
@@ -635,7 +666,7 @@ public final class ProcessingEngine {
         return new int[] { machineX, machineY, machineZ };
     }
 
-    /** Drops the finished state so the window shows Idle again. */
+    /** Drops the finished state so the window shows Idle again. What still has to go back to storage is kept. */
     public void reset() {
         if (phase != Phase.IDLE) {
             return;
@@ -645,6 +676,7 @@ public final class ProcessingEngine {
         if (machine != null) {
             releaseMachine();
         }
+        returnLingeringToStorage();
         clearTaskState();
         recipe = null;
         targetAmount = 0L;
@@ -660,9 +692,7 @@ public final class ProcessingEngine {
         pendingMainFluidUnits = 0L;
         fluidOutputFlushedUnits = 0L;
         runOutputTaken = 0L;
-        pendingReturns.clear();
         placedThisRun.clear();
-        pendingFluidReturns.clear();
         placedFluidsThisRun.clear();
         ownedInputs.clear();
         ownedFluids.clear();
@@ -675,6 +705,10 @@ public final class ProcessingEngine {
         ghostSaved = false;
         ghostMachineId = "";
         savedGhostCircuit = null;
+        structuredLedger.clear();
+        savedMachineMode = false;
+        savedMachineModeMachineId = "";
+        savedMachineModeValue = 0;
         message = "";
         foreignReport = "";
         problemItem = null;
@@ -713,6 +747,9 @@ public final class ProcessingEngine {
 
     /** Hot-path variant for a bound engine that is offered exactly one machine slot. */
     public void tickOffer(Offer offer) {
+        if (offer != null && offer.target != null && (present == null || present.isEmpty())) {
+            present = Collections.singletonList(offer.target);
+        }
         if (recipe == null || phase == Phase.IDLE) {
             return;
         }
@@ -735,10 +772,21 @@ public final class ProcessingEngine {
      * One engine step with per-machine calculator settings. No world time is read here.
      */
     public void tickOffers(List<Offer> offersInput) {
+        List<Offer> offers = offersInput == null ? Collections.<Offer>emptyList() : new ArrayList<Offer>(offersInput);
+        if (offers.size() > 1) {
+            Collections.sort(offers, PRIORITY_DESCENDING);
+        }
+        List<MachineTarget> seen = new ArrayList<MachineTarget>(offers.size());
+        for (Offer offer : offers) {
+            if (offer != null && offer.target != null) {
+                seen.add(offer.target);
+            }
+        }
+        present = seen;
         if (recipe == null || phase == Phase.IDLE) {
+            tickIdleOffers(offers);
             return;
         }
-        List<Offer> offers = offersInput == null ? Collections.<Offer>emptyList() : offersInput;
         if (machine != null) {
             Offer matching = offerFor(offers, machine);
             if (matching != null) {
@@ -751,10 +799,16 @@ public final class ProcessingEngine {
                 activeSettings = matching.settings == null ? settings : matching.settings;
                 activePowered = matching.redstonePowered;
             } else if (safeAvailable(machine)) {
-                // The machine/chunk is temporarily not offered (unloaded): do not touch it and
-                // do not give up the order; it resumes when the block exists again.
-                status = Status.WAITING_MACHINE;
-                message = "Waiting for the machine to load";
+                if (missingOfferMeansUnloaded(machine)) {
+                    // The machine/chunk is temporarily not offered (unloaded): do not touch it and
+                    // do not give up the order; it resumes when the block exists again.
+                    status = Status.WAITING_MACHINE;
+                    message = "Waiting for the machine to load";
+                    return;
+                }
+                // Every chunk is loaded but the front block is no longer offered: the block the
+                // calculator faced is gone. Reconcile what we left by coordinates and stop.
+                stopBoundGone();
                 return;
             }
         }
@@ -809,19 +863,88 @@ public final class ProcessingEngine {
             || machineX == offer.x && machineY == offer.y && machineZ == offer.z;
     }
 
-    private void tickBound(List<Offer> offers) {
-        if (!waitingTools.isEmpty()) {
-            waitingTools.clear();
+    private boolean missingOfferMeansUnloaded(MachineTarget target) {
+        StructuredTarget structured = structuredOf(target);
+        if (structured != null) {
+            return !structured.fullyLoaded() || !structuredLedgerLoaded(structured);
         }
-        if (machine != null && !safeAvailable(machine)) {
-            if (safeSalvageAfterGone(machine)) {
-                salvage(machine);
+        return true;
+    }
+
+    private boolean structuredLedgerLoaded(StructuredTarget structured) {
+        if (structured == null || structuredLedger.isEmpty()) {
+            return true;
+        }
+        for (StructuredTarget.LedgerEntry entry : structuredLedger.entries) {
+            if (entry != null && !structured.chunkLoadedAt(entry.x, entry.y, entry.z)) {
+                return false;
             }
-            releaseMachine();
+        }
+        return true;
+    }
+
+    private void stopBoundGone() {
+        if (safeSalvageAfterGone(machine)) {
+            salvage(machine);
+        } else if (structuredOf(machine) != null) {
+            reconcileStructuredLedger(structuredOf(machine));
+            takeAllStructuredLedger(structuredOf(machine));
+        }
+        releaseMachine();
+        if (phase != Phase.STOPPING) {
             beginStop(
                 Status.FAILED_MACHINE_GONE,
                 Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
                 null);
+        }
+        tickStopping();
+    }
+
+    private void tickBound(List<Offer> offers) {
+        if (!waitingTools.isEmpty()) {
+            waitingTools.clear();
+        }
+        StructuredTarget bound = structuredOf(machine);
+        if (bound != null && bound.replaced()) {
+            unbindReplaced();
+        } else
+            if (bound != null && safeAvailable(machine) && (!bound.fullyLoaded() || !structuredLedgerLoaded(bound))) {
+                // Nothing may be moved while a part is unloaded: what is remembered of it is a copy.
+                message = Localized.key("scc_processing.refusal.chunk_unloaded");
+                status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
+                return;
+            }
+        if (bound != null && safeAvailable(machine) && !bound.hasController()) {
+            // The controller is gone; every remaining ledger entry is looked up by its
+            // coordinates so items in the old buses and hatches still come back.
+            stopBoundGone();
+            return;
+        }
+        if (machine != null && !safeAvailable(machine)) {
+            StructuredTarget gone = structuredOf(machine);
+            if (gone != null && !structuredLedger.isEmpty()) {
+                // The controller is gone, its buses are not: each entry is looked up in the world.
+                reconcileStructuredLedger(gone);
+                if (!takeAllStructuredLedger(gone)) {
+                    // An entry lies in an unloaded chunk: keep the ledger and wait for it.
+                    message = Localized.key("scc_processing.refusal.chunk_unloaded");
+                    status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
+                    return;
+                }
+            }
+            if (safeSalvageAfterGone(machine)) {
+                salvage(machine);
+            } else if (gone != null) {
+                reconcileStructuredLedger(gone);
+                takeAllStructuredLedger(gone);
+            }
+            releaseMachine();
+            if (phase != Phase.STOPPING) {
+                beginStop(
+                    Status.FAILED_MACHINE_GONE,
+                    Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                    null);
+            }
             tickStopping();
             return;
         }
@@ -831,7 +954,8 @@ public final class ProcessingEngine {
                 if (offer == null || offer.target == null || !safeAvailable(offer.target)) {
                     continue;
                 }
-                if (restoredMachineId.equals(safeId(offer.target)) && samePlace(offer) && safeMatches(offer.target)) {
+                if (restoredMachineId.equals(safeId(offer.target)) && samePlace(offer)
+                    && (safeMatches(offer.target) || recoverableUnknownType(offer.target))) {
                     Object currentOwner = safeOwner(offer.target);
                     if (currentOwner == null || Objects.equals(currentOwner, ownerKey)) {
                         if (safeClaim(offer.target)) {
@@ -849,6 +973,12 @@ public final class ProcessingEngine {
                 activePowered = rebound.redstonePowered;
                 restoredMachineId = "";
                 adoptLingering(machine);
+            } else if (isStructuredStoppingPending()) {
+                // Cancelling an order restored from NBT: wait with the ledger intact until the
+                // multiblock chunk is loaded and the exact inputs can be taken back.
+                status = stoppingStatus();
+                message = Localized.key("scc_processing.refusal.chunk_unloaded");
+                return;
             } else {
                 // Unloaded chunk, or the machine is temporarily held by its own previous
                 // engine; keep the order and wait instead of losing it. A cancel waits too:
@@ -861,6 +991,21 @@ public final class ProcessingEngine {
         }
         if (machine != null && lingeringMachineId != null && !lingeringMachineId.isEmpty()) {
             adoptLingering(machine);
+        }
+        if (logicPaused && phase == Phase.PREPARE) {
+            if (machine != null) {
+                refreshOwnership(machine);
+                collectOutputs(machine, true);
+            }
+            if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
+                if (!flushPending()) {
+                    status = Status.STORAGE_FULL;
+                    return;
+                }
+            }
+            status = Status.WAITING_MACHINE;
+            message = "Paused by Logic Calculator";
+            return;
         }
         switch (phase) {
             case PREPARE:
@@ -878,6 +1023,192 @@ public final class ProcessingEngine {
             default:
                 break;
         }
+    }
+
+    /**
+     * Idle calculator behavior (reports 53 and 154): pull finished output items when Pull is
+     * enabled, and drain output tanks plus unused input fluids when Drain is enabled. An active
+     * task, a busy/running machine or a machine owned by another calculator is never touched.
+     */
+    private void tickIdleOffers(List<Offer> offers) {
+        if (offers == null || offers.isEmpty() || !flushPending()) {
+            return;
+        }
+        for (Offer offer : offers) {
+            if (offer == null || offer.target == null) {
+                continue;
+            }
+            MachineTarget target = offer.target;
+            if (!safeAvailable(target) || safeBusy(target) || safeRunning(target)) {
+                continue;
+            }
+            Object owner = safeOwner(target);
+            if (owner != null && !Objects.equals(owner, ownerKey)) {
+                continue;
+            }
+            ProcessingSettings current = offer.settings == null ? settings : offer.settings;
+            if (current == null) {
+                continue;
+            }
+            boolean known = safeRecognised(target);
+            boolean moved = false;
+            if (known ? current.autoPull() : current.pullsFromAny()) {
+                moved |= pullIdleOutputs(target);
+            }
+            if (known ? current.autoDrain() : current.drainsFromAny()) {
+                moved |= drainIdleFluids(target);
+            }
+            if (moved && (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty())) {
+                flushPending();
+            }
+        }
+    }
+
+    private boolean pullIdleOutputs(MachineTarget target) {
+        Map<ItemKey, Integer> outputs = safeOutputContents(target);
+        if (outputs.isEmpty()) {
+            return false;
+        }
+        boolean moved = false;
+        for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
+            ItemKey key = entry.getKey();
+            int remaining = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
+            if (key == null || remaining <= 0) {
+                continue;
+            }
+            while (remaining > 0) {
+                int chunk = Math.min(remaining, maxStack(key));
+                ItemStack offered = key.toStack(chunk);
+                ItemStack simulated = insertStorage(offered, true);
+                int accepted = chunk - stackCount(simulated);
+                if (accepted <= 0) {
+                    break;
+                }
+                int taken = safeTakeOutput(target, key, accepted);
+                if (taken <= 0) {
+                    break;
+                }
+                ItemStack leftover = insertStorage(key.toStack(taken), false);
+                int leftoverCount = stackCount(leftover);
+                if (leftoverCount > 0) {
+                    addPending(key, leftoverCount);
+                }
+                moved = true;
+                remaining -= taken;
+                if (leftoverCount > 0) {
+                    break;
+                }
+            }
+        }
+        return moved;
+    }
+
+    private boolean drainIdleFluids(MachineTarget target) {
+        boolean moved = false;
+        Map<FluidKey, Integer> outputFluids = safeOutputFluids(target);
+        for (Map.Entry<FluidKey, Integer> entry : outputFluids.entrySet()) {
+            moved |= drainIdleFluid(target, entry.getKey(), entry.getValue(), true);
+        }
+        Map<FluidKey, Integer> inputFluids = safeInputFluids(target);
+        for (Map.Entry<FluidKey, Integer> entry : inputFluids.entrySet()) {
+            moved |= drainIdleFluid(target, entry.getKey(), entry.getValue(), false);
+        }
+        return moved;
+    }
+
+    private boolean drainIdleFluid(MachineTarget target, FluidKey key, Integer amountValue, boolean output) {
+        if (key == null || amountValue == null || amountValue.intValue() <= 0) {
+            return false;
+        }
+        long amount = amountValue.intValue();
+        long simulated;
+        try {
+            simulated = fluidStore.fill(key, amount, true);
+        } catch (Throwable ignored) {
+            simulated = 0L;
+        }
+        long accepted = Math.max(0L, Math.min(amount, simulated));
+        if (accepted <= 0L) {
+            return false;
+        }
+        int want = (int) Math.min(Integer.MAX_VALUE, accepted);
+        int taken = output ? safeTakeOutputFluid(target, key, want) : safeTakeFluid(target, key, want);
+        if (taken <= 0) {
+            return false;
+        }
+        long filled;
+        try {
+            filled = fluidStore.fill(key, taken, false);
+        } catch (Throwable ignored) {
+            filled = 0L;
+        }
+        long moved = Math.max(0L, Math.min(taken, filled));
+        if (moved < taken) {
+            addPendingFluid(key, taken - moved);
+        }
+        return true;
+    }
+
+    private ItemStack insertStorage(ItemStack stack, boolean simulate) {
+        try {
+            return storage.insert(stack, simulate);
+        } catch (Throwable ignored) {
+            return stack;
+        }
+    }
+
+    private static int stackCount(ItemStack stack) {
+        return stack == null ? 0 : Math.max(0, stack.stackSize);
+    }
+
+    private static final Comparator<Offer> PRIORITY_DESCENDING = new Comparator<Offer>() {
+
+        @Override
+        public int compare(Offer first, Offer second) {
+            return Integer.compare(priorityOf(second), priorityOf(first));
+        }
+    };
+
+    private static int priorityOf(Offer offer) {
+        if (offer == null || offer.settings == null) {
+            return 0;
+        }
+        return offer.settings.priority();
+    }
+
+    /**
+     * The chunk was loaded again and the world has a new tile entity in this place. The order goes
+     * on exactly as after a restart of the server: the ledger stays, the new object is claimed.
+     */
+    private boolean recoverableUnknownType(MachineTarget target) {
+        if (structuredLedger.isEmpty() || !(target instanceof StructuredTarget)) {
+            return false;
+        }
+        try {
+            String type = target.machineType();
+            return type == null || type.isEmpty();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void unbindReplaced() {
+        String id = safeId(machine);
+        try {
+            machine.release(ownerKey);
+        } catch (Throwable ignored) {
+            // the old object is not used any more
+        }
+        machine = null;
+        activeSettings = null;
+        activePowered = false;
+        restoredMachineId = id;
+    }
+
+    private Status stoppingStatus() {
+        return stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
     }
 
     private Offer offerFor(List<Offer> offers, MachineTarget target) {
@@ -919,6 +1250,11 @@ public final class ProcessingEngine {
             }
         }
         return null;
+    }
+
+    private boolean reverseInsertEnabled() {
+        ProcessingSettings current = currentSettings();
+        return current != null && current.reverseInsert();
     }
 
     private ProcessingSettings currentSettings() {
@@ -1272,6 +1608,9 @@ public final class ProcessingEngine {
         if (cleanup != null) {
             return cleanup;
         }
+        if (target instanceof StructuredTarget && !safeHasSpecialSlot(target)) {
+            return prepareStructuredBatch((StructuredTarget) target, target, useGhost, requiredTools);
+        }
         String begin = safeBeginRecipe(target, recipe);
         if (begin != null) {
             return runsSent > 0 || hasLoadedWork() ? Prep.missing(PrepResult.STALLED, null, 0L, begin)
@@ -1501,8 +1840,13 @@ public final class ProcessingEngine {
                 }
             }
             if (runFailure == null) {
-                for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
-                    .entrySet()) {
+                List<Map.Entry<ItemKey, Long>> consumed = new ArrayList<Map.Entry<ItemKey, Long>>(
+                    recipe.consumedPerRun()
+                        .entrySet());
+                if (recipe.reversed() || reverseInsertEnabled()) {
+                    Collections.reverse(consumed);
+                }
+                for (Map.Entry<ItemKey, Long> entry : consumed) {
                     ItemKey key = entry.getKey();
                     long needLong = entry.getValue() == null ? 0L
                         : entry.getValue()
@@ -1613,6 +1957,302 @@ public final class ProcessingEngine {
         }
         runOutputTaken = 0L;
         return Prep.ok();
+    }
+
+    /**
+     * One structured multiblock round: all stock, fluids, buses and hatches are checked before
+     * anything moves, then placed into their exact parts with all-or-nothing rollback and an
+     * exact ledger entry for every bus/hatch.
+     */
+    private Prep prepareStructuredBatch(StructuredTarget structured, MachineTarget target, boolean useGhost,
+        Set<ItemKey> requiredTools) {
+        if (safeBusy(target)) {
+            return Prep.of(PrepResult.BUSY);
+        }
+        int requiredMode = structured.requiredMachineMode(recipe);
+        if (requiredMode >= 0 && structured.currentMachineMode() != requiredMode) {
+            String modeName = structured.machineModeName(requiredMode);
+            if (!structured.supportsMachineModeSwitch()) {
+                return Prep.missing(
+                    PrepResult.IMPOSSIBLE,
+                    null,
+                    0L,
+                    Localized.key("scc_processing.refusal.needs_mode", modeName));
+            }
+            if (!savedMachineMode || !safeId(target).equals(savedMachineModeMachineId)) {
+                savedMachineMode = true;
+                savedMachineModeMachineId = safeId(target);
+                savedMachineModeValue = structured.currentMachineMode();
+            }
+            if (!structured.applyMachineMode(requiredMode)) {
+                return Prep.missing(
+                    PrepResult.STALLED,
+                    null,
+                    0L,
+                    Localized.key("scc_processing.refusal.needs_mode", modeName));
+            }
+        }
+        long remainingPlanned = runsPlanned - runsSent;
+        if (remainingPlanned <= 0L) {
+            return Prep.of(PrepResult.FULL);
+        }
+        ProcessingSettings current = currentSettings();
+        boolean repeat = current != null && current.repeatSame();
+        int want = 1;
+        if (repeat) {
+            long parallel = Math.max(1L, structured.structuredParallel(recipe));
+            want = (int) Math.min(Integer.MAX_VALUE, Math.min(remainingPlanned, parallel));
+        }
+        StructuredTarget.RoundPlan plan = structured.planStructured(recipe, want, useGhost, requiredTools);
+        if (plan == null) {
+            return Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, Localized.key("scc_processing.msg.machine_refused"));
+        }
+        if (plan.refusal != null) {
+            if (!plan.structural) {
+                return Prep.missing(PrepResult.STALLED, null, 0L, plan.refusal);
+            }
+            return runsSent > 0 || hasLoadedWork() ? Prep.missing(PrepResult.STALLED, null, 0L, plan.refusal)
+                : Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, plan.refusal);
+        }
+        if (plan.runs <= 0) {
+            return Prep.of(PrepResult.FULL);
+        }
+        String ghostFailure = prepareGhostCircuit(target, useGhost);
+        if (ghostFailure != null) {
+            return Prep.missing(
+                runsSent > 0 || hasLoadedWork() ? PrepResult.STALLED : PrepResult.IMPOSSIBLE,
+                null,
+                0L,
+                ghostFailure);
+        }
+        Map<ItemKey, Long> demand = new LinkedHashMap<ItemKey, Long>();
+        List<ItemKey> chosenKeys = new ArrayList<ItemKey>(plan.items.size());
+        for (StructuredTarget.ItemRequest request : plan.items) {
+            ItemKey pick = null;
+            for (ItemKey candidate : request.acceptable) {
+                int perRun = request.countFor(candidate);
+                if (perRun <= 0) {
+                    continue;
+                }
+                long total = request.tool ? perRun : (long) perRun * plan.runs;
+                if (total <= 0L) {
+                    continue;
+                }
+                Long already = demand.get(candidate);
+                long need = (already == null ? 0L : already.longValue()) + total;
+                if (need > 0L && safeStorageCount(candidate) >= need) {
+                    pick = candidate;
+                    break;
+                }
+            }
+            if (pick == null) {
+                ItemKey missing = request.acceptable.isEmpty() ? null : request.acceptable.get(0);
+                int perRun = missing == null ? 0 : request.countFor(missing);
+                long need = missing == null ? 0L : (request.tool ? perRun : (long) perRun * plan.runs);
+                long have = missing == null ? 0L : safeStorageCount(missing);
+                if (request.tool) {
+                    return Prep.missing(
+                        PrepResult.MISSING_TOOL,
+                        missing,
+                        Math.max(1L, need - have),
+                        missingToolMessage(missing, useGhost));
+                }
+                return Prep.missing(
+                    PrepResult.MISSING_INGREDIENT,
+                    missing,
+                    Math.max(1L, need - have),
+                    Localized.key(
+                        "scc_processing.msg.missing_item_count",
+                        Long.valueOf(Math.max(1L, need - have)),
+                        describe(missing)));
+            }
+            int perRun = request.countFor(pick);
+            long total = request.tool ? perRun : (long) perRun * plan.runs;
+            Long already = demand.get(pick);
+            demand.put(pick, Long.valueOf((already == null ? 0L : already.longValue()) + total));
+            chosenKeys.add(pick);
+        }
+        Map<FluidKey, Long> fluidDemand = new LinkedHashMap<FluidKey, Long>();
+        for (StructuredTarget.FluidRequest request : plan.fluids) {
+            if (request.fluid == null || request.amount <= 0) {
+                continue;
+            }
+            Long already = fluidDemand.get(request.fluid);
+            fluidDemand.put(request.fluid, Long.valueOf((already == null ? 0L : already.longValue()) + request.amount));
+        }
+        for (Map.Entry<FluidKey, Long> entry : fluidDemand.entrySet()) {
+            long total = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            long have = availableFluid(entry.getKey(), total);
+            if (have < total) {
+                return Prep.missing(
+                    PrepResult.MISSING_FLUID,
+                    null,
+                    total - have,
+                    Localized.key("scc_processing.msg.missing_fluid", describeFluid(entry.getKey())));
+            }
+        }
+        Map<ItemKey, Long> extracted = new LinkedHashMap<ItemKey, Long>();
+        for (Map.Entry<ItemKey, Long> entry : demand.entrySet()) {
+            long total = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            if (total <= 0L) {
+                continue;
+            }
+            int wantInt = (int) Math.min(Integer.MAX_VALUE, total);
+            ItemStack got = extractQuietly(entry.getKey(), wantInt);
+            int moved = got == null ? 0 : Math.max(0, got.stackSize);
+            if (moved > 0) {
+                extracted.put(entry.getKey(), Long.valueOf(moved));
+            }
+            if (moved < total) {
+                returnAll(extracted, Collections.<FluidKey, Long>emptyMap());
+                return Prep.missing(
+                    PrepResult.MISSING_INGREDIENT,
+                    entry.getKey(),
+                    total - moved,
+                    Localized.key(
+                        "scc_processing.msg.missing_item_count",
+                        Long.valueOf(total - moved),
+                        describe(entry.getKey())));
+            }
+        }
+        Map<FluidKey, Long> drainedFluids = new LinkedHashMap<FluidKey, Long>();
+        for (Map.Entry<FluidKey, Long> entry : fluidDemand.entrySet()) {
+            long total = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            if (total <= 0L) {
+                continue;
+            }
+            long drained = drainFluidLong(entry.getKey(), total);
+            if (drained > 0L) {
+                drainedFluids.put(entry.getKey(), Long.valueOf(drained));
+            }
+            if (drained < total) {
+                returnAll(extracted, drainedFluids);
+                return Prep.missing(
+                    PrepResult.MISSING_FLUID,
+                    null,
+                    total - drained,
+                    Localized.key("scc_processing.msg.missing_fluid", describeFluid(entry.getKey())));
+            }
+        }
+        List<StructuredTarget.ItemPlacement> itemPlacements = new ArrayList<StructuredTarget.ItemPlacement>();
+        for (int i = 0; i < plan.items.size() && i < chosenKeys.size(); i++) {
+            StructuredTarget.ItemRequest request = plan.items.get(i);
+            ItemKey key = chosenKeys.get(i);
+            int perRun = request.countFor(key);
+            long total = request.tool ? perRun : (long) perRun * plan.runs;
+            itemPlacements
+                .add(new StructuredTarget.ItemPlacement(request, key, (int) Math.min(Integer.MAX_VALUE, total)));
+        }
+        List<StructuredTarget.FluidPlacement> fluidPlacements = new ArrayList<StructuredTarget.FluidPlacement>();
+        for (StructuredTarget.FluidRequest request : plan.fluids) {
+            if (request.fluid == null || request.amount <= 0) {
+                continue;
+            }
+            fluidPlacements.add(new StructuredTarget.FluidPlacement(request, request.fluid, request.amount));
+        }
+        int before = structuredLedger.entries.size();
+        String placedError = structured.placeStructured(plan, itemPlacements, fluidPlacements, structuredLedger);
+        for (int i = before; i < structuredLedger.entries.size(); i++) {
+            StructuredTarget.LedgerEntry entry = structuredLedger.entries.get(i);
+            if (entry.fluid != null) {
+                addOwnerFluid(entry.fluid, entry.amount);
+            } else if (entry.tool) {
+                addOwnerTool(entry.item, entry.amount);
+                if (entry.item.equals(recipe.circuit())) {
+                    insertedCircuits.add(entry.item);
+                }
+            } else {
+                addOwnerInput(entry.item, entry.amount);
+            }
+        }
+        if (placedError != null) {
+            // What the machine did not give back is still in it and must not be returned twice.
+            for (int i = before; i < structuredLedger.entries.size(); i++) {
+                StructuredTarget.LedgerEntry kept = structuredLedger.entries.get(i);
+                if (kept.fluid != null) {
+                    drainedFluids.put(kept.fluid, Long.valueOf(drainedFluids.get(kept.fluid) - kept.amount));
+                } else {
+                    extracted.put(kept.item, Long.valueOf(extracted.get(kept.item) - kept.amount));
+                }
+            }
+            returnAll(extracted, drainedFluids);
+            if (!flushPending()) {
+                return Prep.of(PrepResult.STORAGE);
+            }
+            return Prep.missing(PrepResult.STALLED, null, 0L, placedError);
+        }
+        placedThisRun.clear();
+        placedFluidsThisRun.clear();
+        for (Map.Entry<ItemKey, Long> entry : extracted.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                placedThisRun.put(entry.getKey(), entry.getValue());
+            }
+        }
+        for (Map.Entry<FluidKey, Long> entry : drainedFluids.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                placedFluidsThisRun.put(entry.getKey(), entry.getValue());
+            }
+        }
+        runOutputTaken = 0L;
+        runsSent += plan.runs;
+        return Prep.ok();
+    }
+
+    private long availableFluid(FluidKey key, long amount) {
+        if (key == null || amount <= 0L) {
+            return 0L;
+        }
+        try {
+            long got = fluidStore.drain(key, amount, true);
+            return Math.max(0L, Math.min(amount, got));
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+    }
+
+    private long drainFluidLong(FluidKey key, long amount) {
+        if (key == null || amount <= 0L) {
+            return 0L;
+        }
+        try {
+            long got = fluidStore.drain(key, amount, false);
+            return Math.max(0L, Math.min(amount, got));
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+    }
+
+    private void returnAll(Map<ItemKey, Long> items, Map<FluidKey, Long> fluids) {
+        if (items != null) {
+            for (Map.Entry<ItemKey, Long> entry : items.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    addPending(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue());
+                }
+            }
+        }
+        if (fluids != null) {
+            for (Map.Entry<FluidKey, Long> entry : fluids.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    addPendingFluid(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue());
+                }
+            }
+        }
     }
 
     private void prependMissingSpecial(ItemKey key, int moved) {
@@ -1994,7 +2634,8 @@ public final class ProcessingEngine {
             return;
         }
 
-        if (pipelineAllowed() && !busy
+        if (pipelineAllowed() && !logicPaused
+            && !busy
             && runsSent < runsPlanned
             && foreign == null
             && stall == null
@@ -2011,6 +2652,7 @@ public final class ProcessingEngine {
         }
 
         if (!outputsComplete && !working
+            && stall == null
             && (foreign == null ? ownedInputsCount() > 0L || ownedFluidsCount() > 0L : hasInputsOfARun(machine))) {
             String missing = replaceLostTools(machine, requiredTools, desiredSpecial, useGhost);
             if (missing != null) {
@@ -2358,6 +3000,37 @@ public final class ProcessingEngine {
     }
 
     private boolean takeBackOwnedLeftovers(MachineTarget target) {
+        StructuredTarget structured = structuredOf(target);
+        if (structured != null) {
+            reconcileStructuredLedger(structured);
+            for (int i = structuredLedger.entries.size() - 1; i >= 0; i--) {
+                StructuredTarget.LedgerEntry entry = structuredLedger.entries.get(i);
+                if (entry.amount <= 0L) {
+                    structuredLedger.entries.remove(i);
+                    continue;
+                }
+                if (entry.tool) {
+                    // Tools stay in the machine between rounds unless final cleanup returns them.
+                    continue;
+                }
+                takeStructuredEntry(structured, entry, entry.amount);
+                if (entry.amount > 0L) {
+                    return false;
+                }
+            }
+            if (insertedSpecial != null) {
+                ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+                if (current == null || !insertedSpecial.equals(current)) {
+                    insertedSpecial = null;
+                }
+            }
+            for (StructuredTarget.LedgerEntry entry : structuredLedger.entries) {
+                if (!entry.tool && entry.amount > 0L) {
+                    return false;
+                }
+            }
+            return true;
+        }
         if (ownedInputs.isEmpty() && ownedFluids.isEmpty() && insertedSpecial == null) {
             return true;
         }
@@ -2424,6 +3097,18 @@ public final class ProcessingEngine {
         if (target == null || insertedCircuits.isEmpty()) {
             return true;
         }
+        StructuredTarget structured = structuredOf(target);
+        if (structured != null) {
+            reconcileStructuredLedger(structured);
+            for (ItemKey key : new ArrayList<ItemKey>(insertedCircuits)) {
+                if (!takeLedgerToolKey(structured, key)) {
+                    return false;
+                }
+                insertedCircuits.remove(key);
+                insertedTools.remove(key);
+            }
+            return true;
+        }
         for (ItemKey key : new ArrayList<ItemKey>(insertedCircuits)) {
             long owned = ownedTools.get(key) == null ? 0L
                 : ownedTools.get(key)
@@ -2470,6 +3155,46 @@ public final class ProcessingEngine {
     }
 
     private boolean returnOwnedToolsAndSpecial(MachineTarget target) {
+        StructuredTarget structured = structuredOf(target);
+        if (structured != null) {
+            reconcileStructuredLedger(structured);
+            for (int i = structuredLedger.entries.size() - 1; i >= 0; i--) {
+                StructuredTarget.LedgerEntry entry = structuredLedger.entries.get(i);
+                if (!entry.tool || entry.item == null) {
+                    continue;
+                }
+                takeStructuredEntry(structured, entry, entry.amount);
+                if (entry.amount > 0L) {
+                    return false;
+                }
+            }
+            for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
+                long owned = ownedTools.get(key) == null ? 0L
+                    : ownedTools.get(key)
+                        .longValue();
+                if (owned <= 0L) {
+                    ownedTools.remove(key);
+                    continue;
+                }
+                int want = (int) Math.min(Integer.MAX_VALUE, owned);
+                int taken = safeTakeTool(target, key, want);
+                if (taken < want) {
+                    taken += safeTakeIngredient(target, key, want - taken);
+                }
+                if (taken > 0) {
+                    addPending(key, taken);
+                    subtractOwnerTool(key, taken);
+                }
+                if (ownedTools.get(key) != null) {
+                    return false;
+                }
+                insertedTools.remove(key);
+                insertedCircuits.remove(key);
+            }
+            insertedTools.clear();
+            insertedCircuits.clear();
+            return true;
+        }
         for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
             long owned = ownedTools.get(key) == null ? 0L
                 : ownedTools.get(key)
@@ -2519,6 +3244,15 @@ public final class ProcessingEngine {
         if ((ownedTools.isEmpty() || ownedToolsCount() == 0L) && insertedSpecial == null) {
             return;
         }
+        StructuredTarget structured = structuredOf(machine);
+        if (structured != null) {
+            for (int i = structuredLedger.entries.size() - 1; i >= 0; i--) {
+                StructuredTarget.LedgerEntry entry = structuredLedger.entries.get(i);
+                if (entry.tool) {
+                    structuredLedger.entries.remove(i);
+                }
+            }
+        }
         String id = machine == null ? "" : safeId(machine);
         lingeringMachineId = id == null ? "" : id;
         for (Map.Entry<ItemKey, Long> entry : ownedTools.entrySet()) {
@@ -2560,6 +3294,163 @@ public final class ProcessingEngine {
         lingeringTools.clear();
         lingeringSpecial = null;
         lingeringMachineId = "";
+    }
+
+    /**
+     * Returns lingering tools/special items to storage when the task that owned them ends
+     * (reports 173 and 182). Storage acceptance is simulated first, so a full network leaves
+     * everything in the machine and keeps the ownership for a later reset. The machine is looked up by its id:
+     * when it is gone, or its chunk is, the tools are its own and nothing is taken.
+     */
+    private boolean returnLingeringToStorage() {
+        if (lingeringTools.isEmpty() && lingeringSpecial == null) {
+            lingeringMachineId = "";
+            return true;
+        }
+        MachineTarget target = null;
+        for (MachineTarget candidate : present) {
+            if (candidate != null && safeAvailable(candidate) && safeId(candidate).equals(lingeringMachineId)) {
+                target = candidate;
+                break;
+            }
+        }
+        if (target == null) {
+            lingeringTools.clear();
+            lingeringSpecial = null;
+            lingeringMachineId = "";
+            return true;
+        }
+        Object owner = safeOwner(target);
+        if (owner != null && !Objects.equals(owner, ownerKey)) {
+            return false; // another task works there and may be using the tool
+        }
+        for (Map.Entry<ItemKey, Long> entry : lingeringTools.entrySet()) {
+            ItemKey key = entry.getKey();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            if (key == null || amount <= 0L) {
+                continue;
+            }
+            if (!storageAccepts(key, amount)) {
+                return false;
+            }
+        }
+        if (lingeringSpecial != null && !storageAccepts(lingeringSpecial, 1L)) {
+            return false;
+        }
+        Map<ItemKey, Long> extracted = new LinkedHashMap<ItemKey, Long>();
+        for (ItemKey key : new ArrayList<ItemKey>(lingeringTools.keySet())) {
+            long amount = lingeringTools.get(key) == null ? 0L
+                : lingeringTools.get(key)
+                    .longValue();
+            if (key == null || amount <= 0L) {
+                lingeringTools.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, amount);
+            int taken = safeTakeTool(target, key, want);
+            if (taken < want) {
+                taken += safeTakeIngredient(target, key, want - taken);
+            }
+            if (taken > 0) {
+                addPending(key, taken);
+                extracted.put(key, Long.valueOf(taken));
+                long left = amount - taken;
+                if (left > 0L) {
+                    lingeringTools.put(key, Long.valueOf(left));
+                } else {
+                    lingeringTools.remove(key);
+                }
+            } else {
+                lingeringTools.remove(key);
+            }
+        }
+        boolean extractedSpecial = false;
+        ItemKey extractedSpecialKey = null;
+        if (lingeringSpecial != null) {
+            ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+            if (lingeringSpecial.equals(current)) {
+                int taken = safeTakeSpecialItem(target, lingeringSpecial, Integer.MAX_VALUE);
+                if (taken > 0) {
+                    addPending(lingeringSpecial, taken);
+                    extractedSpecial = true;
+                    extractedSpecialKey = lingeringSpecial;
+                }
+                if (!lingeringSpecial.equals(safeSpecialSlotItem(target))) {
+                    lingeringSpecial = null;
+                }
+            } else {
+                lingeringSpecial = null;
+            }
+        }
+        if (flushPending() && lingeringTools.isEmpty() && lingeringSpecial == null) {
+            lingeringMachineId = "";
+            return true;
+        }
+        for (Map.Entry<ItemKey, Long> entry : extracted.entrySet()) {
+            ItemKey key = entry.getKey();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            long pending = pendingReturns.get(key) == null ? 0L
+                : pendingReturns.get(key)
+                    .longValue();
+            long toRestore = Math.min(amount, pending);
+            if (toRestore <= 0L) {
+                continue;
+            }
+            int wanted = (int) Math.min(Integer.MAX_VALUE, toRestore);
+            int restored = safeInsertTool(target, key, wanted);
+            if (restored < wanted) {
+                restored += safeInsertIngredient(target, key, wanted - restored);
+            }
+            int done = Math.max(0, Math.min(restored, wanted));
+            if (done > 0) {
+                subtractPending(key, done);
+                long current = lingeringTools.get(key) == null ? 0L
+                    : lingeringTools.get(key)
+                        .longValue();
+                lingeringTools.put(key, Long.valueOf(current + done));
+            }
+        }
+        if (extractedSpecial && extractedSpecialKey != null) {
+            long pending = pendingReturns.get(extractedSpecialKey) == null ? 0L
+                : pendingReturns.get(extractedSpecialKey)
+                    .longValue();
+            int toRestore = (int) Math.min(Integer.MAX_VALUE, pending);
+            if (toRestore > 0) {
+                int restored = safeInsertSpecialItem(target, extractedSpecialKey, toRestore);
+                if (restored > 0) {
+                    subtractPending(extractedSpecialKey, restored);
+                    lingeringSpecial = extractedSpecialKey;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean storageAccepts(ItemKey key, long amount) {
+        long remaining = amount;
+        while (remaining > 0L) {
+            int chunk = (int) Math.min(remaining, maxStack(key));
+            ItemStack left = insertStorage(key.toStack(chunk), true);
+            if (stackCount(left) > 0) {
+                return false;
+            }
+            remaining -= chunk;
+        }
+        return true;
+    }
+
+    private void subtractPending(ItemKey key, long amount) {
+        Long current = pendingReturns.get(key);
+        long left = (current == null ? 0L : current.longValue()) - amount;
+        if (left > 0L) {
+            pendingReturns.put(key, Long.valueOf(left));
+        } else {
+            pendingReturns.remove(key);
+        }
     }
 
     private void syncCreditedRuns() {
@@ -2737,8 +3628,156 @@ public final class ProcessingEngine {
         report.append(text);
     }
 
+    private static StructuredTarget structuredOf(MachineTarget target) {
+        return target instanceof StructuredTarget ? (StructuredTarget) target : null;
+    }
+
+    /** Reconciles the exact ledger with what is still in each bus/hatch and the owned maps. */
+    private void reconcileStructuredLedger(StructuredTarget structured) {
+        if (structured == null || structuredLedger.isEmpty()) {
+            return;
+        }
+        for (int i = structuredLedger.entries.size() - 1; i >= 0; i--) {
+            StructuredTarget.LedgerEntry entry = structuredLedger.entries.get(i);
+            if (entry == null || entry.amount <= 0L) {
+                structuredLedger.entries.remove(i);
+                continue;
+            }
+            if (structured.ledgerPresence(entry) == StructuredTarget.Presence.UNKNOWN) {
+                continue;
+            }
+            int present = entry.isFluid() ? structured.ledgerFluidPresent(entry) : structured.ledgerItemPresent(entry);
+            long have = Math.max(0L, Math.min(entry.amount, present));
+            if (have >= entry.amount) {
+                continue;
+            }
+            long gone = entry.amount - have;
+            if (entry.isFluid()) {
+                subtractOwnerFluid(entry.fluid, gone);
+            } else if (entry.tool) {
+                subtractOwnerTool(entry.item, gone);
+                if (ownedTools.get(entry.item) == null) {
+                    insertedTools.remove(entry.item);
+                    insertedCircuits.remove(entry.item);
+                }
+            } else {
+                subtractOwnerInput(entry.item, gone);
+            }
+            if (have <= 0L) {
+                structuredLedger.entries.remove(i);
+            } else {
+                entry.amount = have;
+            }
+        }
+    }
+
+    /** Takes up to {@code limit} of one exact ledger entry back into pending returns. */
+    private long takeStructuredEntry(StructuredTarget structured, StructuredTarget.LedgerEntry entry, long limit) {
+        if (structured == null || entry == null
+            || entry.amount <= 0L
+            || limit <= 0L
+            || structured.ledgerPresence(entry) != StructuredTarget.Presence.HERE) {
+            return 0L;
+        }
+        int want = (int) Math.min(Integer.MAX_VALUE, Math.min(entry.amount, limit));
+        int taken = entry.isFluid() ? structured.takeLedgerFluid(entry, want) : structured.takeLedgerItem(entry, want);
+        if (taken <= 0) {
+            return 0L;
+        }
+        long moved = Math.min(entry.amount, taken);
+        entry.amount -= moved;
+        if (entry.isFluid()) {
+            addPendingFluid(entry.fluid, moved);
+            subtractOwnerFluid(entry.fluid, moved);
+        } else {
+            addPending(entry.item, moved);
+            if (entry.tool) {
+                subtractOwnerTool(entry.item, moved);
+                if (ownedTools.get(entry.item) == null) {
+                    insertedTools.remove(entry.item);
+                    insertedCircuits.remove(entry.item);
+                }
+            } else {
+                subtractOwnerInput(entry.item, moved);
+            }
+        }
+        if (entry.amount <= 0L) {
+            structuredLedger.entries.remove(entry);
+        }
+        return moved;
+    }
+
+    /** Tools kept from an earlier order have no ledger entry; a player may have taken them out. */
+    private void forgetMissingTools(StructuredTarget structured, MachineTarget target) {
+        if (!structured.fullyLoaded()) {
+            return;
+        }
+        for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
+            long recorded = 0L;
+            for (StructuredTarget.LedgerEntry entry : structuredLedger.entries) {
+                if (entry.tool && key.equals(entry.item)) {
+                    recorded += entry.amount;
+                }
+            }
+            long unrecorded = ownedTools.get(key)
+                .longValue() - recorded;
+            long present = unrecorded <= 0L ? 0L : Math.max(0L, safeCountTool(target, key) - recorded);
+            if (unrecorded > present) {
+                subtractOwnerTool(key, unrecorded - present);
+                if (ownedTools.get(key) == null) {
+                    insertedTools.remove(key);
+                    insertedCircuits.remove(key);
+                }
+            }
+        }
+    }
+
+    private boolean takeAllStructuredLedger(StructuredTarget structured) {
+        if (structured == null) {
+            return true;
+        }
+        for (int i = structuredLedger.entries.size() - 1; i >= 0; i--) {
+            StructuredTarget.LedgerEntry entry = structuredLedger.entries.get(i);
+            if (entry.amount <= 0L) {
+                structuredLedger.entries.remove(i);
+                continue;
+            }
+            takeStructuredEntry(structured, entry, entry.amount);
+            if (entry.amount > 0L) {
+                return false;
+            }
+        }
+        return structuredLedger.isEmpty();
+    }
+
+    private boolean takeLedgerToolKey(StructuredTarget structured, ItemKey key) {
+        if (key == null) {
+            return true;
+        }
+        for (int i = structuredLedger.entries.size() - 1; i >= 0; i--) {
+            StructuredTarget.LedgerEntry entry = structuredLedger.entries.get(i);
+            if (entry == null || entry.isFluid() || !entry.tool || !key.equals(entry.item)) {
+                continue;
+            }
+            takeStructuredEntry(structured, entry, entry.amount);
+            if (entry.amount > 0L) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void refreshOwnership(MachineTarget target) {
         if (target == null) {
+            return;
+        }
+        StructuredTarget structured = structuredOf(target);
+        if (structured != null) {
+            if (structuredLedger.isEmpty() && ownedInputs.isEmpty() && ownedTools.isEmpty() && ownedFluids.isEmpty()) {
+                return;
+            }
+            reconcileStructuredLedger(structured);
+            forgetMissingTools(structured, target);
             return;
         }
         if (ownedInputs.isEmpty() && ownedTools.isEmpty() && ownedFluids.isEmpty() && insertedSpecial == null) {
@@ -2819,6 +3858,65 @@ public final class ProcessingEngine {
     }
 
     private Prep cleanupOurs(MachineTarget target, Set<ItemKey> requiredTools, ItemKey desiredSpecial) {
+        StructuredTarget structured = structuredOf(target);
+        if (structured != null) {
+            reconcileStructuredLedger(structured);
+            for (int i = structuredLedger.entries.size() - 1; i >= 0; i--) {
+                StructuredTarget.LedgerEntry entry = structuredLedger.entries.get(i);
+                if (entry.amount <= 0L) {
+                    structuredLedger.entries.remove(i);
+                    continue;
+                }
+                if (entry.tool && requiredTools.contains(entry.item)) {
+                    continue;
+                }
+                takeStructuredEntry(structured, entry, entry.amount);
+                if (entry.amount > 0L) {
+                    return Prep.missing(
+                        entry.tool ? PrepResult.MISSING_TOOL : PrepResult.IMPOSSIBLE,
+                        entry.item,
+                        entry.amount,
+                        entry.tool ? Localized.key("scc_processing.msg.cannot_take_tool", describe(entry.item))
+                            : Localized.key(
+                                "scc_processing.msg.cannot_clear",
+                                entry.isFluid() ? describeFluid(entry.fluid) : describe(entry.item)));
+                }
+            }
+            for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
+                if (requiredTools.contains(key)) {
+                    continue;
+                }
+                long owned = ownedTools.get(key) == null ? 0L
+                    : ownedTools.get(key)
+                        .longValue();
+                if (owned <= 0L) {
+                    ownedTools.remove(key);
+                    continue;
+                }
+                int want = (int) Math.min(Integer.MAX_VALUE, owned);
+                int removed = safeTakeTool(target, key, want);
+                if (removed < want) {
+                    removed += safeTakeIngredient(target, key, want - removed);
+                }
+                if (removed > 0) {
+                    addPending(key, removed);
+                    subtractOwnerTool(key, removed);
+                }
+                if (ownedTools.get(key) != null) {
+                    return Prep.missing(
+                        PrepResult.MISSING_TOOL,
+                        key,
+                        1L,
+                        Localized.key("scc_processing.msg.cannot_take_tool", describe(key)));
+                }
+                insertedTools.remove(key);
+                insertedCircuits.remove(key);
+            }
+            if ((!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) && !flushPending()) {
+                return Prep.of(PrepResult.STORAGE);
+            }
+            return null;
+        }
         if (ownedTools.isEmpty() && ownedInputs.isEmpty() && ownedFluids.isEmpty() && insertedSpecial == null) {
             if ((!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) && !flushPending()) {
                 return Prep.of(PrepResult.STORAGE);
@@ -3115,13 +4213,41 @@ public final class ProcessingEngine {
         insertedTools.clear();
         insertedCircuits.clear();
         insertedSpecial = null;
+        structuredLedger.clear();
         if (status == Status.CANCELLED) {
             message = "";
             problemItem = null;
         }
     }
 
+    private boolean isStructuredStoppingPending() {
+        return phase == Phase.STOPPING && restoredMachineId != null
+            && !restoredMachineId.isEmpty()
+            && !structuredLedger.isEmpty();
+    }
+
     private boolean recoverOwnedAndCheckEmpty(MachineTarget target) {
+        StructuredTarget structured = structuredOf(target);
+        if (structured != null) {
+            reconcileStructuredLedger(structured);
+            if (!takeAllStructuredLedger(structured)) {
+                return false;
+            }
+            if (insertedSpecial != null) {
+                ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+                if (current != null && insertedSpecial.equals(current)) {
+                    int removed = safeTakeSpecialItem(target, insertedSpecial, Integer.MAX_VALUE);
+                    if (removed > 0) {
+                        addPending(insertedSpecial, removed);
+                    }
+                    if (insertedSpecial.equals(safeSpecialSlotItem(target))) {
+                        return false;
+                    }
+                }
+                insertedSpecial = null;
+            }
+            return true;
+        }
         for (ItemKey key : new ArrayList<ItemKey>(ownedInputs.keySet())) {
             long owned = ownedInputs.get(key) == null ? 0L
                 : ownedInputs.get(key)
@@ -3443,6 +4569,31 @@ public final class ProcessingEngine {
         if (insertedSpecial != null) {
             tag.setTag("insertedSpecial", RecipeNbt.writeKey(insertedSpecial));
         }
+        NBTTagList ledger = new NBTTagList();
+        for (StructuredTarget.LedgerEntry entry : structuredLedger.entries) {
+            if (entry == null || entry.amount <= 0L) {
+                continue;
+            }
+            NBTTagCompound one = new NBTTagCompound();
+            one.setString("role", entry.role.name());
+            one.setInteger("number", entry.number);
+            one.setInteger("x", entry.x);
+            one.setInteger("y", entry.y);
+            one.setInteger("z", entry.z);
+            one.setBoolean("tool", entry.tool);
+            one.setLong("amount", entry.amount);
+            if (entry.item != null) {
+                one.setTag("item", RecipeNbt.writeKey(entry.item));
+            }
+            if (entry.fluid != null) {
+                one.setTag("fluid", RecipeNbt.writeFluidKey(entry.fluid));
+            }
+            ledger.appendTag(one);
+        }
+        tag.setTag("structuredLedger", ledger);
+        tag.setBoolean("savedMachineMode", savedMachineMode);
+        tag.setString("savedMachineModeMachineId", savedMachineModeMachineId == null ? "" : savedMachineModeMachineId);
+        tag.setInteger("savedMachineModeValue", savedMachineModeValue);
         tag.setBoolean("ghostSaved", ghostSaved);
         if (ghostSaved) {
             tag.setString("ghostMachineId", ghostMachineId == null ? "" : ghostMachineId);
@@ -3556,6 +4707,50 @@ public final class ProcessingEngine {
         }
         insertedSpecial = tag.hasKey("insertedSpecial", 10) ? RecipeNbt.readKey(tag.getCompoundTag("insertedSpecial"))
             : null;
+        structuredLedger.clear();
+        NBTTagList ledger = tag.getTagList("structuredLedger", 10);
+        for (int i = 0; i < ledger.tagCount(); i++) {
+            NBTTagCompound one = ledger.getCompoundTagAt(i);
+            if (one == null) {
+                continue;
+            }
+            MultiblockStructure.Role role = null;
+            String roleName = one.getString("role");
+            try {
+                role = MultiblockStructure.Role.valueOf(roleName);
+            } catch (RuntimeException ignored) {
+                for (MultiblockStructure.Role candidate : MultiblockStructure.Role.values()) {
+                    if (candidate.id()
+                        .equals(roleName)) {
+                        role = candidate;
+                        break;
+                    }
+                }
+            }
+            if (role == null) {
+                continue;
+            }
+            ItemKey item = one.hasKey("item", 10) ? RecipeNbt.readKey(one.getCompoundTag("item")) : null;
+            FluidKey fluid = one.hasKey("fluid", 10) ? RecipeNbt.readFluidKey(one.getCompoundTag("fluid")) : null;
+            long amount = one.getLong("amount");
+            if (amount <= 0L || (item == null && fluid == null)) {
+                continue;
+            }
+            structuredLedger.entries.add(
+                new StructuredTarget.LedgerEntry(
+                    role,
+                    one.getInteger("number"),
+                    one.getInteger("x"),
+                    one.getInteger("y"),
+                    one.getInteger("z"),
+                    item,
+                    fluid,
+                    one.getBoolean("tool"),
+                    amount));
+        }
+        savedMachineMode = tag.getBoolean("savedMachineMode");
+        savedMachineModeMachineId = savedMachineMode ? tag.getString("savedMachineModeMachineId") : "";
+        savedMachineModeValue = savedMachineMode ? tag.getInteger("savedMachineModeValue") : 0;
         ghostSaved = tag.getBoolean("ghostSaved");
         ghostMachineId = ghostSaved ? tag.getString("ghostMachineId") : "";
         savedGhostCircuit = ghostSaved ? RecipeNbt.readKey(tag.getCompoundTag("savedGhost")) : null;
@@ -3593,6 +4788,7 @@ public final class ProcessingEngine {
         if (machine == null) {
             return;
         }
+        restoreMachineMode(machine);
         restoreGhostSelection(machine);
         try {
             machine.release(ownerKey);
@@ -3604,6 +4800,35 @@ public final class ProcessingEngine {
         forgetPlace();
         activeSettings = null;
         activePowered = false;
+    }
+
+    private void restoreMachineMode(MachineTarget target) {
+        if (!savedMachineMode || target == null) {
+            return;
+        }
+        StructuredTarget structured = structuredOf(target);
+        if (structured == null) {
+            return;
+        }
+        String id = safeId(target);
+        if (savedMachineModeMachineId != null && !savedMachineModeMachineId.isEmpty()
+            && !savedMachineModeMachineId.equals(id)) {
+            return;
+        }
+        if (!structured.supportsMachineModeSwitch()) {
+            savedMachineMode = false;
+            savedMachineModeMachineId = "";
+            return;
+        }
+        if (structured.currentMachineMode() != savedMachineModeValue) {
+            if (!structured.applyMachineMode(savedMachineModeValue)) {
+                return;
+            }
+        }
+        if (structured.currentMachineMode() == savedMachineModeValue) {
+            savedMachineMode = false;
+            savedMachineModeMachineId = "";
+        }
     }
 
     private void restoreGhostSelection(MachineTarget target) {
@@ -3690,7 +4915,7 @@ public final class ProcessingEngine {
 
     private boolean safeMatches(MachineTarget target) {
         try {
-            return recipe.matchesMachine(target.machineType());
+            return StructuredTarget.matches(recipe, target);
         } catch (Throwable ignored) {
             return false;
         }
@@ -3709,6 +4934,14 @@ public final class ProcessingEngine {
             return target.busy();
         } catch (Throwable ignored) {
             return true;
+        }
+    }
+
+    private boolean safeRecognised(MachineTarget target) {
+        try {
+            return target.recognised();
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 

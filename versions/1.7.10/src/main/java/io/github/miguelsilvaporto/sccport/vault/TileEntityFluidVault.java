@@ -1,5 +1,7 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.util.List;
+
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
@@ -31,6 +33,12 @@ public class TileEntityFluidVault extends TileEntityVaultStorage implements IFlu
         this.stacks = stacks == null ? FluidStackFactory.FORGE : stacks;
     }
 
+    /** Keeps the saved tier to be read from NBT, with a caller-provided fluid stack factory. */
+    TileEntityFluidVault(FluidStackFactory stacks) {
+        super();
+        this.stacks = stacks == null ? FluidStackFactory.FORGE : stacks;
+    }
+
     @Override
     public VaultKind kind() {
         return VaultKind.FLUID;
@@ -48,6 +56,7 @@ public class TileEntityFluidVault extends TileEntityVaultStorage implements IFlu
             }, stacks);
         }
         syncTier();
+        retryWaiting();
         return store;
     }
 
@@ -77,13 +86,18 @@ public class TileEntityFluidVault extends TileEntityVaultStorage implements IFlu
         long total = tier().total(StorageTier.Kind.FLUID);
         fillTotal = total < 0L ? 0L : total;
         // the store is only made when it is first used; until then the size of the tier is known already
-        if (store != null) {
+        if (waiting != null) {
+            fillUsed = waitingFillUsed();
+        } else if (store != null) {
             fillUsed = store.totalAmount();
         }
     }
 
     @Override
     public boolean emptyStore() {
+        if (pendingReference() || store != null && store.isDamaged()) {
+            return false;
+        }
         return store == null || store.totalAmount() <= 0L && !store.hasUnreadable();
     }
 
@@ -93,9 +107,44 @@ public class TileEntityFluidVault extends TileEntityVaultStorage implements IFlu
     }
 
     @Override
-    protected void loadStoreFrom(NBTTagCompound source) {
+    protected void applyStoreTag(NBTTagCompound source) {
         fluidStore().load(source);
         syncTier();
+    }
+
+    @Override
+    protected VaultStoreSnapshot snapshot() {
+        return fluidStore().snapshot();
+    }
+
+    @Override
+    protected long storeContentVersion() {
+        return fluidStore().contentVersion();
+    }
+
+    @Override
+    protected int storeKinds() {
+        return fluidStore().kinds();
+    }
+
+    @Override
+    protected long storedAmount() {
+        return fluidStore().totalAmount();
+    }
+
+    @Override
+    protected List<NBTTagCompound> splitStore(int maxCompressedBytes) {
+        return fluidStore().splitStore(maxCompressedBytes);
+    }
+
+    @Override
+    protected void markStoreDamaged() {
+        fluidStore().markDamaged();
+    }
+
+    @Override
+    protected boolean storeIsDamaged() {
+        return fluidStore().isDamaged();
     }
 
     @Override

@@ -36,6 +36,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
@@ -98,7 +99,9 @@ public final class AvailableServer {
         final NetworkView view;
         final World world;
         final Set<Session> sessions = new LinkedHashSet<Session>();
+        /** The live stock of the network; copied only when a pass starts. */
         Map<ItemKey, Long> latestStock = Collections.emptyMap();
+        long stockVersion;
         boolean dirty = true;
         long lastScheduledNanos = Long.MIN_VALUE;
         RecipeCache lastCache;
@@ -154,10 +157,11 @@ public final class AvailableServer {
 
     /**
      * Called on the server thread from ContainerTerminal's poll with the current stock listing.
-     * A changed snapshot marks the network dirty and cancels an in-flight pass for the old stock.
+     * A changed version marks the network dirty. A pass that is under way goes on to its end and is
+     * shown: with a stock that changes all the time, stopping it would mean that none ever ends.
      */
     public static void terminalPolled(EntityPlayerMP player, World world, int x, int y, int z, NetworkView network,
-        Map<ItemKey, Long> stock) {
+        long version, Map<ItemKey, Long> stock) {
         if (player == null || world == null || network == null) {
             return;
         }
@@ -174,11 +178,10 @@ public final class AvailableServer {
             NETWORKS.put(network, state);
             state.dirty = true;
         }
-        Map<ItemKey, Long> snapshot = positiveCopy(stock);
-        if (!snapshot.equals(state.latestStock)) {
-            state.latestStock = Collections.unmodifiableMap(snapshot);
+        if (stock != state.latestStock || version != state.stockVersion) {
+            state.latestStock = stock;
+            state.stockVersion = version;
             state.dirty = true;
-            cancelRunning(state);
         }
         if (session.network != state) {
             if (session.network != null) {
@@ -189,7 +192,7 @@ public final class AvailableServer {
             }
             session.network = state;
             state.sessions.add(session);
-            if (state.availableSet != null && !state.dirty) {
+            if (state.availableSet != null) {
                 session.delivery.offer(state.availableSet);
             }
         }
@@ -222,6 +225,15 @@ public final class AvailableServer {
             || !container.canInteractWith(player)) {
             return;
         }
+        if (!SccSecurity.check(
+            player,
+            container.getWorld(),
+            container.getX(),
+            container.getY(),
+            container.getZ(),
+            SccSecurity.Right.ORDER)) {
+            return;
+        }
         Session session = SESSIONS.get(player);
         if (session == null || session.x != message.getX()
             || session.y != message.getY()
@@ -230,7 +242,7 @@ public final class AvailableServer {
         }
         session.delivery.requestFull();
         NetworkState state = session.network;
-        if (state != null && state.availableSet != null && !state.dirty) {
+        if (state != null && state.availableSet != null) {
             session.delivery.offer(state.availableSet);
         }
     }
@@ -316,7 +328,9 @@ public final class AvailableServer {
             return;
         }
         final long jobEpoch = epoch;
-        final Map<ItemKey, Long> stock = state.latestStock;
+        final Map<ItemKey, Long> stock = Collections.unmodifiableMap(positiveCopy(state.latestStock));
+        // Changes from here on belong to the next pass.
+        state.dirty = false;
         final Set<ItemKey> craftable = cache.getOutputKeys();
         FluidStore fluids;
         try {
@@ -422,15 +436,18 @@ public final class AvailableServer {
             return;
         }
         state.runningToken = null;
+        // The pause counts from the end, so that slow passes do not follow each other at once.
+        state.lastScheduledNanos = System.nanoTime();
         if (error != null) {
+            state.dirty = true;
             SccPort.LOG.warn("Availability check failed", error);
             return;
         }
         if (result == null || result.isCancelled()) {
+            state.dirty = true;
             return;
         }
         state.availableSet = result.getAvailable();
-        state.dirty = false;
         for (Session session : state.sessions) {
             if (isOnline(session.player)) {
                 session.delivery.offer(state.availableSet);

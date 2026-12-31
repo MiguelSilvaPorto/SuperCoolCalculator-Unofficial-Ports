@@ -67,6 +67,38 @@ class CraftingGridLogicTest {
         };
     }
 
+    private CraftingGridLogic.RecipeFinder repeatableSinglePlankRecipe() {
+        return new CraftingGridLogic.RecipeFinder() {
+
+            @Override
+            public ItemStack result(ItemStack[] grid) {
+                if (grid[0] != null && grid[0].getItem() == planks && grid[1] == null) {
+                    return new ItemStack(result, 4, 0);
+                }
+                return null;
+            }
+
+            @Override
+            public CraftingGridLogic.RecipeMatch match(ItemStack[] grid) {
+                if (grid[0] == null || grid[0].getItem() != planks || grid[1] != null) {
+                    return null;
+                }
+                return new CraftingGridLogic.RecipeMatch() {
+
+                    @Override
+                    public ItemStack result(ItemStack[] g) {
+                        return new ItemStack(result, 4, 0);
+                    }
+
+                    @Override
+                    public boolean repeatable() {
+                        return true;
+                    }
+                };
+            }
+        };
+    }
+
     private static final class StayTool extends Item {
 
         private StayTool() {
@@ -376,6 +408,99 @@ class CraftingGridLogicTest {
         assertEquals(1, state.stack(0).stackSize);
         assertTrue(homeless.isEmpty());
         assertEquals(64, countItem(java.util.Arrays.asList(player.getStackInSlot(0)), result));
+    }
+
+    @Test
+    void shiftClickThatUsesEverythingLeavesTheGridEmptyAndKeepsItsPattern() {
+        CraftingGridState state = new CraftingGridState();
+        state.setStackAndPattern(0, new ItemStack(planks, 1, 0));
+        FakeStore network = new FakeStore().put(planks, 15);
+        TestInventory player = new TestInventory(36);
+        List<ItemStack> homeless = new ArrayList<ItemStack>();
+        CraftingGridLogic.clickResult(state, repeatableSinglePlankRecipe(), null, true, player, network, homeless);
+        assertNull(state.stack(0), "the grid is empty after the last craft");
+        assertEquals(ItemKey.of(new ItemStack(planks, 1, 0)), state.patternKey(0), "the pattern stays");
+        assertEquals(0L, network.count(ItemKey.of(new ItemStack(planks, 1, 0))));
+        assertEquals(64, countItem(java.util.Arrays.asList(player.getStackInSlot(0)), result));
+        assertTrue(homeless.isEmpty());
+    }
+
+    @Test
+    void shiftClickThatStopsInTheMiddleLeavesTheGridFilledFromTheNetwork() {
+        CraftingGridState state = new CraftingGridState();
+        state.setStackAndPattern(0, new ItemStack(planks, 1, 0));
+        FakeStore network = new FakeStore().put(planks, 100);
+        TestInventory player = new TestInventory(1);
+        player.put(0, new ItemStack(result, 56, 0));
+        List<ItemStack> homeless = new ArrayList<ItemStack>();
+        CraftingGridLogic.clickResult(state, repeatableSinglePlankRecipe(), null, true, player, network, homeless);
+        assertEquals(64, player.getStackInSlot(0).stackSize);
+        assertEquals(
+            planks,
+            state.stack(0)
+                .getItem(),
+            "the emptied grid slot is filled again from the network");
+        assertEquals(1, state.stack(0).stackSize);
+        assertEquals(ItemKey.of(new ItemStack(planks, 1, 0)), state.patternKey(0));
+        assertEquals(98L, network.count(ItemKey.of(new ItemStack(planks, 1, 0))));
+        assertTrue(homeless.isEmpty());
+    }
+
+    @Test
+    void shiftClickWithFullInventoryLeavesTheGridAndPatternUntouched() {
+        CraftingGridState state = new CraftingGridState();
+        state.setStackAndPattern(0, new ItemStack(planks, 1, 0));
+        FakeStore network = new FakeStore().put(planks, 20);
+        TestInventory player = new TestInventory(1);
+        player.put(0, new ItemStack(result, 64, 0));
+        List<ItemStack> homeless = new ArrayList<ItemStack>();
+        CraftingGridLogic.clickResult(state, repeatableSinglePlankRecipe(), null, true, player, network, homeless);
+        assertEquals(64, player.getStackInSlot(0).stackSize);
+        assertEquals(1, state.stack(0).stackSize, "no craft is possible with a full inventory");
+        assertEquals(ItemKey.of(new ItemStack(planks, 1, 0)), state.patternKey(0));
+        assertEquals(20L, network.count(ItemKey.of(new ItemStack(planks, 1, 0))));
+        assertTrue(homeless.isEmpty());
+    }
+
+    @Test
+    void shiftClickWithFullNetworkKeepsReturnedIngredientsInTheGridNotTheInventory() {
+        final CraftingGridState state = new CraftingGridState();
+        state.setStackAndPattern(0, new ItemStack(planks, 1, 0));
+        FakeStore network = new FakeStore().put(planks, 10)
+            .rejectAll();
+        TestInventory player = new TestInventory(36);
+        final boolean[] cleared = { false };
+        CraftingGridLogic.CraftListener listener = new CraftingGridLogic.CraftListener() {
+
+            @Override
+            public void crafted(ItemStack crafted, net.minecraft.inventory.IInventory matrix) {
+                if (!cleared[0]) {
+                    cleared[0] = true;
+                    matrix.setInventorySlotContents(0, null);
+                }
+            }
+        };
+        List<ItemStack> homeless = new ArrayList<ItemStack>();
+        CraftingGridLogic
+            .clickResult(state, repeatableSinglePlankRecipe(), null, true, player, network, homeless, listener);
+        assertEquals(0L, network.count(ItemKey.of(new ItemStack(planks, 1, 0))));
+        int resultCount = 0;
+        int plankCount = 0;
+        for (int slot = 0; slot < player.getSizeInventory(); slot++) {
+            ItemStack stack = player.getStackInSlot(slot);
+            if (stack != null) {
+                if (stack.getItem() == result) {
+                    resultCount += stack.stackSize;
+                } else if (stack.getItem() == planks) {
+                    plankCount += stack.stackSize;
+                }
+            }
+        }
+        assertEquals(40, resultCount, "all ten planks became results");
+        assertEquals(0, plankCount, "returned ingredients never went into the inventory while the grid had room");
+        assertNull(state.stack(0));
+        assertEquals(ItemKey.of(new ItemStack(planks, 1, 0)), state.patternKey(0));
+        assertTrue(homeless.isEmpty());
     }
 
     @Test

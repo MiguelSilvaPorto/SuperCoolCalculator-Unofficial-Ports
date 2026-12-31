@@ -19,6 +19,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
@@ -28,6 +30,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.FakeMachine;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -35,6 +38,16 @@ import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
 /** Asynchronous processing orders: waiting, progress, cancel, machine gone, save/load. */
 class ProcessingOrderJobTest {
+
+    @BeforeEach
+    void clearShareState() {
+        OrderShare.clear();
+    }
+
+    @AfterEach
+    void clearShareStateAfter() {
+        OrderShare.clear();
+    }
 
     private static final class FakeHost implements ProcessingOrderHost {
 
@@ -181,6 +194,150 @@ class ProcessingOrderJobTest {
             host.progressLog.get(0)
                 .contains("1,2,3"));
         assertTrue(host.clearCalls > 0);
+    }
+
+    /** The storage takes nothing back, and has less of the second item than it says. */
+    private static final class BrokenHost implements ProcessingOrderHost {
+
+        final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
+        ItemKey missing;
+        boolean full = true;
+
+        @Override
+        public int anchorX() {
+            return 0;
+        }
+
+        @Override
+        public int anchorY() {
+            return 0;
+        }
+
+        @Override
+        public int anchorZ() {
+            return 0;
+        }
+
+        @Override
+        public ItemStore storage() {
+            return new ItemStore() {
+
+                @Override
+                public Map<ItemKey, Long> list() {
+                    return items;
+                }
+
+                @Override
+                public long count(ItemKey key) {
+                    Long count = items.get(key);
+                    return count == null ? 0L : count.longValue();
+                }
+
+                @Override
+                public ItemStack insert(ItemStack input, boolean simulate) {
+                    if (full) {
+                        return input.copy();
+                    }
+                    ItemKey key = ItemKey.of(input);
+                    items.put(key, Long.valueOf(count(key) + input.stackSize));
+                    return null;
+                }
+
+                @Override
+                public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+                    if (key.equals(missing)) {
+                        return null;
+                    }
+                    int taken = (int) Math.min(amount, count(key));
+                    items.put(key, Long.valueOf(count(key) - taken));
+                    return taken <= 0 ? null : key.toStack(taken);
+                }
+            };
+        }
+
+        @Override
+        public List<MachineSlot> machines() {
+            return Collections.emptyList();
+        }
+
+        @Override
+        public void progress(int x, int y, int z, boolean working, String status, String message, long delivered,
+            long target, long runsDone, long runsPlanned) {}
+
+        @Override
+        public void clearProgress(int x, int y, int z) {}
+    }
+
+    @Test
+    void itemsOfAnOrderThatCannotStartAreKeptUntilThereIsRoom() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        CraftPlan plan = plan(stack(plate, 1), 1, Collections.singletonMap(key(ingot), 2L), pressRecipe(ingot, plate));
+        ProcessingOrderJob job = ProcessingOrderJob.create(1L, 0, 0, 0, "player", plan);
+        BrokenHost host = new BrokenHost();
+        Item other = item("other");
+        host.items.put(key(ingot), 5L);
+        host.items.put(key(other), 5L);
+        host.missing = key(other);
+        Map<ItemKey, Long> take = new LinkedHashMap<ItemKey, Long>();
+        take.put(key(ingot), 3L);
+        take.put(key(other), 1L);
+        assertTrue(job.begin(host, take), "the order stays alive because it holds items");
+        assertEquals(
+            3L,
+            job.stock()
+                .count(key(ingot)));
+        job.tick(host);
+        assertFalse(job.isFinished());
+        host.full = false;
+        job.tick(host);
+        assertEquals(ProcessingOrderJob.State.FAILED, job.state());
+        assertEquals(5L, host.items.get(key(ingot)));
+    }
+
+    @Test
+    void waitingOrdersAreLookedAtInTurnsAndNoneIsForgotten() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        CraftPlan plan = plan(stack(plate, 1), 1, Collections.singletonMap(key(ingot), 2L), pressRecipe(ingot, plate));
+        FakeHost host = new FakeHost();
+        host.storage.put(ingot, 100);
+        List<ProcessingOrderJob> jobs = new ArrayList<ProcessingOrderJob>();
+        Map<Long, Integer> looks = new LinkedHashMap<Long, Integer>();
+        for (long id = 1; id <= 40; id++) {
+            ProcessingOrderJob job = ProcessingOrderJob.create(id, 10, 64, 0, "player", plan);
+            assertTrue(job.begin(host));
+            jobs.add(job);
+            looks.put(id, 0);
+        }
+        OrderTurns turns = new OrderTurns();
+        // Each look is said to cost a millisecond; the time of a tick is over after a few of them.
+        int most = 0;
+        for (long tick = 0; tick < 400; tick++) {
+            int now = 0;
+            for (ProcessingOrderJob job : turns.due(jobs, tick)) {
+                job.tick(host);
+                now++;
+                looks.put(job.id(), looks.get(job.id()) + 1);
+                turns.done(job, tick, 1L, 1_000_000L);
+            }
+            most = Math.max(most, now);
+            WorkLoad.tick();
+        }
+        assertTrue(most <= 2, most + " orders in one tick");
+        for (Map.Entry<Long, Integer> look : looks.entrySet()) {
+            assertTrue(look.getValue() >= 15 && look.getValue() <= 50, "order " + look);
+        }
+        // Cheap looks: a waiting order rests between two of them.
+        turns = new OrderTurns();
+        int all = 0;
+        for (long tick = 0; tick < 80; tick++) {
+            for (ProcessingOrderJob job : turns.due(jobs.subList(0, 1), tick)) {
+                all++;
+                turns.done(job, tick, 1L, 1L);
+            }
+        }
+        assertEquals(80 / OrderTurns.WAITING_TICKS, all);
     }
 
     @Test
@@ -495,5 +652,54 @@ class ProcessingOrderJobTest {
         }
         assertEquals(3L, runs[0]);
         assertEquals(2L, runs[1]);
+    }
+
+    /** Report 180: "1 A and 8 B give 4 A" gains three; the A that goes in must not be given back twice. */
+    @Test
+    void tableStepThatUsesItsOwnResultCreditsOnlyTheGainInAnOrderWithMachineSteps() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        Item product = item("product");
+        TaughtRecipe press = pressRecipe(ingot, plate);
+        List<Ingredient> ingredients = new ArrayList<Ingredient>();
+        ingredients.add(Ingredient.of(stack(product, 1)));
+        for (int i = 0; i < 8; i++) {
+            ingredients.add(Ingredient.of(stack(plate, 1)));
+        }
+        final CraftRecipe table = CraftRecipe.of(stack(product, 4), ingredients);
+        final ItemKey made = key(product);
+        RecipeSource tables = output -> made.equals(output) ? Collections.singletonList(table)
+            : Collections.<CraftRecipe>emptyList();
+        CraftPlan plan = CraftPlanner.plan(
+            stack(product, 1),
+            6,
+            Collections.singletonMap(key(ingot), 16L),
+            new MachineRecipeSource(tables, Collections.singletonList(press)),
+            FluidStore.empty(),
+            FluidOption.AUTO,
+            Collections.<ItemKey>emptyList(),
+            Collections.singletonMap(made, 1L),
+            Collections.<ItemKey>emptySet());
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+
+        FakeHost host = new FakeHost();
+        host.storage.put(ingot, 16);
+        host.storage.put(product, 1);
+        FakeMachine machine = new FakeMachine("m1", "test:press").attach(press, 1);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        ProcessingOrderJob job = ProcessingOrderJob.create(9L, 10, 64, 0, "player", plan);
+        assertTrue(job.begin(host));
+        for (int i = 0; i < 400 && !job.isFinished(); i++) {
+            job.tick(host);
+            machine.tick();
+            if (i == 20) {
+                job = ProcessingOrderJob.readFromNBT(job.writeToNBT());
+            }
+        }
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(7L, host.storage.count(made), "one before, two runs that gain three each");
+        assertEquals(0L, host.storage.count(key(ingot)));
+        assertEquals(0L, host.storage.count(key(plate)));
+        assertEquals(7L, host.storage.total(), "nothing else appears");
     }
 }

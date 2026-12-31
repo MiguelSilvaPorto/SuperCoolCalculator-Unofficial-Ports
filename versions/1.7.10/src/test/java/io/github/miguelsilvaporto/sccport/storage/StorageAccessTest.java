@@ -124,7 +124,7 @@ class StorageAccessTest {
         assertTrue(top.isSided());
         assertEquals(2, top.slotCount());
         Map<ItemKey, Long> topItems = top.list();
-        assertEquals(Long.valueOf(10L), topItems.get(ItemKey.of(TestItems.stack(itemA, 1))));
+        assertNull(topItems.get(ItemKey.of(TestItems.stack(itemA, 1))));
         assertEquals(Long.valueOf(20L), topItems.get(ItemKey.of(TestItems.stack(itemB, 1))));
 
         assertNull(top.extract(ItemKey.of(TestItems.stack(itemA, 1)), 5, false));

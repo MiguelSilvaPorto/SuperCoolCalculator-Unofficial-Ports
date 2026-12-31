@@ -17,6 +17,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCalculatorMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.MonitorActions;
 
@@ -46,6 +47,15 @@ public final class MonitorReportRequestHandler implements IMessageHandler<Monito
                 || monitor.getZ() != message.getZ()
                 || monitor.getSide() != message.getSide()
                 || !monitor.canInteractWith(player)) {
+                return null;
+            }
+            if (!SccSecurity.check(
+                player,
+                player.worldObj,
+                message.getX(),
+                message.getY(),
+                message.getZ(),
+                SccSecurity.Right.TAKE)) {
                 return null;
             }
             if (!allowed(player, player.worldObj.getTotalWorldTime())) {

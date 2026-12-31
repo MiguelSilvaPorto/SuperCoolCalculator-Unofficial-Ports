@@ -8,6 +8,8 @@ import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+
 /** Block item of the Star Anvil and Star Forge parts; adds the original one-line tooltip. */
 public class ItemForgeBlock extends ItemBlock {
 
@@ -27,7 +29,7 @@ public class ItemForgeBlock extends ItemBlock {
         String key = "scc.tip." + blockId;
         String line = ForgeText.tr(key, "");
         if (line != null && !line.isEmpty()) {
-            tooltip.add(EnumChatFormatting.GRAY + line);
+            TooltipLines.add(tooltip, EnumChatFormatting.GRAY + line);
         }
     }
 }

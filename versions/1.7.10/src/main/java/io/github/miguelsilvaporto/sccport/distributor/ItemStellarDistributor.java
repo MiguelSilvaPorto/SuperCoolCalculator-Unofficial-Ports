@@ -9,6 +9,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Item form of a distributor tier; the active metadata bit never leaks into the item damage. */
@@ -42,13 +43,13 @@ public class ItemStellarDistributor extends ItemBlock {
             "scc.tip.distributor.tier",
             tierName,
             Integer.valueOf(DistributorConfig.maxTargets(tier)));
-        tooltip.add(EnumChatFormatting.GRAY + tierLine);
+        TooltipLines.add(tooltip, EnumChatFormatting.GRAY + tierLine);
     }
 
     static void addLine(List<String> tooltip, String key) {
         String line = StatCollector.translateToLocal(key);
         if (line != null && !line.isEmpty() && !line.equals(key)) {
-            tooltip.add(EnumChatFormatting.GRAY + line);
+            TooltipLines.add(tooltip, EnumChatFormatting.GRAY + line);
         }
     }
 }

@@ -2160,8 +2160,11 @@ public final class CraftPlanner {
                 }
                 tried++;
             }
-            long selfPerRun = recipe.isMachineRecipe() ? recipe.selfConsumedPerRun() : 0L;
+            long selfPerRun = recipe.isSelfConsuming() ? recipe.selfConsumedPerRun() : 0L;
             long netGain = (long) recipe.getOutputCount() - selfPerRun;
+            if (selfPerRun > 0L && netGain <= 0L) {
+                continue; // rule 7: a recipe with no net gain is never used
+            }
             if (state.steps.size() >= MAX_STEPS) {
                 sawLimit = true;
                 limitProblem = limitProblem == null ? PlanProblem.STEP_LIMIT : limitProblem;
@@ -2536,7 +2539,7 @@ public final class CraftPlanner {
         List<Ingredient> ingredients = recipe.rawIngredients();
         for (int ii = 0; ii < ingredients.size(); ii++) {
             Ingredient ingredient = ingredients.get(ii);
-            if (selfPerRun > 0L && ingredientIsOutput(ingredient, recipe)) {
+            if (selfPerRun > 0L && recipe.getOutputKey() != null && ingredient.takesOnly(recipe.getOutputKey())) {
                 continue;
             }
             IngredientGroup group = null;
@@ -2640,10 +2643,14 @@ public final class CraftPlanner {
         if (recipe == null || !output.equals(recipe.getOutputKey())) {
             return false;
         }
+        long self = recipe.selfConsumedPerRun();
+        if (self > 0L && (long) recipe.getOutputCount() <= self) {
+            return false;
+        }
         if (!recipe.isMachineRecipe()) {
             return true;
         }
-        return recipe.selfConsumedPerRun() < (long) recipe.getOutputCount() && machineTiming(recipe) != null;
+        return machineTiming(recipe) != null;
     }
 
     /**
@@ -2652,7 +2659,7 @@ public final class CraftPlanner {
      * no help: a circuit is not made from a programmed circuit that is made from any other circuit.
      */
     private ItemKey turnsBack(CraftRecipe recipe, ItemKey key, State state) {
-        if (recipe.isMachineRecipe() && recipe.selfConsumedPerRun() > 0L) {
+        if (recipe.selfConsumedPerRun() > 0L) {
             return null;
         }
         for (Ingredient ingredient : recipe.getIngredients()) {
@@ -2691,7 +2698,7 @@ public final class CraftPlanner {
         for (CraftRecipe recipe : recipesForChoice(key)) {
             if (canRun(recipe, key)) {
                 result.add(recipe);
-                long gain = recipe.getOutputCount() - (recipe.isMachineRecipe() ? recipe.selfConsumedPerRun() : 0L);
+                long gain = recipe.getOutputCount() - recipe.selfConsumedPerRun();
                 gaps.put(recipe, Double.valueOf(gap(recipe) * (double) ceilDiv(amount, gain)));
             }
         }
@@ -5556,18 +5563,50 @@ public final class CraftPlanner {
         return false;
     }
 
-    private static boolean ingredientIsOutput(Ingredient ingredient, CraftRecipe recipe) {
-        ItemKey output = recipe.getOutputKey();
-        if (output == null) {
-            return false;
+    private ItemKey representativeToolKey(Ingredient tool) {
+        RecipeChoices.IngredientChoice fixed = fixedIngredientChoice(tool);
+        if (fixed != null && fixed.isItem()) {
+            return ingredientAccepts(tool, fixed.getItem()) ? fixed.getItem() : null;
         }
-        List<ItemStack> acceptedList = ingredient.accepted();
-        for (int i = 0; i < acceptedList.size(); i++) {
-            if (output.equals(ItemKey.of(acceptedList.get(i)))) {
-                return true;
+        for (ItemStack accepted : tool.accepted()) {
+            ToolKind kind = ToolLogic.describe(accepted);
+            if (kind != null) {
+                ItemKey key = ItemKey.of(accepted);
+                if (key != null) {
+                    return key;
+                }
+            }
+            for (CraftRecipe recipe : recipesMatching(accepted)) {
+                if (recipe == null) {
+                    continue;
+                }
+                ItemStack output = recipe.getOutput();
+                if (ToolLogic.regularMatch(accepted, output) && ToolLogic.describeKnown(output) != null) {
+                    ItemKey key = ItemKey.of(output);
+                    if (key != null) {
+                        return key;
+                    }
+                }
+            }
+            if ((accepted.stackTagCompound != null && !accepted.stackTagCompound.hasNoTags())
+                || accepted.isItemStackDamageable()) {
+                ItemKey key = ItemKey.of(accepted);
+                if (key != null) {
+                    return key;
+                }
             }
         }
-        return false;
+        return firstToolKey(tool);
+    }
+
+    private static ItemKey firstToolKey(Ingredient tool) {
+        for (ItemStack accepted : tool.accepted()) {
+            ItemKey key = ItemKey.of(accepted);
+            if (key != null) {
+                return key;
+            }
+        }
+        return null;
     }
 
     private long seedStockCount(ItemKey key) {
@@ -6314,9 +6353,6 @@ public final class CraftPlanner {
         }
         Contribution contribution = new Contribution();
         for (Ingredient ingredient : recipe.getIngredients()) {
-            if (itemOutput != null && ingredientIsOutput(ingredient, recipe) && recipe.selfConsumedPerRun() > 0L) {
-                // The item result is consumed as an ingredient; use it as an ordinary input.
-            }
             Outcome supplied = supplyIngredient(trial, ingredient, times, depth + 1, !recipe.isMachineRecipe());
             if (!supplied.isSuccess()) {
                 return supplied;

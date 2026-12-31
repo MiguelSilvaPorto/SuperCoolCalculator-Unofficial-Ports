@@ -10,6 +10,7 @@ import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
 import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
+import io.github.miguelsilvaporto.sccport.logic.BlockLogicCalculator;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
@@ -37,7 +38,9 @@ public final class NetworkBlocks {
         ItemStack held = player == null ? null : player.getCurrentEquippedItem();
         return held != null && (held.getItem() instanceof ItemCable || held.getItem() instanceof ItemStorageConnector
             || held.getItem() instanceof ItemTerminalPanel
-            || held.getItem() instanceof ItemMonitor);
+            || held.getItem() instanceof ItemMonitor
+            || held.getItem() instanceof io.github.miguelsilvaporto.sccport.facade.FacadeItem
+            || held.getItem() instanceof io.github.miguelsilvaporto.sccport.security.ItemSecurityTerminal);
     }
 
     public static boolean isNetworkBlock(Block block) {
@@ -51,6 +54,7 @@ public final class NetworkBlocks {
             || block instanceof BlockStorageTerminal
             || block instanceof BlockCraftingTerminal
             || block instanceof BlockTerminalPanel
+            || block instanceof io.github.miguelsilvaporto.sccport.security.BlockSecurityTerminal
             || block instanceof BlockTransferCalculator
             || block instanceof BlockProcessingCalculator
             || block instanceof BlockBreakingCalculator
@@ -66,6 +70,8 @@ public final class NetworkBlocks {
             || block instanceof BlockSkyHarvester
             || block instanceof BlockStarQuarry
             || block instanceof BlockStellarDistributor
-            || block instanceof io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket;
+            || block instanceof io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket
+            || block instanceof io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift
+            || block instanceof BlockLogicCalculator;
     }
 }

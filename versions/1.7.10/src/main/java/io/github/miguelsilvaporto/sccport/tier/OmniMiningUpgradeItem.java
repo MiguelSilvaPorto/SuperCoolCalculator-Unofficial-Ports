@@ -9,6 +9,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 /**
  * Stellar Drill Upgrade: Omni Mining. Adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -31,8 +32,8 @@ public class OmniMiningUpgradeItem extends Item {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> tooltip, boolean advanced) {
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.gear.omni.tip"));
-        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.omni.tip2"));
-        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.omni.tip3"));
+        TooltipLines.add(tooltip, EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.gear.omni.tip"));
+        TooltipLines.add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.omni.tip2"));
+        TooltipLines.add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.omni.tip3"));
     }
 }

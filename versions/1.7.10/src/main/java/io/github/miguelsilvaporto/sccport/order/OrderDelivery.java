@@ -9,15 +9,13 @@ package io.github.miguelsilvaporto.sccport.order;
 import java.util.Collections;
 import java.util.Map;
 
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
-import io.github.miguelsilvaporto.sccport.terminal.PlayerMainInventory;
 
 /**
  * Hands items returned by a failed or partially rolled back execution to the player: as much as
@@ -91,11 +89,10 @@ public final class OrderDelivery {
             if (player == null || stack == null || stack.stackSize <= 0) {
                 return;
             }
-            World world = player.worldObj;
-            if (world == null) {
+            if (player.worldObj == null) {
                 return;
             }
-            world.spawnEntityInWorld(new EntityItem(world, player.posX, player.posY, player.posZ, stack));
+            PlayerItems.give(player, stack);
         }
     }
 
@@ -104,6 +101,23 @@ public final class OrderDelivery {
         if (player == null || items == null || items.isEmpty()) {
             return;
         }
-        deliver(new PlayerMainInventory(player.inventory), items, atPlayer(player));
+        for (Map.Entry<ItemKey, Long> entry : items.entrySet()) {
+            ItemKey key = entry.getKey();
+            Long amountValue = entry.getValue();
+            if (key == null || amountValue == null || amountValue.longValue() <= 0L) {
+                continue;
+            }
+            long remaining = amountValue.longValue();
+            ItemStack prototype = key.toStack(1);
+            int maxStack = prototype.getMaxStackSize();
+            if (maxStack <= 0) {
+                maxStack = 64;
+            }
+            while (remaining > 0L) {
+                int size = (int) Math.min(maxStack, remaining);
+                remaining -= size;
+                PlayerItems.give(player, key.toStack(size));
+            }
+        }
     }
 }

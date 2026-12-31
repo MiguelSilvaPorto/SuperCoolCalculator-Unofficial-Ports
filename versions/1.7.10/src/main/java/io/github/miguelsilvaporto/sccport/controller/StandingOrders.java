@@ -609,6 +609,10 @@ public final class StandingOrders {
         if (this.rules.isEmpty() || world == null || view == null || controller == null) {
             return false;
         }
+        view.keepFresh(this);
+        if (view.isDiscovering() && !view.readMissing()) {
+            return false;
+        }
         if (!controller.isOnline()) {
             for (Rule rule : this.rules) {
                 if (rule.enabled) {

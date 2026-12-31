@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
@@ -151,6 +152,37 @@ class TerminalMessageTest {
         TerminalListMessage trailingMessage = new TerminalListMessage();
         trailingMessage.fromBytes(valid);
         assertFalse(trailingMessage.isValid());
+    }
+
+    @Test
+    void readingMessageRoundTripsProgressAndRejectsMalformedBuffers() {
+        ByteBuf buf = Unpooled.buffer();
+        new TerminalReadingMessage(1, 64, -2, true, 37).toBytes(buf);
+        TerminalReadingMessage in = new TerminalReadingMessage();
+        in.fromBytes(buf);
+        assertTrue(in.isValid());
+        assertEquals(1, in.getX());
+        assertEquals(64, in.getY());
+        assertEquals(-2, in.getZ());
+        assertTrue(in.isReading());
+        assertEquals(37, in.getPercent());
+
+        ByteBuf badPercent = Unpooled.buffer();
+        badPercent.writeInt(0)
+            .writeInt(0)
+            .writeInt(0)
+            .writeBoolean(true)
+            .writeInt(101);
+        TerminalReadingMessage bad = new TerminalReadingMessage();
+        bad.fromBytes(badPercent);
+        assertFalse(bad.isValid());
+
+        ByteBuf trailing = Unpooled.buffer();
+        new TerminalReadingMessage(0, 0, 0, true, 0).toBytes(trailing);
+        trailing.writeByte(1);
+        TerminalReadingMessage withTrailing = new TerminalReadingMessage();
+        withTrailing.fromBytes(trailing);
+        assertFalse(withTrailing.isValid());
     }
 
     private static void writeListHeader(ByteBuf buf, int chunkIndex, int chunkCount, boolean hasNetwork,

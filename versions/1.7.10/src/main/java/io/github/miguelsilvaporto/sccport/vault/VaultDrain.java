@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -28,6 +29,14 @@ public final class VaultDrain {
 
     private VaultDrain() {}
 
+    private static boolean ready(NetworkView view, Object owner) {
+        if (view == null) {
+            return false;
+        }
+        view.keepFresh(owner);
+        return !view.isDiscovering() || view.readMissing();
+    }
+
     public static long drain(EntityPlayer player, ConnectorRef ref) {
         if (player == null || ref == null || !ref.alive() || !ref.targetsSelf()) {
             return 0L;
@@ -40,10 +49,17 @@ public final class VaultDrain {
         if (!(tile instanceof TileEntityVaultStorage)) {
             return 0L;
         }
+        if (!SccSecurity.check(player, world, ref.x(), ref.y(), ref.z(), SccSecurity.Right.BUILD)) {
+            return 0L;
+        }
         TileEntityVaultStorage vault = (TileEntityVaultStorage) tile;
         NetworkView view = NetworkCache.view(world, ref.x(), ref.y(), ref.z());
         if (view == null) {
             tell(player, "scc.msg.storage.drained.none");
+            return 0L;
+        }
+        if (!ready(view, player == null ? vault : player)) {
+            tell(player, "scc.craft.msg.network_reading");
             return 0L;
         }
         long moved;
@@ -74,6 +90,9 @@ public final class VaultDrain {
     }
 
     static long drainItems(EntityPlayer player, TileEntityItemVault vault, NetworkView view, ConnectorRef ref) {
+        if (!ready(view, vault != null ? vault : view)) {
+            return 0L;
+        }
         VaultItemStore store = vault.itemStore();
         if (store.stored() <= 0L) {
             return 0L;
@@ -124,6 +143,9 @@ public final class VaultDrain {
     }
 
     static long drainFluids(TileEntityFluidVault vault, NetworkView view, ConnectorRef ref, FluidStackFactory stacks) {
+        if (!ready(view, vault != null ? vault : view)) {
+            return 0L;
+        }
         VaultFluidStore store = vault.fluidStore();
         if (store.totalAmount() <= 0L) {
             return 0L;
@@ -170,6 +192,9 @@ public final class VaultDrain {
     }
 
     static long drainEnergy(TileEntityVaultStorage vault, NetworkView view, ConnectorRef ref) {
+        if (!ready(view, vault != null ? vault : view)) {
+            return 0L;
+        }
         TileEntityEnergyVault source = (TileEntityEnergyVault) vault;
         if (source.storedExact() <= 0L) {
             return 0L;

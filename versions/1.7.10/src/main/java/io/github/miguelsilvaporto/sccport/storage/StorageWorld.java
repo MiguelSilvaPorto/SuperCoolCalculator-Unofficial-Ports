@@ -35,4 +35,9 @@ public interface StorageWorld {
     default int dimension() {
         return 0;
     }
+
+    /** Game time of this world, or a negative number when the world has no clock. */
+    default long worldTick() {
+        return -1L;
+    }
 }

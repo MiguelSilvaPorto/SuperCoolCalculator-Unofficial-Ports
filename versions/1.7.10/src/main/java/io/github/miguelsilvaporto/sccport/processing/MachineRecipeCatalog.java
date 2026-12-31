@@ -29,6 +29,7 @@ public final class MachineRecipeCatalog {
     public static final String ASSEMBLY_LINE_LIST = "gregtech:gt.recipe.fakeAssemblylineProcess";
 
     private static final ConcurrentHashMap<String, MachineRecipeIndex> CACHE = new ConcurrentHashMap<String, MachineRecipeIndex>();
+    private static final ConcurrentHashMap<String, List<TaughtRecipe>> TAUGHT = new ConcurrentHashMap<String, List<TaughtRecipe>>();
     private static final ConcurrentHashMap<String, Integer> BUILDS = new ConcurrentHashMap<String, Integer>();
     private static final ConcurrentHashMap<String, Integer> COUNTS = new ConcurrentHashMap<String, Integer>();
     private static final ConcurrentHashMap<String, MachineRecipeStats.ListStats> STATS = new ConcurrentHashMap<String, MachineRecipeStats.ListStats>();
@@ -71,8 +72,14 @@ public final class MachineRecipeCatalog {
                 return MachineRecipeIndex.of(Ae2InscriberRecipes.recipes());
             }
             if (machineType.startsWith("gregtech:")) {
+                if (GregTechRecipes.isAssemblyLineType(machineType)) {
+                    return MachineRecipeIndex.of(taughtRecipesFor(machineType));
+                }
                 Object map = gregTechMaps().get(machineType);
                 if (map != null) {
+                    if (GregTechRecipes.isAssemblyLineMap(map)) {
+                        return MachineRecipeIndex.of(taughtRecipesFor(machineType));
+                    }
                     MachineRecipeReadResult result = GregTechRecipeReader.readMap(map);
                     MachineRecipeStats.ListStats stats = result.stats();
                     STATS.put(machineType, stats);
@@ -107,6 +114,45 @@ public final class MachineRecipeCatalog {
             SccPort.LOG.warn("Could not build machine recipe index for " + machineType, error);
         }
         return MachineRecipeIndex.empty();
+    }
+
+    /** All machine recipes of one type as order models, built once. */
+    public static List<TaughtRecipe> taughtRecipesFor(String machineType) {
+        if (machineType == null || machineType.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<TaughtRecipe> cached = TAUGHT.get(machineType);
+        if (cached != null) {
+            return cached;
+        }
+        List<TaughtRecipe> built = TAUGHT.computeIfAbsent(machineType, MachineRecipeCatalog::readTaught);
+        return built == null ? Collections.<TaughtRecipe>emptyList() : built;
+    }
+
+    private static List<TaughtRecipe> readTaught(String machineType) {
+        try {
+            if (FurnaceMachineTarget.TYPE.equals(machineType)) {
+                return new ArrayList<TaughtRecipe>(MachineRecipeSource.furnaceRecipes());
+            }
+            if (Ae2InscriberTarget.MACHINE_TYPE.equals(machineType)) {
+                return new ArrayList<TaughtRecipe>(Ae2InscriberRecipes.recipes());
+            }
+            if (machineType.startsWith("gregtech:")) {
+                if (GregTechRecipes.isAssemblyLineType(machineType)) {
+                    return new ArrayList<TaughtRecipe>(GregTechRecipes.assemblyLineRecipes(machineType));
+                }
+                Object map = gregTechMaps().get(machineType);
+                if (map != null) {
+                    if (GregTechRecipes.isAssemblyLineMap(map)) {
+                        return new ArrayList<TaughtRecipe>(GregTechRecipes.assemblyLineRecipes(machineType));
+                    }
+                    return new ArrayList<TaughtRecipe>(GregTechRecipes.recipes(map));
+                }
+            }
+        } catch (Throwable ignored) {
+            // optional mod recipe registries must never break an order
+        }
+        return Collections.emptyList();
     }
 
     static Map<String, Object> gregTechMaps() {
@@ -312,6 +358,7 @@ public final class MachineRecipeCatalog {
     /** Drops every cached index, stats and interning pool (server start/stop, tests). */
     public static void clear() {
         CACHE.clear();
+        TAUGHT.clear();
         BUILDS.clear();
         COUNTS.clear();
         STATS.clear();

@@ -73,8 +73,12 @@ public final class GregTechMachineTarget extends InventoryMachineTarget {
         });
     }
 
+    /**
+     * mOutputBlocked is no work: MTEBasicMachine counts it up from the moment checkRecipe or canOutput finds no
+     * room for the next result until the output is empty (onPostTick), and starts nothing meanwhile.
+     */
     private boolean working() {
-        return read(progressTime) > 0 || read(maxProgressTime) > 0 || read(outputBlocked) > 0;
+        return read(progressTime) > 0 || read(maxProgressTime) > 0;
     }
 
     private int read(Field field) {

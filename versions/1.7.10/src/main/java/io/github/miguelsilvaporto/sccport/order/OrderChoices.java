@@ -38,7 +38,8 @@ public final class OrderChoices {
                 server = player.mcServer;
             }
             return server == null ? null : server.worldServerForDimension(0);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError ignored) {
+            // Headless tests and very early callers have no FML server yet.
             return null;
         }
     }
