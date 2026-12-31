@@ -63,7 +63,8 @@ public final class JobToastMessage implements IMessage {
     @Override
     public void fromBytes(ByteBuf buf) {
         try {
-            if (buf == null || buf.readableBytes() < 8 + 1 + 8 + 4 + 8 + 1 + 1 + 12 || buf.readableBytes() > MAX_BYTES) {
+            if (buf == null || buf.readableBytes() < 8 + 1 + 8 + 4 + 8 + 1 + 1 + 12
+                || buf.readableBytes() > MAX_BYTES) {
                 valid = false;
                 return;
             }

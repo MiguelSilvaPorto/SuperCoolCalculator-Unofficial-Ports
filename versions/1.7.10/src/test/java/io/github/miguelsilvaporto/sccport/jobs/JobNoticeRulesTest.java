@@ -35,7 +35,8 @@ class JobNoticeRulesTest {
     @Test
     void noticeLevelNamesExistInBothLanguages() {
         for (String level : JobNoticeSettings.LEVELS) {
-            String en = io.github.miguelsilvaporto.sccport.lang.Localized.translate("scc.settings.autocraftNotices." + level);
+            String en = io.github.miguelsilvaporto.sccport.lang.Localized
+                .translate("scc.settings.autocraftNotices." + level);
             assertTrue(en != null && !en.isEmpty(), level);
         }
     }

@@ -38,8 +38,9 @@ public final class ProcessingOrderStore {
         }
         int step = delta > 0 ? 1 : -1;
         int other = index + step;
-        while (other >= 0 && other < jobs.size() && !jobs.get(other)
-            .isQueued()) {
+        while (other >= 0 && other < jobs.size()
+            && !jobs.get(other)
+                .isQueued()) {
             other += step;
         }
         if (other < 0 || other >= jobs.size()) {

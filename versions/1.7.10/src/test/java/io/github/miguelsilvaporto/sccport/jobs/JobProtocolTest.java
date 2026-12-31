@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.item.Item;
-import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,8 +26,15 @@ class JobProtocolTest {
 
     @Test
     void requestRoundTripsAndRejectsShortTrailingAndInvalidContent() {
-        JobDetailRequestMessage ask = new JobDetailRequestMessage(1, 64, -3, JobDetailRequestMessage.VIA_TERMINAL,
-            42L, JobSource.PROCESSING, JobDetailRequestMessage.OP_ASK, 0x12345678);
+        JobDetailRequestMessage ask = new JobDetailRequestMessage(
+            1,
+            64,
+            -3,
+            JobDetailRequestMessage.VIA_TERMINAL,
+            42L,
+            JobSource.PROCESSING,
+            JobDetailRequestMessage.OP_ASK,
+            0x12345678);
         assertTrue(ask.isValid());
         ByteBuf buf = copy(ask);
         JobDetailRequestMessage back = new JobDetailRequestMessage();
@@ -54,26 +60,68 @@ class JobProtocolTest {
         assertFalse(
             new JobDetailRequestMessage(0, 0, 0, (byte) 9, 0L, null, JobDetailRequestMessage.OP_ASK, 0).isValid());
         assertFalse(
-            new JobDetailRequestMessage(0, 0, 0, JobDetailRequestMessage.VIA_MONITOR, 0L, null,
-                JobDetailRequestMessage.OP_ASK, 0).isValid());
+            new JobDetailRequestMessage(
+                0,
+                0,
+                0,
+                JobDetailRequestMessage.VIA_MONITOR,
+                0L,
+                null,
+                JobDetailRequestMessage.OP_ASK,
+                0).isValid());
         assertFalse(
             new JobDetailRequestMessage(0, 0, 0, JobDetailRequestMessage.VIA_TERMINAL, 0L, null, (byte) 77, 0)
                 .isValid());
         assertFalse(
-            new JobDetailRequestMessage(0, 0, 0, JobDetailRequestMessage.VIA_TERMINAL, 0L, null,
-                JobDetailRequestMessage.OP_CANCEL, 0).isValid());
+            new JobDetailRequestMessage(
+                0,
+                0,
+                0,
+                JobDetailRequestMessage.VIA_TERMINAL,
+                0L,
+                null,
+                JobDetailRequestMessage.OP_CANCEL,
+                0).isValid());
         assertFalse(
-            new JobDetailRequestMessage(0, 0, 0, JobDetailRequestMessage.VIA_TERMINAL, 5L, null,
-                JobDetailRequestMessage.OP_ASK, 0).isValid());
+            new JobDetailRequestMessage(
+                0,
+                0,
+                0,
+                JobDetailRequestMessage.VIA_TERMINAL,
+                5L,
+                null,
+                JobDetailRequestMessage.OP_ASK,
+                0).isValid());
         assertFalse(
-            new JobDetailRequestMessage(0, 0, 0, JobDetailRequestMessage.VIA_TOAST, 5L, JobSource.CRAFTER,
-                JobDetailRequestMessage.OP_CANCEL, 0).isValid());
+            new JobDetailRequestMessage(
+                0,
+                0,
+                0,
+                JobDetailRequestMessage.VIA_TOAST,
+                5L,
+                JobSource.CRAFTER,
+                JobDetailRequestMessage.OP_CANCEL,
+                0).isValid());
         assertFalse(
-            new JobDetailRequestMessage(0, 0, 0, JobDetailRequestMessage.VIA_TOAST, 0L, null,
-                JobDetailRequestMessage.OP_STOP_ALL, 0).isValid());
+            new JobDetailRequestMessage(
+                0,
+                0,
+                0,
+                JobDetailRequestMessage.VIA_TOAST,
+                0L,
+                null,
+                JobDetailRequestMessage.OP_STOP_ALL,
+                0).isValid());
         assertTrue(
-            new JobDetailRequestMessage(0, 0, 0, JobDetailRequestMessage.VIA_TERMINAL, 0L, null,
-                JobDetailRequestMessage.OP_STOP_ALL, 0).isValid());
+            new JobDetailRequestMessage(
+                0,
+                0,
+                0,
+                JobDetailRequestMessage.VIA_TERMINAL,
+                0L,
+                null,
+                JobDetailRequestMessage.OP_STOP_ALL,
+                0).isValid());
     }
 
     @Test
@@ -141,9 +189,7 @@ class JobProtocolTest {
         assertThrows(IllegalArgumentException.class, () -> JobTextCodec.compress(text, 4));
         byte[] packed = JobTextCodec.compress(text + text + text, 4096);
         assertThrows(IllegalArgumentException.class, () -> JobTextCodec.decompress(packed, 8));
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> JobTextCodec.decompress(new byte[] { 1, 2, 3 }, 4096));
+        assertThrows(IllegalArgumentException.class, () -> JobTextCodec.decompress(new byte[] { 1, 2, 3 }, 4096));
         assertThrows(IllegalArgumentException.class, () -> JobTextCodec.compress(new String(new char[300000]), 262144));
     }
 
@@ -151,18 +197,7 @@ class JobProtocolTest {
     void toastAndNoticeRoundTripAndRejectGarbage() {
         Item item = JobTestSupport.item();
         ItemKey key = JobTestSupport.key(item);
-        JobToastMessage toast = new JobToastMessage(
-            5L,
-            JobSource.CRAFTER,
-            key,
-            12L,
-            3,
-            4500L,
-            false,
-            "done",
-            1,
-            2,
-            3);
+        JobToastMessage toast = new JobToastMessage(5L, JobSource.CRAFTER, key, 12L, 3, 4500L, false, "done", 1, 2, 3);
         assertTrue(toast.isValid());
         ByteBuf buf = Unpooled.buffer();
         toast.toBytes(buf);

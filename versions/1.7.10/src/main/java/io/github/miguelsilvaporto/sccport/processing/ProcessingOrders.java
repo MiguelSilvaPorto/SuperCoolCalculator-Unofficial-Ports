@@ -18,7 +18,6 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
@@ -29,11 +28,8 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.jobs.JobIds;
-import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.logic.LogicJobLog;
-import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
-import io.github.miguelsilvaporto.sccport.sound.SoundRules;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -107,7 +103,15 @@ public final class ProcessingOrders {
      */
     public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
         CraftPlan plan) {
-        return start(world, anchorX, anchorY, anchorZ, player, plan, patienceFor(world, anchorX, anchorY, anchorZ), "order");
+        return start(
+            world,
+            anchorX,
+            anchorY,
+            anchorZ,
+            player,
+            plan,
+            patienceFor(world, anchorX, anchorY, anchorZ),
+            "order");
     }
 
     public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
@@ -340,14 +344,7 @@ public final class ProcessingOrders {
                 removed = true;
                 boolean ok = job.state() == ProcessingOrderJob.State.DONE;
                 boolean cancelled = job.state() == ProcessingOrderJob.State.CANCELLED;
-                LogicJobLog.note(
-                    world,
-                    job.anchorX(),
-                    job.anchorY(),
-                    job.anchorZ(),
-                    job.target(),
-                    ok,
-                    cancelled);
+                LogicJobLog.note(world, job.anchorX(), job.anchorY(), job.anchorZ(), job.target(), ok, cancelled);
                 io.github.miguelsilvaporto.sccport.jobs.JobView view = null;
                 String detail = "";
                 try {
@@ -361,7 +358,8 @@ public final class ProcessingOrders {
                 }
                 String status = ok ? "done" : (cancelled ? "cancelled" : "failed");
                 String chatReason = ok || cancelled ? status
-                    : (job.message().isEmpty() ? "scc.msg.job.reason.failed" : job.message());
+                    : (job.message()
+                        .isEmpty() ? "scc.msg.job.reason.failed" : job.message());
                 io.github.miguelsilvaporto.sccport.jobs.JobNotices
                     .finished(world, view, ok, cancelled, false, status, chatReason, detail);
             }
@@ -383,7 +381,6 @@ public final class ProcessingOrders {
             SccPort.LOG.warn("Autocrafting order " + job.id() + " failed in this tick and is tried again", error);
         }
     }
-
 
     /** Called from the server tick event; no work when no jobs exist. */
     public static void tickServer() {

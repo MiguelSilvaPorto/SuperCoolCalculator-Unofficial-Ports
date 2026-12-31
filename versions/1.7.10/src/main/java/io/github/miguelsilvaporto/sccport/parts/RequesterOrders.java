@@ -19,7 +19,6 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
-import io.github.miguelsilvaporto.sccport.jobs.JobActivity;
 import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
@@ -30,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.JobActivity;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.order.OrderChoices;
 import io.github.miguelsilvaporto.sccport.order.OrderMaxPlanner;
@@ -452,7 +452,8 @@ public final class RequesterOrders {
                     .translate(missing ? "scc_parts.requester.fail.missing" : "scc_parts.requester.fail.norecipe");
                 tile.markSync();
                 if (activity != null) {
-                    activity.setHint(missing ? "scc_parts.requester.fail.missing" : "scc_parts.requester.fail.norecipe");
+                    activity
+                        .setHint(missing ? "scc_parts.requester.fail.missing" : "scc_parts.requester.fail.norecipe");
                     activity.finish(false, missing ? "missing" : "recipe", quiet);
                 }
                 return;

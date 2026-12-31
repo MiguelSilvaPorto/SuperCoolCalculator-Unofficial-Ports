@@ -140,7 +140,10 @@ class JobLifecycleRandomTest {
                 job.pendingFluids()
                     .isEmpty(),
                 "seed " + seed + " no pending fluid");
-            assertEquals(itemsBefore, ManyMachinesTest.totalItems(host, job, machines), "seed " + seed + " final items");
+            assertEquals(
+                itemsBefore,
+                ManyMachinesTest.totalItems(host, job, machines),
+                "seed " + seed + " final items");
             assertEquals(fluidsBefore, totalFluids(host, job, machines), "seed " + seed + " final fluids");
         }
     }

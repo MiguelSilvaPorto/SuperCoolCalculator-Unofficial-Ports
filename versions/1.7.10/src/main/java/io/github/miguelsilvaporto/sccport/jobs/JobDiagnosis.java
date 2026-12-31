@@ -33,8 +33,16 @@ public final class JobDiagnosis {
             "soldout"));
 
     private static final Set<String> WAITS = new HashSet<String>(
-        Arrays.asList("machinefull", "noaccess", "locked", "nocrafter", "storagefull", "redstonewait", "flowwait",
-            "soldout", "nocpu"));
+        Arrays.asList(
+            "machinefull",
+            "noaccess",
+            "locked",
+            "nocrafter",
+            "storagefull",
+            "redstonewait",
+            "flowwait",
+            "soldout",
+            "nocpu"));
 
     private JobDiagnosis() {}
 

@@ -52,14 +52,18 @@ class CrafterLifecycleTest {
             boolean reloaded = false;
             for (int tick = 0; tick < 120 && tile.isBusy(); tick++) {
                 if (tick == pauseAt) {
-                    tile.pauseJob(tile.rawJobs()
-                        .get(0)
-                        .owner(), true);
+                    tile.pauseJob(
+                        tile.rawJobs()
+                            .get(0)
+                            .owner(),
+                        true);
                 }
                 if (tick == resumeAt) {
-                    tile.pauseJob(tile.rawJobs()
-                        .get(0)
-                        .owner(), false);
+                    tile.pauseJob(
+                        tile.rawJobs()
+                            .get(0)
+                            .owner(),
+                        false);
                 }
                 if (tick == 5 && random.nextBoolean()) {
                     store.refused = random.nextBoolean() ? CrafterTestSupport.key(output) : null;
@@ -91,17 +95,16 @@ class CrafterLifecycleTest {
                 long fluidAmount = tank.amount(fluid);
                 assertTrue(fluidAmount == 250L || fluidAmount == 0L, "fluid conserved or consumed once");
             }
-            assertTrue(
-                !tile.isBusy() || cancelTick >= 120,
-                "job ended normally or was cancelled before the limit");
+            assertTrue(!tile.isBusy() || cancelTick >= 120, "job ended normally or was cancelled before the limit");
             if (!tile.isBusy()) {
                 long totalItems = store.count(input) + store.count(output);
                 assertEquals(4L, totalItems, "items conserved after finish");
                 assertTrue(tank.amount(fluid) == 0L || tank.amount(fluid) == 250L);
             } else {
-                tile.cancelJob(tile.rawJobs()
-                    .get(0)
-                    .owner());
+                tile.cancelJob(
+                    tile.rawJobs()
+                        .get(0)
+                        .owner());
                 assertEquals(4L, store.count(input));
                 assertEquals(250L, tank.amount(fluid));
             }

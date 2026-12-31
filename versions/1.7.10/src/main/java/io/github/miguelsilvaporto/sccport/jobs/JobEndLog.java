@@ -49,9 +49,9 @@ public final class JobEndLog {
         private final long bornMillis;
         private final String detail;
 
-        End(long seq, long jobId, JobSource source, String origin, int dimension, int anchorX, int anchorY,
-            int anchorZ, String networkKey, ItemKey item, long count, boolean ok, boolean cancelled, boolean quiet,
-            String reason, String owner, long tick, long millis, int steps, long bornMillis, String detail) {
+        End(long seq, long jobId, JobSource source, String origin, int dimension, int anchorX, int anchorY, int anchorZ,
+            String networkKey, ItemKey item, long count, boolean ok, boolean cancelled, boolean quiet, String reason,
+            String owner, long tick, long millis, int steps, long bornMillis, String detail) {
             this.seq = seq;
             this.jobId = jobId;
             this.source = source == null ? JobSource.PROCESSING : source;

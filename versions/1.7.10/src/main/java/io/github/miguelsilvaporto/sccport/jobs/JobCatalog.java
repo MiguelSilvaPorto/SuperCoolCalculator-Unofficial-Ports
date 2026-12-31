@@ -8,7 +8,6 @@ package io.github.miguelsilvaporto.sccport.jobs;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -151,9 +150,10 @@ public final class JobCatalog {
     }
 
     private static String clean(String value) {
-        return value == null ? "" : value.replace('|', '/')
-            .replace('\n', ' ')
-            .replace('\r', ' ');
+        return value == null ? ""
+            : value.replace('|', '/')
+                .replace('\n', ' ')
+                .replace('\r', ' ');
     }
 
     private static String etaFromTicks(long ticks, String blockedReason) {
@@ -173,7 +173,8 @@ public final class JobCatalog {
     }
 
     private static boolean isBlockedState(String state) {
-        return "missing".equals(state) || "nomachine".equals(state) || "nocrafter".equals(state)
+        return "missing".equals(state) || "nomachine".equals(state)
+            || "nocrafter".equals(state)
             || "machinefull".equals(state)
             || "storagefull".equals(state)
             || "locked".equals(state)
@@ -238,7 +239,8 @@ public final class JobCatalog {
         if (missing != null && !missing.isEmpty()) {
             return "missing";
         }
-        if (current < 0 || current >= job.steps().size()) {
+        if (current < 0 || current >= job.steps()
+            .size()) {
             return "start";
         }
         String result = "";
@@ -260,7 +262,8 @@ public final class JobCatalog {
     }
 
     private static List<JobView.Missing> missingFor(ProcessingOrderJob job, NetworkView view, int stepIndex, int cap) {
-        if (stepIndex < 0 || stepIndex >= job.steps().size()) {
+        if (stepIndex < 0 || stepIndex >= job.steps()
+            .size()) {
             return Collections.emptyList();
         }
         ProcessingOrderJob.Step step = job.steps()
@@ -296,8 +299,7 @@ public final class JobCatalog {
             return 8;
         }
         if (status != null && !status.isEmpty()) {
-            if (status.contains("OUTPUT_FULL") || status.contains("MACHINE_FULL")
-                || status.contains("STORAGE_FULL")) {
+            if (status.contains("OUTPUT_FULL") || status.contains("MACHINE_FULL") || status.contains("STORAGE_FULL")) {
                 return 7;
             }
             if (status.contains("WAITING_MACHINE") || status.contains("WAITING_REDSTONE")) {
@@ -415,7 +417,14 @@ public final class JobCatalog {
             } else {
                 status = 'p';
             }
-            JobView.Step sv = new JobView.Step(i, step.output, Math.max(1, step.outputCount), crafts, done, type, status);
+            JobView.Step sv = new JobView.Step(
+                i,
+                step.output,
+                Math.max(1, step.outputCount),
+                crafts,
+                done,
+                type,
+                status);
             if (i == current && !currentMissing.isEmpty()) {
                 sv.missing.addAll(currentMissing);
             }
@@ -547,8 +556,8 @@ public final class JobCatalog {
         result.stepType = clean(job.stepType(current));
         if (job.isPaused()) {
             result.eta = "w|paused";
-        } else if ("missing".equals(job.status()) || "storagefull".equals(job.status())
-            || "failed".equals(job.status())) {
+        } else
+            if ("missing".equals(job.status()) || "storagefull".equals(job.status()) || "failed".equals(job.status())) {
                 result.eta = "w|" + job.status();
             } else {
                 result.eta = etaFromTicks(job.estimatedTicks(tile.speed(), tile.capacity()), null);
@@ -591,7 +600,8 @@ public final class JobCatalog {
                 sv.missing.addAll(currentMissing);
             }
             if (done < crafts) {
-                sv.machines.add(new JobView.Machine('c', block, dim, tile.xCoord, tile.yCoord, tile.zCoord, true, lage));
+                sv.machines
+                    .add(new JobView.Machine('c', block, dim, tile.xCoord, tile.yCoord, tile.zCoord, true, lage));
             }
             stepViews.add(sv);
         }

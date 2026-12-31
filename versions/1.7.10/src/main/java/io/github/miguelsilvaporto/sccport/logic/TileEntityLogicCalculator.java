@@ -1727,8 +1727,7 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         boolean ok = result != null && result.isSuccess();
         EntityPlayerMP owner = ownerPlayer();
         String ownerName = owner == null ? "" : owner.getCommandSenderName();
-        String reason = ok ? "done"
-            : (result == null || result.getReason() == null ? "failed" : result.getReason());
+        String reason = ok ? "done" : (result == null || result.getReason() == null ? "failed" : result.getReason());
         JobNotices.direct(
             worldObj,
             "logic",

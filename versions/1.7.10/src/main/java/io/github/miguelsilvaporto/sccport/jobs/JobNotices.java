@@ -14,9 +14,9 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
-import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundRules;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** One place that records an ended order and informs its owner. */
 public final class JobNotices {
@@ -103,6 +103,14 @@ public final class JobNotices {
         view.born = world == null ? 0L : world.getTotalWorldTime();
         view.finishedAtMillis = System.currentTimeMillis();
         String detail = JobDetails.detailText(view);
-        finished(world, view, ok, false, false, ok ? "done" : "failed", reason == null || reason.isEmpty() ? (ok ? "done" : "failed") : reason, detail);
+        finished(
+            world,
+            view,
+            ok,
+            false,
+            false,
+            ok ? "done" : "failed",
+            reason == null || reason.isEmpty() ? (ok ? "done" : "failed") : reason,
+            detail);
     }
 }

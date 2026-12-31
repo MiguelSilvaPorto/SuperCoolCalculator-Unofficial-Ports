@@ -10,7 +10,6 @@ import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -38,9 +37,8 @@ class JobViewsTest {
     private static CraftPlan plan(Item input, Item output, int count) {
         final ItemKey inputKey = JobTestSupport.key(input);
         final ItemKey outputKey = JobTestSupport.key(output);
-        final CraftRecipe recipe = CraftRecipe.of(
-            JobTestSupport.stack(output, 1),
-            Ingredient.of(JobTestSupport.stack(input, 1)));
+        final CraftRecipe recipe = CraftRecipe
+            .of(JobTestSupport.stack(output, 1), Ingredient.of(JobTestSupport.stack(input, 1)));
         RecipeSource source = new RecipeSource() {
 
             @Override
@@ -96,9 +94,8 @@ class JobViewsTest {
         Item input = JobTestSupport.item();
         Item output = JobTestSupport.item();
         CraftPlan plan = plan(input, output, 2);
-        io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob job =
-            io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob
-                .create(555L, 1, 2, 3, "alice", plan);
+        io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob job = io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob
+            .create(555L, 1, 2, 3, "alice", plan);
         assertNotNull(job, "table plan creates a processing job");
         job.setOrigin("order");
         job.setBorn(10L);
@@ -137,11 +134,14 @@ class JobViewsTest {
         JobEndLog.note(world, view, true, false, false, "done", "d|77|item|4|done|2|2|1|0|0|order\n");
         assertEquals(1L, JobEndLog.latest());
         assertNotNull(JobEndLog.find(77L, JobSource.PROCESSING));
-        assertEquals(1, JobEndLog.recentForNetwork("net-a", world.getTotalWorldTime()).size());
-        assertTrue(JobEndLog.recentForNetwork("other", world.getTotalWorldTime()).isEmpty());
         assertEquals(
-            "d|77|item|4|done|2|2|1|0|0|order\n",
-            JobEndLog.detailFor("alice", 77L, JobSource.PROCESSING));
+            1,
+            JobEndLog.recentForNetwork("net-a", world.getTotalWorldTime())
+                .size());
+        assertTrue(
+            JobEndLog.recentForNetwork("other", world.getTotalWorldTime())
+                .isEmpty());
+        assertEquals("d|77|item|4|done|2|2|1|0|0|order\n", JobEndLog.detailFor("alice", 77L, JobSource.PROCESSING));
         assertNull(JobEndLog.detailFor("bob", 77L, JobSource.PROCESSING));
         assertNull(JobEndLog.detailFor("alice", 77L, JobSource.CRAFTER));
         assertNull(JobEndLog.detailFor("alice", 78L, JobSource.PROCESSING));
@@ -154,8 +154,12 @@ class JobViewsTest {
         cancelled.networkKey = "net-a";
         JobEndLog.note(world, cancelled, false, true, true, "cancelled", "detail cancelled");
         assertNull(JobEndLog.detailFor("alice", 78L, JobSource.ACTIVITY), "cancelled detail is not shown");
-        assertTrue(JobEndLog.find(78L, JobSource.ACTIVITY).cancelled());
-        assertTrue(JobEndLog.find(78L, JobSource.ACTIVITY).quiet());
+        assertTrue(
+            JobEndLog.find(78L, JobSource.ACTIVITY)
+                .cancelled());
+        assertTrue(
+            JobEndLog.find(78L, JobSource.ACTIVITY)
+                .quiet());
         JobEndLog.clear();
         assertEquals(0L, JobEndLog.latest());
         assertNull(JobEndLog.find(77L, JobSource.PROCESSING));
@@ -167,26 +171,26 @@ class JobViewsTest {
         Item item = JobTestSupport.item();
         ItemKey key = JobTestSupport.key(item);
         for (String origin : new String[] { "order", "standing", "logic", "requester", "transfer" }) {
-            JobNotices.direct(
-                world,
-                origin,
-                1,
-                2,
-                3,
-                "net-" + origin,
-                key,
-                2L,
-                "alice",
-                true,
-                "done");
+            JobNotices.direct(world, origin, 1, 2, 3, "net-" + origin, key, 2L, "alice", true, "done");
         }
         for (String origin : new String[] { "order", "standing", "logic", "requester", "transfer" }) {
             List<JobEndLog.End> ends = JobEndLog.recentForNetwork("net-" + origin, world.getTotalWorldTime());
             assertEquals(1, ends.size(), origin);
-            assertEquals(origin, ends.get(0).origin());
-            assertEquals(key, ends.get(0).item());
-            assertEquals(2L, ends.get(0).count());
-            assertTrue(ends.get(0).ok());
+            assertEquals(
+                origin,
+                ends.get(0)
+                    .origin());
+            assertEquals(
+                key,
+                ends.get(0)
+                    .item());
+            assertEquals(
+                2L,
+                ends.get(0)
+                    .count());
+            assertTrue(
+                ends.get(0)
+                    .ok());
         }
     }
 
@@ -204,8 +208,10 @@ class JobViewsTest {
                     cancelled[0]++;
                 }
             });
-        assertEquals(1, JobActivity.list(world)
-            .size());
+        assertEquals(
+            1,
+            JobActivity.list(world)
+                .size());
         assertEquals("requester", entry.origin);
         assertTrue(JobActivity.cancel(world, entry.id));
         assertEquals(1, cancelled[0]);
@@ -213,7 +219,8 @@ class JobViewsTest {
         assertEquals(1, cancelled[0], "cancel hook runs once");
         entry.cancelAndNote(true);
         assertEquals(1, cancelled[0], "cancel hook still runs once");
-        assertTrue(JobActivity.list(world)
-            .isEmpty());
+        assertTrue(
+            JobActivity.list(world)
+                .isEmpty());
     }
 }

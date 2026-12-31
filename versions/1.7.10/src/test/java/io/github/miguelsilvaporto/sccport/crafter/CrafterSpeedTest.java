@@ -5,12 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
@@ -37,9 +35,8 @@ class CrafterSpeedTest {
         Item planks = CrafterTestSupport.registeredItem();
         Item chest = CrafterTestSupport.registeredItem();
 
-        final CraftRecipe plankRecipe = CraftRecipe.of(
-            CrafterTestSupport.stack(planks, 4),
-            Ingredient.of(CrafterTestSupport.stack(log, 1)));
+        final CraftRecipe plankRecipe = CraftRecipe
+            .of(CrafterTestSupport.stack(planks, 4), Ingredient.of(CrafterTestSupport.stack(log, 1)));
         List<Ingredient> chestInputs = new ArrayList<Ingredient>();
         for (int i = 0; i < 8; i++) {
             chestInputs.add(Ingredient.of(CrafterTestSupport.stack(planks, 1)));
@@ -60,14 +57,13 @@ class CrafterSpeedTest {
                 return Collections.emptyList();
             }
         };
-        CraftPlan plan = CraftPlanner.plan(
-            CrafterTestSupport.stack(chest, 1),
-            20,
-            CrafterTestSupport.stock(log, 40),
-            source);
+        CraftPlan plan = CraftPlanner
+            .plan(CrafterTestSupport.stack(chest, 1), 20, CrafterTestSupport.stock(log, 40), source);
         assertTrue(plan.isPossible(), "chest plan possible: " + plan.getProblem());
-        assertEquals(2, plan.getSteps()
-            .size());
+        assertEquals(
+            2,
+            plan.getSteps()
+                .size());
         long crafts = 0L;
         for (int i = 0; i < plan.getSteps()
             .size(); i++) {

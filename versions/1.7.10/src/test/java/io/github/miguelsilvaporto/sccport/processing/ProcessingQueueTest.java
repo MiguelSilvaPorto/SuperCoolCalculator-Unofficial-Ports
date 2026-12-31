@@ -11,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -71,11 +70,8 @@ class ProcessingQueueTest {
                     : Collections.<CraftRecipe>emptyList();
             }
         };
-        CraftPlan plan = CraftPlanner.plan(
-            stack(output, 1),
-            1,
-            Collections.singletonMap(inputKey, Long.valueOf(1L)),
-            source);
+        CraftPlan plan = CraftPlanner
+            .plan(stack(output, 1), 1, Collections.singletonMap(inputKey, Long.valueOf(1L)), source);
         assertTrue(plan.isPossible());
         return plan;
     }
@@ -115,14 +111,33 @@ class ProcessingQueueTest {
             started.add(job);
         }
         assertEquals(12, ProcessingOrders.activeCount(ProcessingOrders.jobs(world)));
-        assertFalse(started.get(11).isQueued(), "the twelfth admitted order runs");
-        assertTrue(started.get(12).isQueued(), "the thirteenth order waits in the queue");
-        assertTrue(started.get(13).isQueued(), "the fourteenth order waits in the queue");
+        assertFalse(
+            started.get(11)
+                .isQueued(),
+            "the twelfth admitted order runs");
+        assertTrue(
+            started.get(12)
+                .isQueued(),
+            "the thirteenth order waits in the queue");
+        assertTrue(
+            started.get(13)
+                .isQueued(),
+            "the fourteenth order waits in the queue");
         assertEquals(64 - 14, storage.slots[0].stackSize, "queued orders hold their initial take");
         assertEquals(64, totalItems(input, output), "starter stock plus jobs is conserved");
 
-        assertTrue(ProcessingOrders.moveQueued(world, started.get(13).id(), -1));
-        assertTrue(ProcessingOrders.moveQueued(world, started.get(13).id(), 1));
+        assertTrue(
+            ProcessingOrders.moveQueued(
+                world,
+                started.get(13)
+                    .id(),
+                -1));
+        assertTrue(
+            ProcessingOrders.moveQueued(
+                world,
+                started.get(13)
+                    .id(),
+                1));
 
         for (ProcessingOrderJob job : started) {
             assertTrue(ProcessingOrders.pauseById(world, job.id(), true));
@@ -131,14 +146,32 @@ class ProcessingQueueTest {
             ProcessingOrders.tickWorld(world);
             assertEquals(64, totalItems(input, output), "after tick " + i);
         }
-        assertTrue(started.get(0).isPaused(), "paused job stays paused");
-        assertTrue(started.get(12).isQueued(), "queued job stays queued while paused");
+        assertTrue(
+            started.get(0)
+                .isPaused(),
+            "paused job stays paused");
+        assertTrue(
+            started.get(12)
+                .isQueued(),
+            "queued job stays queued while paused");
         assertTrue(
             ProcessingOrders.jobs(world)
                 .contains(started.get(0)));
-        assertTrue(ProcessingOrders.pauseById(world, started.get(0).id(), false));
-        assertFalse(started.get(0).isPaused());
-        assertTrue(ProcessingOrders.pauseById(world, started.get(0).id(), true));
+        assertTrue(
+            ProcessingOrders.pauseById(
+                world,
+                started.get(0)
+                    .id(),
+                false));
+        assertFalse(
+            started.get(0)
+                .isPaused());
+        assertTrue(
+            ProcessingOrders.pauseById(
+                world,
+                started.get(0)
+                    .id(),
+                true));
 
         ProcessingOrders.SavedData data = (ProcessingOrders.SavedData) world.perWorldStorage
             .loadData(ProcessingOrders.SavedData.class, "scc_processing_orders");
@@ -147,10 +180,20 @@ class ProcessingQueueTest {
         ProcessingOrders.SavedData loaded = new ProcessingOrders.SavedData("scc_processing_orders");
         loaded.readFromNBT(tag);
         world.perWorldStorage.setData("scc_processing_orders", loaded);
-        assertTrue(ProcessingOrders.byId(world, started.get(12).id())
-            .isQueued(), "queued flag survives restart");
-        assertTrue(ProcessingOrders.byId(world, started.get(0).id())
-            .isPaused(), "paused flag survives restart");
+        assertTrue(
+            ProcessingOrders.byId(
+                world,
+                started.get(12)
+                    .id())
+                .isQueued(),
+            "queued flag survives restart");
+        assertTrue(
+            ProcessingOrders.byId(
+                world,
+                started.get(0)
+                    .id())
+                .isPaused(),
+            "paused flag survives restart");
 
         ProcessingOrders.cancelAll(world);
         for (int i = 0; i < 60 && !ProcessingOrders.jobs(world)
@@ -158,8 +201,10 @@ class ProcessingQueueTest {
             ProcessingOrders.tickWorld(world);
             assertEquals(64, totalItems(input, output), "return tick " + i);
         }
-        assertTrue(ProcessingOrders.jobs(world)
-            .isEmpty(), "all cancelled jobs finish and leave the store");
+        assertTrue(
+            ProcessingOrders.jobs(world)
+                .isEmpty(),
+            "all cancelled jobs finish and leave the store");
         assertEquals(64, storage.slots[0].stackSize, "every item returned");
     }
 }

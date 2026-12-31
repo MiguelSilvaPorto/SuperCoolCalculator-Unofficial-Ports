@@ -52,7 +52,10 @@ public final class JobView {
         public final int y;
         public final int z;
         public final boolean hasPos;
-        /** Original lage code: 1 busy, 2 busy other, 3 idle plain, 4 turn, 5 ingredients, 6 result, 7 full, 8 paused, 9 starting. */
+        /**
+         * Original lage code: 1 busy, 2 busy other, 3 idle plain, 4 turn, 5 ingredients, 6 result, 7 full, 8 paused, 9
+         * starting.
+         */
         public final int lage;
 
         public Machine(char kind, String block, String dim, int x, int y, int z, boolean hasPos, int lage) {

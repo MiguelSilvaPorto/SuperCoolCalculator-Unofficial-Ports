@@ -53,7 +53,11 @@ public final class JobDetailRequestMessage implements IMessage {
         if (via != VIA_TERMINAL && via != VIA_TOAST) {
             valid = false;
         }
-        if (op != OP_ASK && op != OP_CANCEL && op != OP_PAUSE && op != OP_UP && op != OP_DOWN && op != OP_EXPLAIN
+        if (op != OP_ASK && op != OP_CANCEL
+            && op != OP_PAUSE
+            && op != OP_UP
+            && op != OP_DOWN
+            && op != OP_EXPLAIN
             && op != OP_STOP_ALL) {
             valid = false;
         }

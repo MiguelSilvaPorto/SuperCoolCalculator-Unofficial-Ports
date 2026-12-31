@@ -17,8 +17,8 @@ import java.util.Set;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
-import net.minecraft.client.resources.I18n;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
@@ -227,9 +227,7 @@ public final class JobStrip {
                             ended.put(endedItem, Boolean.valueOf("1".equals(parts[3])));
                             endReason.put(
                                 endedItem,
-                                parts.length >= 5
-                                    ? parts[4]
-                                    : ("1".equals(parts[3]) ? "done" : "failed"));
+                                parts.length >= 5 ? parts[4] : ("1".equals(parts[3]) ? "done" : "failed"));
                             endCount.put(endedItem, Long.valueOf(parse(parts[2])));
                             if (!"1".equals(parts[3])) {
                                 removeFinished(finished, endedItem);
@@ -364,7 +362,20 @@ public final class JobStrip {
         if (item == null || jobs.size() >= MAX) {
             return;
         }
-        Job job = new Job(item, count, state, step, steps, stepItem, done, crafts, machine, missing, false, false, hint);
+        Job job = new Job(
+            item,
+            count,
+            state,
+            step,
+            steps,
+            stepItem,
+            done,
+            crafts,
+            machine,
+            missing,
+            false,
+            false,
+            hint);
         int at = 0;
         while (at < jobs.size() && !jobs.get(at).queued) {
             at++;
@@ -453,9 +464,11 @@ public final class JobStrip {
                 return lines;
             }
             lines.add(
-                EnumChatFormatting.GRAY
-                    + I18n.format("scc.gui.jobs.progress", Integer.valueOf(job.step), Integer.valueOf(job.steps),
-                        I18n.format("scc.msg.job.reason." + (job.state.isEmpty() ? "start" : job.state))));
+                EnumChatFormatting.GRAY + I18n.format(
+                    "scc.gui.jobs.progress",
+                    Integer.valueOf(job.step),
+                    Integer.valueOf(job.steps),
+                    I18n.format("scc.msg.job.reason." + (job.state.isEmpty() ? "start" : job.state))));
             String eta = etaText(etas.get(job.item), job.state, job.hint);
             if (eta != null) {
                 lines.add(EnumChatFormatting.YELLOW + eta);
@@ -489,8 +502,9 @@ public final class JobStrip {
             return item.toStack(1)
                 .getDisplayName();
         } catch (RuntimeException e) {
-            return String.valueOf(item.getItem()
-                .getUnlocalizedName());
+            return String.valueOf(
+                item.getItem()
+                    .getUnlocalizedName());
         }
     }
 
@@ -606,13 +620,13 @@ public final class JobStrip {
     }
 
     private static int colorOf(String state) {
-        if ("missing".equals(state) || "nomachine".equals(state) || "nocrafter".equals(state)
+        if ("missing".equals(state) || "nomachine".equals(state)
+            || "nocrafter".equals(state)
             || "failed".equals(state)
             || "cancelling".equals(state)) {
             return SccGui.BAD;
         }
-        if ("waiting".equals(state) || "queued".equals(state) || "paused".equals(state)
-            || "returning".equals(state)) {
+        if ("waiting".equals(state) || "queued".equals(state) || "paused".equals(state) || "returning".equals(state)) {
             return SccGui.MUTED;
         }
         if ("done".equals(state)) {
@@ -665,8 +679,7 @@ public final class JobStrip {
             } else if (hint != null && !hint.isEmpty()) {
                 reason = hint;
             } else {
-                reason = I18n.format(
-                    "scc.msg.job.reason." + (state != null && !state.isEmpty() ? state : "start"));
+                reason = I18n.format("scc.msg.job.reason." + (state != null && !state.isEmpty() ? state : "start"));
             }
             return I18n.format("scc.gui.jobs.eta.wait", reason);
         }
@@ -676,8 +689,7 @@ public final class JobStrip {
         } catch (NumberFormatException e) {
             return null;
         }
-        return seconds <= 0L ? I18n.format("scc.gui.jobs.eta.soon")
-            : I18n.format("scc.gui.jobs.eta", clock(seconds));
+        return seconds <= 0L ? I18n.format("scc.gui.jobs.eta.soon") : I18n.format("scc.gui.jobs.eta", clock(seconds));
     }
 
     static String clock(long seconds) {

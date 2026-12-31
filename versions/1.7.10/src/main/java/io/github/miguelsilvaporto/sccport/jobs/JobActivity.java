@@ -76,8 +76,9 @@ public final class JobActivity {
         }
 
         public void setHint(String value) {
-            hint = value == null ? "" : value.replace('|', '/')
-                .replace('\n', ' ');
+            hint = value == null ? ""
+                : value.replace('|', '/')
+                    .replace('\n', ' ');
         }
 
         public String state() {
@@ -126,8 +127,14 @@ public final class JobActivity {
             view.state = ok ? "done" : "failed";
             view.finishedAtMillis = System.currentTimeMillis();
             String detail = JobDetails.detailText(view);
-            JobNotices.finished(worldKey instanceof World ? (World) worldKey : null, view, ok, false, quiet,
-                ok ? "done" : "failed", reason == null || reason.isEmpty() ? (ok ? "done" : "failed") : reason,
+            JobNotices.finished(
+                worldKey instanceof World ? (World) worldKey : null,
+                view,
+                ok,
+                false,
+                quiet,
+                ok ? "done" : "failed",
+                reason == null || reason.isEmpty() ? (ok ? "done" : "failed") : reason,
                 detail);
         }
 
@@ -141,8 +148,15 @@ public final class JobActivity {
             view.state = "cancelled";
             view.finishedAtMillis = System.currentTimeMillis();
             String detail = JobDetails.detailText(view);
-            JobNotices.finished(worldKey instanceof World ? (World) worldKey : null, view, false, true, quiet,
-                "cancelled", "cancelled", detail);
+            JobNotices.finished(
+                worldKey instanceof World ? (World) worldKey : null,
+                view,
+                false,
+                true,
+                quiet,
+                "cancelled",
+                "cancelled",
+                detail);
             return true;
         }
 

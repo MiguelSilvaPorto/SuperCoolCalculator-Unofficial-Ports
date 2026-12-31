@@ -38,7 +38,13 @@ class JobPerformanceTest {
         view.missing = missing;
         List<JobView.Step> steps = new ArrayList<JobView.Step>();
         for (int i = 0; i < 2; i++) {
-            JobView.Step step = new JobView.Step(i, stepOutput, 1, 64L, i == 0 ? id % 64L : 0L, "minecraft:crafting",
+            JobView.Step step = new JobView.Step(
+                i,
+                stepOutput,
+                1,
+                64L,
+                i == 0 ? id % 64L : 0L,
+                "minecraft:crafting",
                 i == 0 ? 'r' : 'p');
             step.machines.add(new JobView.Machine('m', "minecraft:furnace", "0", (int) id, 64, 0, true, 1));
             steps.add(step);
@@ -63,7 +69,9 @@ class JobPerformanceTest {
         // Warm up the codec and serializer before the measured 8 viewers.
         for (int i = 0; i < 20; i++) {
             String detail = JobDetails.detailText(jobs.get(i));
-            JobTextCodec.decompress(JobTextCodec.compress(detail, JobTextCodec.MAX_DETAIL_BYTES), JobTextCodec.MAX_DETAIL_BYTES);
+            JobTextCodec.decompress(
+                JobTextCodec.compress(detail, JobTextCodec.MAX_DETAIL_BYTES),
+                JobTextCodec.MAX_DETAIL_BYTES);
         }
         long start = System.nanoTime();
         long bytes = 0L;

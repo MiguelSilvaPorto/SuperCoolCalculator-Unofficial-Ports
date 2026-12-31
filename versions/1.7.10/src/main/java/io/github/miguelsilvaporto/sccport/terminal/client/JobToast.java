@@ -19,7 +19,6 @@ import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 
 import org.lwjgl.input.Keyboard;
@@ -31,17 +30,13 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.jobs.JobToastMessage;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
-import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /** Toast box in the top right and the key opening the details of the last finished order. */
 @SideOnly(Side.CLIENT)
 public final class JobToast {
 
-    public static final KeyBinding KEY = new KeyBinding(
-        "key.scc.job_details",
-        Keyboard.KEY_J,
-        "key.categories.scc");
+    public static final KeyBinding KEY = new KeyBinding("key.scc.job_details", Keyboard.KEY_J, "key.categories.scc");
     private static final long SHOW_MILLIS = 7000L;
     private static final long LAST_VALID_MILLIS = 30L * 60L * 1000L;
     private static final int W = 200;
@@ -114,8 +109,7 @@ public final class JobToast {
             // closeScreen (not closeContainer): closes the container screen and sends its close packet.
             mc.thePlayer.closeScreen();
         }
-        mc.displayGuiScreen(
-            new JobBoardScreen(last.getX(), last.getY(), last.getZ(), last.getSource(), last.getJob()));
+        mc.displayGuiScreen(new JobBoardScreen(last.getX(), last.getY(), last.getZ(), last.getSource(), last.getJob()));
     }
 
     @SubscribeEvent
@@ -172,8 +166,9 @@ public final class JobToast {
         SccGui.rect(x, y + H - 1, x + W, y + H, color);
         SccGui.rect(x, y, x + 1, y + H, color);
         SccGui.rect(x + W - 1, y, x + W, y + H, color);
-        ItemStack icon = shown.getItem() == null ? null : shown.getItem()
-            .toStack(1);
+        ItemStack icon = shown.getItem() == null ? null
+            : shown.getItem()
+                .toStack(1);
         if (icon != null) {
             RenderItem itemRender = RenderItem.getInstance();
             if (itemRender != null) {
@@ -188,9 +183,7 @@ public final class JobToast {
         }
         String name = icon == null ? "?" : icon.getDisplayName();
         String title = (shown.getCount() > 1L ? ClientLanguage.grouped(shown.getCount()) + "x " : "") + name;
-        String keyText = "["
-            + (KEY.getKeyCode() == Keyboard.KEY_NONE ? "?"
-                : Keyboard.getKeyName(KEY.getKeyCode()))
+        String keyText = "[" + (KEY.getKeyCode() == Keyboard.KEY_NONE ? "?" : Keyboard.getKeyName(KEY.getKeyCode()))
             + "]";
         int keyWidth = font.getStringWidth(keyText);
         font.drawString(font.trimStringToWidth(title, 166 - keyWidth - 4), x + 30, y + 7, SccGui.TEXT);

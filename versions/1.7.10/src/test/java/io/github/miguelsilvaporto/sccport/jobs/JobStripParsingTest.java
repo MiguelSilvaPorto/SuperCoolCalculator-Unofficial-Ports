@@ -20,13 +20,22 @@ class JobStripParsingTest {
         Item second = JobTestSupport.item();
         String firstKey = TerminalItemCodec.encodeKey(JobTestSupport.key(first));
         String secondKey = TerminalItemCodec.encodeKey(JobTestSupport.key(second));
-        String report = "job|" + firstKey + "|4|1|2|processing|11|alice|10|0|0||0|0|0|order\n"
+        String report = "job|" + firstKey
+            + "|4|1|2|processing|11|alice|10|0|0||0|0|0|order\n"
             + "eta|120\n"
-            + "step|" + secondKey + "|1|4|2|minecraft:crafting\n"
+            + "step|"
+            + secondKey
+            + "|1|4|2|minecraft:crafting\n"
             + "why|waiting for input\n"
-            + "miss|" + secondKey + "|2|1\n"
-            + "q|" + secondKey + "|8|12|bob|11|0|0|0|standing\n"
-            + "end|" + firstKey + "|4|1|done|0\n";
+            + "miss|"
+            + secondKey
+            + "|2|1\n"
+            + "q|"
+            + secondKey
+            + "|8|12|bob|11|0|0|0|standing\n"
+            + "end|"
+            + firstKey
+            + "|4|1|done|0\n";
         JobStrip strip = new JobStrip();
         strip.update(report);
         assertEquals(2, strip.size(), "one running job and one queued job are shown in the strip");

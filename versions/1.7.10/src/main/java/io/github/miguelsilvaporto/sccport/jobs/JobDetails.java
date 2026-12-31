@@ -16,14 +16,9 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
-import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
-import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
-import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderValidation;
-import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
-import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -39,7 +34,8 @@ public final class JobDetails {
     public static final int MIN_GAP_TICKS = 10;
 
     private static final Map<EntityPlayerMP, long[]> LAST = new WeakHashMap<EntityPlayerMP, long[]>();
-    private static final Map<NetworkView, Cached> CACHE = Collections.synchronizedMap(new WeakHashMap<NetworkView, Cached>());
+    private static final Map<NetworkView, Cached> CACHE = Collections
+        .synchronizedMap(new WeakHashMap<NetworkView, Cached>());
 
     private static final class Cached {
 
@@ -50,9 +46,10 @@ public final class JobDetails {
     private JobDetails() {}
 
     private static String clean(String value) {
-        return value == null ? "" : value.replace('|', '/')
-            .replace('\n', ' ')
-            .replace('\r', ' ');
+        return value == null ? ""
+            : value.replace('|', '/')
+                .replace('\n', ' ')
+                .replace('\r', ' ');
     }
 
     private static String encode(io.github.miguelsilvaporto.sccport.storage.ItemKey key) {
@@ -219,8 +216,7 @@ public final class JobDetails {
         if (text.length() > JobTextCodec.MAX_OVERVIEW_BYTES) {
             int cut = JobTextCodec.MAX_OVERVIEW_BYTES;
             int newline = text.lastIndexOf('\n', cut);
-            text = newline > 0 ? text.substring(0, newline + 1)
-                : text.substring(0, cut);
+            text = newline > 0 ? text.substring(0, newline + 1) : text.substring(0, cut);
         }
         cached = new Cached();
         cached.tick = now;
@@ -381,7 +377,8 @@ public final class JobDetails {
         if (via != JobDetailRequestMessage.VIA_TERMINAL) {
             return;
         }
-        ContainerTerminal container = OrderValidation.openTerminal(player, message.getX(), message.getY(), message.getZ());
+        ContainerTerminal container = OrderValidation
+            .openTerminal(player, message.getX(), message.getY(), message.getZ());
         if (container == null) {
             return;
         }
@@ -417,24 +414,19 @@ public final class JobDetails {
         }
         boolean changed = false;
         if (message.getOp() != JobDetailRequestMessage.OP_ASK) {
-            changed = JobActions.act(
-                world,
-                view,
-                message.getSource(),
-                message.getJob(),
-                message.getOp());
+            changed = JobActions.act(world, view, message.getSource(), message.getJob(), message.getOp());
         }
         long now = world.getTotalWorldTime();
         long[] last = LAST.get(player);
-        boolean due = changed || last == null || last[1] != message.getJob()
+        boolean due = changed || last == null
+            || last[1] != message.getJob()
             || now < last[0]
             || now - last[0] >= MIN_GAP_TICKS;
         if (!due) {
             return;
         }
         String overviewText = overview(world, view);
-        String detailText = message.getJob() == 0L ? ""
-            : detail(world, view, message.getSource(), message.getJob());
+        String detailText = message.getJob() == 0L ? "" : detail(world, view, message.getSource(), message.getJob());
         int hash = overviewText.hashCode() * 31 + detailText.hashCode();
         LAST.put(player, new long[] { now, message.getJob(), hash });
         if (message.getOp() == JobDetailRequestMessage.OP_ASK && hash == message.getHash()) {

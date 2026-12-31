@@ -174,8 +174,11 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         this.terminalY = y;
         this.terminalZ = z;
         this.orderDialog = new OrderDialog(terminalX, terminalY, terminalZ);
-        this.jobsPanel.setSource(io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage.VIA_TERMINAL, terminalX,
-            terminalY, terminalZ);
+        this.jobsPanel.setSource(
+            io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage.VIA_TERMINAL,
+            terminalX,
+            terminalY,
+            terminalZ);
         this.jobsPanel.setOnClose(new Runnable() {
 
             @Override
@@ -258,7 +261,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected boolean modalOpen() {
-        return orderDialog.isOpen() || categoryMenu.isOpen() || filterWindow.isOpen() || bar.isOpen()
+        return orderDialog.isOpen() || categoryMenu.isOpen()
+            || filterWindow.isOpen()
+            || bar.isOpen()
             || jobsPanel.isOpen();
     }
 
@@ -942,22 +947,21 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             .selected(jobsPanel.isOpen())
             .help(I18n.format("scc.gui.terminal.bar.jobs.tip")));
         final String noticeLevel = JobNoticeSettings.level();
-        entries.add(
-            TerminalBar.entry("notices", "bell", I18n.format("scc.settings.autocraftNotices"), new Runnable() {
+        entries.add(TerminalBar.entry("notices", "bell", I18n.format("scc.settings.autocraftNotices"), new Runnable() {
 
-                @Override
-                public void run() {
-                    JobNoticeSettings.cycle();
-                    JobDetailsClient.requestOverview(terminalX, terminalY, terminalZ);
-                    buildTabs();
-                }
-            })
-                .state(JobNoticeSettings.label(noticeLevel))
-                .selected(!JobNoticeSettings.OFF.equals(noticeLevel))
-                .help(I18n.format("scc.gui.terminal.notices.tip"))
-                .keepOpen());
-        entries.add(
-            TerminalBar.entry("explain", "question", I18n.format("scc.gui.terminal.bar.explain"), new Runnable() {
+            @Override
+            public void run() {
+                JobNoticeSettings.cycle();
+                JobDetailsClient.requestOverview(terminalX, terminalY, terminalZ);
+                buildTabs();
+            }
+        })
+            .state(JobNoticeSettings.label(noticeLevel))
+            .selected(!JobNoticeSettings.OFF.equals(noticeLevel))
+            .help(I18n.format("scc.gui.terminal.notices.tip"))
+            .keepOpen());
+        entries
+            .add(TerminalBar.entry("explain", "question", I18n.format("scc.gui.terminal.bar.explain"), new Runnable() {
 
                 @Override
                 public void run() {
@@ -1612,8 +1616,11 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         filterWindow.close();
         bar.close();
         orderDialog.close();
-        jobsPanel.setSource(io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage.VIA_TERMINAL, terminalX,
-            terminalY, terminalZ);
+        jobsPanel.setSource(
+            io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage.VIA_TERMINAL,
+            terminalX,
+            terminalY,
+            terminalZ);
         jobsPanel.open(width / 2, height / 2, new Runnable() {
 
             @Override
@@ -1625,8 +1632,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         buildTabs();
     }
 
-    public void handleJobAnswer(io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage message, String overview,
-        String detail) {
+    public void handleJobAnswer(io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage message,
+        String overview, String detail) {
         if (message == null || !matchesTerminal(message.getX(), message.getY(), message.getZ())) {
             return;
         }

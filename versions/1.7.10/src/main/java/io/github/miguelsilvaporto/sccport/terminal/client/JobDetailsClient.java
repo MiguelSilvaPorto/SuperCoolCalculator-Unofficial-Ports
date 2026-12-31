@@ -27,15 +27,7 @@ public final class JobDetailsClient {
     }
 
     public static void requestDetail(int x, int y, int z, long job, JobSource source, byte op, int hash) {
-        request(
-            JobDetailRequestMessage.VIA_TERMINAL,
-            x,
-            y,
-            z,
-            job,
-            source,
-            op,
-            hash);
+        request(JobDetailRequestMessage.VIA_TERMINAL, x, y, z, job, source, op, hash);
     }
 
     public static void requestToast(int x, int y, int z, long job, JobSource source, int hash) {
@@ -78,8 +70,7 @@ public final class JobDetailsClient {
         }
         if (message.getVia() == JobDetailRequestMessage.VIA_TOAST) {
             if (mc.currentScreen instanceof JobBoardScreen) {
-                ((JobBoardScreen) mc.currentScreen)
-                    .panel()
+                ((JobBoardScreen) mc.currentScreen).panel()
                     .accept(message, overview, detail);
             }
             return;

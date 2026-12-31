@@ -8,11 +8,7 @@ package io.github.miguelsilvaporto.sccport.terminal.client;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
@@ -34,7 +30,6 @@ import io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage;
 import io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage;
 import io.github.miguelsilvaporto.sccport.jobs.JobSource;
 import io.github.miguelsilvaporto.sccport.jobs.JobsPanelLayout;
-import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
@@ -394,8 +389,10 @@ public final class JobsPanel {
             if ("filter".equals(spec.id)) {
                 button.selected(onlyWaiting);
             }
-            if ("stop".equals(spec.id) || "sound".equals(spec.id) || "close".equals(spec.id)
-                || "sort".equals(spec.id) || "filter".equals(spec.id)) {
+            if ("stop".equals(spec.id) || "sound".equals(spec.id)
+                || "close".equals(spec.id)
+                || "sort".equals(spec.id)
+                || "filter".equals(spec.id)) {
                 buttons.add(button);
             } else {
                 detailButtons.add(button);
@@ -713,8 +710,9 @@ public final class JobsPanel {
             return item.toStack(1)
                 .getDisplayName();
         } catch (RuntimeException e) {
-            return String.valueOf(item.getItem()
-                .getUnlocalizedName());
+            return String.valueOf(
+                item.getItem()
+                    .getUnlocalizedName());
         }
     }
 
@@ -791,7 +789,8 @@ public final class JobsPanel {
         if (state == null) {
             return SccGui.GOOD;
         }
-        if ("missing".equals(state) || "nomachine".equals(state) || "nocrafter".equals(state)
+        if ("missing".equals(state) || "nomachine".equals(state)
+            || "nocrafter".equals(state)
             || "recipe".equals(state)
             || "nomatch".equals(state)
             || "empty".equals(state)
@@ -804,7 +803,8 @@ public final class JobsPanel {
             || "failed".equals(state)) {
             return SccGui.BAD;
         }
-        if ("machinefull".equals(state) || "redstonewait".equals(state) || "flowwait".equals(state)
+        if ("machinefull".equals(state) || "redstonewait".equals(state)
+            || "flowwait".equals(state)
             || "returning".equals(state)
             || "cancelling".equals(state)
             || "nopower".equals(state)) {
@@ -862,7 +862,8 @@ public final class JobsPanel {
         if ("missing".equals(job.state) && !job.missing.isEmpty()) {
             Miss miss = job.missing.get(0);
             String name = displayName(miss.item);
-            return job.missing.size() > 1 ? tr("scc.gui.jobs.st.missing.more", name, Integer.valueOf(job.missing.size() - 1))
+            return job.missing.size() > 1
+                ? tr("scc.gui.jobs.st.missing.more", name, Integer.valueOf(job.missing.size() - 1))
                 : tr("scc.gui.jobs.st.missing", name);
         }
         if (colorOf(job.state) == SccGui.GOOD && job.stepItem != null) {
@@ -1000,7 +1001,11 @@ public final class JobsPanel {
                 running++;
             }
         }
-        String summary = tr("scc.gui.jobs.summary3", Integer.valueOf(running), Integer.valueOf(blocked), Integer.valueOf(queued));
+        String summary = tr(
+            "scc.gui.jobs.summary3",
+            Integer.valueOf(running),
+            Integer.valueOf(blocked),
+            Integer.valueOf(queued));
         if (speedPercent > 0) {
             summary = summary + "   " + tr("scc.gui.jobs.speed", Integer.valueOf(speedPercent));
         }
@@ -1026,7 +1031,14 @@ public final class JobsPanel {
             }
             if (shown.isEmpty()) {
                 String text = tr(onlyWaiting && !jobs.isEmpty() ? "scc.gui.jobs.none.waiting" : "scc.gui.jobs.none");
-                StarFx.emptyState(font, x, listTop, w, Math.min(listBottom - listTop, 120), text, SccGui.ACCENT & 0xFFFFFF);
+                StarFx.emptyState(
+                    font,
+                    x,
+                    listTop,
+                    w,
+                    Math.min(listBottom - listTop, 120),
+                    text,
+                    SccGui.ACCENT & 0xFFFFFF);
             }
         } finally {
             disableScissor();
@@ -1099,7 +1111,12 @@ public final class JobsPanel {
             rowY + 16,
             color);
         if (ownerWidth > 0) {
-            drawString(font, font.trimStringToWidth(owner, ownerWidth), textX + room - ownerWidth, rowY + 16, SccGui.MUTED);
+            drawString(
+                font,
+                font.trimStringToWidth(owner, ownerWidth),
+                textX + room - ownerWidth,
+                rowY + 16,
+                SccGui.MUTED);
         }
         if (!job.queued) {
             int barRight = buttonsX - 34;
@@ -1184,7 +1201,11 @@ public final class JobsPanel {
                     tip = tr("scc.gui.jobs.pause.tip");
                 }
             } else {
-                font.drawString(op == 3 ? "^" : "v", buttonX + 4, buttonY + 2, hover ? SccGui.BTN_SEL_TEXT : SccGui.TEXT);
+                font.drawString(
+                    op == 3 ? "^" : "v",
+                    buttonX + 4,
+                    buttonY + 2,
+                    hover ? SccGui.BTN_SEL_TEXT : SccGui.TEXT);
                 tip = tr(op == 3 ? "scc.gui.jobs.up.tip" : "scc.gui.jobs.down.tip");
             }
             if (hover) {
@@ -1219,7 +1240,8 @@ public final class JobsPanel {
     private void renderDetail(FontRenderer font, int mouseX, int mouseY) {
         Job selected = jobById(detailId, detailSource);
         Detail current = detail;
-        ItemKey key = current != null && current.item != null ? current.item : (selected == null ? null : selected.item);
+        ItemKey key = current != null && current.item != null ? current.item
+            : (selected == null ? null : selected.item);
         long count = current != null && current.item != null ? current.count : (selected == null ? 0L : selected.count);
         String heading = key == null ? titleText : ClientLanguage.grouped(count) + "x " + displayName(key);
         drawString(font, font.trimStringToWidth(heading, w - 16), x + 6, y + 4, SccGui.ACCENT);
@@ -1250,7 +1272,10 @@ public final class JobsPanel {
             String stateText = current.gone ? tr("scc.gui.jobs.detail.gone")
                 : (selected != null ? statusText(selected, 0) : tr("scc.msg.job.reason." + state));
             drawString(font, font.trimStringToWidth(stateText, right - textX - 20), textX + 14, cursor + 5, color);
-            String stepText = tr("scc.gui.jobs.detail.step", Integer.valueOf(current.step), Integer.valueOf(current.steps));
+            String stepText = tr(
+                "scc.gui.jobs.detail.step",
+                Integer.valueOf(current.step),
+                Integer.valueOf(current.steps));
             float progress = selected != null ? selected.progress : (archived ? finishedShare(current) : 0.0F);
             int barRight = right - 40;
             StarFx.glassBar(textX, cursor + 17, Math.max(1, barRight - textX), 6, progress, color & 0xFFFFFF);
@@ -1283,7 +1308,13 @@ public final class JobsPanel {
                     current.released ? "scc.gui.jobs.detail.ready" : "scc.gui.jobs.detail.ready.held",
                     ClientLanguage.grouped(current.made),
                     ClientLanguage.grouped(current.madeOf));
-                cursor = wrapped(font, ready, left, cursor, right - left, current.released ? SccGui.GOOD : SccGui.MUTED);
+                cursor = wrapped(
+                    font,
+                    ready,
+                    left,
+                    cursor,
+                    right - left,
+                    current.released ? SccGui.GOOD : SccGui.MUTED);
                 cursor += 2;
             }
             List<Job> branches = new ArrayList<Job>();
@@ -1303,7 +1334,9 @@ public final class JobsPanel {
                     boolean hover = mouseX >= left && mouseX < right && mouseY >= cursor && mouseY < cursor + 11;
                     smallItem(branch.item, left + 2, cursor);
                     String etaShort = etaShort(branch);
-                    String line = ClientLanguage.grouped(branch.count) + "x " + displayName(branch.item) + "  -  "
+                    String line = ClientLanguage.grouped(branch.count) + "x "
+                        + displayName(branch.item)
+                        + "  -  "
                         + statusText(branch, 0);
                     int etaWidth = etaShort.isEmpty() ? 0 : font.getStringWidth(etaShort);
                     drawString(
@@ -1358,7 +1391,12 @@ public final class JobsPanel {
                     String amount = ClientLanguage.grouped(Math.min(line.have, line.need)) + " / "
                         + ClientLanguage.grouped(line.need);
                     int amountWidth = font.getStringWidth(amount);
-                    drawString(font, enough ? "\u00a7aok" : "\u00a7cx", left + 14, cursor + 1, enough ? SccGui.GOOD : SccGui.BAD);
+                    drawString(
+                        font,
+                        enough ? "\u00a7aok" : "\u00a7cx",
+                        left + 14,
+                        cursor + 1,
+                        enough ? SccGui.GOOD : SccGui.BAD);
                     drawString(
                         font,
                         font.trimStringToWidth(name, right - left - 40 - amountWidth),
@@ -1441,14 +1479,21 @@ public final class JobsPanel {
         drawString(font, doneText, barX - doneWidth - 4, cursor + 1, color);
         cursor += 10;
         if (step.machines.isEmpty() && step.status != 'd') {
-            drawString(font, font.trimStringToWidth(categoryText(step.type), right - textX), textX, cursor + 1, SccGui.MUTED);
+            drawString(
+                font,
+                font.trimStringToWidth(categoryText(step.type), right - textX),
+                textX,
+                cursor + 1,
+                SccGui.MUTED);
             cursor += 10;
         }
         for (final DMachine machine : step.machines) {
             String text = machineText(machine);
             int width = Math.min(font.getStringWidth(text), right - textX - 10);
             boolean clickable = machine.hasPos;
-            boolean hover = clickable && mouseX >= textX && mouseX < textX + width + 10 && mouseY >= cursor
+            boolean hover = clickable && mouseX >= textX
+                && mouseX < textX + width + 10
+                && mouseY >= cursor
                 && mouseY < cursor + 10;
             ItemStack icon = blockIcon(machine);
             if (icon != null) {
@@ -1528,9 +1573,18 @@ public final class JobsPanel {
             return base;
         }
         Minecraft mc = Minecraft.getMinecraft();
-        boolean otherDim = mc != null && mc.theWorld != null && mc.theWorld.provider != null && !machine.dim.isEmpty()
-            && !String.valueOf(mc.theWorld.provider.dimensionId).equals(machine.dim);
-        String where = base + "   " + machine.x + " " + machine.y + " " + machine.z + (otherDim ? " (" + machine.dim + ")" : "");
+        boolean otherDim = mc != null && mc.theWorld != null
+            && mc.theWorld.provider != null
+            && !machine.dim.isEmpty()
+            && !String.valueOf(mc.theWorld.provider.dimensionId)
+                .equals(machine.dim);
+        String where = base + "   "
+            + machine.x
+            + " "
+            + machine.y
+            + " "
+            + machine.z
+            + (otherDim ? " (" + machine.dim + ")" : "");
         if (machine.lage == 3) {
             return where;
         }
@@ -1610,8 +1664,8 @@ public final class JobsPanel {
         JobLocate.mark(machine.dim, machine.x, machine.y, machine.z, machine.block);
         Minecraft mc = Minecraft.getMinecraft();
         if (mc != null && mc.thePlayer != null) {
-            mc.thePlayer
-                .addChatMessage(new net.minecraft.util.ChatComponentTranslation("scc.gui.jobs.detail.marked", machineText(machine)));
+            mc.thePlayer.addChatMessage(
+                new net.minecraft.util.ChatComponentTranslation("scc.gui.jobs.detail.marked", machineText(machine)));
         }
         close();
         if (mc != null && mc.thePlayer != null) {

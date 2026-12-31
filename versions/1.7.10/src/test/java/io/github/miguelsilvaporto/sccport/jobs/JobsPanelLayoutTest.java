@@ -19,9 +19,9 @@ class JobsPanelLayoutTest {
 
     private static final String[] LANGUAGES = { "en_US", "pt_BR" };
     private static final String ASCII = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
-    private static final int[] WIDTHS = { 4, 2, 5, 6, 6, 8, 7, 2, 5, 5, 5, 6, 2, 6, 2, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-        6, 6, 2, 2, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 5, 6, 7, 6, 8, 7, 8, 7, 7, 7, 7, 7, 7, 7, 9, 7, 7, 7, 3,
-        5, 3, 7, 6, 3, 6, 6, 6, 6, 6, 5, 6, 6, 3, 4, 6, 3, 7, 6, 6, 6, 6, 5, 6, 5, 6, 6, 7, 6, 6, 6, 5, 3, 5, 7 };
+    private static final int[] WIDTHS = { 4, 2, 5, 6, 6, 8, 7, 2, 5, 5, 5, 6, 2, 6, 2, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
+        6, 2, 2, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 5, 6, 7, 6, 8, 7, 8, 7, 7, 7, 7, 7, 7, 7, 9, 7, 7, 7, 3, 5, 3,
+        7, 6, 3, 6, 6, 6, 6, 6, 5, 6, 6, 3, 4, 6, 3, 7, 6, 6, 6, 6, 5, 6, 5, 6, 6, 7, 6, 6, 6, 5, 3, 5, 7 };
 
     private static int width(String text) {
         int result = 0;

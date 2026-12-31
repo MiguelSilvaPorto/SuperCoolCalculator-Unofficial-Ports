@@ -5,10 +5,6 @@
  */
 package io.github.miguelsilvaporto.sccport.jobs;
 
-import java.util.Arrays;
-
-import net.minecraft.nbt.CompressedStreamTools;
-
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import io.netty.buffer.ByteBuf;
 
@@ -31,8 +27,8 @@ public final class JobDetailResponseMessage implements IMessage {
 
     public JobDetailResponseMessage() {}
 
-    public JobDetailResponseMessage(int x, int y, int z, byte via, long job, JobSource source, int hash, String overview,
-        String detail) {
+    public JobDetailResponseMessage(int x, int y, int z, byte via, long job, JobSource source, int hash,
+        String overview, String detail) {
         this.x = x;
         this.y = y;
         this.z = z;
@@ -164,7 +160,17 @@ public final class JobDetailResponseMessage implements IMessage {
 
     @Override
     public String toString() {
-        return "JobDetailResponse[" + x + "," + y + "," + z + " via=" + via + " job=" + job + " bytes=" + encodedSize()
+        return "JobDetailResponse[" + x
+            + ","
+            + y
+            + ","
+            + z
+            + " via="
+            + via
+            + " job="
+            + job
+            + " bytes="
+            + encodedSize()
             + "]";
     }
 }

@@ -93,18 +93,15 @@ public final class JobNoticeSettings {
         if (mc == null || mc.thePlayer == null) {
             return;
         }
-        IChatComponent name = itemName(message.getItem() == null ? null : message.getItem().toStack(1));
+        IChatComponent name = itemName(
+            message.getItem() == null ? null
+                : message.getItem()
+                    .toStack(1));
         IChatComponent line;
         if (failed) {
-            line = new ChatComponentTranslation(
-                "scc.msg.job.failed",
-                name,
-                Localized.chat(message.getReason()));
+            line = new ChatComponentTranslation("scc.msg.job.failed", name, Localized.chat(message.getReason()));
         } else {
-            line = new ChatComponentTranslation(
-                "scc.msg.job.done",
-                ClientLanguage.grouped(message.getCount()),
-                name);
+            line = new ChatComponentTranslation("scc.msg.job.done", ClientLanguage.grouped(message.getCount()), name);
         }
         mc.thePlayer.addChatMessage(line);
     }

@@ -87,8 +87,7 @@ public final class JobsPanelLayout {
                 bottom,
                 60,
                 16));
-        result.add(
-            new Button("close", text.text("scc.gui.report.close"), "close", null, x + w - 78, bottom, 70, 16));
+        result.add(new Button("close", text.text("scc.gui.report.close"), "close", null, x + w - 78, bottom, 70, 16));
         if (!detail) {
             result.add(
                 new Button(

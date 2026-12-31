@@ -87,10 +87,14 @@ public final class CrafterJob {
                 .get(i);
             long times = Math.max(0L, step.getTimes());
             stepCrafts[i] = times;
-            this.stepOutputs[i] = step.getRecipe() == null ? null : step.getRecipe()
-                .getOutputKey();
-            this.stepOutputCounts[i] = Math.max(1, step.getRecipe() == null ? 1 : step.getRecipe()
-                .getOutputCount());
+            this.stepOutputs[i] = step.getRecipe() == null ? null
+                : step.getRecipe()
+                    .getOutputKey();
+            this.stepOutputCounts[i] = Math.max(
+                1,
+                step.getRecipe() == null ? 1
+                    : step.getRecipe()
+                        .getOutputCount());
             this.stepTypes[i] = step.getRecipe() != null && step.getRecipe()
                 .isMachineRecipe() ? step.getRecipe()
                     .getMachineType() : "minecraft:crafting";
@@ -288,12 +292,14 @@ public final class CrafterJob {
 
     public String stepType(int index) {
         return stepTypes != null && index >= 0 && index < stepTypes.length && stepTypes[index] != null
-            ? stepTypes[index] : "minecraft:crafting";
+            ? stepTypes[index]
+            : "minecraft:crafting";
     }
 
     public Map<ItemKey, Long> stepInputs(int index) {
         return stepInputs != null && index >= 0 && index < stepInputs.length && stepInputs[index] != null
-            ? stepInputs[index] : java.util.Collections.<ItemKey, Long>emptyMap();
+            ? stepInputs[index]
+            : java.util.Collections.<ItemKey, Long>emptyMap();
     }
 
     /** Runs already completed of the step at {@code index}. */
@@ -529,9 +535,7 @@ public final class CrafterJob {
             }
             outputCounts[i] = Math.max(1, row.getInteger("c"));
             types[i] = row.hasKey("t") ? row.getString("t") : "";
-            inputs[i] = row.hasKey("i", 10)
-                ? RecipeNbt.readMap(row.getCompoundTag("i"))
-                : null;
+            inputs[i] = row.hasKey("i", 10) ? RecipeNbt.readMap(row.getCompoundTag("i")) : null;
         }
         CrafterJob job = new CrafterJob(
             tag.getLong("Owner"),

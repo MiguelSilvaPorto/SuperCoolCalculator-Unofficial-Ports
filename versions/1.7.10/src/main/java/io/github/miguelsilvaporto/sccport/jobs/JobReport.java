@@ -41,8 +41,8 @@ public final class JobReport {
             job = jobs.get(0);
         }
         player.addChatMessage(
-            new ChatComponentTranslation("scc.gui.report.job.title").setChatStyle(
-                new net.minecraft.util.ChatStyle().setColor(EnumChatFormatting.AQUA)));
+            new ChatComponentTranslation("scc.gui.report.job.title")
+                .setChatStyle(new net.minecraft.util.ChatStyle().setColor(EnumChatFormatting.AQUA)));
         if (job == null) {
             player.addChatMessage(new ChatComponentTranslation("scc.msg.explain.none"));
             return;
@@ -99,8 +99,10 @@ public final class JobReport {
         try {
             return stack.func_151000_E();
         } catch (RuntimeException e) {
-            return new ChatComponentText(String.valueOf(stack.getItem()
-                .getUnlocalizedName()));
+            return new ChatComponentText(
+                String.valueOf(
+                    stack.getItem()
+                        .getUnlocalizedName()));
         }
     }
 }
