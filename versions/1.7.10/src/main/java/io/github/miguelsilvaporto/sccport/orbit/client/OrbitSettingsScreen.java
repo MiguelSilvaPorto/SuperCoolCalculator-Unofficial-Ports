@@ -15,6 +15,7 @@ import net.minecraft.util.StatCollector;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.orbit.OrbitHide;
+import io.github.miguelsilvaporto.sccport.orbit.OrbitWindowLayouts;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
@@ -24,8 +25,8 @@ import io.github.miguelsilvaporto.sccport.terminal.client.TerminalClientConfig;
 @SideOnly(Side.CLIENT)
 public final class OrbitSettingsScreen extends GuiScreen {
 
-    private static final int W = 236;
-    private static final int H = 188;
+    private static final int W = OrbitWindowLayouts.SETTINGS_W;
+    private static final int H = OrbitWindowLayouts.SETTINGS_H;
     private static final String[] OWN = { "third", "always", "never" };
     private static final String[] STYLE = { "classic", "constellation", "halo" };
     private static final String[] SIZE = { "small", "normal", "large" };
@@ -120,7 +121,11 @@ public final class OrbitSettingsScreen extends GuiScreen {
                 initGui();
             }
         });
-        button.bounds(left + 112, top + 31 + row * 22, 114, 16);
+        button.bounds(
+            left + OrbitWindowLayouts.SETTINGS_BUTTON_X,
+            top + OrbitWindowLayouts.SETTINGS_ROW_Y + row * OrbitWindowLayouts.SETTINGS_ROW_STEP,
+            OrbitWindowLayouts.SETTINGS_BUTTON_W,
+            OrbitWindowLayouts.SETTINGS_BUTTON_H);
         List<String> tip = new ArrayList<String>(3);
         tip.add(EnumChatFormatting.WHITE + title);
         tip.add(EnumChatFormatting.AQUA + value);
@@ -150,33 +155,55 @@ public final class OrbitSettingsScreen extends GuiScreen {
         SccGui.panel(left, top, W, H, SccGui.BG);
         SccGui.header(left + 1, top + 1, W - 2, 14);
         if (fontRendererObj != null) {
-            fontRendererObj.drawString(
+            SccGui.fittedText(
+                fontRendererObj,
                 StatCollector.translateToLocal("scc.settings.title"),
                 left + 8,
                 top + 4,
-                SccGui.ACCENT,
-                false);
-            fontRendererObj.drawString(
+                W - 16,
+                SccGui.ACCENT);
+            SccGui.fittedText(
+                fontRendererObj,
                 StatCollector.translateToLocal("scc.settings.section.display"),
                 left + 10,
                 top + 20,
-                SccGui.MUTED,
-                false);
+                W - 20,
+                SccGui.MUTED);
             String[] titles = { "scc.settings.orbitHideFromOthers", "scc.settings.orbitOwn", "scc.settings.orbitStyle",
                 "scc.settings.orbitSize", "scc.settings.orbitTrail", "scc.settings.littleStarGlow" };
             for (int i = 0; i < titles.length; i++) {
-                fontRendererObj.drawString(
-                    StatCollector.translateToLocal(titles[i]),
-                    left + 10,
-                    top + 35 + i * 22,
-                    SccGui.TEXT,
-                    false);
+                OrbitWindowLayouts.Title title = OrbitWindowLayouts
+                    .rowTitle(io.github.miguelsilvaporto.sccport.window.client.ClientFont.width(fontRendererObj),
+                        StatCollector.translateToLocal(titles[i]));
+                int rowY = top + OrbitWindowLayouts.SETTINGS_ROW_Y
+                    + i * OrbitWindowLayouts.SETTINGS_ROW_STEP;
+                int titleY = title.lines.size() > 1 ? rowY + 2 : rowY + 4;
+                for (int line = 0; line < title.lines.size(); line++) {
+                    drawScaled(fontRendererObj, title.lines.get(line), left + 10, titleY + line * 9, title.scale,
+                        SccGui.TEXT);
+                }
             }
             SccButton.renderAll(buttons, fontRendererObj, mouseX, mouseY);
             List<String> tooltip = SccButton.tooltipAt(buttons, mouseX, mouseY);
             if (tooltip != null && !tooltip.isEmpty()) {
                 SccGui.tooltip(fontRendererObj, tooltip, mouseX, mouseY, width, height);
             }
+        }
+    }
+
+    private static void drawScaled(net.minecraft.client.gui.FontRenderer font, String text, int x, int y, float scale,
+        int color) {
+        if (scale >= 0.999F) {
+            font.drawString(text, x, y, color, false);
+            return;
+        }
+        org.lwjgl.opengl.GL11.glPushMatrix();
+        try {
+            org.lwjgl.opengl.GL11.glTranslatef(x, y + (1.0F - scale) * 4.0F, 0.0F);
+            org.lwjgl.opengl.GL11.glScalef(scale, scale, 1.0F);
+            font.drawString(text, 0, 0, color, false);
+        } finally {
+            org.lwjgl.opengl.GL11.glPopMatrix();
         }
     }
 

@@ -13,11 +13,14 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.EnumChatFormatting;
 
+import org.lwjgl.opengl.GL11;
+
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.cosmos.ContainerSkySensor;
 import io.github.miguelsilvaporto.sccport.cosmos.CosmosText;
 import io.github.miguelsilvaporto.sccport.cosmos.MeteorShowers;
+import io.github.miguelsilvaporto.sccport.cosmos.SkySensorLayout;
 import io.github.miguelsilvaporto.sccport.cosmos.SkySensorMode;
 import io.github.miguelsilvaporto.sccport.sky.Conjunctions;
 import io.github.miguelsilvaporto.sccport.sky.SkyObject;
@@ -27,6 +30,8 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 @SideOnly(Side.CLIENT)
 public class GuiSkySensor extends SccContainerScreen<ContainerSkySensor> {
@@ -293,19 +298,27 @@ public class GuiSkySensor extends SccContainerScreen<ContainerSkySensor> {
             mode.id(),
             Integer.valueOf(sensor.threshold()),
             SkyText.tr(star.nameKey(), star.id()));
-        List<String> lines = fontRendererObj.listFormattedStringToWidth(desc, right);
-        for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            fontRendererObj.drawString(lines.get(i), left, textY + i * 10, 0xFF8D97AB);
+        SkySensorLayout.Description description = SkySensorLayout
+            .description(ClientFont.width(fontRendererObj), desc);
+        for (int i = 0; i < description.lines.size(); i++) {
+            drawScaled(
+                fontRendererObj,
+                description.lines.get(i),
+                left,
+                textY + i * 10,
+                description.scale,
+                0xFF8D97AB);
         }
         String now = nowLine(mode, star);
         if (now != null && !now.isEmpty()) {
-            fontRendererObj.drawString(now, left, textY + 22, SccGui.ACCENT);
+            SccGui.fittedText(fontRendererObj, now, left, textY + 22, right, SccGui.ACCENT);
         }
         boolean on = sensor.signal() > 0;
         int dot = left;
         int dotY = textY + 34;
         SccGui.rect(dot, dotY, dot + 5, dotY + 5, on ? SccGui.GOOD : SccGui.MUTED);
-        fontRendererObj.drawString(
+        SccGui.fittedText(
+            fontRendererObj,
             CosmosText.trf(
                 "scc.sky_sensor.output",
                 "Redstone %s - comparator %s",
@@ -313,26 +326,44 @@ public class GuiSkySensor extends SccContainerScreen<ContainerSkySensor> {
                 Integer.valueOf(sensor.analog())),
             dot + 10,
             dotY,
+            right - 10,
             on ? SccGui.GOOD : SccGui.MUTED);
         Minecraft mc = Minecraft.getMinecraft();
         if (mc != null && mc.theWorld != null && !SkyWorld.isSkyWorld(mc.theWorld)) {
-            fontRendererObj.drawString(
+            SccGui.fittedText(
+                fontRendererObj,
                 CosmosText.tr("scc.sky_sensor.nosky", "No sky objects in this dimension - the sensor stays off."),
                 left,
                 textY + 46,
+                right,
                 SccGui.BAD);
         }
     }
 
     private void label(String text, int x, int y) {
-        fontRendererObj.drawString(text, x, y, SccGui.MUTED);
+        SccGui.fittedText(fontRendererObj, text, x, y, SkySensorLayout.ROW_LABEL_W, SccGui.MUTED);
     }
 
     private void centred(String text, int y, int color) {
-        int left = guiLeft + 70;
-        int right = guiLeft + xSize - 24;
-        int trimmed = Math.min(fontRendererObj.getStringWidth(text), right - left);
-        fontRendererObj.drawString(text, left + (right - left - trimmed) / 2, y, color);
+        int left = guiLeft + SkySensorLayout.CENTRED_LEFT;
+        int width = SkySensorLayout.CENTRED_W;
+        SccGui.fittedCentered(fontRendererObj, text, left, y, width, color);
+    }
+
+    private static void drawScaled(net.minecraft.client.gui.FontRenderer font, String text, int x, int y, float scale,
+        int color) {
+        if (scale >= 0.999F) {
+            font.drawString(text, x, y, color, false);
+            return;
+        }
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(x, y + (1.0F - scale) * 4.0F, 0.0F);
+            GL11.glScalef(scale, scale, 1.0F);
+            font.drawString(text, 0, 0, color, false);
+        } finally {
+            GL11.glPopMatrix();
+        }
     }
 
     private String nowLine(SkySensorMode mode, SkyObject star) {

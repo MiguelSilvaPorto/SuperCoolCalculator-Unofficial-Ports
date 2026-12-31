@@ -23,9 +23,11 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.orbit.ContainerConstellationPedestal;
 import io.github.miguelsilvaporto.sccport.orbit.OrbitRole;
 import io.github.miguelsilvaporto.sccport.orbit.OrbitText;
+import io.github.miguelsilvaporto.sccport.orbit.OrbitWindowLayouts;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 @SideOnly(Side.CLIENT)
 public final class GuiConstellationPedestal extends SccContainerScreen<ContainerConstellationPedestal> {
@@ -33,7 +35,6 @@ public final class GuiConstellationPedestal extends SccContainerScreen<Container
     private static final int TEXT_X = 104;
     private static final int TEXT_Y = 22;
     private static final int TEXT_RIGHT = 4;
-    private static final int TEXT_MAX_H = 98;
     private static final int COMBO_COLOR = 13073919;
     private static final int COMBO_OUTLINE = 0xFFC76AFF;
 
@@ -150,20 +151,16 @@ public final class GuiConstellationPedestal extends SccContainerScreen<Container
         if (font == null) {
             return;
         }
-        List<String> lines = new ArrayList<String>(lines());
+        OrbitWindowLayouts.Pedestal pedestal = OrbitWindowLayouts
+            .pedestal(ClientFont.width(font), lines());
         int textWidth = xSize - TEXT_X - TEXT_RIGHT - 4;
-        if (lines.size() > 1 && height(lines, textWidth, 0.6F) > TEXT_MAX_H) {
-            lines.remove(lines.size() - 1);
-        }
-        float scale = 0.75F;
-        while (scale > 0.5F && height(lines, textWidth, scale) > TEXT_MAX_H) {
-            scale -= 0.05F;
-        }
-        int wrapWidth = Math.max(1, (int) (textWidth / scale));
+        float scale = pedestal.scale;
+        int wrapWidth = Math.max(1, (int) Math.floor(textWidth / scale));
         float lineHeight = 10.5F * scale;
         float y = TEXT_Y;
-        for (String line : lines) {
-            for (String wrapped : font.listFormattedStringToWidth(line, wrapWidth)) {
+        for (String line : pedestal.lines) {
+            for (String wrapped : OrbitWindowLayouts
+                .wrapPedestalLine(line, wrapWidth, ClientFont.width(font))) {
                 GL11.glPushMatrix();
                 try {
                     GL11.glTranslatef(TEXT_X, y, 0.0F);
@@ -176,21 +173,6 @@ public final class GuiConstellationPedestal extends SccContainerScreen<Container
             }
             y += 2.0F;
         }
-    }
-
-    private float height(List<String> lines, int width, float scale) {
-        FontRenderer font = fontRendererObj;
-        if (font == null) {
-            return 0.0F;
-        }
-        int wrapWidth = Math.max(1, (int) (width / scale));
-        float lineHeight = 10.5F * scale;
-        float height = 0.0F;
-        for (String line : lines) {
-            height += font.listFormattedStringToWidth(line, wrapWidth)
-                .size() * lineHeight + 2.0F;
-        }
-        return height;
     }
 
     private List<String> lines() {

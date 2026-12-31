@@ -26,9 +26,12 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.cosmos.StarLog;
+import io.github.miguelsilvaporto.sccport.cosmos.StarLogLayout;
 import io.github.miguelsilvaporto.sccport.cosmos.StarStats;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
+import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 @SideOnly(Side.CLIENT)
 class GuiStarLog extends GuiScreen {
@@ -140,10 +143,13 @@ class GuiStarLog extends GuiScreen {
         int total = StarLog.ALL.size();
         SccGui.panel(left, top, panelW, panelH, SccGui.BG);
         SccGui.header(left + 1, top + 1, panelW - 2, 20);
-        font.drawString(StatCollector.translateToLocal("scc.starlog.title"), left + 8, top + 7, SccGui.ACCENT);
+        TextFit.Width metrics = ClientFont.width(font);
         String count = StatCollector
             .translateToLocalFormatted("scc.starlog.count", Integer.valueOf(reached), Integer.valueOf(total));
-        font.drawString(count, left + panelW - 8 - font.getStringWidth(count), top + 7, SccGui.WARN);
+        TextFit.Fit titleFit = StarLogLayout.title(metrics, StatCollector.translateToLocal("scc.starlog.title"), count);
+        ClientFont.draw(font, titleFit, left + 8, top + 7, SccGui.ACCENT, false);
+        TextFit.Fit countFit = StarLogLayout.count(metrics, count);
+        ClientFont.draw(font, countFit, left + panelW - 8 - countFit.width(metrics), top + 7, SccGui.WARN, false);
         int barLeft = left + 8;
         int barRight = left + panelW - 8;
         SccGui.rect(barLeft, top + 39, barRight, top + 42, SccGui.BAR_BG);
@@ -178,16 +184,21 @@ class GuiStarLog extends GuiScreen {
                 }
                 drawIcon(StarLog.iconStack(stat.icon()), listX + 6, y + 4);
                 String valueText = value < 0L ? "..." : String.valueOf(value);
-                int valueWidth = font.getStringWidth(valueText);
+                TextFit.Fit valueFit = StarLogLayout.statValue(metrics, valueText);
+                int valueWidth = valueFit.width(metrics);
                 int textX = listX + 28;
-                SccGui.clippedText(
-                    font,
+                TextFit.Fit nameFit = StarLogLayout.statName(
+                    metrics,
                     StatCollector.translateToLocal("scc.starlog.stat." + stat.id()),
-                    textX,
+                    valueText);
+                ClientFont.draw(font, nameFit, textX, y + 8, value > 0L ? SccGui.TEXT : SccGui.MUTED, false);
+                ClientFont.draw(
+                    font,
+                    valueFit,
+                    right - 4 - valueWidth,
                     y + 8,
-                    right - textX - valueWidth - 8,
-                    value > 0L ? SccGui.TEXT : SccGui.MUTED);
-                font.drawString(valueText, right - 4 - valueWidth, y + 8, value > 0L ? SccGui.WARN : SccGui.MUTED);
+                    value > 0L ? SccGui.WARN : SccGui.MUTED,
+                    false);
             }
             disableScissor();
             if (mouseX >= listX && mouseX < listX + listW - 8 && mouseY >= listY && mouseY < listY + listH) {
@@ -231,24 +242,28 @@ class GuiStarLog extends GuiScreen {
                 int textX = listX + 28;
                 String dayText = found ? (day.intValue() == 0 ? StatCollector.translateToLocal("scc.starlog.before")
                     : StatCollector.translateToLocalFormatted("scc.starlog.day", day)) : "";
-                int dayWidth = font.getStringWidth(dayText);
                 String name = StatCollector.translateToLocal("scc.starlog." + milestone.id());
                 if (found) {
-                    SccGui.clippedText(font, name, textX, y + 8, right - textX - dayWidth - 8, SccGui.TEXT);
-                    font.drawString(
-                        dayText,
+                    TextFit.Fit dayFit = TextFit.single(dayText, 80, metrics, true);
+                    int dayWidth = dayFit.width(metrics);
+                    TextFit.Fit nameFit = StarLogLayout.rowName(metrics, name, dayText);
+                    ClientFont.draw(font, nameFit, textX, y + 8, SccGui.TEXT, false);
+                    ClientFont.draw(
+                        font,
+                        dayFit,
                         right - 4 - dayWidth,
                         y + 8,
-                        day.intValue() == 0 ? SccGui.MUTED : SccGui.WARN);
+                        day.intValue() == 0 ? SccGui.MUTED : SccGui.WARN,
+                        false);
                 } else {
-                    SccGui.clippedText(font, name, textX, y + 3, right - textX - 4, SccGui.MUTED);
-                    SccGui.clippedText(
-                        font,
-                        StatCollector.translateToLocal("scc.starlog." + milestone.id() + ".hint"),
-                        textX,
-                        y + 13,
-                        right - textX - 4,
-                        SccGui.MUTED);
+                    TextFit.Fit nameFit = StarLogLayout.rowName(metrics, name, null);
+                    ClientFont.draw(font, nameFit, textX, y + 2, SccGui.MUTED, false);
+                    StarLogLayout.Hint hint = StarLogLayout
+                        .rowHint(metrics, StatCollector.translateToLocal("scc.starlog." + milestone.id() + ".hint"));
+                    int hintY = hint.lines.size() > 1 ? y + 10 : y + 13;
+                    for (int h = 0; h < hint.lines.size(); h++) {
+                        drawScaled(font, hint.lines.get(h), textX, hintY + h * 6, hint.scale, SccGui.MUTED);
+                    }
                 }
             }
             RenderHelper.disableStandardItemLighting();
@@ -277,7 +292,8 @@ class GuiStarLog extends GuiScreen {
         }
         SccButton.renderAll(buttons, font, mouseX, mouseY);
         String footer = StatCollector.translateToLocal(statsTab ? "scc.starlog.stats.footer" : "scc.starlog.footer");
-        SccGui.clippedText(font, footer, left + 8, top + panelH - 16, panelW - 104, SccGui.MUTED);
+        TextFit.Fit footerFit = StarLogLayout.footer(metrics, footer);
+        ClientFont.draw(font, footerFit, left + 8, top + panelH - 16, SccGui.MUTED, false);
         if (tooltip != null) {
             SccGui.tooltip(font, tooltip, mouseX, mouseY, width, height);
         }
@@ -297,6 +313,21 @@ class GuiStarLog extends GuiScreen {
         return mouseX >= listX && mouseX < listX + listW - 8
             && mouseY >= Math.max(y, listY)
             && mouseY < Math.min(y + ROW, listY + listH);
+    }
+
+    private static void drawScaled(FontRenderer font, String text, int x, int y, float scale, int color) {
+        if (scale >= 0.999F) {
+            font.drawString(text, x, y, color, false);
+            return;
+        }
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(x, y + (1.0F - scale) * 4.0F, 0.0F);
+            GL11.glScalef(scale, scale, 1.0F);
+            font.drawString(text, 0, 0, color, false);
+        } finally {
+            GL11.glPopMatrix();
+        }
     }
 
     private void drawIcon(ItemStack stack, int x, int y) {

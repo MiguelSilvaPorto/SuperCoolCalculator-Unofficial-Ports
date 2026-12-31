@@ -24,6 +24,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.gear.GearPanel;
 import io.github.miguelsilvaporto.sccport.cosmos.ContainerPlanetarium;
 import io.github.miguelsilvaporto.sccport.cosmos.CosmosText;
+import io.github.miguelsilvaporto.sccport.cosmos.PlanetariumLayout;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gravity.LittleStarEntity;
 import io.github.miguelsilvaporto.sccport.orbit.OrbitFormationItem;
@@ -32,6 +33,8 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 @SideOnly(Side.CLIENT)
 public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
@@ -184,25 +187,30 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
         refreshButtons(selectedStack, stars);
         SccGui.panel(guiLeft, guiTop, xSize, ySize, SccGui.BG);
         SccGui.header(guiLeft + 1, guiTop + 1, xSize - 2, 14);
-        drawSummary(selectedStack);
+        drawSummary(player);
         drawList(mouseX, mouseY);
         drawRightPanel(selectedStack, mouseX, mouseY);
         drawStars(stars);
     }
 
-    private void drawSummary(ItemStack selectedStack) {
-        String text;
-        if (selectedStack == null) {
-            text = CosmosText.tr("scc.planetarium.empty", "You carry no Stellar Gear and no gadget with a charge.");
-        } else {
-            text = CosmosText.trf(
-                "scc.planetarium.total",
-                "%s items - charge %s / %s FE",
-                Integer.valueOf(entries.size()),
-                SccGui.num(energy(selectedStack)),
-                SccGui.num(capacity(selectedStack)));
+    private void drawSummary(EntityPlayer player) {
+        long totalEnergy = 0L;
+        long totalCapacity = 0L;
+        if (player != null) {
+            for (Integer index : entries) {
+                ItemStack stack = ContainerPlanetarium.stackAt(player, index.intValue());
+                totalEnergy += energy(stack);
+                totalCapacity += capacity(stack);
+            }
         }
-        SccGui.clippedText(fontRendererObj, text, guiLeft + 6, guiTop + 19, xSize - 12, SccGui.MUTED);
+        String text = CosmosText.trf(
+            "scc.planetarium.total",
+            "%s items - charge %s / %s FE",
+            Integer.valueOf(entries.size()),
+            SccGui.num(totalEnergy),
+            SccGui.num(totalCapacity));
+        TextFit.Fit fit = PlanetariumLayout.summary(ClientFont.width(fontRendererObj), text);
+        ClientFont.draw(fontRendererObj, fit, guiLeft + 6, guiTop + 19, SccGui.MUTED, false);
     }
 
     private void drawList(int mouseX, int mouseY) {
@@ -210,6 +218,14 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
         int y0 = guiTop + LIST_Y;
         SccGui.inset(x0 - 2, y0 - 2, LIST_W + 4, VISIBLE * ROW_H + 4);
         if (entries.isEmpty()) {
+            TextFit.Wrapped empty = PlanetariumLayout.empty(
+                ClientFont.width(fontRendererObj),
+                CosmosText.tr("scc.planetarium.empty", "You carry no Stellar Gear and no gadget with a charge."));
+            int lineY = y0 + 4;
+            for (String line : empty.lines) {
+                fontRendererObj.drawString(line, x0 + 3, lineY, SccGui.MUTED, false);
+                lineY += 10;
+            }
             return;
         }
         RenderHelper.enableGUIStandardItemLighting();
@@ -234,7 +250,8 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
             RenderItem.getInstance()
                 .renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, x0 + 3, y + 3);
             String name = stack.getDisplayName();
-            SccGui.clippedText(fontRendererObj, name, x0 + 23, y + 3, LIST_W - 27, SccGui.TEXT);
+            TextFit.Fit nameFit = PlanetariumLayout.listName(ClientFont.width(fontRendererObj), name);
+            ClientFont.draw(fontRendererObj, nameFit, x0 + 23, y + 3, SccGui.TEXT, false);
             int en = energy(stack);
             int cap = capacity(stack);
             int barW = 86;
@@ -250,10 +267,12 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         if (entries.size() > VISIBLE) {
             String footer = (scroll + 1) + "-" + Math.min(entries.size(), scroll + VISIBLE) + " / " + entries.size();
-            fontRendererObj.drawString(
+            SccGui.fittedRight(
+                fontRendererObj,
                 footer,
-                x0 + LIST_W - fontRendererObj.getStringWidth(footer),
+                x0 + LIST_W,
                 y0 + VISIBLE * ROW_H + 12,
+                LIST_W - 6,
                 SccGui.MUTED);
         }
     }
@@ -281,7 +300,8 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
             return;
         }
         int infoY = y + 40;
-        SccGui.clippedText(fontRendererObj, stack.getDisplayName(), x, infoY, RIGHT_W, SccGui.TEXT);
+        TextFit.Fit nameFit = PlanetariumLayout.itemName(ClientFont.width(fontRendererObj), stack.getDisplayName());
+        ClientFont.draw(fontRendererObj, nameFit, x, infoY, SccGui.TEXT, false);
         infoY += 12;
         String sub;
         if (StellarGear.isGear(stack)) {
@@ -291,9 +311,11 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
         } else {
             sub = CosmosText.tr("scc.planetarium.gadget", "Gadget");
         }
-        SccGui.clippedText(fontRendererObj, sub, x, infoY, RIGHT_W, SccGui.MUTED);
+        TextFit.Fit subFit = PlanetariumLayout.info(ClientFont.width(fontRendererObj), sub);
+        ClientFont.draw(fontRendererObj, subFit, x, infoY, SccGui.MUTED, false);
         infoY += 11;
-        SccGui.clippedText(fontRendererObj, energyText(stack), x, infoY, RIGHT_W, SccGui.ACCENT);
+        TextFit.Fit energyFit = PlanetariumLayout.info(ClientFont.width(fontRendererObj), energyText(stack));
+        ClientFont.draw(fontRendererObj, energyFit, x, infoY, SccGui.ACCENT, false);
         infoY += 14;
         if (StellarGear.isGear(stack)) {
             final int selectedIndex = selected;
@@ -315,16 +337,18 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
                 if (power[role.ordinal()] <= 0.0F) {
                     continue;
                 }
-                any = true;
-                String detail = OrbitRole.detail(ring, role);
-                drawWrapped(detail, x, lineY, RIGHT_W, role, 3);
-                lineY += lineHeight(detail, RIGHT_W) + 1;
-                if (lineY > guiTop + 142) {
+                if (lineY + 8 > guiTop + PlanetariumLayout.ROLE_BOTTOM) {
                     break;
                 }
+                any = true;
+                SccGui.rect(x + 4, lineY + 2, x + 8, lineY + 6, role.color);
+                TextFit.Fit roleFit = PlanetariumLayout
+                    .roleTitle(ClientFont.width(fontRendererObj), role.title());
+                ClientFont.draw(fontRendererObj, roleFit, x + 12, lineY, SccGui.TEXT, false);
+                lineY += PlanetariumLayout.ROLE_STEP;
             }
             if (!any) {
-                drawWrapped(CosmosText.tr("scc.orbit.empty", "No satellites yet"), x, lineY, RIGHT_W, SccGui.MUTED, 3);
+                drawWrapped(CosmosText.tr("scc.orbit.empty", "No satellites yet"), x, infoY, RIGHT_W, SccGui.MUTED, 0);
             }
         } else {
             drawWrapped(
@@ -337,46 +361,27 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
         }
     }
 
-    private int lineHeight(String text, int width) {
-        return fontRendererObj.listFormattedStringToWidth(text, Math.max(20, width))
-            .size() * 10;
-    }
-
     private int drawWrapped(String text, int x, int y, int width, int color, int indent) {
         if (text == null || text.isEmpty()) {
             return y;
         }
-        List<String> lines = fontRendererObj.listFormattedStringToWidth(text, Math.max(20, width));
-        for (int i = 0; i < lines.size(); i++) {
+        int wrapWidth = Math.max(20, width - indent);
+        TextFit.Wrapped wrapped = TextFit.wrap(text, wrapWidth, 16, ClientFont.width(fontRendererObj));
+        for (int i = 0; i < wrapped.lines.size(); i++) {
             int px = i == 0 ? x : x + indent;
-            SccGui.clippedText(fontRendererObj, lines.get(i), px, y, width - (i == 0 ? 0 : indent), color);
+            fontRendererObj.drawString(wrapped.lines.get(i), px, y, color, false);
             y += 10;
         }
         return y;
     }
 
-    private void drawWrapped(String text, int x, int y, int width, OrbitRole role, int indent) {
-        List<String> lines = fontRendererObj.listFormattedStringToWidth(text, Math.max(20, width - indent));
-        if (lines.isEmpty()) {
-            return;
-        }
-        SccGui.rect(x, y + 2, x + 3, y + 5, role.color);
-        for (int i = 0; i < lines.size(); i++) {
-            SccGui.clippedText(fontRendererObj, lines.get(i), x + indent, y, width - indent, SccGui.TEXT);
-            y += 10;
-        }
-    }
-
     private void drawStars(List<LittleStarEntity> stars) {
         int y = guiTop + 174;
         if (stars == null || stars.isEmpty()) {
-            SccGui.clippedText(
-                fontRendererObj,
-                CosmosText.tr("scc.planetarium.stars.none", "No Little Star of yours nearby"),
-                guiLeft + 6,
-                y,
-                xSize - 12,
-                SccGui.MUTED);
+            TextFit.Fit fit = PlanetariumLayout.stars(
+                ClientFont.width(fontRendererObj),
+                CosmosText.tr("scc.planetarium.stars.none", "No Little Star of yours nearby"));
+            ClientFont.draw(fontRendererObj, fit, guiLeft + 6, y, SccGui.MUTED, false);
             return;
         }
         int sitting = 0;
@@ -391,7 +396,8 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
             Integer.valueOf(stars.size()),
             Integer.valueOf(stars.size() - sitting),
             Integer.valueOf(sitting));
-        SccGui.clippedText(fontRendererObj, text, guiLeft + 6, y, xSize - 12, SccGui.ACCENT);
+        TextFit.Fit fit = PlanetariumLayout.stars(ClientFont.width(fontRendererObj), text);
+        ClientFont.draw(fontRendererObj, fit, guiLeft + 6, y, SccGui.ACCENT, false);
     }
 
     @Override

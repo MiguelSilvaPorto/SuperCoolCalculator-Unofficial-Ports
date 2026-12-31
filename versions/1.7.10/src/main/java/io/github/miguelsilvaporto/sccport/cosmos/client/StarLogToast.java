@@ -12,6 +12,7 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.item.ItemStack;
@@ -115,7 +116,9 @@ public final class StarLogToast extends net.minecraft.client.gui.Gui {
         if (alpha <= 0) {
             return;
         }
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LIGHTING_BIT);
+        float savedLightX = OpenGlHelper.lastBrightnessX;
+        float savedLightY = OpenGlHelper.lastBrightnessY;
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -139,11 +142,18 @@ public final class StarLogToast extends net.minecraft.client.gui.Gui {
                 .renderItemAndEffectIntoGUI(font, mc.getTextureManager(), icon, left + 8, top + 8);
             RenderHelper.disableStandardItemLighting();
         }
-        font.drawString(head, left + 30, top + 7, withAlpha(SccGui.WARN, a));
-        String trimmed = font.trimStringToWidth(title, WIDTH - 36);
-        font.drawString(trimmed, left + 30, top + 18, withAlpha(SccGui.TEXT, a));
-        font.drawString(count, left + WIDTH - 6 - font.getStringWidth(count), top + 7, withAlpha(SccGui.MUTED, a));
+        int countWidth = font.getStringWidth(count);
+        SccGui.fittedText(
+            font,
+            head,
+            left + 30,
+            top + 7,
+            Math.max(20, WIDTH - 36 - countWidth - 4),
+            withAlpha(SccGui.WARN, a));
+        SccGui.fittedText(font, title, left + 30, top + 18, WIDTH - 36, withAlpha(SccGui.TEXT, a));
+        font.drawString(count, left + WIDTH - 6 - countWidth, top + 7, withAlpha(SccGui.MUTED, a));
         GL11.glPopAttrib();
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, savedLightX, savedLightY);
     }
 
     private static int withAlpha(int color, int alpha) {

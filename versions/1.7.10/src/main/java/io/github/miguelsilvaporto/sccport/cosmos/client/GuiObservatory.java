@@ -257,7 +257,7 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
                 "updated %ss ago",
                 Integer
                     .valueOf((int) Math.max(0L, (Minecraft.getSystemTime() - ObservatoryClient.receivedAt()) / 1000L)));
-        fontRendererObj.drawString(covered, guiLeft + 8, guiTop + ySize - 15, SccGui.MUTED);
+        SccGui.fittedText(fontRendererObj, covered, guiLeft + 8, guiTop + ySize - 15, 280, SccGui.MUTED);
     }
 
     private void drawOverview(NBTTagCompound data, int bx, int by, int bw, int bh, int mouseX, int mouseY) {
@@ -333,8 +333,13 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
 
         int listY = by + 52;
         int leftW = bw / 2 - 8;
-        fontRendererObj
-            .drawString(CosmosText.tr("scc.obs.groups", "Machine types by load"), bx + 8, listY, SccGui.MUTED);
+        SccGui.fittedText(
+            fontRendererObj,
+            CosmosText.tr("scc.obs.groups", "Machine types by load"),
+            bx + 8,
+            listY,
+            leftW,
+            SccGui.MUTED);
         NBTTagList groups = data.getTagList("g", 10);
         List<NBTTagCompound> sorted = new ArrayList<NBTTagCompound>();
         for (int i = 0; i < groups.tagCount(); i++) {
@@ -356,11 +361,13 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
             NBTTagCompound group = sorted.get(i);
             String label = group.getString("l");
             int groupUtil = group.getInteger("util");
-            clipped(label, bx + 8, rowY, leftW - 80, SccGui.TEXT);
-            fontRendererObj.drawString(
+            fitted(label, bx + 8, rowY, leftW - 80, SccGui.TEXT);
+            SccGui.fittedRight(
+                fontRendererObj,
                 group.getInteger("n") + " - " + groupUtil / 10 + "%",
-                bx + 8 + leftW - 56,
+                bx + 8 + leftW,
                 rowY,
+                56,
                 SccGui.MUTED);
             SccGui.rect(bx + 8, rowY + 10, bx + 8 + leftW, rowY + 12, SccGui.BAR_BG);
             if (groupUtil > 0) {
@@ -382,7 +389,13 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
                 SccGui.MUTED);
         }
         int rightX = bx + bw / 2 + 6;
-        fontRendererObj.drawString(CosmosText.tr("scc.obs.hints", "Hints"), rightX, listY, SccGui.MUTED);
+        SccGui.fittedText(
+            fontRendererObj,
+            CosmosText.tr("scc.obs.hints", "Hints"),
+            rightX,
+            listY,
+            bw / 2 - 12,
+            SccGui.MUTED);
         int hintY = listY + 14;
         List<String> hints = new ArrayList<String>();
         if (blocked > 0) {
@@ -400,19 +413,21 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
         for (String line : hints) {
             hintY = drawWrapped(line, rightX, hintY, bw / 2 - 12, SccGui.TEXT) + 6;
         }
-        fontRendererObj.drawString(
+        SccGui.fittedText(
+            fontRendererObj,
             CosmosText.trf("scc.obs.nodes", "Nodes: %s", Integer.valueOf(data.getInteger("nodes"))),
             rightX,
             Math.min(by + bh - 12, hintY + 6),
+            bw / 2 - 12,
             SccGui.MUTED);
     }
 
     private void drawTile(int x, int y, int width, int height, String label, String value, String sub, int accent) {
         SccGui.panel(x, y, width, height, SccGui.PANEL);
         SccGui.outline(x, y, width, height, SccGui.BORDER);
-        clipped(label, x + 4, y + 4, width - 8, SccGui.MUTED);
-        clipped(value, x + 4, y + 15, width - 8, accent);
-        clipped(sub, x + 4, y + 27, width - 8, SccGui.MUTED);
+        fitted(label, x + 4, y + 4, width - 8, SccGui.MUTED);
+        fitted(value, x + 4, y + 15, width - 8, accent);
+        fitted(sub, x + 4, y + 27, width - 8, SccGui.MUTED);
     }
 
     private void drawMachines(NBTTagCompound data, int bx, int by, int bw, int bh, int mouseX, int mouseY) {
@@ -464,14 +479,14 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
             int wait = states.length > 1 ? states[1] : 0;
             int block = states.length > 2 ? states[2] : 0;
             int total = Math.max(1, work + wait + block + (states.length > 3 ? states[3] : 0));
-            clipped(machine.getString("l"), bx + 6, y + 4, bw - 16, SccGui.TEXT);
+            fitted(machine.getString("l"), bx + 6, y + 4, bw - 126, SccGui.TEXT);
             String bar = CosmosText.trf(
                 "scc.obs.machine.line",
                 "%s - working %s%% - blocked %s%%",
                 machine.getString("ls"),
                 Integer.valueOf(work * 100 / total),
                 Integer.valueOf(block * 100 / total));
-            clipped(bar, bx + 6, y + 13, bw - 16, SccGui.MUTED);
+            fitted(bar, bx + 6, y + 13, bw - 126, SccGui.MUTED);
             drawStateBar(bx + bw - 110, y + 5, 100, 6, work, wait, block, total);
             if (hover) {
                 List<String> tip = new ArrayList<String>();
@@ -500,8 +515,7 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
         }
         if (machines.size() > visible) {
             String footer = (scroll + 1) + "-" + Math.min(machines.size(), scroll + visible) + " / " + machines.size();
-            fontRendererObj
-                .drawString(footer, bx + bw - 8 - fontRendererObj.getStringWidth(footer), by + bh - 12, SccGui.MUTED);
+            SccGui.fittedRight(fontRendererObj, footer, bx + bw - 8, by + bh - 12, bw - 16, SccGui.MUTED);
         }
     }
 
@@ -552,12 +566,18 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
             return;
         }
         int y = by + 8;
-        fontRendererObj.drawString(CosmosText.tr("scc.obs.groups", "Machine types by load"), bx + 8, y, SccGui.MUTED);
+        SccGui.fittedText(
+            fontRendererObj,
+            CosmosText.tr("scc.obs.groups", "Machine types by load"),
+            bx + 8,
+            y,
+            bw - 16,
+            SccGui.MUTED);
         y += 14;
         for (int i = 0; i < sorted.size() && i < 7; i++) {
             NBTTagCompound group = sorted.get(i);
             int util = group.getInteger("util");
-            clipped(
+            fitted(
                 CosmosText.trf("scc.obs.g.count", "%s machine(s) of this type", Integer.valueOf(group.getInteger("n")))
                     + " - "
                     + group.getString("l"),
@@ -567,15 +587,11 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
                 SccGui.TEXT);
             SccGui.rect(bx + 8, y + 11, bx + bw - 8, y + 16, SccGui.BAR_BG);
             SccGui.rect(bx + 8, y + 11, bx + 8 + (bw - 16) * util / 1000, y + 16, SccGui.BAR_FILL);
-            fontRendererObj.drawString(
-                util / 10 + "%",
-                bx + bw - 8 - fontRendererObj.getStringWidth(util / 10 + "%"),
-                y,
-                SccGui.WARN);
+            SccGui.fittedRight(fontRendererObj, util / 10 + "%", bx + bw - 8, y, 48, SccGui.WARN);
             y += 24;
         }
         y += 6;
-        fontRendererObj.drawString(CosmosText.tr("scc.obs.suggestions", "Suggestions"), bx + 8, y, SccGui.MUTED);
+        SccGui.fittedText(fontRendererObj, CosmosText.tr("scc.obs.suggestions", "Suggestions"), bx + 8, y, bw - 16, SccGui.MUTED);
         y += 14;
         int[] totals = data.getIntArray("tot");
         int blocked = totals.length > 2 ? totals[2] : 0;
@@ -650,7 +666,8 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
             stored + " / " + capacity + " FE",
             SccGui.WARN);
         int infoY = y + 52;
-        fontRendererObj.drawString(
+        SccGui.fittedText(
+            fontRendererObj,
             CosmosText.trf(
                 "scc.obs.e.battery",
                 "Battery: %s / %s FE",
@@ -658,10 +675,16 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
                 String.valueOf(data.getLong("batteryCapacity"))),
             bx + 8,
             infoY,
+            bw - 16,
             SccGui.TEXT);
         infoY += 16;
-        fontRendererObj
-            .drawString(CosmosText.tr("scc.obs.e.top", "Biggest consumers (machines)"), bx + 8, infoY, SccGui.MUTED);
+        SccGui.fittedText(
+            fontRendererObj,
+            CosmosText.tr("scc.obs.e.top", "Biggest consumers (machines)"),
+            bx + 8,
+            infoY,
+            bw - 16,
+            SccGui.MUTED);
         infoY += 14;
         NBTTagList machines = data.getTagList("m", 10);
         if (machines.tagCount() == 0) {
@@ -674,7 +697,7 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
         } else {
             for (int i = 0; i < Math.min(8, machines.tagCount()); i++) {
                 NBTTagCompound machine = machines.getCompoundTagAt(i);
-                clipped(machine.getString("l"), bx + 8, infoY, bw - 16, SccGui.TEXT);
+                fitted(machine.getString("l"), bx + 8, infoY, bw - 16, SccGui.TEXT);
                 infoY += 12;
             }
         }
@@ -711,12 +734,12 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
                 SccGui.rect(x, chartY + chartH - h, x + barW, chartY + chartH - h + 1, 0xFFF2C14E);
             }
         }
-        fontRendererObj.drawString(String.valueOf(max), chartX, chartY - 2, SccGui.MUTED);
-        fontRendererObj.drawString("0", chartX, chartY + chartH + 4, SccGui.MUTED);
+        SccGui.fittedText(fontRendererObj, String.valueOf(max), chartX, chartY - 2, chartW, SccGui.MUTED);
+        SccGui.fittedText(fontRendererObj, "0", chartX, chartY + chartH + 4, chartW, SccGui.MUTED);
         String info = CosmosText.tr("scc.obs.c." + HISTORY_KEYS[historySeries], HISTORY_KEYS[historySeries]) + " - "
             + values.length
             + " pts";
-        fontRendererObj.drawString(info, chartX + 16, chartY - 2, SccGui.MUTED);
+        SccGui.fittedText(fontRendererObj, info, chartX + 16, chartY - 2, chartW, SccGui.MUTED);
     }
 
     private void drawMap(NBTTagCompound data, int bx, int by, int bw, int bh, int mouseX, int mouseY) {
@@ -769,10 +792,12 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
             }
         }
         int ly = by + bh - 12;
-        fontRendererObj.drawString(
+        SccGui.fittedText(
+            fontRendererObj,
             CosmosText.tr("scc.obs.map.hint", "Drag to move, scroll to zoom, click a machine to mark it"),
             bx + 8,
             ly,
+            bw - 16,
             SccGui.MUTED);
     }
 
@@ -810,6 +835,10 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
 
     private void clipped(String text, int x, int y, int maxWidth, int color) {
         SccGui.clippedText(fontRendererObj, text, x, y, maxWidth, color);
+    }
+
+    private void fitted(String text, int x, int y, int maxWidth, int color) {
+        SccGui.fittedText(fontRendererObj, text, x, y, maxWidth, color);
     }
 
     private int drawWrapped(String text, int x, int y, int maxWidth, int color) {
