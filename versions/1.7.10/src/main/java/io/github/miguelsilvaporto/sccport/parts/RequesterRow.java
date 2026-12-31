@@ -6,6 +6,7 @@
  */
 package io.github.miguelsilvaporto.sccport.parts;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** One of the six Requester rows. */
@@ -16,6 +17,7 @@ public final class RequesterRow {
     public static final long MAX_AMOUNT = 999999999L;
 
     public ItemKey item;
+    public FluidKey fluid;
     public long amount = DEFAULT_AMOUNT;
     public int interval = DEFAULT_INTERVAL;
     public int batch;
