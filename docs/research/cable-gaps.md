@@ -5,9 +5,8 @@ or in the 1.7.3 assets, its shape in each facing direction, and whether a cable 
 each of its six sides visibly reaches it. It is the reference for the cable-gap repair
 (`CableWires`, `CableWireRenderer`).
 
-Original facts come from the supplied 1.7.3 tree:
-`C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator`
-and its assets under `.../scc/x/assets/scc`. Source paths below are relative to
+Original facts come from the decompiled 1.7.3 tree (`de/scc/calculator`, not in this repository)
+and its assets under `x/assets/scc`. Source paths below are relative to
 `de/scc/calculator/`; asset paths to `x/assets/scc/`. The 1.7.3 code is for a modern
 NeoForge tree and has `BlockState`/`VoxelShape`; the 1.7.10 port uses metadata, tile
 entities and `RenderBlocks`/`ISimpleBRH`.
