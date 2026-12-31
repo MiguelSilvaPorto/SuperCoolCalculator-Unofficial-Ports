@@ -104,7 +104,6 @@ class CalculatorRandomTest {
         }
     }
 
-
     private static CraftRecipe findByOutputAndId(CalculatorTestSupport.TestRecipeSource source, ItemKey output,
         String id) {
         if (output == null || id == null) {
@@ -126,8 +125,7 @@ class CalculatorRandomTest {
         CalculatorTestSupport.TestRecipeSource source = new CalculatorTestSupport.TestRecipeSource();
         source.add(recipe(stack(out, 3), stack(base, 2)));
         for (long amount = 1; amount <= 200; amount++) {
-            CalculatorAnswerData data = CalculatorPlanner
-                .plan(1, stack(out, 1), amount, source, RecipeChoices.NONE);
+            CalculatorAnswerData data = CalculatorPlanner.plan(1, stack(out, 1), amount, source, RecipeChoices.NONE);
             long runs = (amount + 2L) / 3L;
             long baseExpected = runs * 2L;
             long baseGot = 0L;
@@ -139,9 +137,11 @@ class CalculatorRandomTest {
                 }
             }
             assertEquals(baseExpected, baseGot, "amount " + amount);
-            assertEquals(runs, data.getSteps()
-                .get(0)
-                .getCrafts());
+            assertEquals(
+                runs,
+                data.getSteps()
+                    .get(0)
+                    .getCrafts());
             assertEquals(
                 Math.max(0L, runs * 3L - amount),
                 data.getLeftovers()

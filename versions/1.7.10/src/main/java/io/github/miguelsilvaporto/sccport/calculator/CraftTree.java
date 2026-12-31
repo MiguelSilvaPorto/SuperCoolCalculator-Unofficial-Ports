@@ -30,8 +30,8 @@ public final class CraftTree {
         private final boolean expandable;
         private final boolean expanded;
 
-        Row(OrderTreeData.Node node, int depth, String path, boolean last, boolean[] rails,
-            OrderTreeData.Node parent, boolean expanded) {
+        Row(OrderTreeData.Node node, int depth, String path, boolean last, boolean[] rails, OrderTreeData.Node parent,
+            boolean expanded) {
             this.node = node;
             this.depth = depth;
             this.path = path;

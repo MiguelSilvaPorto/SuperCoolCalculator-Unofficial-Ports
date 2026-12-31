@@ -649,6 +649,7 @@ scc.tip.craftable=Only show items that have a recipe
 scc.msg.copied=Copied to clipboard.
 scc.msg.error=Calculation failed - see log.
 scc.msg.norecipe=This item has no recipe - it is a base resource itself.
+scc.msg.nodata=No data for this item.
 scc.tooltip.amount=Needed: %s
 scc.tooltip.recipe=Recipe: %s
 scc.tooltip.help1=Left click: expand / collapse

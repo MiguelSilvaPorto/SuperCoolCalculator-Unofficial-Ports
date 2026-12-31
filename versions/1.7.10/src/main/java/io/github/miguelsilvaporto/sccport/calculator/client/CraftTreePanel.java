@@ -52,8 +52,9 @@ public final class CraftTreePanel {
             font.drawString(row.expanded() ? "-" : "+", x, rowY + 5, SccGui.ACCENT);
         }
         x += 8;
-        ItemStack stack = node.getItem() == null ? null : node.getItem()
-            .toStack(1);
+        ItemStack stack = node.getItem() == null ? null
+            : node.getItem()
+                .toStack(1);
         if (stack != null) {
             drawItem(font, itemRender, textures, stack, x, rowY + 1);
             x += 20;
@@ -132,8 +133,7 @@ public final class CraftTreePanel {
         OrderTreeData.Node node = row.node();
         String name = names == null ? CalculatorText.itemName(node.getItem()) : names.itemName(node.getItem());
         lines.add(EnumChatFormatting.WHITE + name);
-        lines.add(
-            EnumChatFormatting.GRAY + text.text("scc.tooltip.amount", CalculatorText.grouped(node.getAmount())));
+        lines.add(EnumChatFormatting.GRAY + text.text("scc.tooltip.amount", CalculatorText.grouped(node.getAmount())));
         boolean baseLeaf = node.getKind() == OrderTreeData.NodeKind.MISSING && node.getRecipeId() == null;
         if (baseLeaf) {
             if (subtractInventory) {

@@ -137,12 +137,11 @@ public final class ItemPickerScreen extends GuiScreen implements ScaledWindow {
                 }
                 ItemStack icon = modelEntry.getKey()
                     .toStack(1);
-                String keyText = registry + "|" + modelEntry.getKey()
-                    .getDamage();
+                String keyText = registry + "|"
+                    + modelEntry.getKey()
+                        .getDamage();
                 if (!unique.containsKey(keyText)) {
-                    unique.put(
-                        keyText,
-                        new Entry(modelEntry.getKey(), modelEntry.getName(), registry, icon));
+                    unique.put(keyText, new Entry(modelEntry.getKey(), modelEntry.getName(), registry, icon));
                 }
             }
         } catch (Throwable ignored) {
@@ -328,14 +327,22 @@ public final class ItemPickerScreen extends GuiScreen implements ScaledWindow {
                 if (y + 18 < gridY || y > gridY + gridH) {
                     continue;
                 }
-                boolean hover = mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18 && mouseY >= gridY
+                boolean hover = mouseX >= x && mouseX < x + 18
+                    && mouseY >= y
+                    && mouseY < y + 18
+                    && mouseY >= gridY
                     && mouseY < gridY + gridH;
                 SccGui.rect(x, y, x + 18, y + 18, hover ? SccGui.GRID_HOVER : 0x16161C27);
                 if (hover) {
                     hovered = shown.get(index);
                 }
                 try {
-                    itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), shown.get(index).icon, x + 1, y + 1);
+                    itemRender.renderItemAndEffectIntoGUI(
+                        fontRendererObj,
+                        mc.getTextureManager(),
+                        shown.get(index).icon,
+                        x + 1,
+                        y + 1);
                 } catch (Throwable ignored) {
                     // a broken foreign item must not break the picker
                 }
@@ -382,7 +389,9 @@ public final class ItemPickerScreen extends GuiScreen implements ScaledWindow {
                 return;
             }
         }
-        if (search != null && mouseX >= left + 6 && mouseX < left + panelW - 6 && mouseY >= top + 21
+        if (search != null && mouseX >= left + 6
+            && mouseX < left + panelW - 6
+            && mouseY >= top + 21
             && mouseY < top + 39) {
             search.mouseClicked(mouseX - search.xPosition, mouseY - search.yPosition, button);
             search.setFocused(true);
@@ -391,8 +400,7 @@ public final class ItemPickerScreen extends GuiScreen implements ScaledWindow {
         if (search != null) {
             search.setFocused(false);
         }
-        int index = ItemPickerModel
-            .slotAt(mouseX, mouseY, gridX, gridY, gridW, gridH, cols, scroll, shown.size());
+        int index = ItemPickerModel.slotAt(mouseX, mouseY, gridX, gridY, gridW, gridH, cols, scroll, shown.size());
         if (index >= 0) {
             pick(shown.get(index));
             return;

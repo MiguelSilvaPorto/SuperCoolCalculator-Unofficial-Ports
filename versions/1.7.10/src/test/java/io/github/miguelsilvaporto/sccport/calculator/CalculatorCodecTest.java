@@ -19,7 +19,6 @@ import net.minecraftforge.fluids.Fluid;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
-import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -39,7 +38,8 @@ class CalculatorCodecTest {
         List<CalculatorAnswerData.Entry> leftovers = new ArrayList<CalculatorAnswerData.Entry>();
         leftovers.add(new CalculatorAnswerData.Entry(ItemKey.of(stack(out, 1)), 1L));
         List<CalculatorAnswerData.FluidEntry> fluids = new ArrayList<CalculatorAnswerData.FluidEntry>();
-        fluids.add(new CalculatorAnswerData.FluidEntry(FluidKey.of(CalculatorTestSupport.fluidStack(fluid, 1, null)), 500L));
+        fluids.add(
+            new CalculatorAnswerData.FluidEntry(FluidKey.of(CalculatorTestSupport.fluidStack(fluid, 1, null)), 500L));
         List<CalculatorAnswerData.Step> steps = new ArrayList<CalculatorAnswerData.Step>();
         steps.add(
             new CalculatorAnswerData.Step(
@@ -51,16 +51,8 @@ class CalculatorCodecTest {
                 "gregtech:calc_codec",
                 0));
         CalculatorAnswerData planned = CalculatorPlanner.plan(9, target, 7L, source, RecipeChoices.NONE);
-        return CalculatorAnswerData.result(
-            9,
-            ItemKey.of(target),
-            7L,
-            baseEntries,
-            fluids,
-            leftovers,
-            steps,
-            planned.getRoot(),
-            false);
+        return CalculatorAnswerData
+            .result(9, ItemKey.of(target), 7L, baseEntries, fluids, leftovers, steps, planned.getRoot(), false);
     }
 
     @Test
@@ -73,8 +65,9 @@ class CalculatorCodecTest {
         assertEquals(data.getTarget(), decoded.getTarget());
         assertEquals(data.getAmount(), decoded.getAmount());
         assertEquals(CalculatorAnswerData.Kind.RESULT, decoded.getKind());
-        assertEquals(data.getBaseResources()
-            .size(),
+        assertEquals(
+            data.getBaseResources()
+                .size(),
             decoded.getBaseResources()
                 .size());
         assertEquals(
@@ -84,9 +77,11 @@ class CalculatorCodecTest {
             decoded.getBaseResources()
                 .get(0)
                 .getAmount());
-        assertEquals(data.getBaseResources()
-            .get(0)
-            .getItem(), decoded.getBaseResources()
+        assertEquals(
+            data.getBaseResources()
+                .get(0)
+                .getItem(),
+            decoded.getBaseResources()
                 .get(0)
                 .getItem());
         assertEquals(
@@ -101,15 +96,21 @@ class CalculatorCodecTest {
             decoded.getBaseFluids()
                 .get(0)
                 .getFluid());
-        assertEquals(1, decoded.getLeftovers()
-            .size());
-        assertEquals(1, decoded.getSteps()
-            .size());
+        assertEquals(
+            1,
+            decoded.getLeftovers()
+                .size());
+        assertEquals(
+            1,
+            decoded.getSteps()
+                .size());
         CalculatorAnswerData.Step step = decoded.getSteps()
             .get(0);
-        assertEquals(data.getSteps()
-            .get(0)
-            .getItem(), step.getItem());
+        assertEquals(
+            data.getSteps()
+                .get(0)
+                .getItem(),
+            step.getItem());
         assertEquals(8L, step.getProduced());
         assertEquals(7L, step.getNeeded());
         assertEquals(7L, step.getCrafts());
@@ -121,7 +122,11 @@ class CalculatorCodecTest {
         assertEquals("gregtech:calc_codec", step.getMachineType());
         assertEquals(0, step.getDepth());
         assertNotNull(decoded.getRoot());
-        assertEquals(data.getRoot().getAmount(), decoded.getRoot().getAmount());
+        assertEquals(
+            data.getRoot()
+                .getAmount(),
+            decoded.getRoot()
+                .getAmount());
         assertEquals(
             data.getRoot()
                 .getRecipeId(),
@@ -144,8 +149,7 @@ class CalculatorCodecTest {
     void failureAnswersRoundTripWithoutAListOrTree() {
         CalculatorAnswerData notReady = CalculatorAnswerData
             .notReady(3, ItemKey.of(stack(resolver.item(), 1)), 4L, "scc_order.state.preparing");
-        CalculatorAnswerData decoded = CalculatorCodec
-            .decode(CalculatorCodec.encode(notReady, resolver), resolver);
+        CalculatorAnswerData decoded = CalculatorCodec.decode(CalculatorCodec.encode(notReady, resolver), resolver);
         assertEquals(CalculatorAnswerData.Kind.NOT_READY, decoded.getKind());
         assertEquals("scc_order.state.preparing", decoded.getReasonKey());
         assertEquals(4L, decoded.getAmount());
@@ -215,13 +219,11 @@ class CalculatorCodecTest {
         assertEquals(
             baseEntries.size(),
             decoded.getBaseResources()
-                .size()
-                + decoded.getOmittedBase());
+                .size() + decoded.getOmittedBase());
         assertEquals(
             steps.size(),
             decoded.getSteps()
-                .size()
-                + decoded.getOmittedSteps());
+                .size() + decoded.getOmittedSteps());
         assertNotNull(decoded.getRoot());
     }
 

@@ -69,8 +69,7 @@ public final class CalculatorClientState {
     /** Sends one calculator request and returns its nonce (0 when the player is missing). */
     public static int request(ItemStack target, long amount) {
         int nonce = nextNonce();
-        CalculatorNetwork
-            .sendToServer(CalculatorRequestMessage.forItem(nonce, target, amount), ClientNetwork.player());
+        CalculatorNetwork.sendToServer(CalculatorRequestMessage.forItem(nonce, target, amount), ClientNetwork.player());
         return nonce;
     }
 

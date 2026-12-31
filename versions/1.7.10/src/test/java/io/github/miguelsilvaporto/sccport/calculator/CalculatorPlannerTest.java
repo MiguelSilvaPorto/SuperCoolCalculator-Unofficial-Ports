@@ -46,15 +46,22 @@ class CalculatorPlannerTest {
         assertEquals(CalculatorAnswerData.Kind.RESULT, data.getKind());
         assertEquals(ItemKey.of(stack(item, 1)), data.getTarget());
         assertEquals(5L, data.getAmount());
-        assertEquals(1, data.getBaseResources()
-            .size());
+        assertEquals(
+            1,
+            data.getBaseResources()
+                .size());
         assertEquals(5L, amountOf(data.getBaseResources(), stack(item, 1)));
         assertTrue(
             data.getSteps()
                 .isEmpty());
         assertNotNull(data.getRoot());
-        assertEquals(OrderTreeData.NodeKind.MISSING, data.getRoot().getKind());
-        assertNull(data.getRoot().getRecipeId());
+        assertEquals(
+            OrderTreeData.NodeKind.MISSING,
+            data.getRoot()
+                .getKind());
+        assertNull(
+            data.getRoot()
+                .getRecipeId());
         assertFalse(data.isTruncated());
     }
 
@@ -69,8 +76,7 @@ class CalculatorPlannerTest {
         source.add(middleRecipe)
             .add(outRecipe);
 
-        CalculatorAnswerData data = CalculatorPlanner
-            .plan(1, stack(out, 1), 5L, source, RecipeChoices.NONE);
+        CalculatorAnswerData data = CalculatorPlanner.plan(1, stack(out, 1), 5L, source, RecipeChoices.NONE);
 
         assertEquals(CalculatorAnswerData.Kind.RESULT, data.getKind());
         assertEquals(
@@ -96,8 +102,11 @@ class CalculatorPlannerTest {
         assertEquals(5L, outStep.getProduced());
         assertEquals(5L, outStep.getNeeded());
         assertEquals(outRecipe.getId(), outStep.getRecipeId());
-        assertEquals(1, data.getLeftovers()
-            .size(), "one extra middle item from the two-per-run recipe");
+        assertEquals(
+            1,
+            data.getLeftovers()
+                .size(),
+            "one extra middle item from the two-per-run recipe");
         assertEquals(1L, amountOf(data.getLeftovers(), stack(middle, 1)));
 
         OrderTreeData.Node root = data.getRoot();
@@ -136,8 +145,7 @@ class CalculatorPlannerTest {
         CalculatorTestSupport.TestRecipeSource source = new CalculatorTestSupport.TestRecipeSource();
         source.add(recipe(stack(out, 1), stack(base, 2)));
         long amount = CalculatorLimits.MAX_AMOUNT;
-        CalculatorAnswerData data = CalculatorPlanner
-            .plan(2, stack(out, 1), amount, source, RecipeChoices.NONE);
+        CalculatorAnswerData data = CalculatorPlanner.plan(2, stack(out, 1), amount, source, RecipeChoices.NONE);
         assertEquals(CalculatorAnswerData.Kind.RESULT, data.getKind());
         assertEquals(amount, data.getAmount());
         assertEquals(amount * 2L, amountOf(data.getBaseResources(), stack(base, 1)));
@@ -146,7 +154,10 @@ class CalculatorPlannerTest {
             data.getSteps()
                 .get(0)
                 .getCrafts());
-        assertEquals(amount, data.getRoot().getAmount());
+        assertEquals(
+            amount,
+            data.getRoot()
+                .getAmount());
     }
 
     @Test
@@ -166,8 +177,7 @@ class CalculatorPlannerTest {
             fluidInputs);
         CalculatorTestSupport.TestRecipeSource source = new CalculatorTestSupport.TestRecipeSource();
         source.add(recipe);
-        CalculatorAnswerData data = CalculatorPlanner
-            .plan(3, stack(out, 1), 2L, source, RecipeChoices.NONE);
+        CalculatorAnswerData data = CalculatorPlanner.plan(3, stack(out, 1), 2L, source, RecipeChoices.NONE);
         assertEquals(
             1,
             data.getBaseResources()
@@ -177,12 +187,16 @@ class CalculatorPlannerTest {
             1,
             data.getBaseFluids()
                 .size());
-        assertEquals(fluidKey, data.getBaseFluids()
-            .get(0)
-            .getFluid());
-        assertEquals(2000L, data.getBaseFluids()
-            .get(0)
-            .getAmount());
+        assertEquals(
+            fluidKey,
+            data.getBaseFluids()
+                .get(0)
+                .getFluid());
+        assertEquals(
+            2000L,
+            data.getBaseFluids()
+                .get(0)
+                .getAmount());
     }
 
     @Test
@@ -196,8 +210,7 @@ class CalculatorPlannerTest {
             java.util.Collections.singletonList(Ingredient.of(stack(base, 1))));
         CalculatorTestSupport.TestRecipeSource source = new CalculatorTestSupport.TestRecipeSource();
         source.add(machine);
-        CalculatorAnswerData data = CalculatorPlanner
-            .plan(4, stack(out, 1), 3L, source, RecipeChoices.NONE);
+        CalculatorAnswerData data = CalculatorPlanner.plan(4, stack(out, 1), 3L, source, RecipeChoices.NONE);
         assertEquals(
             "gregtech:calc_machine",
             data.getSteps()
@@ -222,9 +235,11 @@ class CalculatorPlannerTest {
             .add(fromB);
         RecipeChoices fixed = RecipeChoices.NONE.withRecipe(ItemKey.of(target), fromB.getId());
         CalculatorAnswerData data = CalculatorPlanner.plan(5, target, 2L, source, fixed);
-        assertEquals(fromB.getId(), data.getSteps()
-            .get(0)
-            .getRecipeId());
+        assertEquals(
+            fromB.getId(),
+            data.getSteps()
+                .get(0)
+                .getRecipeId());
         assertEquals(2L, amountOf(data.getBaseResources(), stack(baseB, 1)));
         assertEquals(0L, amountOf(data.getBaseResources(), stack(baseA, 1)));
         assertEquals(

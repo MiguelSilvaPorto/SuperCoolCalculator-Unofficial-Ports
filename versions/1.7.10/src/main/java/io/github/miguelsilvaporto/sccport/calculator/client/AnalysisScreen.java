@@ -84,23 +84,21 @@ public final class AnalysisScreen extends GuiScreen implements ScaledWindow {
         int width = (panelW - 24) / 3;
         boolean running = progressState == RecipeProgress.RUNNING;
         if (running) {
-            buttons.add(
-                new SccButton(tr("scc.analysis.cancel"), () -> {
-                    CalculatorClientState.action(CalculatorActionMessage.OP_ANALYSIS_CANCEL);
-                    rebuildButtons();
-                }).icon("stop")
-                    .bounds(left + 8, y, width, 16)
-                    .describe(tr("scc.analysis.cancel"), null, null));
+            buttons.add(new SccButton(tr("scc.analysis.cancel"), () -> {
+                CalculatorClientState.action(CalculatorActionMessage.OP_ANALYSIS_CANCEL);
+                rebuildButtons();
+            }).icon("stop")
+                .bounds(left + 8, y, width, 16)
+                .describe(tr("scc.analysis.cancel"), null, null));
         } else {
             boolean ready = progressState == RecipeProgress.DONE;
             String label = tr(ready ? "scc.analysis.again" : "scc.analysis.start");
-            buttons.add(
-                new SccButton(label, () -> {
-                    CalculatorClientState.action(CalculatorActionMessage.OP_ANALYSIS_START);
-                    rebuildButtons();
-                }).icon(ready ? "cycle" : "play")
-                    .bounds(left + 8, y, width, 16)
-                    .describe(label, null, tr("scc.analysis.tip.start")));
+            buttons.add(new SccButton(label, () -> {
+                CalculatorClientState.action(CalculatorActionMessage.OP_ANALYSIS_START);
+                rebuildButtons();
+            }).icon(ready ? "cycle" : "play")
+                .bounds(left + 8, y, width, 16)
+                .describe(label, null, tr("scc.analysis.tip.start")));
         }
         SccButton clear = new SccButton(tr("scc.analysis.clear"), () -> {
             CalculatorClientState.action(CalculatorActionMessage.OP_ANALYSIS_CLEAR);
@@ -111,9 +109,7 @@ public final class AnalysisScreen extends GuiScreen implements ScaledWindow {
             .describe(tr("scc.analysis.clear"), null, tr("scc.analysis.tip.clear"));
         buttons.add(clear);
         buttons.add(
-            new SccButton(tr("scc.analysis.close"), () -> {
-                close();
-            }).icon("close")
+            new SccButton(tr("scc.analysis.close"), () -> { close(); }).icon("close")
                 .bounds(left + 16 + width * 2, y, width, 16)
                 .describe(tr("scc.analysis.close"), null, null));
     }
@@ -164,11 +160,7 @@ public final class AnalysisScreen extends GuiScreen implements ScaledWindow {
             }
         } else if (progress.state == RecipeProgress.DONE) {
             y = line(tr("scc.analysis.state.ready"), left + 8, y, SccGui.GOOD);
-            y = line(
-                tr("scc.analysis.stats.port", CalculatorText.grouped(progress.total)),
-                left + 8,
-                y,
-                SccGui.MUTED);
+            y = line(tr("scc.analysis.stats.port", CalculatorText.grouped(progress.total)), left + 8, y, SccGui.MUTED);
             line(tr("scc.analysis.saved"), left + 8, y, SccGui.MUTED);
         } else if (progress.state == RecipeProgress.FAILED) {
             line(tr("scc.analysis.state.failed"), left + 8, y, SccGui.BAD);
@@ -192,8 +184,7 @@ public final class AnalysisScreen extends GuiScreen implements ScaledWindow {
         String percent = String.format(Locale.ROOT, "%.0f%%", fraction * 100.0D);
         int percentWidth = fontRendererObj.getStringWidth(percent);
         int percentColor = fill >= barW / 2 ? SccGui.BG : SccGui.TEXT;
-        fontRendererObj
-            .drawString(percent, left + 8 + (barW - percentWidth) / 2, barY + 1, percentColor);
+        fontRendererObj.drawString(percent, left + 8 + (barW - percentWidth) / 2, barY + 1, percentColor);
 
         SccButton.renderAll(buttons, fontRendererObj, mouseX, mouseY);
         List<String> tip = SccButton.tooltipAt(buttons, mouseX, mouseY);

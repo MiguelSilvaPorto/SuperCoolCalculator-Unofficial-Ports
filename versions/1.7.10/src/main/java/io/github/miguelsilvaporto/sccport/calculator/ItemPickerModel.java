@@ -7,7 +7,6 @@
 package io.github.miguelsilvaporto.sccport.calculator;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -117,8 +116,9 @@ public final class ItemPickerModel {
             if (onlyCraftable && (craftable == null || !craftable.test(entry.getKey()))) {
                 continue;
             }
-            String name = entry.getName() == null ? "" : entry.getName()
-                .toLowerCase(Locale.ROOT);
+            String name = entry.getName() == null ? ""
+                : entry.getName()
+                    .toLowerCase(Locale.ROOT);
             String registry = entry.getRegistryName() == null ? ""
                 : entry.getRegistryName()
                     .toLowerCase(Locale.ROOT);
@@ -166,7 +166,10 @@ public final class ItemPickerModel {
     /** Index of the item under the mouse in the scrolled grid, or -1. */
     public static int slotAt(int mouseX, int mouseY, int gridX, int gridY, int gridW, int gridH, int columns,
         int scroll, int count) {
-        if (count <= 0 || columns <= 0 || mouseX < gridX || mouseX >= gridX + gridW || mouseY < gridY
+        if (count <= 0 || columns <= 0
+            || mouseX < gridX
+            || mouseX >= gridX + gridW
+            || mouseY < gridY
             || mouseY >= gridY + gridH) {
             return -1;
         }

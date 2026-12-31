@@ -116,33 +116,28 @@ final class CalculatorTestSupport {
             unsafe.putObject(stack, unsafe.objectFieldOffset(fluidField), fluid);
             unsafe.putInt(stack, unsafe.objectFieldOffset(amountField), amount);
             unsafe.putObject(stack, unsafe.objectFieldOffset(tagField), tag == null ? null : tag.copy());
-            unsafe.putObject(
-                stack,
-                unsafe.objectFieldOffset(delegateField),
-                new RegistryDelegate<Fluid>() {
+            unsafe.putObject(stack, unsafe.objectFieldOffset(delegateField), new RegistryDelegate<Fluid>() {
 
-                    @Override
-                    public Fluid get() {
-                        return fluid;
-                    }
+                @Override
+                public Fluid get() {
+                    return fluid;
+                }
 
-                    @Override
-                    public String name() {
-                        return fluid.getName();
-                    }
+                @Override
+                public String name() {
+                    return fluid.getName();
+                }
 
-                    @Override
-                    public Class<Fluid> type() {
-                        return Fluid.class;
-                    }
-                });
+                @Override
+                public Class<Fluid> type() {
+                    return Fluid.class;
+                }
+            });
             return stack;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
     }
-
-
 
     static Map<String, String> lang(String language, String... domains) {
         Map<String, String> values = new LinkedHashMap<String, String>();

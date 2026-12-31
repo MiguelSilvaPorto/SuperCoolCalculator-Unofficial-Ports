@@ -47,8 +47,7 @@ public final class CalculatorCopy {
                 String.format(
                     "%12s  %s%n",
                     WindowNumbers.grouped(entry.getAmount(), language) + " mB",
-                    entry.getFluid() == null || names == null ? ""
-                        : names.fluidName(entry.getFluid())));
+                    entry.getFluid() == null || names == null ? "" : names.fluidName(entry.getFluid())));
         }
         if (!data.getSteps()
             .isEmpty()) {

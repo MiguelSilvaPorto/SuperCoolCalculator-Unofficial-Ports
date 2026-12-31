@@ -41,11 +41,21 @@ class CalculatorMessageTest {
         assertEquals(item, target.getItem());
         assertEquals("v", target.stackTagCompound.getString("k"));
 
-        assertFalse(CalculatorRequestMessage.forItem(1, null, 1).isValid());
-        assertFalse(CalculatorRequestMessage.forItem(1, stack, 0).isValid());
-        assertFalse(CalculatorRequestMessage.forItem(1, stack, -5).isValid());
-        assertFalse(CalculatorRequestMessage.forItem(1, stack, CalculatorLimits.MAX_AMOUNT + 1).isValid());
-        assertFalse(CalculatorRequestMessage.forItem(1, new ItemStack(new Item()), 1).isValid());
+        assertFalse(
+            CalculatorRequestMessage.forItem(1, null, 1)
+                .isValid());
+        assertFalse(
+            CalculatorRequestMessage.forItem(1, stack, 0)
+                .isValid());
+        assertFalse(
+            CalculatorRequestMessage.forItem(1, stack, -5)
+                .isValid());
+        assertFalse(
+            CalculatorRequestMessage.forItem(1, stack, CalculatorLimits.MAX_AMOUNT + 1)
+                .isValid());
+        assertFalse(
+            CalculatorRequestMessage.forItem(1, new ItemStack(new Item()), 1)
+                .isValid());
 
         ByteBuf empty = Unpooled.buffer();
         CalculatorRequestMessage emptyIn = new CalculatorRequestMessage();
@@ -88,8 +98,12 @@ class CalculatorMessageTest {
             assertTrue(in.isValid());
             assertEquals(op, in.getOperation());
         }
-        assertFalse(CalculatorActionMessage.of((byte) 99).isValid());
-        assertFalse(CalculatorActionMessage.of((byte) -1).isValid());
+        assertFalse(
+            CalculatorActionMessage.of((byte) 99)
+                .isValid());
+        assertFalse(
+            CalculatorActionMessage.of((byte) -1)
+                .isValid());
 
         ByteBuf empty = Unpooled.buffer();
         CalculatorActionMessage emptyIn = new CalculatorActionMessage();

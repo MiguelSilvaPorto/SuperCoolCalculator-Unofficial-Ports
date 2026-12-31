@@ -100,9 +100,7 @@ class CalculatorLayoutTest {
                     assertTrue(
                         label.right() <= layout.width() && label.bottom() <= layout.height(),
                         where + " ends outside the frame");
-                    assertFalse(
-                        label.cut,
-                        where + " is cut to '" + label.shown + "' (" + label.width + " px)");
+                    assertFalse(label.cut, where + " is cut to '" + label.shown + "' (" + label.width + " px)");
                     assertTrue(label.scale >= 0.75F, where + " scaled below 0.75: " + label.scale);
                     boxes.add(new Rect(where, label.x, label.y, label.width, label.height));
                 }
@@ -112,9 +110,7 @@ class CalculatorLayoutTest {
                     assertTrue(
                         button.right() <= layout.width() && button.bottom() <= layout.height(),
                         where + " ends outside the frame");
-                    assertFalse(
-                        button.cut,
-                        where + " is cut to '" + button.shown + "' (" + button.width + " px)");
+                    assertFalse(button.cut, where + " is cut to '" + button.shown + "' (" + button.width + " px)");
                     assertTrue(button.scale >= 0.75F, where + " scaled below 0.75: " + button.scale);
                     boxes.add(new Rect(where, button.x, button.y, button.width, button.height));
                 }

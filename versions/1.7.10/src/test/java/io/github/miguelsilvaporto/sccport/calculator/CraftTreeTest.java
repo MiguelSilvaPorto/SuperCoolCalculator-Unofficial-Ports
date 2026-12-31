@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,18 +34,55 @@ class CraftTreeTest {
         OrderTreeData.Node root = sampleTree();
         CraftTree tree = new CraftTree();
         tree.setRoot(root, 2);
-        assertEquals(3, tree.rows()
-            .size(), "depth 0 and 1 stay open, depth 2 stays visible but collapsed");
-        assertTrue(tree.rows().get(0).expandable());
-        assertTrue(tree.rows().get(0).expanded());
-        assertTrue(tree.rows().get(1).expandable());
-        assertTrue(tree.rows().get(1).expanded());
-        assertTrue(tree.rows().get(2).expandable());
-        assertFalse(tree.rows().get(2).expanded());
-        assertEquals("0", tree.rows().get(0).path());
-        assertEquals("0.0", tree.rows().get(1).path());
-        assertEquals("0.0.0", tree.rows().get(2).path());
-        assertEquals(2, tree.rows().get(2).depth());
+        assertEquals(
+            3,
+            tree.rows()
+                .size(),
+            "depth 0 and 1 stay open, depth 2 stays visible but collapsed");
+        assertTrue(
+            tree.rows()
+                .get(0)
+                .expandable());
+        assertTrue(
+            tree.rows()
+                .get(0)
+                .expanded());
+        assertTrue(
+            tree.rows()
+                .get(1)
+                .expandable());
+        assertTrue(
+            tree.rows()
+                .get(1)
+                .expanded());
+        assertTrue(
+            tree.rows()
+                .get(2)
+                .expandable());
+        assertFalse(
+            tree.rows()
+                .get(2)
+                .expanded());
+        assertEquals(
+            "0",
+            tree.rows()
+                .get(0)
+                .path());
+        assertEquals(
+            "0.0",
+            tree.rows()
+                .get(1)
+                .path());
+        assertEquals(
+            "0.0.0",
+            tree.rows()
+                .get(2)
+                .path());
+        assertEquals(
+            2,
+            tree.rows()
+                .get(2)
+                .depth());
     }
 
     @Test
@@ -55,22 +91,58 @@ class CraftTreeTest {
         CraftTree tree = new CraftTree();
         tree.setRoot(root, 2);
         tree.toggle("0.0.0");
-        assertEquals(4, tree.rows().size());
-        assertTrue(tree.rows().get(2).expanded());
-        assertEquals("0.0.0.0", tree.rows().get(3).path());
+        assertEquals(
+            4,
+            tree.rows()
+                .size());
+        assertTrue(
+            tree.rows()
+                .get(2)
+                .expanded());
+        assertEquals(
+            "0.0.0.0",
+            tree.rows()
+                .get(3)
+                .path());
         tree.toggle("0.0.0");
-        assertEquals(3, tree.rows().size());
+        assertEquals(
+            3,
+            tree.rows()
+                .size());
         tree.expandAll();
-        assertEquals(4, tree.rows().size());
+        assertEquals(
+            4,
+            tree.rows()
+                .size());
         tree.collapseAll();
-        assertEquals(2, tree.rows().size(), "collapse all keeps the root open but closes depth 1 and 2");
-        assertTrue(tree.rows().get(0).expanded());
-        assertFalse(tree.rows().get(1).expanded());
-        assertEquals("0.0", tree.rows().get(1).path());
+        assertEquals(
+            2,
+            tree.rows()
+                .size(),
+            "collapse all keeps the root open but closes depth 1 and 2");
+        assertTrue(
+            tree.rows()
+                .get(0)
+                .expanded());
+        assertFalse(
+            tree.rows()
+                .get(1)
+                .expanded());
+        assertEquals(
+            "0.0",
+            tree.rows()
+                .get(1)
+                .path());
         tree.setRoot(root, 0);
-        assertEquals(1, tree.rows().size(), "auto collapse zero closes the root");
+        assertEquals(
+            1,
+            tree.rows()
+                .size(),
+            "auto collapse zero closes the root");
         tree.clear();
-        assertTrue(tree.rows().isEmpty());
+        assertTrue(
+            tree.rows()
+                .isEmpty());
         assertNotNull(tree);
     }
 
@@ -79,17 +151,31 @@ class CraftTreeTest {
         Item base = CalculatorTestSupport.item();
         CalculatorTestSupport.TestRecipeSource source = new CalculatorTestSupport.TestRecipeSource();
         source.add(recipe(stack(base, 1), stack(CalculatorTestSupport.item(), 1)));
-        OrderTreeData.Node root = CalculatorPlanner
-            .plan(1, stack(base, 1), 1L, source, RecipeChoices.NONE)
+        OrderTreeData.Node root = CalculatorPlanner.plan(1, stack(base, 1), 1L, source, RecipeChoices.NONE)
             .getRoot();
         CraftTree tree = new CraftTree();
         tree.setRoot(root, 2);
-        assertEquals(2, tree.rows().size());
-        assertTrue(tree.rows().get(0).expandable());
-        assertFalse(tree.rows().get(1).expandable());
-        assertFalse(tree.rows().get(1).expanded());
+        assertEquals(
+            2,
+            tree.rows()
+                .size());
+        assertTrue(
+            tree.rows()
+                .get(0)
+                .expandable());
+        assertFalse(
+            tree.rows()
+                .get(1)
+                .expandable());
+        assertFalse(
+            tree.rows()
+                .get(1)
+                .expanded());
         tree.toggle("0.0");
-        assertEquals(2, tree.rows().size());
+        assertEquals(
+            2,
+            tree.rows()
+                .size());
     }
 
     @Test
@@ -99,14 +185,18 @@ class CraftTreeTest {
         Item b = CalculatorTestSupport.item();
         CalculatorTestSupport.TestRecipeSource source = new CalculatorTestSupport.TestRecipeSource();
         source.add(recipe(stack(out, 1), stack(a, 1), stack(b, 1)));
-        OrderTreeData.Node root = CalculatorPlanner
-            .plan(1, stack(out, 1), 1L, source, RecipeChoices.NONE)
+        OrderTreeData.Node root = CalculatorPlanner.plan(1, stack(out, 1), 1L, source, RecipeChoices.NONE)
             .getRoot();
         CraftTree tree = new CraftTree();
         tree.setRoot(root, 2);
-        assertEquals(3, tree.rows().size());
-        CraftTree.Row firstChild = tree.rows().get(1);
-        CraftTree.Row secondChild = tree.rows().get(2);
+        assertEquals(
+            3,
+            tree.rows()
+                .size());
+        CraftTree.Row firstChild = tree.rows()
+            .get(1);
+        CraftTree.Row secondChild = tree.rows()
+            .get(2);
         assertFalse(firstChild.last());
         assertTrue(secondChild.last());
         assertEquals(1, firstChild.depth());

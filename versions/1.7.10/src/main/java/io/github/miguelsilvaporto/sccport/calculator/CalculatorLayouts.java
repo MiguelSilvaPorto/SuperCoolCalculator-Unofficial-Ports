@@ -71,19 +71,9 @@ public final class CalculatorLayouts {
             layout.label(text.text("scc.gui.section.base", "3"), 10, 53, 300, true);
             layout.label("6x " + (itemName == null ? "" : itemName), 14, 72, 150, true);
             // The inventory column keeps a fixed right-aligned area; test its longest text.
-            layout.label(
-                CalculatorInventory.haveText(4000L, 5500L, text, language),
-                240,
-                72,
-                232,
-                true);
+            layout.label(CalculatorInventory.haveText(4000L, 5500L, text, language), 240, 72, 232, true);
         }
-        layout.label(
-            text.text("scc.gui.summary", "3", WindowNumbers.grouped(1200L, language), "2"),
-            8,
-            279,
-            464,
-            true);
+        layout.label(text.text("scc.gui.summary", "3", WindowNumbers.grouped(1200L, language), "2"), 8, 279, 464, true);
         layout.label(text.text(treeMode ? "scc.gui.hint" : "scc.gui.hint.base"), 8, 289, 464, true);
         return layout;
     }

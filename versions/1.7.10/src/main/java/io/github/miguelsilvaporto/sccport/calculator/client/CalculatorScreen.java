@@ -11,7 +11,6 @@ package io.github.miguelsilvaporto.sccport.calculator.client;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
@@ -20,7 +19,6 @@ import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -32,7 +30,6 @@ import io.github.miguelsilvaporto.sccport.calculator.CalculatorActionMessage;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorAnswerData;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorCopy;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorInventory;
-import io.github.miguelsilvaporto.sccport.calculator.CalculatorLimits;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorModel;
 import io.github.miguelsilvaporto.sccport.calculator.CraftTree;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
@@ -81,8 +78,9 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
         String machineType;
 
         boolean hasItem() {
-            return item != null || treeRow != null && treeRow.node() != null && treeRow.node()
-                .getItem() != null;
+            return item != null || treeRow != null && treeRow.node() != null
+                && treeRow.node()
+                    .getItem() != null;
         }
 
         ItemKey itemKey() {
@@ -198,7 +196,8 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             && model.getAmount() == result.getAmount()) {
             return;
         }
-        if (inFlightTarget != null && inFlightTarget.equals(model.getTarget()) && inFlightAmount == model.getAmount()
+        if (inFlightTarget != null && inFlightTarget.equals(model.getTarget())
+            && inFlightAmount == model.getAmount()
             && pendingNonce != 0) {
             return;
         }
@@ -245,8 +244,7 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             }
             return;
         }
-        if (data.getKind() == CalculatorAnswerData.Kind.BUSY
-            || data.getKind() == CalculatorAnswerData.Kind.FAILED) {
+        if (data.getKind() == CalculatorAnswerData.Kind.BUSY || data.getKind() == CalculatorAnswerData.Kind.FAILED) {
             result = null;
             rows.clear();
             status = tr(data.getReasonKey());
@@ -264,60 +262,45 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
         buttons.clear();
         int v1 = top + 26;
         buttons.add(
-            new SccButton("x1", () -> {
-                setAmount(1L, true);
-            }).bounds(left + 63, v1, 20, 14)
+            new SccButton("x1", () -> { setAmount(1L, true); }).bounds(left + 63, v1, 20, 14)
                 .describe("x1", null, tr("scc.tip.amount1")));
         buttons.add(
-            new SccButton("x8", () -> {
-                setAmount(8L, true);
-            }).bounds(left + 85, v1, 20, 14)
+            new SccButton("x8", () -> { setAmount(8L, true); }).bounds(left + 85, v1, 20, 14)
                 .describe("x8", null, null));
         buttons.add(
-            new SccButton("x64", () -> {
-                setAmount(64L, true);
-            }).bounds(left + 107, v1, 24, 14)
+            new SccButton("x64", () -> { setAmount(64L, true); }).bounds(left + 107, v1, 24, 14)
                 .describe("x64", null, null));
         buttons.add(
-            new SccButton("", () -> {
-                setAmount(model.getAmount() + 1L, true);
-            }).icon("plus")
+            new SccButton("", () -> { setAmount(model.getAmount() + 1L, true); }).icon("plus")
                 .bounds(left + 133, v1, 14, 14)
                 .describe(tr("scc.gui.calc.more"), null, null));
         buttons.add(
-            new SccButton("", () -> {
-                setAmount(Math.max(1L, model.getAmount() - 1L), true);
-            }).icon("minus")
+            new SccButton("", () -> { setAmount(Math.max(1L, model.getAmount() - 1L), true); }).icon("minus")
                 .bounds(left + 149, v1, 14, 14)
                 .describe(tr("scc.gui.calc.less"), null, null));
-        buttons.add(
-            new SccButton("", () -> {
-                Minecraft mc = Minecraft.getMinecraft();
-                if (mc != null) {
-                    mc.displayGuiScreen(new ItemPickerScreen(this));
-                }
-            }).icon("search")
-                .bounds(left + 167, v1, 18, 14)
-                .describe(tr("scc.gui.pick"), null, tr("scc.tip.pick")));
+        buttons.add(new SccButton("", () -> {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc != null) {
+                mc.displayGuiScreen(new ItemPickerScreen(this));
+            }
+        }).icon("search")
+            .bounds(left + 167, v1, 18, 14)
+            .describe(tr("scc.gui.pick"), null, tr("scc.tip.pick")));
 
         int right = left + panelW - 8;
         int modeWidth = Math.max(30, Math.min(92, (right - (left + 189) - 2) / 2));
-        SccButton baseButton = new SccButton(tr("scc.gui.mode.base"), () -> {
-            setMode(CalculatorModel.MODE_BASE);
-        }).bounds(right - modeWidth * 2 - 2, v1, modeWidth, 14)
+        SccButton baseButton = new SccButton(tr("scc.gui.mode.base"), () -> { setMode(CalculatorModel.MODE_BASE); })
+            .bounds(right - modeWidth * 2 - 2, v1, modeWidth, 14)
             .selected(model.getMode() == CalculatorModel.MODE_BASE)
             .describe(tr("scc.gui.mode.base"), null, tr("scc.tip.mode.base"));
-        SccButton treeButton = new SccButton(tr("scc.gui.mode.tree"), () -> {
-            setMode(CalculatorModel.MODE_TREE);
-        }).bounds(right - modeWidth, v1, modeWidth, 14)
+        SccButton treeButton = new SccButton(tr("scc.gui.mode.tree"), () -> { setMode(CalculatorModel.MODE_TREE); })
+            .bounds(right - modeWidth, v1, modeWidth, 14)
             .selected(model.getMode() == CalculatorModel.MODE_TREE)
             .describe(tr("scc.gui.mode.tree"), null, tr("scc.tip.mode.tree"));
         buttons.add(baseButton);
         buttons.add(treeButton);
 
-        SccButton back = new SccButton("<", () -> {
-            goBack();
-        }).bounds(left + panelW - 26, top + 6, 16, 14)
+        SccButton back = new SccButton("<", () -> { goBack(); }).bounds(left + panelW - 26, top + 6, 16, 14)
             .icon("arrow_left")
             .active(model.canGoBack())
             .describe(tr("scc.gui.calc.back"), null, null);
@@ -325,16 +308,12 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
 
         int footerY = top + panelH - 20;
         buttons.add(
-            new SccButton("", () -> {
-                copyToClipboard();
-            }).icon("copy")
+            new SccButton("", () -> { copyToClipboard(); }).icon("copy")
                 .bounds(left + 8, footerY, 18, 14)
                 .describe(tr("scc.gui.copy"), null, tr("scc.tip.copy")));
         boolean subtract = model.isSubtractInventory();
         buttons.add(
-            new SccButton("", () -> {
-                toggleInventory();
-            }).icon("chest", subtract)
+            new SccButton("", () -> { toggleInventory(); }).icon("chest", subtract)
                 .selected(subtract)
                 .bounds(left + 28, footerY, 18, 14)
                 .describe(
@@ -359,19 +338,16 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             .describe(tr("scc.gui.collapse"), null, null);
         buttons.add(expand);
         buttons.add(collapse);
+        buttons.add(new SccButton("", () -> {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc != null) {
+                mc.displayGuiScreen(new AnalysisScreen(this, null));
+            }
+        }).icon("chart")
+            .bounds(left + panelW - 8 - 38, footerY, 18, 14)
+            .describe(tr("scc.gui.analysis"), null, tr("scc.tip.analysis")));
         buttons.add(
-            new SccButton("", () -> {
-                Minecraft mc = Minecraft.getMinecraft();
-                if (mc != null) {
-                    mc.displayGuiScreen(new AnalysisScreen(this, null));
-                }
-            }).icon("chart")
-                .bounds(left + panelW - 8 - 38, footerY, 18, 14)
-                .describe(tr("scc.gui.analysis"), null, tr("scc.tip.analysis")));
-        buttons.add(
-            new SccButton("", () -> {
-                resetChoices();
-            }).icon("cycle")
+            new SccButton("", () -> { resetChoices(); }).icon("cycle")
                 .bounds(left + panelW - 8 - 18, footerY, 18, 14)
                 .describe(tr("scc.gui.reset"), null, tr("scc.tip.reset")));
     }
@@ -481,7 +457,8 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
         String language = CalculatorText.language();
         if (model.getMode() == CalculatorModel.MODE_BASE) {
             int kinds = result.getBaseResources()
-                .size() + result.getBaseFluids()
+                .size()
+                + result.getBaseFluids()
                     .size();
             Row header = new Row();
             header.type = RowType.HEADER;
@@ -548,8 +525,9 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             stepsHeader.type = RowType.HEADER;
             stepsHeader.label = text.text(
                 "scc.gui.section.steps",
-                CalculatorText.grouped(result.getSteps()
-                    .size()));
+                CalculatorText.grouped(
+                    result.getSteps()
+                        .size()));
             rows.add(stepsHeader);
             int index = 1;
             for (CalculatorAnswerData.Step step : result.getSteps()) {
@@ -560,7 +538,9 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
                 row.recipeId = step.getRecipeId();
                 row.machineType = step.getMachineType();
                 row.color = SccGui.TEXT;
-                row.label = index++ + ". " + CalculatorText.grouped(step.getProduced()) + "x "
+                row.label = index++ + ". "
+                    + CalculatorText.grouped(step.getProduced())
+                    + "x "
                     + CalculatorText.itemName(step.getItem());
                 row.right = CalculatorText.machineName(step.getMachineType()) + "  x"
                     + CalculatorText.grouped(step.getCrafts());
@@ -617,8 +597,8 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             return;
         }
         if (keyCode == Keyboard.KEY_TAB) {
-            setMode(model.getMode() == CalculatorModel.MODE_BASE ? CalculatorModel.MODE_TREE
-                : CalculatorModel.MODE_BASE);
+            setMode(
+                model.getMode() == CalculatorModel.MODE_BASE ? CalculatorModel.MODE_TREE : CalculatorModel.MODE_BASE);
             return;
         }
         if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
@@ -694,7 +674,8 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
     }
 
     private boolean overAmountField(int mouseX, int mouseY) {
-        return amountBox != null && mouseX >= amountBox.xPosition && mouseX < amountBox.xPosition + amountBox.width
+        return amountBox != null && mouseX >= amountBox.xPosition
+            && mouseX < amountBox.xPosition + amountBox.width
             && mouseY >= amountBox.yPosition
             && mouseY < amountBox.yPosition + amountBox.height;
     }
@@ -825,8 +806,7 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
                 int maxText = Math.max(20, listX + listW - 6 - rightWidth - 8 - x);
                 SccGui.clippedText(fontRendererObj, row.label, x, rowY + 5, maxText, row.color);
                 if (!row.right.isEmpty()) {
-                    fontRendererObj
-                        .drawString(row.right, listX + listW - rightWidth - 6, rowY + 5, row.rightColor);
+                    fontRendererObj.drawString(row.right, listX + listW - rightWidth - 6, rowY + 5, row.rightColor);
                 }
             }
         }
@@ -858,25 +838,27 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             .isEmpty()
             && result.getBaseFluids()
                 .isEmpty()) {
-            line = tr("scc.msg.norecipe");
-        } else {
-            long total = 0L;
-            for (CalculatorAnswerData.Entry entry : result.getBaseResources()) {
-                total += entry.getAmount();
-            }
-            int baseCount = result.getBaseResources()
-                .size() + result.getBaseFluids()
-                    .size();
-            line = text.text(
-                "scc.gui.summary",
-                CalculatorText.grouped(baseCount),
-                CalculatorText.grouped(total),
-                CalculatorText.grouped(result.getSteps()
-                    .size()));
-            if (result.isTruncated()) {
-                line = line + "  " + tr("scc.gui.truncated");
-            }
-        }
+                    line = tr("scc.msg.norecipe");
+                } else {
+                    long total = 0L;
+                    for (CalculatorAnswerData.Entry entry : result.getBaseResources()) {
+                        total += entry.getAmount();
+                    }
+                    int baseCount = result.getBaseResources()
+                        .size()
+                        + result.getBaseFluids()
+                            .size();
+                    line = text.text(
+                        "scc.gui.summary",
+                        CalculatorText.grouped(baseCount),
+                        CalculatorText.grouped(total),
+                        CalculatorText.grouped(
+                            result.getSteps()
+                                .size()));
+                    if (result.isTruncated()) {
+                        line = line + "  " + tr("scc.gui.truncated");
+                    }
+                }
         SccGui.clippedText(fontRendererObj, line, left + 8, y, panelW - 16, SccGui.MUTED);
         String hint = tr(model.getMode() == CalculatorModel.MODE_BASE ? "scc.gui.hint.base" : "scc.gui.hint");
         SccGui.clippedText(fontRendererObj, hint, left + 8, y + 10, panelW - 16, SccGui.MUTED);
@@ -900,9 +882,13 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             if (row.type == RowType.TREE && row.treeRow != null) {
                 SccGui.tooltip(
                     fontRendererObj,
-                    CraftTreePanel
-                        .tooltip(row.treeRow, text, CalculatorText.language(), CalculatorText.names(), inventory,
-                            model.isSubtractInventory()),
+                    CraftTreePanel.tooltip(
+                        row.treeRow,
+                        text,
+                        CalculatorText.language(),
+                        CalculatorText.names(),
+                        inventory,
+                        model.isSubtractInventory()),
                     mouseX,
                     mouseY,
                     width,
@@ -910,11 +896,12 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             } else if (row.item != null) {
                 List<String> lines = new ArrayList<String>(5);
                 lines.add(EnumChatFormatting.WHITE + CalculatorText.itemName(row.item));
-                lines.add(EnumChatFormatting.GRAY + text.text("scc.tooltip.amount", CalculatorText.grouped(row.amount)));
+                lines
+                    .add(EnumChatFormatting.GRAY + text.text("scc.tooltip.amount", CalculatorText.grouped(row.amount)));
                 if (row.machineType != null || row.recipeId != null) {
                     lines.add(
-                        EnumChatFormatting.AQUA + text
-                            .text("scc.tooltip.recipe", CalculatorText.machineName(row.machineType)));
+                        EnumChatFormatting.AQUA
+                            + text.text("scc.tooltip.recipe", CalculatorText.machineName(row.machineType)));
                 }
                 if (row.type == RowType.STEP) {
                     lines.add(EnumChatFormatting.DARK_GRAY + tr("scc.tooltip.help4"));
@@ -925,8 +912,8 @@ public final class CalculatorScreen extends GuiScreen implements ScaledWindow {
             } else if (row.type == RowType.FLUID && row.fluid != null) {
                 List<String> lines = new ArrayList<String>(2);
                 lines.add(EnumChatFormatting.WHITE + CalculatorText.fluidName(row.fluid));
-                lines.add(
-                    EnumChatFormatting.GRAY + text.text("scc.tooltip.amount", CalculatorText.grouped(row.amount)));
+                lines
+                    .add(EnumChatFormatting.GRAY + text.text("scc.tooltip.amount", CalculatorText.grouped(row.amount)));
                 SccGui.tooltip(fontRendererObj, lines, mouseX, mouseY, width, height);
             }
         }

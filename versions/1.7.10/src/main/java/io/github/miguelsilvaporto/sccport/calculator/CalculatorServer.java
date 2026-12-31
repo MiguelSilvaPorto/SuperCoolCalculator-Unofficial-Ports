@@ -61,8 +61,7 @@ public final class CalculatorServer {
         final List<OrderChoiceRules.Dropped> dropped;
         final boolean save;
 
-        AnswerTask(CalculatorAnswerData data,
-            io.github.miguelsilvaporto.sccport.craft.RecipeChoices choices,
+        AnswerTask(CalculatorAnswerData data, io.github.miguelsilvaporto.sccport.craft.RecipeChoices choices,
             List<OrderChoiceRules.Dropped> dropped, boolean save) {
             this.data = data;
             this.choices = choices;
@@ -342,7 +341,8 @@ public final class CalculatorServer {
         }
         int count = payload.chunks.size();
         for (int i = 0; i < count; i++) {
-            CalculatorNetwork.sendTo(new OrderCraftableMessage(payload.version, i, count, payload.chunks.get(i)), player);
+            CalculatorNetwork
+                .sendTo(new OrderCraftableMessage(payload.version, i, count, payload.chunks.get(i)), player);
         }
     }
 

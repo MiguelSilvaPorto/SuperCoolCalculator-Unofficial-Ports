@@ -2,7 +2,6 @@ package io.github.miguelsilvaporto.sccport.calculator;
 
 import static io.github.miguelsilvaporto.sccport.calculator.CalculatorTestSupport.recipe;
 import static io.github.miguelsilvaporto.sccport.calculator.CalculatorTestSupport.stack;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,9 +11,8 @@ import net.minecraft.item.Item;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
-import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.window.TextSource;
 
@@ -85,10 +83,8 @@ class CalculatorCopyTest {
                 return machineType == null ? "Calculation Crafter" : machineType;
             }
         };
-        Map<String, String> en = CalculatorTestSupport
-            .lang("en_US", "scc_unofficial", "scc_order", "scc_logic");
-        Map<String, String> pt = CalculatorTestSupport
-            .lang("pt_BR", "scc_unofficial", "scc_order", "scc_logic");
+        Map<String, String> en = CalculatorTestSupport.lang("en_US", "scc_unofficial", "scc_order", "scc_logic");
+        Map<String, String> pt = CalculatorTestSupport.lang("pt_BR", "scc_unofficial", "scc_order", "scc_logic");
         TextSource enText = CalculatorTestSupport.text(en);
         TextSource ptText = CalculatorTestSupport.text(pt);
 
@@ -150,8 +146,7 @@ class CalculatorCopyTest {
         assertTrue(copied.contains("2x"), copied);
         assertTrue(copied.contains("-- surplus --"), copied);
         assertTrue(copied.contains("1x  Iron Ingot"), copied);
-        CalculatorAnswerData bigger = CalculatorPlanner
-            .plan(1, stack(out, 1), 1500L, source, RecipeChoices.NONE);
+        CalculatorAnswerData bigger = CalculatorPlanner.plan(1, stack(out, 1), 1500L, source, RecipeChoices.NONE);
         CalculatorAnswerData biggerData = CalculatorAnswerData.result(
             1,
             ItemKey.of(stack(out, 1)),
@@ -168,8 +163,7 @@ class CalculatorCopyTest {
         String ptBig = CalculatorCopy.build(biggerData, "Iron Ingot", pt, names, "pt_BR");
         assertTrue(enBig.contains("750x  Iron Ore"), enBig);
         assertTrue(ptBig.contains("750x  Iron Ore"), ptBig);
-        CalculatorAnswerData huge = CalculatorPlanner
-            .plan(1, stack(out, 1), 40000L, source, RecipeChoices.NONE);
+        CalculatorAnswerData huge = CalculatorPlanner.plan(1, stack(out, 1), 40000L, source, RecipeChoices.NONE);
         CalculatorAnswerData hugeData = CalculatorAnswerData.result(
             1,
             ItemKey.of(stack(out, 1)),

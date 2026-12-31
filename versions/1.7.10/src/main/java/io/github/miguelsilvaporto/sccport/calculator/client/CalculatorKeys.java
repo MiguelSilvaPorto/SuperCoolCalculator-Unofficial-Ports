@@ -52,7 +52,6 @@ public final class CalculatorKeys {
         return nameOf(searchKeyCode(), "");
     }
 
-
     private static String displayName(String raw) {
         if (raw == null || raw.isEmpty()) {
             return "";

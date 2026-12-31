@@ -92,19 +92,24 @@ public final class CalculatorPlanner {
             for (Map.Entry<ItemKey, Long> entry : step.getItemsUsed()
                 .entrySet()) {
                 ItemKey used = entry.getKey();
-                if (used == null || entry.getValue() == null || entry.getValue()
-                    .longValue() <= 0L) {
+                if (used == null || entry.getValue() == null
+                    || entry.getValue()
+                        .longValue() <= 0L) {
                     continue;
                 }
                 if (recipe.isSelfConsuming() && used.equals(recipe.getOutputKey())) {
                     continue;
                 }
-                addCapped(demand, used, entry.getValue()
-                    .longValue());
+                addCapped(
+                    demand,
+                    used,
+                    entry.getValue()
+                        .longValue());
             }
         }
-        List<CalculatorAnswerData.Step> steps = new ArrayList<CalculatorAnswerData.Step>(plan.getSteps()
-            .size());
+        List<CalculatorAnswerData.Step> steps = new ArrayList<CalculatorAnswerData.Step>(
+            plan.getSteps()
+                .size());
         int depth = 0;
         for (CraftStep step : plan.getSteps()) {
             CraftRecipe recipe = step.getRecipe();
@@ -114,10 +119,8 @@ public final class CalculatorPlanner {
             long runs = Math.max(0L, step.getTimes());
             long perRun = Math.max(1L, recipe.getOutputCount());
             long produced = saturatedMultiply(runs, perRun);
-            long needed = demand.containsKey(recipe.getOutputKey())
-                ? demand.get(recipe.getOutputKey())
-                    .longValue()
-                : produced;
+            long needed = demand.containsKey(recipe.getOutputKey()) ? demand.get(recipe.getOutputKey())
+                .longValue() : produced;
             steps.add(
                 new CalculatorAnswerData.Step(
                     recipe.getOutputKey(),
@@ -139,8 +142,9 @@ public final class CalculatorPlanner {
         List<CalculatorAnswerData.Entry> list = new ArrayList<CalculatorAnswerData.Entry>();
         if (map != null) {
             for (Map.Entry<ItemKey, Long> entry : map.entrySet()) {
-                if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
-                    .longValue() > 0L) {
+                if (entry.getKey() != null && entry.getValue() != null
+                    && entry.getValue()
+                        .longValue() > 0L) {
                     list.add(new CalculatorAnswerData.Entry(entry.getKey(), entry.getValue()));
                 }
             }
@@ -156,8 +160,9 @@ public final class CalculatorPlanner {
         List<CalculatorAnswerData.FluidEntry> list = new ArrayList<CalculatorAnswerData.FluidEntry>();
         if (map != null) {
             for (Map.Entry<FluidKey, Long> entry : map.entrySet()) {
-                if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
-                    .longValue() > 0L) {
+                if (entry.getKey() != null && entry.getValue() != null
+                    && entry.getValue()
+                        .longValue() > 0L) {
                     list.add(new CalculatorAnswerData.FluidEntry(entry.getKey(), entry.getValue()));
                 }
             }
@@ -183,9 +188,12 @@ public final class CalculatorPlanner {
         } catch (RuntimeException e) {
             name = "";
         }
-        return name + ":" + key.getDamage() + ":"
-            + (key.getTag() == null ? "" : key.getTag()
-                .toString());
+        return name + ":"
+            + key.getDamage()
+            + ":"
+            + (key.getTag() == null ? ""
+                : key.getTag()
+                    .toString());
     }
 
     private static String fluidSortKey(FluidKey key) {
@@ -194,8 +202,9 @@ public final class CalculatorPlanner {
         }
         return key.getFluid()
             .getName() + ":"
-            + (key.getTag() == null ? "" : key.getTag()
-                .toString());
+            + (key.getTag() == null ? ""
+                : key.getTag()
+                    .toString());
     }
 
     private static void addCapped(Map<ItemKey, Long> map, ItemKey key, long amount) {

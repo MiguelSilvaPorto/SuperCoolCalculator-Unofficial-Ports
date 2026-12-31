@@ -204,7 +204,8 @@ public final class CalculatorCodec {
             int omittedLeftovers = OrderWire.readVarInt(in);
             int omittedSteps = OrderWire.readVarInt(in);
             int omittedTree = OrderWire.readVarInt(in);
-            if (omittedBase < 0 || omittedBase > MAX_LIST_ENTRIES || omittedFluids < 0
+            if (omittedBase < 0 || omittedBase > MAX_LIST_ENTRIES
+                || omittedFluids < 0
                 || omittedFluids > MAX_LIST_ENTRIES
                 || omittedLeftovers < 0
                 || omittedLeftovers > MAX_LIST_ENTRIES
@@ -371,7 +372,8 @@ public final class CalculatorCodec {
             return encoded;
         }
         int[] limits = new int[] { data.getBaseResources()
-            .size(), data.getBaseFluids()
+            .size(),
+            data.getBaseFluids()
                 .size(),
             data.getLeftovers()
                 .size(),

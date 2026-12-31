@@ -57,24 +57,37 @@ class ItemPickerModelTest {
             new Entry(a, "Iron Ingot", "minecraft:iron_ingot"),
             new Entry(b, "Iron Ore", "minecraft:iron_ore"),
             new Entry(c, "Copper Ingot", "gregtech:copper_ingot"));
-        assertEquals(3, ItemPickerModel.filter(all, "", false, key -> true).size());
-        assertEquals(2, ItemPickerModel.filter(all, "iron", false, key -> true).size());
-        assertEquals(1, ItemPickerModel.filter(all, "iron ingot", false, key -> true).size());
-        assertEquals(1, ItemPickerModel.filter(all, "  IRON   INGOT ", false, key -> true).size());
-        assertEquals(1, ItemPickerModel.filter(all, "@gregtech", false, key -> true).size());
+        assertEquals(
+            3,
+            ItemPickerModel.filter(all, "", false, key -> true)
+                .size());
+        assertEquals(
+            2,
+            ItemPickerModel.filter(all, "iron", false, key -> true)
+                .size());
+        assertEquals(
+            1,
+            ItemPickerModel.filter(all, "iron ingot", false, key -> true)
+                .size());
+        assertEquals(
+            1,
+            ItemPickerModel.filter(all, "  IRON   INGOT ", false, key -> true)
+                .size());
+        assertEquals(
+            1,
+            ItemPickerModel.filter(all, "@gregtech", false, key -> true)
+                .size());
         assertEquals(
             1,
             ItemPickerModel.filter(all, "@minecraft iron ingot", false, key -> true)
                 .size());
         assertEquals(
             1,
-            ItemPickerModel
-                .filter(all, "iron", true, key -> key.equals(ItemKey.of(stack(a, 1))))
+            ItemPickerModel.filter(all, "iron", true, key -> key.equals(ItemKey.of(stack(a, 1))))
                 .size());
         assertEquals(
             0,
-            ItemPickerModel
-                .filter(all, "copper", true, key -> key.equals(ItemKey.of(stack(a, 1))))
+            ItemPickerModel.filter(all, "copper", true, key -> key.equals(ItemKey.of(stack(a, 1))))
                 .size());
         assertEquals(
             1,
@@ -118,29 +131,37 @@ class ItemPickerModelTest {
         Item item = new Item();
         ItemPickerModel.RegistryEntry entry = ItemPickerModel.registryEntry(item, "minecraft:test_item");
         assertNotNull(entry);
-        assertEquals(item, entry.getKey()
-            .getItem());
-        assertFalse(entry.getSearchText()
-            .isEmpty());
-        assertTrue(entry.getSearchText()
-            .contains("@minecraft"));
-        assertTrue(entry.getSearchText()
-            .contains("test_item"));
+        assertEquals(
+            item,
+            entry.getKey()
+                .getItem());
+        assertFalse(
+            entry.getSearchText()
+                .isEmpty());
+        assertTrue(
+            entry.getSearchText()
+                .contains("@minecraft"));
+        assertTrue(
+            entry.getSearchText()
+                .contains("test_item"));
         ItemPickerModel.RegistryEntry noRegistry = ItemPickerModel.registryEntry(item, "");
         assertNotNull(noRegistry);
-        assertTrue(noRegistry.getName()
-            .isEmpty() || noRegistry.getName() != null);
+        assertTrue(
+            noRegistry.getName()
+                .isEmpty() || noRegistry.getName() != null);
         assertNull(ItemPickerModel.registryEntry(null, "x"));
-        assertNull(
-            ItemPickerModel.registryEntry(new Item() {
+        assertNull(ItemPickerModel.registryEntry(new Item() {
 
-                @Override
-                public String getItemStackDisplayName(ItemStack stack) {
-                    throw new IllegalStateException("broken item");
-                }
-            }, "broken:item"));
+            @Override
+            public String getItemStackDisplayName(ItemStack stack) {
+                throw new IllegalStateException("broken item");
+            }
+        }, "broken:item"));
         List<ItemPickerModel.Entry> list = new ArrayList<ItemPickerModel.Entry>();
         list.add(entry);
-        assertEquals(1, ItemPickerModel.filter(list, "test", false, null).size());
+        assertEquals(
+            1,
+            ItemPickerModel.filter(list, "test", false, null)
+                .size());
     }
 }

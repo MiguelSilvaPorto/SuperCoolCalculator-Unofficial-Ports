@@ -649,6 +649,7 @@ scc.tip.craftable=Mostrar só itens que têm receita
 scc.msg.copied=Copiado para a área de transferência.
 scc.msg.error=O cálculo falhou - veja o log.
 scc.msg.norecipe=Este item não tem receita - ele próprio é um recurso básico.
+scc.msg.nodata=Sem dados para este item.
 scc.tooltip.amount=Necessário: %s
 scc.tooltip.recipe=Receita: %s
 scc.tooltip.help1=Botão esquerdo: expandir / recolher
