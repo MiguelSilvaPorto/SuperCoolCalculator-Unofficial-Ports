@@ -110,7 +110,7 @@ public class ProvaFabricaCircuito {
     private static final int START_X = 14;
     private static final long RECIPE_WAIT_NANOS = 6L * 60L * 1_000_000_000L;
     private static final long PLAN_TIMEOUT_NANOS = 300L * 1_000_000_000L;
-    private static final long HARD_LIMIT_NANOS = 5L * 60L * 1_000_000_000L;
+    private static final long HARD_LIMIT_NANOS = 8L * 60L * 1_000_000_000L;
     private static final long STALL_TICKS = 20L * 60L;
     private static final long CANCEL_WAIT_TICKS = 20L * 30L;
     private static final long THIRD_ORDER_RESERVE_NANOS = 90L * 1_000_000_000L;
@@ -735,6 +735,16 @@ public class ProvaFabricaCircuito {
         return true;
     }
 
+    private static void placeGtBlockFacing(ItemStack stack, int x, int y, int z, String what, ForgeDirection facing) {
+        if (!placeGtBlock(stack, x, y, z, what)) {
+            return;
+        }
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (tile != null) {
+            setFrontFacing(tile, facing);
+        }
+    }
+
     private static TileEntity poeGtAt(String itemName, int x, int y, int z, String what) {
         ItemStack stack = requireGt(itemName);
         if (stack == null) {
@@ -1213,8 +1223,8 @@ public class ProvaFabricaCircuito {
         phaseStartedNanos = planningStartedNanos;
         final PlanResult answer = new PlanResult();
         planningResult = answer;
-        final List<String> targetConstants = Arrays.asList("Circuit_Parts_Vacuum_Tube", "Circuit_Basic", "Circuit_Good");
-        final List<String> targetLabels = Arrays.asList("Vacuum Tube (ULV)", "Electronic Circuit (LV)", "Good Electronic Circuit (MV)");
+        final List<String> targetConstants = Arrays.asList("Circuit_Basic");
+        final List<String> targetLabels = Arrays.asList("Electronic Circuit (LV)");
         final Map<ItemKey, Long> template = new LinkedHashMap<ItemKey, Long>(rawStock);
         final Map<String, Object> maps = new LinkedHashMap<String, Object>(gtMaps);
         final List<String> types = new ArrayList<String>(supportedTypes);
@@ -1779,7 +1789,7 @@ public class ProvaFabricaCircuito {
                 int wz = cz - c;
                 int wyTop = cy + 3 - 0;
                 if (a == 1 && c == 1) {
-                    placeGtBlock(requireGt("Hatch_Muffler_EV"), wx, wyTop, wz, "muffler");
+                    placeGtBlockFacing(requireGt("Hatch_Muffler_EV"), wx, wyTop, wz, "muffler", ForgeDirection.UP);
                 } else {
                     placeGtBlock(coils, wx, wyTop, wz, "bobina");
                 }
@@ -1793,13 +1803,13 @@ public class ProvaFabricaCircuito {
         }
         placeGtBlock(heatCasing, cx - 1, cy, cz - 1, "casing calor");
         placeGtBlock(heatCasing, cx, cy, cz - 1, "casing calor");
-        placeGtBlock(requireGt("Hatch_Input_Bus_EV"), cx - 1, cy, cz, "barramento entrada");
-        placeGtBlock(requireGt("Hatch_Output_Bus_EV"), cx + 1, cy, cz, "barramento saida");
-        placeGtBlock(requireGt("Hatch_Input_EV"), cx - 1, cy, cz - 1, "entrada fluido");
-        placeGtBlock(requireGt("Hatch_Output_EV"), cx + 1, cy, cz - 1, "saida fluido");
-        placeGtBlock(requireGt("Hatch_Maintenance"), cx - 1, cy, cz - 2, "manutencao");
+        placeGtBlockFacing(requireGt("Hatch_Input_Bus_EV"), cx - 1, cy, cz, "barramento entrada", ForgeDirection.WEST);
+        placeGtBlockFacing(requireGt("Hatch_Output_Bus_EV"), cx + 1, cy, cz, "barramento saida", ForgeDirection.EAST);
+        placeGtBlockFacing(requireGt("Hatch_Input_EV"), cx - 1, cy, cz - 1, "entrada fluido", ForgeDirection.WEST);
+        placeGtBlockFacing(requireGt("Hatch_Output_EV"), cx + 1, cy, cz - 1, "saida fluido", ForgeDirection.EAST);
+        placeGtBlockFacing(requireGt("Hatch_Maintenance"), cx - 1, cy, cz - 2, "manutencao", ForgeDirection.NORTH);
         placeGtBlock(heatCasing, cx + 1, cy, cz - 2, "casing calor");
-        placeGtBlock(requireGt("Hatch_Energy_EV"), cx, cy, cz - 2, "energia");
+        placeGtBlockFacing(requireGt("Hatch_Energy_EV"), cx, cy, cz - 2, "energia", ForgeDirection.NORTH);
         TileEntity controller = poeGtAt("Machine_Multi_BlastFurnace", cx, cy, cz, "controlador alto-forno");
         if (controller != null) {
             setFrontFacing(controller, ForgeDirection.SOUTH);
@@ -1828,17 +1838,17 @@ public class ProvaFabricaCircuito {
                         continue;
                     }
                     if (a == 0 && b == 1 && c == 0) {
-                        placeGtBlock(requireGt("Hatch_Input_Bus_EV"), wx, wy, wz, "barramento entrada");
+                        placeGtBlockFacing(requireGt("Hatch_Input_Bus_EV"), wx, wy, wz, "barramento entrada", ForgeDirection.WEST);
                     } else if (a == 2 && b == 1 && c == 0) {
-                        placeGtBlock(requireGt("Hatch_Output_Bus_EV"), wx, wy, wz, "barramento saida");
+                        placeGtBlockFacing(requireGt("Hatch_Output_Bus_EV"), wx, wy, wz, "barramento saida", ForgeDirection.EAST);
                     } else if (a == 1 && b == 2 && c == 0) {
-                        placeGtBlock(requireGt("Hatch_Input_EV"), wx, wy, wz, "entrada fluido");
+                        placeGtBlockFacing(requireGt("Hatch_Input_EV"), wx, wy, wz, "entrada fluido", ForgeDirection.SOUTH);
                     } else if (a == 2 && b == 2 && c == 1) {
-                        placeGtBlock(requireGt("Hatch_Output_EV"), wx, wy, wz, "saida fluido");
+                        placeGtBlockFacing(requireGt("Hatch_Output_EV"), wx, wy, wz, "saida fluido", ForgeDirection.EAST);
                     } else if (a == 1 && b == 2 && c == 2) {
-                        placeGtBlock(requireGt("Hatch_Energy_EV"), wx, wy, wz, "energia");
+                        placeGtBlockFacing(requireGt("Hatch_Energy_EV"), wx, wy, wz, "energia", ForgeDirection.NORTH);
                     } else if (a == 0 && b == 2 && c == 2) {
-                        placeGtBlock(requireGt("Hatch_Maintenance"), wx, wy, wz, "manutencao");
+                        placeGtBlockFacing(requireGt("Hatch_Maintenance"), wx, wy, wz, "manutencao", ForgeDirection.NORTH);
                     } else {
                         placeGtBlock(frostCasing, wx, wy, wz, "casing frio");
                     }
