@@ -171,10 +171,12 @@ public final class TerminalClicks {
             return null;
         }
         // Half of everything there is, at most one stack: 8 of 15, a whole stack of 128. As in the original.
-        long stock = storage.count(target);
-        if (stock < maxStack) {
-            ItemStack available = extractFresh(storage, target, maxStack, true);
-            stock = available == null ? 0L : available.stackSize;
+        // Nothing beyond two stacks matters, so a large network need not be counted for one click.
+        ItemStack available = extractFresh(storage, target, 2 * maxStack - 1, true);
+        long stock = available == null ? 0L : available.stackSize;
+        if (stock == maxStack) {
+            // A storage may answer with one stack at a time.
+            stock = Math.max(stock, storage.count(target));
         }
         if (stock <= 0L) {
             return null;

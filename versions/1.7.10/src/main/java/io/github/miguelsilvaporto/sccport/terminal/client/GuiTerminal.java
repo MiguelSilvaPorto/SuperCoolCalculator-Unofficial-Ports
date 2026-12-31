@@ -997,8 +997,6 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                     .selected(preferences.isNeiSync())
                     .help(I18n.format("scc.jeisync.tip"))
                     .keepOpen());
-        } else {
-            entries.add(TerminalBar.reserved("jeisync"));
         }
         entries.add(TerminalBar.entry("remember", "pin", I18n.format("scc.gui.terminal.bar.remember"), new Runnable() {
 
@@ -1066,7 +1064,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         })
             .selected(jobsPanel.isOpen())
             .help(I18n.format("scc.gui.terminal.bar.jobs.tip")));
-        entries.add(TerminalBar.entry("netcheck", "check", I18n.format("scc.netcheck.open"), new Runnable() {
+        entries.add(TerminalBar.entry("netcheck", "netcheck", I18n.format("scc.netcheck.open"), new Runnable() {
 
             @Override
             public void run() {
@@ -1098,7 +1096,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             }
         })
             .help(I18n.format("scc.gui.blueprint.open.tip")));
-        entries.add(TerminalBar.entry("recentlist", "list", I18n.format("scc.gui.recent.title"), new Runnable() {
+        entries.add(TerminalBar.entry("recentlist", "history", I18n.format("scc.gui.recent.title"), new Runnable() {
 
             @Override
             public void run() {
@@ -1131,7 +1129,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                 .help(I18n.format("scc.gui.terminal.explain.tip")));
         buildExtraEntries(entries);
         entries
-            .add(TerminalBar.entry("recentrow", "list", I18n.format("scc.gui.terminal.bar.recentrow"), new Runnable() {
+            .add(TerminalBar.entry("recentrow", "history", I18n.format("scc.gui.terminal.bar.recentrow"), new Runnable() {
 
                 @Override
                 public void run() {
@@ -1158,7 +1156,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             })
                 .help(I18n.format("scc.gui.terminal.bar.storeinv.tip"))
                 .keepOpen());
-        entries.add(TerminalBar.entry("hole", "cross", I18n.format("scc.gui.terminal.bar.hole"), new Runnable() {
+        entries.add(TerminalBar.entry("hole", "hole", I18n.format("scc.gui.terminal.bar.hole"), new Runnable() {
 
             @Override
             public void run() {
@@ -1171,7 +1169,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             }
         })
             .help(I18n.format("scc.gui.terminal.bar.hole.tip", HoleKey.keyName())));
-        entries.add(TerminalBar.entry("hidden", "funnel", I18n.format("scc.gui.terminal.bar.hidden"), new Runnable() {
+        entries.add(TerminalBar.entry("hidden", "hidden", I18n.format("scc.gui.terminal.bar.hidden"), new Runnable() {
 
             @Override
             public void run() {

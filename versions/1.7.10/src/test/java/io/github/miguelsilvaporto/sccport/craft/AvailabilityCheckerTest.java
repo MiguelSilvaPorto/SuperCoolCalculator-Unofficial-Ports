@@ -53,6 +53,12 @@ class AvailabilityCheckerTest {
         return plan.isPossible() && !plan.hasMissing();
     }
 
+    private static Map<ItemKey, Long> without(Map<ItemKey, Long> stock, ItemKey key) {
+        Map<ItemKey, Long> rest = new java.util.LinkedHashMap<ItemKey, Long>(stock);
+        rest.remove(key);
+        return rest;
+    }
+
     private static boolean solverSaysAvailable(AvailabilityRecipes graph, ItemStack target, Map<ItemKey, Long> stock,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools) {
         AvailabilityChecker.Verdict verdict = AvailabilityChecker
@@ -70,7 +76,15 @@ class AvailabilityCheckerTest {
             boolean planner = plannerSaysAvailable(target, stock, source, fluids, option, seedStock, machineTools);
             boolean solver = solverSaysAvailable(graph, target, stock, fluids, option, seedStock, machineTools);
             assertEquals(planner, solver, "canMake disagrees for " + key);
-            if (planner) {
+            // The list asks for one more of an item, as an order does: what is there already is no answer.
+            if (plannerSaysAvailable(
+                target,
+                without(stock, key),
+                source,
+                fluids,
+                option,
+                seedStock,
+                machineTools)) {
                 expected.add(key);
             }
         }
@@ -1539,7 +1553,7 @@ class AvailabilityCheckerTest {
             for (ItemKey key : scenario.source.outputKeys()) {
                 if (plannerSaysAvailable(
                     key.toStack(1),
-                    scenario.stock,
+                    without(scenario.stock, key),
                     scenario.source,
                     scenario.fluidStore,
                     scenario.option,
