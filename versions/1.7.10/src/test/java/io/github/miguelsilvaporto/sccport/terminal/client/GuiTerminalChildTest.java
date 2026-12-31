@@ -51,12 +51,7 @@ class GuiTerminalChildTest {
 
     private static OrderAvailableMessage full(int x, int y, int z, ItemKey key) {
         byte[] data = AvailableCodec.encode(
-            new AvailableCodec.Payload(
-                true,
-                1,
-                0,
-                Collections.<ItemKey>emptySet(),
-                Collections.singleton(key)),
+            new AvailableCodec.Payload(true, 1, 0, Collections.<ItemKey>emptySet(), Collections.singleton(key)),
             OrderWire.REGISTRY);
         return new OrderAvailableMessage(x, y, z, 1, 0, 1, data);
     }

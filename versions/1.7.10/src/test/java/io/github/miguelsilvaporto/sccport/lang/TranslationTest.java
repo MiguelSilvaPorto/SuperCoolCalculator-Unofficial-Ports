@@ -219,7 +219,8 @@ class TranslationTest {
             if ("%%".equals(spec)) {
                 continue;
             }
-            Matcher position = Pattern.compile("^%(\\d+)\\$").matcher(spec);
+            Matcher position = Pattern.compile("^%(\\d+)\\$")
+                .matcher(spec);
             boolean isPositional = position.find();
             int index = isPositional ? Integer.parseInt(position.group(1)) - 1 : next++;
             maxIndex = Math.max(maxIndex, index + 1);

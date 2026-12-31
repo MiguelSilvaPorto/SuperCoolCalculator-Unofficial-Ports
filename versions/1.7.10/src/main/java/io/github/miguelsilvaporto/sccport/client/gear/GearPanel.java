@@ -236,8 +236,7 @@ public final class GearPanel {
     }
 
     private static String text(String key) {
-        return io.github.miguelsilvaporto.sccport.lang.TextFormat
-            .unescapedPercent(StatCollector.translateToLocal(key));
+        return io.github.miguelsilvaporto.sccport.lang.TextFormat.unescapedPercent(StatCollector.translateToLocal(key));
     }
 
     private static void addDescription(List<String> lines, String key) {

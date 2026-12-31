@@ -61,9 +61,7 @@ public final class ToolsClientProxy extends ToolsCommonProxy {
 
             @Override
             public String get() {
-                return KeyNames.keyName(
-                    ToolsClientKeys.POCKET == null ? 0 : ToolsClientKeys.POCKET.getKeyCode(),
-                    "G");
+                return KeyNames.keyName(ToolsClientKeys.POCKET == null ? 0 : ToolsClientKeys.POCKET.getKeyCode(), "G");
             }
         };
         int socketRenderId = RenderingRegistry.getNextAvailableRenderId();
