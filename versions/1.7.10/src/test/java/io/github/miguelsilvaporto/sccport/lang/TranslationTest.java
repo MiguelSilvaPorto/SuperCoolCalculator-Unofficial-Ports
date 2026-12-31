@@ -136,6 +136,12 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.starlog.pulsar", "proper name Pulsar");
         ALLOWED_EQUAL.put("scc.obs.holo.top", "symbolic hologram format");
         ALLOWED_EQUAL.put("scc.obs.map.t.3", "technical term Terminal");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.craft.none", "symbol for no recipe");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.gadget", "Building Gadgets technical term Gadget");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.kind.litematica", "proper name Litematica");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.kind.structure", "proper name NBT");
+        ALLOWED_EQUAL.put("scc.gui.blueprint.kind.worldedit", "proper name Schem");
+        ALLOWED_EQUAL.put("scc.gui.orderlist.col.item", "short column label Item");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */

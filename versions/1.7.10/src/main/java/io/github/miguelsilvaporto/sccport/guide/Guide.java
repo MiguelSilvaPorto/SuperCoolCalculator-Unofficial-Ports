@@ -323,6 +323,7 @@ public final class Guide {
         list.add(buildCabling());
         list.add(buildStorage());
         list.add(buildTerminals());
+        list.add(buildOrderLists());
         list.add(buildAutocraft());
         list.add(buildProcessing());
         list.add(buildGregTech());
@@ -1002,6 +1003,40 @@ public final class Guide {
         p.text("power1");
         p.link("energy");
         return chapter("terminals", GuideIcons.block(TerminalMod.craftingTerminal), p);
+    }
+
+    private static Chapter buildOrderLists() {
+        Page p = new Page("orderlists");
+        p.head("lists");
+        p.text("lists1");
+        p.bullet("lists2");
+        p.bullet("lists3");
+        p.bullet("lists4");
+        p.bullet("lists5");
+        p.note("lists6");
+        p.gap();
+        p.head("clipboard");
+        p.text("clipboard1");
+        p.bullet("clipboard2");
+        p.bullet("clipboard3");
+        p.bullet("clipboard4");
+        p.bullet("clipboard5");
+        p.gap();
+        p.head("blueprint");
+        p.text("blueprint1");
+        p.bullet("blueprint2");
+        p.bullet("blueprint3");
+        p.note("blueprint4");
+        p.gap();
+        p.head("watch");
+        p.text("watch1");
+        p.bullet("watch2");
+        p.bullet("watch3");
+        p.bullet("watch4");
+        p.bullet("watch5");
+        p.link("terminals");
+        p.link("autocraft");
+        return chapter("orderlists", terminal(), p);
     }
 
     private static Chapter buildAutocraft() {

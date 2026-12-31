@@ -73,6 +73,12 @@ import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
  */
 public final class OrderServer {
 
+    /** Receiver of the outcome of one order; used by the order list without flooding the chat. */
+    public interface OrderSink {
+
+        void onResult(OrderResultData result);
+    }
+
     private static final OrderRateLimit PLAN_LIMIT = new OrderRateLimit();
     private static final OrderRateLimit TREE_LIMIT = new OrderRateLimit(
         OrderLimits.TREE_REQUESTS_PER_WINDOW,
@@ -106,13 +112,16 @@ public final class OrderServer {
         final OrderRequestMessage message;
         final NetworkView network;
         final long epoch;
+        final OrderSink sink;
         int attempts;
 
-        PendingOrder(EntityPlayerMP player, OrderRequestMessage message, NetworkView network, long epoch) {
+        PendingOrder(EntityPlayerMP player, OrderRequestMessage message, NetworkView network, long epoch,
+            OrderSink sink) {
             this.player = player;
             this.message = message;
             this.network = network;
             this.epoch = epoch;
+            this.sink = sink;
         }
     }
 
@@ -501,30 +510,30 @@ public final class OrderServer {
             } catch (Throwable e) {
                 SccPort.LOG.warn("Could not read the missing part of an order", e);
                 waiting.remove();
-                failPendingOrder(pending.player, pending.message);
+                failPendingOrder(pending.player, pending.message, pending.sink);
                 continue;
             }
             if (!fresh) {
                 pending.attempts++;
                 if (pending.attempts > MAX_PENDING_TICKS) {
                     waiting.remove();
-                    failPendingOrder(pending.player, pending.message);
+                    failPendingOrder(pending.player, pending.message, pending.sink);
                 }
                 continue;
             }
             waiting.remove();
-            handleOrderRequest(pending.player, pending.message, true);
+            handleOrderRequest(pending.player, pending.message, true, pending.sink);
         }
     }
 
-    private static void failPendingOrder(EntityPlayerMP player, OrderRequestMessage message) {
+    private static void failPendingOrder(EntityPlayerMP player, OrderRequestMessage message, OrderSink sink) {
         if (player == null || message == null) {
             return;
         }
         ItemStack stack = message.getTargetStack();
         ItemKey key = stack == null ? null : ItemKey.of(stack);
         if (key != null) {
-            sendResult(player, OrderResultData.executionFailed(key, message.getAmount()));
+            deliverResult(player, OrderResultData.executionFailed(key, message.getAmount()), sink);
         }
     }
 
@@ -712,23 +721,22 @@ public final class OrderServer {
 
     /** Handler entry point for order requests; must run on the server thread. */
     public static void handleOrderRequest(EntityPlayerMP player, OrderRequestMessage message) {
-        handleOrderRequest(player, message, false);
+        handleOrderRequest(player, message, false, null);
+    }
+
+    /** Same order with a private result receiver (the order list summary) instead of a chat result. */
+    public static void handleOrderRequest(EntityPlayerMP player, OrderRequestMessage message, OrderSink sink) {
+        handleOrderRequest(player, message, false, sink);
     }
 
     private static void handleOrderRequest(final EntityPlayerMP player, final OrderRequestMessage message,
         final boolean refreshed) {
+        handleOrderRequest(player, message, refreshed, null);
+    }
+
+    private static void handleOrderRequest(final EntityPlayerMP player, final OrderRequestMessage message,
+        final boolean refreshed, final OrderSink sink) {
         if (player == null || message == null || !message.isValid()) {
-            return;
-        }
-        final ContainerTerminal container = OrderValidation
-            .openTerminal(player, message.getX(), message.getY(), message.getZ());
-        if (container == null || !SccSecurity.check(
-            player,
-            container.getWorld(),
-            container.getX(),
-            container.getY(),
-            container.getZ(),
-            SccSecurity.Right.ORDER)) {
             return;
         }
         final ItemStack targetStack = OrderValidation.validTarget(message.getTargetStack());
@@ -740,14 +748,31 @@ public final class OrderServer {
             return;
         }
         final int amount = message.getAmount();
+        final ContainerTerminal container = OrderValidation
+            .openTerminal(player, message.getX(), message.getY(), message.getZ());
+        if (container == null || !SccSecurity.check(
+            player,
+            container.getWorld(),
+            container.getX(),
+            container.getY(),
+            container.getZ(),
+            SccSecurity.Right.ORDER)) {
+            if (sink != null) {
+                deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
+            }
+            return;
+        }
         RecipePreparer preparer = RecipePreparer.current();
         String stateKey = OrderKeys.stateKey(preparer);
         if (stateKey != null || preparer == null) {
-            sendResult(player, OrderResultData.notReady(targetKey, amount, stateKey));
+            deliverResult(player, OrderResultData.notReady(targetKey, amount, stateKey), sink);
             return;
         }
         final World world = container.getWorld();
         if (world == null || world.isRemote) {
+            if (sink != null) {
+                deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
+            }
             return;
         }
         final int x = message.getX();
@@ -764,7 +789,7 @@ public final class OrderServer {
             snapshotView = network;
             network.keepFresh(player);
             if (network.isDiscovering() && !network.readMissing()) {
-                PENDING_ORDERS.add(new PendingOrder(player, message, network, EPOCH.get()));
+                PENDING_ORDERS.add(new PendingOrder(player, message, network, EPOCH.get(), sink));
                 SccStory.record(network, SccStory.Kind.ORDER_STUCK, targetKey, "waiting for network");
                 return;
             }
@@ -774,7 +799,7 @@ public final class OrderServer {
             rules = ControllerRules.recipeRules(world, network);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Could not list storage for order", e);
-            sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+            deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
             return;
         }
         final ItemStack planTarget = targetStack.copy();
@@ -811,19 +836,25 @@ public final class OrderServer {
             @Override
             public void done(OrderTask task, Throwable error) {
                 if (EPOCH.get() != epoch || !isOnline(player)) {
+                    if (sink != null) {
+                        deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
+                    }
                     return;
                 }
                 // Order planning waits on a worker thread; a right taken away meanwhile must stop it.
                 if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.ORDER)) {
+                    if (sink != null) {
+                        deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
+                    }
                     return;
                 }
                 if (error != null) {
                     SccPort.LOG.warn("Order planning failed", error);
-                    sendResult(player, OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FAILED));
+                    deliverResult(player, OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FAILED), sink);
                     return;
                 }
                 if (task == null) {
-                    sendResult(player, OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FAILED));
+                    deliverResult(player, OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FAILED), sink);
                     return;
                 }
                 if (task.save) {
@@ -831,16 +862,16 @@ public final class OrderServer {
                 }
                 CraftPlan plan = task.plan;
                 if (plan == null) {
-                    sendResult(player, OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FAILED));
+                    deliverResult(player, OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FAILED), sink);
                     return;
                 }
                 if (!plan.isPossible()) {
                     if (plan.hasMissing() && !refreshed && snapshotView.isRefreshing()) {
                         snapshotView.keepFresh(player);
                         if (snapshotView.readMissing()) {
-                            handleOrderRequest(player, message, true);
+                            handleOrderRequest(player, message, true, sink);
                         } else {
-                            PENDING_ORDERS.add(new PendingOrder(player, message, snapshotView, epoch));
+                            PENDING_ORDERS.add(new PendingOrder(player, message, snapshotView, epoch, sink));
                         }
                         return;
                     }
@@ -853,7 +884,7 @@ public final class OrderServer {
                         reason = OrderKeys.reasonKey(plan.getProblem());
                     }
                     SccStory.record(snapshotView, SccStory.Kind.ORDER_STUCK, targetKey, reason);
-                    sendResult(player, OrderResultData.planFailed(targetKey, amount, reason));
+                    deliverResult(player, OrderResultData.planFailed(targetKey, amount, reason), sink);
                     return;
                 }
                 SccStory.record(
@@ -868,20 +899,21 @@ public final class OrderServer {
                     network = NetworkCache.view(world, x, y, z);
                 } catch (RuntimeException e) {
                     SccPort.LOG.warn("Could not open storage network for order execution", e);
-                    sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+                    deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
                     return;
                 }
                 if (hasMachineStep(plan)) {
                     network.keepFresh(player);
                     if ((network.isDiscovering() || network.isRefreshing()) && !network.readMissing()) {
-                        PENDING_ORDERS.add(new PendingOrder(player, message, network, epoch));
+                        PENDING_ORDERS.add(new PendingOrder(player, message, network, epoch, sink));
                         return;
                     }
                     if (!FluidOutputStorage
                         .hasEnoughFluidStorage(plan, new NetworkFluidStore(new NetworkFluids(network)))) {
-                        sendResult(
+                        deliverResult(
                             player,
-                            OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FLUID_STORAGE));
+                            OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FLUID_STORAGE),
+                            sink);
                         return;
                     }
                     OrderQueue.Outcome queued = OrderQueue.available(world)
@@ -890,11 +922,11 @@ public final class OrderServer {
                         : OrderQueue.Outcome.UNAVAILABLE;
                     if (queued != OrderQueue.Outcome.UNAVAILABLE) {
                         if (queued == OrderQueue.Outcome.FULL) {
-                            sendResult(player, OrderResultData.queueFull(targetKey, amount));
+                            deliverResult(player, OrderResultData.queueFull(targetKey, amount), sink);
                             return;
                         }
                         if (queued == OrderQueue.Outcome.FAILED) {
-                            sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+                            deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
                             return;
                         }
                         refreshTerminal(player, network, x, y, z);
@@ -902,19 +934,20 @@ public final class OrderServer {
                         for (CraftStep step : plan.getSteps()) {
                             machineCrafts += step.getTimes();
                         }
-                        sendResult(
+                        deliverResult(
                             player,
                             OrderResultData.ordered(
                                 targetKey,
                                 amount,
                                 plan.getSteps()
                                     .size(),
-                                machineCrafts));
+                                machineCrafts),
+                            sink);
                         return;
                     }
                     ProcessingOrderJob job = ProcessingOrders.start(world, x, y, z, player, plan);
                     if (job == null) {
-                        sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+                        deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
                         return;
                     }
                     refreshTerminal(player, network, x, y, z);
@@ -922,14 +955,15 @@ public final class OrderServer {
                     for (CraftStep step : plan.getSteps()) {
                         machineCrafts += step.getTimes();
                     }
-                    sendResult(
+                    deliverResult(
                         player,
                         OrderResultData.ordered(
                             targetKey,
                             amount,
                             plan.getSteps()
                                 .size(),
-                            machineCrafts));
+                            machineCrafts),
+                        sink);
                     return;
                 }
                 if (CrafterOrderRouting.hasWorkingCrafter(world, network) && OrderQueue.available(world)) {
@@ -937,11 +971,11 @@ public final class OrderServer {
                         .submit(world, queueRequest(player, network, x, y, z, targetKey, amount, plan), plan);
                     if (queued != OrderQueue.Outcome.UNAVAILABLE) {
                         if (queued == OrderQueue.Outcome.FULL) {
-                            sendResult(player, OrderResultData.queueFull(targetKey, amount));
+                            deliverResult(player, OrderResultData.queueFull(targetKey, amount), sink);
                             return;
                         }
                         if (queued == OrderQueue.Outcome.FAILED) {
-                            sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+                            deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
                             return;
                         }
                         long crafts = 0L;
@@ -950,14 +984,15 @@ public final class OrderServer {
                         }
                         refreshTerminal(player, network, x, y, z);
                         RecentOrders.record(player, targetKey, amount);
-                        sendResult(
+                        deliverResult(
                             player,
                             OrderResultData.ordered(
                                 targetKey,
                                 amount,
                                 plan.getSteps()
                                     .size(),
-                                crafts));
+                                crafts),
+                            sink);
                         return;
                     }
                 }
@@ -970,22 +1005,23 @@ public final class OrderServer {
                     }
                     refreshTerminal(player, network, x, y, z);
                     RecentOrders.record(player, targetKey, amount);
-                    sendResult(
+                    deliverResult(
                         player,
                         OrderResultData.ordered(
                             targetKey,
                             amount,
                             plan.getSteps()
                                 .size(),
-                            crafts));
+                            crafts),
+                        sink);
                     return;
                 }
                 if (routed.full()) {
                     // OrderQueue keeps waiting orders; only an unavailable queue still reports busy.
                     if (CrafterOrderRouting.hasWorkingCrafter(world, network)) {
-                        sendResult(player, OrderResultData.queueFull(targetKey, amount));
+                        deliverResult(player, OrderResultData.queueFull(targetKey, amount), sink);
                     } else {
-                        sendResult(player, OrderResultData.busy(targetKey, amount));
+                        deliverResult(player, OrderResultData.busy(targetKey, amount), sink);
                     }
                     return;
                 }
@@ -995,7 +1031,7 @@ public final class OrderServer {
                         .executeToPlayer(plan, network, new NetworkFluidStore(new NetworkFluids(network)), player);
                 } catch (RuntimeException e) {
                     SccPort.LOG.warn("Order execution failed", e);
-                    sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+                    deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
                     return;
                 }
                 refreshTerminal(player, network, x, y, z);
@@ -1031,7 +1067,7 @@ public final class OrderServer {
                     SccStory.record(network, SccStory.Kind.ORDER_STUCK, targetKey, execution.getReason());
                     result = OrderResultData.executionFailed(targetKey, amount);
                 }
-                sendResult(player, result);
+                deliverResult(player, result, sink);
             }
         });
     }
@@ -1888,6 +1924,18 @@ public final class OrderServer {
             return;
         }
         OrderNetwork.sendTo(new OrderPlanMessage(data), player);
+    }
+
+    private static void deliverResult(EntityPlayerMP player, OrderResultData result, OrderSink sink) {
+        if (sink != null) {
+            try {
+                sink.onResult(result);
+            } catch (RuntimeException e) {
+                SccPort.LOG.warn("Order result receiver failed", e);
+            }
+            return;
+        }
+        sendResult(player, result);
     }
 
     private static void sendResult(EntityPlayerMP player, OrderResultData result) {

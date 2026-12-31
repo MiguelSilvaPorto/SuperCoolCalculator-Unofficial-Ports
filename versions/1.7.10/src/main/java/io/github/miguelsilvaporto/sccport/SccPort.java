@@ -62,6 +62,8 @@ import io.github.miguelsilvaporto.sccport.facade.FacadeRecipes;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.notice.NoticeMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderBookNetwork;
+import io.github.miguelsilvaporto.sccport.order.OrderBookServer;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
@@ -309,6 +311,7 @@ public class SccPort {
         ModNetwork.init();
         SecurityNetwork.init();
         OrderNetwork.init();
+        OrderBookNetwork.init();
         TransferCalculatorNetwork.init();
         ProcessingNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
@@ -369,6 +372,7 @@ public class SccPort {
     public void serverStarted(FMLServerStartedEvent event) {
         VaultStorage.serverStarted(DimensionManager.getWorld(0));
         OrderServer.serverStarted();
+        OrderBookServer.serverStarted();
         WorkLoad.clear();
         StockLog.clear();
         ProcessingOrders.serverStarted();
@@ -380,6 +384,7 @@ public class SccPort {
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
         OrderServer.serverStopping();
+        OrderBookServer.serverStopping();
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
@@ -396,6 +401,7 @@ public class SccPort {
         WorkLoad.clear();
         StockLog.clear();
         OrderServer.serverStopping();
+        OrderBookServer.serverStopping();
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
@@ -423,6 +429,7 @@ public class SccPort {
             RecipePreparer.tickServer();
             recipeProgress.tick();
             OrderServer.tickServer();
+            OrderBookServer.tickServer();
             ProcessingOrders.tickServer();
             VaultStorage.tickServer();
         }

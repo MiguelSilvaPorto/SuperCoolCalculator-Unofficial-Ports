@@ -33,6 +33,7 @@ import io.github.miguelsilvaporto.sccport.jobs.JobIds;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.logic.LogicJobLog;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -463,6 +464,35 @@ public final class ProcessingOrders {
                 SccLog.Context.at(job.anchorX(), job.anchorY(), job.anchorZ())
                     .network(job.networkKey()));
         }
+    }
+
+    /**
+     * Items of running jobs of one network that have not reached the network yet; used by the
+     * order list to treat them as already on their way.
+     */
+    public static Map<ItemKey, Long> activeTargets(World world, String networkKey) {
+        Map<ItemKey, Long> result = new java.util.LinkedHashMap<ItemKey, Long>();
+        if (world == null || world.isRemote || networkKey == null || networkKey.isEmpty()) {
+            return result;
+        }
+        SavedData data = data(world);
+        if (data == null) {
+            return result;
+        }
+        for (ProcessingOrderJob job : data.store.jobs()) {
+            if (job == null || job.target() == null) {
+                continue;
+            }
+            if (!networkKey.equals(job.networkKey())) {
+                continue;
+            }
+            long remaining = Math.max(0L, job.amount() - job.delivered());
+            if (remaining > 0L) {
+                Long current = result.get(job.target());
+                result.put(job.target(), Long.valueOf((current == null ? 0L : current.longValue()) + remaining));
+            }
+        }
+        return result;
     }
 
     /** Called from the server tick event; no work when no jobs exist. */
