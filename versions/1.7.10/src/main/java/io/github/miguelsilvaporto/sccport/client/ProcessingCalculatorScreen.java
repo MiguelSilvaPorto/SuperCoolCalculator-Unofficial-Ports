@@ -1122,16 +1122,17 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private void handleModuleClick(int index, int button) {
         int bit = MODULE_BITS[index];
         ProcessingSettings shown = viewSettings();
-        if (shown.hasModule(bit)) {
-            sendAction(ProcessingActionMessage.REMOVE_MODULE, bit, 0, 0);
-            return;
-        }
         ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
         int carriedBit = ProcessingModules.bitOf(carried);
         if (carriedBit != 0) {
-            if (carriedBit == bit) {
-                sendAction(ProcessingActionMessage.INSTALL_MODULE, bit, 0, 0);
+            // Every one of the slots takes the module in the hand; it finds its own place.
+            if (!shown.hasModule(carriedBit)) {
+                sendAction(ProcessingActionMessage.INSTALL_MODULE, carriedBit, 0, 0);
             }
+            return;
+        }
+        if (shown.hasModule(bit)) {
+            sendAction(ProcessingActionMessage.REMOVE_MODULE, bit, 0, 0);
             return;
         }
         // Without a carried module, let the server look in the player's inventory for this bit.

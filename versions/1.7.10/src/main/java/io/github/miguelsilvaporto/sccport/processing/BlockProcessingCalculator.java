@@ -289,6 +289,15 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
             return true;
         }
+        ItemStack held = player.getCurrentEquippedItem();
+        if (ProcessingModules
+            .installFrom(player, (TileEntityProcessingCalculator) world.getTileEntity(x, y, z), held)) {
+            if (held.stackSize <= 0) {
+                player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
+            }
+            world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.click", 0.4F, 1.2F);
+            return true;
+        }
         player.openGui(SccPort.instance, SccPort.GUI_PROCESSING, world, x, y, z);
         return true;
     }
