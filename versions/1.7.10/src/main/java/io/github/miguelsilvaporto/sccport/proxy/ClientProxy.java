@@ -89,6 +89,10 @@ import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.HoleKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.MachineOverviewScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.NetCheckScreen;
+import io.github.miguelsilvaporto.sccport.terminal.client.JobDetailsClient;
+import io.github.miguelsilvaporto.sccport.terminal.client.JobLocate;
+import io.github.miguelsilvaporto.sccport.terminal.client.JobNoticeSettings;
+import io.github.miguelsilvaporto.sccport.terminal.client.JobToast;
 import io.github.miguelsilvaporto.sccport.terminal.client.NetworkHum;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
@@ -229,6 +233,13 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.client.MultiblockNumberHud());
         MinecraftForge.EVENT_BUS.register(new SettingsTooltipHandler());
         MinecraftForge.EVENT_BUS.register(FacadeXray.INSTANCE);
+        ClientRegistry.registerKeyBinding(JobToast.KEY);
+        JobToast jobToast = new JobToast();
+        FMLCommonHandler.instance()
+            .bus()
+            .register(jobToast);
+        MinecraftForge.EVENT_BUS.register(jobToast);
+        MinecraftForge.EVENT_BUS.register(new JobLocate());
         MinecraftForge.EVENT_BUS.register(new ChatNumberClient());
     }
 
@@ -250,6 +261,39 @@ public class ClientProxy extends CommonProxy {
             @Override
             public void run() {
                 io.github.miguelsilvaporto.sccport.diagnostics.SccReport.writeClientFaults();
+            }
+        });
+    }
+
+    @Override
+    public void handleJobDetail(final io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                JobDetailsClient.receive(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleJobToast(final io.github.miguelsilvaporto.sccport.jobs.JobToastMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                JobToast.show(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleJobNotice(final io.github.miguelsilvaporto.sccport.jobs.JobNoticeMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                JobNoticeSettings.show(message);
             }
         });
     }
@@ -590,6 +634,8 @@ public class ClientProxy extends CommonProxy {
         JobSounds.reset();
         FacadeXray.clear();
         io.github.miguelsilvaporto.sccport.diagnostics.SccLog.flush(500L);
+        JobToast.reset();
+        JobLocate.clear();
     }
 
     @SubscribeEvent

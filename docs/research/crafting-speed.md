@@ -559,3 +559,90 @@ drawer/digital/AE adapters; the terminal reading state is unit-tested headlessly
 server reading protocol and list usability branches are covered statically/unit tests. Timings are
 load-sensitive and were taken while other Gradle builds ran; the deterministic read/refresh/tick
 bounds and conservation checks are the primary evidence.
+
+## Running orders and the 20-chest order (task 135)
+
+The task started from a player report that one order of 20 chests from logs is much slower than the
+original, and asked for the two numbers in writing. The work below uses one **Basic Calculation
+Crafter** (`SccTier.BASIC`: `ticksPerOperation = 40`, `parallelJobs = 1`).
+
+### The recipe and both numbers
+
+20 chests need 160 planks; 40 log crafts (1 log -> 4 planks) plus 20 chest crafts (8 planks -> 1
+chest) are **60 crafts** in two dependent steps.
+
+- **Original 1.7.3**: `CalculationCrafterBlockEntity.startJob` sets `pace = 1.0` when the first
+  job arrives. Every server tick `serverTick` does
+  `pace = min(pace + jobSpeed / 40, 64)` and runs `capacity * (int) pace` crafts. With no
+  accelerator `jobSpeed = 1`, so one craft happens on tick 1 and the next every 40 ticks. In Java
+  double arithmetic 40 additions of `1.0 / 40` reach `1.0` on the 40th tick, so craft number 60
+  is on tick **2360** (**118.0 s** at 20 ticks/s); arithmetic without that last-bit rounding would
+  say 2361. `CraftJob` tells the crafter only the number of runs; the same pace is used for every
+  table step.
+- **Port**: `TileEntityCalculationCrafter.tickJobs` uses the same
+  `pace += 1.0 / speed()` rule, the same `pace = 1.0` on an empty crafter and the same
+  `capacity * rounds` budget. `CrafterJob` sums the 40 + 20 runs and advances one run per
+  pace unit. The counted test
+  `CrafterSpeedTest.twentyChestsOnOneBasicCrafterTakeTheOriginal2360Ticks` starts the exact
+  two-step plan in `TileEntityCalculationCrafter(SccTier.BASIC)` and observes **2360 ticks**,
+  the same double-rounded number as the original.
+
+For a healthy order the two numbers match after the waits below are repaired.
+
+### Why ours could wait longer
+
+Two waits in the port were not in the original and were removed:
+
+1. `CrafterJob.RETRY_TICKS` was 20. When a finished set of crafts could not be delivered
+   (output full or ingredient missing), `tickJobs` counted down 20 idle ticks before trying again.
+   The original calls `craftOnce` for the job on every tick while it is busy and retries on the next
+   tick with no pause. `RETRY_TICKS` is now **0** (the retry loop still exists for compatibility,
+   but no longer delays); `CrafterSpeedTest.failedCraftRetriesOnTheNextTickLikeTheOriginal` proves a
+   full output retries immediately after room returns.
+2. `TileEntityCalculationCrafter.tickJobs` returned without advancing `pace` while a live
+   `NetworkView` was still in its incremental discovery pass. The original looks at the crafter's
+   network on every tick and has no discovery gate. The port now only calls `keepFresh` and starts
+   the pace immediately; the executor still rolls back and retries if the stock is incomplete when
+   the job tries to finish, so no item can be lost or doubled.
+
+### Parallel steps and tier speeds in the comparison
+
+`SccTier` in both trees is identical:
+
+| Tier | Speed (ticks/run) | Parallel jobs (crafter slots) |
+| --- | ---: | ---: |
+| Basic | 40 | 1 |
+| Red Dwarf | 20 | 2 |
+| Yellow Star | 10 | 4 |
+| Blue Giant | 5 | 8 |
+| Neutron Star | 2 | 16 |
+| Singularity | 1 | 64 |
+
+The original `CraftJob.branchLimit(NetworkView)` is `min(32, parallelSteps + 2 * accelerators)`
+with `parallelSteps` default **8**; `branchCandidate` may start independent steps as separate
+`CraftJob` branches when they do not need an earlier pending output. The 20-chest plan is a
+dependency chain (chests need the planks), so no branch can run in parallel and the 60 crafts
+remain sequential. The merged main line now also provides `JobAccelerators`: `TileEntityCalculationCrafter.tickJobs`
+multiplies the pace by `JobAccelerators.jobSpeed(view)` (1.0 to 3.0 with eight accelerators) and
+`ProcessingOrderJob` uses `JobAccelerators.parallelSteps`. The crafter's `CrafterJob` still walks
+its own linear step list and has no `CraftJob.branchCandidate` splitter for independent table
+steps; the comparison number above therefore matches the healthy sequential case, while orders
+with independent steps may differ from the original. This is listed as open rather than hidden.
+
+`CrafterJob` still records every step's output, output count, craft count, done count, type and
+per-run inputs for the job list detail, and supports pause/resume and NBT save/load. The crafter
+applies the plan's net item/fluid deltas atomically at the end; cancellation before the end
+therefore leaves the network stock untouched (covered by the new lifecycle tests).
+
+### Running-order list and conservation (task 135)
+
+The new common view is built by the server's `JobCatalog` from the existing engines
+(`ProcessingOrders`, `CalculationCrafter`, `JobActivity` for requester/transfer planner activity,
+and direct `JobNotices.direct` for table-only Order/Standing/Logic paths); no second execution
+engine was added. `JobDetails` serializes it in the original line protocol, compressed and bounded
+in `JobDetailResponseMessage`; `JobStrip`, `JobsPanel`, `JobBoardScreen`, `JobToast` and the bell
+show it on the client. Server-side checks and the randomized lifecycle/conservation tests are counted in the final report
+of task 135 rather than repeated here; the new random tests assert item and fluid conservation
+under pause, resume, cancel and restart for the processing and crafter engines, while the existing
+`MachineRandomTest`, `ManyMachinesRandomTest` and crafter reload tests cover chunk unload and
+server restart, and the existing order/requester/transfer tests cover their own execution paths.

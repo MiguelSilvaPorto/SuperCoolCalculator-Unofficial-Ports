@@ -127,21 +127,25 @@ public final class TerminalPinRow {
     public void renderOverlay(FontRenderer font, int x, int y, Map<ItemKey, Long> stock, double mouseX, double mouseY) {
         for (int i = 0; i < view.size(); i++) {
             Pin pin = view.get(i);
-            int slotX = x + i * CELL;
-            long count = stock == null ? 0L : stock.getOrDefault(pin.key, Long.valueOf(0L));
-            if (count <= 0L) {
-                SccGui.rect(
-                    slotX + 1,
-                    y + 1,
-                    slotX + CELL - 1,
-                    y + CELL - 1,
-                    SccGui.argb(SccGui.SLOT_BG & 0xFFFFFF, 0.55F));
-            }
-            if (overSlot(mouseX, mouseY, x, y, i)) {
-                SccGui.rect(slotX + 1, y + 1, slotX + CELL - 1, y + CELL - 1, SccGui.ITEM_VEIL);
-            }
-            SccGui.rect(slotX + 1, y + 1, slotX + CELL - 1, y + 2, SccGui.ACCENT);
-            SccGui.count(font, slotX, y, countText(count), true);
+            final int slotX = x + i * CELL;
+            final int slotY = y;
+            final long count = stock == null ? 0L : stock.getOrDefault(pin.key, Long.valueOf(0L));
+            final boolean hover = overSlot(mouseX, mouseY, x, y, i);
+            SccGui.aboveItem(() -> {
+                if (count <= 0L) {
+                    SccGui.rect(
+                        slotX + 1,
+                        slotY + 1,
+                        slotX + CELL - 1,
+                        slotY + CELL - 1,
+                        SccGui.argb(SccGui.SLOT_BG & 0xFFFFFF, 0.55F));
+                }
+                if (hover) {
+                    SccGui.rect(slotX + 1, slotY + 1, slotX + CELL - 1, slotY + CELL - 1, SccGui.ITEM_VEIL);
+                }
+                SccGui.rect(slotX + 1, slotY + 1, slotX + CELL - 1, slotY + 2, SccGui.ACCENT);
+            });
+            SccGui.count(font, slotX, slotY, countText(count), true);
         }
     }
 }

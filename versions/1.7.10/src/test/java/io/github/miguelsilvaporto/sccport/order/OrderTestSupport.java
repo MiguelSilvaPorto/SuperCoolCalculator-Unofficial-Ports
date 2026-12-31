@@ -108,8 +108,9 @@ final class OrderTestSupport {
         }
     }
 
+    // Items in 1.7.10 have ids below 32768: ItemStack NBT stores the id as a signed short.
     private static final java.util.concurrent.atomic.AtomicInteger NEXT_GLOBAL_ID = new java.util.concurrent.atomic.AtomicInteger(
-        45000);
+        5000);
 
     /** Returns an item also registered in the real Minecraft item registry for packet tests. */
     static Item registeredItem() {

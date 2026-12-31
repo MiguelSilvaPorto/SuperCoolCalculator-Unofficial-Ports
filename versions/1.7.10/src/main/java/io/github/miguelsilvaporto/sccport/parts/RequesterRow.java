@@ -28,6 +28,7 @@ public final class RequesterRow {
     public int jobFails;
     public String gap = "";
     public String lastFail = "";
+    public long jobId;
     transient boolean inFlight;
     transient int waiting;
     transient int requestId;
@@ -93,6 +94,7 @@ public final class RequesterRow {
     }
 
     void resetOrderState() {
+        jobId = 0L;
         inFlight = false;
         waiting = 0;
         nextAt = 0L;

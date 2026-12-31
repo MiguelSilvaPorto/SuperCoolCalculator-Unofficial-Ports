@@ -6,6 +6,7 @@ scc_order.reason.norecipe=sem receita
 scc_order.reason.toocomplex=busca grande demais
 scc_order.reason.failed=falha ao planejar
 scc_order.reason.busy=muitos pedidos, espere um pouco
+scc_order.reason.queuefull=Tarefas demais na fila.
 scc_order.reason.execution=falha ao executar
 scc_order.reason.fluidstorage=precisa de armazenamento de fluidos
 scc_order.msg.ordered=Pedido: %sx %s

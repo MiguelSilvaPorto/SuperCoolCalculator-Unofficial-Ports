@@ -186,3 +186,116 @@ From the Part 1 unit tests (JUnit, on the development machine):
   port's crafting layer).
 - The recent-orders WorldSavedData persistence was tested through its NBT
   `readFromNBT`/`writeToNBT` with an injected key codec, not by starting a dedicated server.
+
+## 5. Running-order queue, post-finish findings and overlay depth
+
+### 5.1 Persistent running-order queue
+
+- `order/OrderQueue` is one world-scoped `WorldSavedData` named `scc_order_queue` (NBT keys
+  `queue`, `waiting`; each entry stores id, terminal anchor, network key, target/amount,
+  owner, origin, rule, quiet, born, paused, queued, machine, state, hint and missing map).
+  It survives server restarts, chunk unloads, broken crafters and a network without power.
+- Limits follow the original: 32 normal queued orders (`MAX_QUEUE`), 16 queued standing
+  orders (`MAX_STANDING_QUEUED`), 4 active standing orders (`MAX_STANDING_ACTIVE`), 12
+  admitted non-paused job slots and 32 admitted main orders. Full normal queue answers the
+  same `BUSY` message as before with key `scc_order.reason.queuefull` (en_US
+  `Too many jobs queued.`, pt_BR `Tarefas demais na fila.`).
+- Normal orders are placed before standing orders. Queue entries support move up/down,
+  pause/resume and cancel through `JobActions`; `stopAll` cancels both queued and active
+  jobs. Cancelling a queued order reserves and consumes nothing. A waiting entry with a
+  missing plan stays visible in the common job list, strip and detail as `missing` with its
+  missing lines and is retried periodically instead of disappearing.
+- Queued orders reserve no items. At start they are planned again against stock minus the
+  items already promised to active crafter jobs (`OrderReservations.stockForPlanning`), so
+  two orders can never plan the same items twice. Requesters, standing rules and logic
+  order nodes submit through the same queue when storage is present and a crafter or
+  machine path can run. Machine plans start through `ProcessingOrders.startWithId`; table
+  plans start through `TileEntityCalculationCrafter.startPlanJob`. Both preserve the queue
+  entry id as the running job id, so list/detail/strip transitions are seamless. The
+  internal `ProcessingOrders` admission queue (`ADMISSION_LIMIT`) remains the engine-level
+  fallback for direct starts and headless tests; the shared queue now holds both order kinds
+  at the terminal/requester/standing/logic boundary.
+
+### 5.2 Post-first-order failure investigation
+
+- `OrderAfterFinishTest` verifies a finished job releases its crafter slot, a later plan
+  still works with 20 chests already in stock, and 8 more chests plus 8 tables complete
+  without items being lost or duplicated.
+- The plan rate limit allows 4 plans per 20 ticks and only answers `BUSY`; it does not
+  refuse the eventual order request. The real silent loss was in `OrderDialogModel`: while a
+  plan was rate-limited (`planDueAt = -1`), pressing confirm armed nothing and dropped the
+  order. Confirm now remembers `confirmWhenReady`, clears the stale nonce, schedules a new
+  plan and submits automatically when the fresh plan answers; regression covered by
+  `OrderDialogModelTest.confirmDuringBusyPlanWaitsForTheNextPlanInsteadOfLosingTheOrder`.
+
+### 5.3 Overlays above item depth
+
+- `SccGui.aboveItem(Runnable)` (and `aboveItem(itemZ, Runnable)`) is the single overlay
+  helper: it saves GL attributes and the matrix, translates to 280 (80 above the normal
+  item depth 200; dialog/tree icons at 300 use 380), turns lighting off and restores the
+  exact previous matrix, lighting, colour and depth state. `SccGui.count`/`countAt` and
+  `craftBadgeAt` use it, and `SccGui.item` draws an icon while restoring state. The item
+  renderer adds 50 to `zLevel` and a block model reaches about 16 further
+  (`RenderItem.renderItemAndEffectIntoGUI` + `renderItemIntoGUI` translation/scale and
+  `RenderBlocks.renderBlockAsItem`), so a block at 200 reaches about 266; 280 clears it
+  while staying below tooltips and window layers at 300, and 380 clears dialog block icons
+  at 300 while staying below the modal job window translated to 400.
+- Applied to `JobStrip`, `JobsPanel`, `JobToast`, `GuiTerminal` (grid/recent/pin rows),
+  `OrderRecentRow`, `TerminalPinRow`, `OrderDialog` cost counts and `OrderTreePanel`
+  hit/hover/focus marks and tooltips. `JobBoardScreen` has no own drawing; it delegates to
+  `JobsPanel`, which uses the helper. `SccGuiDepthTest` replaces the GL layer with a
+  recorder, computes the front of a block item from the vanilla numbers, demands that
+  overlays clear it and stay behind tooltips/windows at 300/400, checks balanced
+  save/push/lighting state, records the actual depths of a rendered `JobStrip`
+  count/veil/bar, and checks that every window class still calls the common helper.
+
+### 5.4 Measurements
+
+- `OrderQueueCostTest` (JUnit, development machine, cache miss per viewer tick): 32 queued
+  orders with one running job and 20 viewers reading list + overview + detail took about
+  23.9 ms total, 1.20 ms per viewer (the test prints the exact timing and fails above 4 s).
+- Random conservation (`OrderQueueRandomConservationTest`, 5 seeded runs, 14-16 orders of
+  both kinds, 1-4 crafters of random tiers, pause/move/cancel/cancel-all/save-load/broken
+  crafter) checks tag-free log-equivalent units before and after: nothing lost, nothing
+  doubled, every accepted order ends or stays visible.
+
+ ### 5.5 Job list sync fixes after the real-game run
+
+- `JobDetails.answer` keeps one deferred ask per player (`PENDING`) instead of dropping a
+  request inside `MIN_GAP_TICKS`; `JobDetails.tickServer` answers it once the gap is over.
+  Every ask is answered (the old equal-hash suppression could swallow the empty overview
+  whose hash is 0), actions bypass the gap, and actions and stop-all invalidate the
+  per-tick overview cache so the next tick shows their result. Job list requests have
+  their own server queue drained before pending-order refresh and planner/order requests.
+- The window is seeded with `JobStrip.knownReport()` when opened; until the first answer
+  and with no strip report it shows `scc.gui.jobs.loading` instead of "No orders running".
+  While the window is open `JobPolling` lets only the panel poll; with the window closed
+  the terminal polls the strip. `JobsPanel` shows the server's `queuePosition` from the
+  overview `q` line, independent of sorting/filter and after move up/down.
+- `JobListSyncTest` drives real strip, panel, polling and server tick by tick for offsets
+  0..20 with orders given just before, including closed/reopened windows, deferred asks,
+  empty hash-0 answers, single asker while open, next-tick pause/cancel/move, queue places
+  under sort/filter/move, and cancel-all from the button back to empty window, strip and
+  returned items.
+
+### 5.6 Not checked in the real game and robot steps
+
+- Not checked in a running Minecraft client/dedicated server in this environment: actual
+  GL depth buffer output, mouse hit testing, sounds, chunk unload timing and real mod
+  machines. Everything above was verified by compilation and headless JUnit tests.
+- Robot steps for a real-game check:
+  1. Place a controller (online), calculation crafter(s), storage chest/terminal and a
+     cable network; give the chest 256 logs.
+  2. Order 20 chests, then 16 tables and 64 sticks; confirm the first runs and the other
+     two appear queued in the strip and Jobs panel (hover, pause/resume, move up/down,
+     cancel one).
+  3. Break the busy crafter, save/reload or unload its chunk, turn controller power off
+     and on; confirm queued orders wait and then finish with exact items.
+  4. Fill 32 queued orders and try one more: expect the original "Too many jobs queued."
+     failure, not a silent drop.
+  5. Open the order dialog while typing quickly and press confirm during plan rate limit:
+     expect the order to appear when the next plan answers.
+  6. Visually check that the strip amount, hover veil, top/state bar and bottom progress bar
+     sit over the item; repeat on the Jobs panel rows/detail, toast, terminal grid/recent/pin
+     rows, order dialog cost counts and recipe tree hover marks/tooltips; close all windows
+     and confirm later item icons and panels are not clipped or depth-corrupted.

@@ -56,6 +56,19 @@ public final class CrafterOrderRouting {
         return routeCrafters(CrafterNetwork.crafters(world, network), plan, playerName);
     }
 
+    /** True when the network has at least one formed crafter that could take a job. */
+    public static boolean hasWorkingCrafter(World world, NetworkView network) {
+        if (world == null || network == null) {
+            return false;
+        }
+        for (TileEntityCalculationCrafter tile : CrafterNetwork.crafters(world, network)) {
+            if (tile != null && tile.capacity() > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Pure decision over a known crafter list; unit tests call this directly. */
     public static Result routeCrafters(List<TileEntityCalculationCrafter> crafters, CraftPlan plan, String playerName) {
         if (plan == null || !plan.isPossible()) {

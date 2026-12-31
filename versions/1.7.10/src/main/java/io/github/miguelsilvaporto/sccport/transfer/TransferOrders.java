@@ -11,6 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import net.minecraft.world.World;
+
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
@@ -18,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.jobs.JobActivity;
 import io.github.miguelsilvaporto.sccport.order.OrderKeys;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
@@ -79,12 +82,39 @@ public final class TransferOrders {
 
         /** Called for a loud order that failed; {@code reason} is a translation key or text. */
         void failed(ItemKey key, int amount, String reason);
+
+        /** Server world of the host tile, used by the common job list. */
+        default World world() {
+            return null;
+        }
+
+        default int anchorX() {
+            return 0;
+        }
+
+        default int anchorY() {
+            return 0;
+        }
+
+        default int anchorZ() {
+            return 0;
+        }
+
+        default String ownerName() {
+            return "";
+        }
+
+        default String networkKey() {
+            return "";
+        }
     }
 
     private static final class Entry {
 
         boolean inFlight;
         long waitUntil;
+        boolean cancelled;
+        JobActivity.Entry activity;
     }
 
     private final OrderWorker worker;
@@ -184,6 +214,31 @@ public final class TransferOrders {
         final Entry entry = new Entry();
         entry.inFlight = true;
         entries.put(key, entry);
+        final JobActivity.Entry activity = JobActivity.start(
+            backend.world(),
+            "transfer",
+            key,
+            capped,
+            backend.ownerName(),
+            backend.networkKey(),
+            backend.anchorX(),
+            backend.anchorY(),
+            backend.anchorZ());
+        activity.setState("processing");
+        entry.activity = activity;
+        activity.onCancel(new Runnable() {
+
+            @Override
+            public void run() {
+                entry.cancelled = true;
+                entry.inFlight = false;
+                entry.waitUntil = backend.now();
+                entry.activity = null;
+                if (entries.get(key) == entry) {
+                    entries.remove(key);
+                }
+            }
+        });
         worker.submit(new OrderWorker.Job<CraftPlan>() {
 
             @Override
@@ -204,27 +259,31 @@ public final class TransferOrders {
 
             @Override
             public void done(CraftPlan plan, Throwable error) {
-                complete(key, capped, quiet, backend, plan, error);
+                complete(key, capped, quiet, backend, plan, error, entry);
             }
         });
         return true;
     }
 
-    private void complete(ItemKey key, int amount, boolean quiet, Backend backend, CraftPlan plan, Throwable error) {
-        Entry entry = entries.get(key);
-        if (entry == null) {
-            entry = new Entry();
-            entries.put(key, entry);
+    private void complete(ItemKey key, int amount, boolean quiet, Backend backend, CraftPlan plan, Throwable error,
+        Entry entry) {
+        if (entry == null || entry.cancelled || entries.get(key) != entry) {
+            return;
         }
+        JobActivity.Entry activity = entry.activity;
         try {
             if (error != null || plan == null || !plan.isPossible()) {
+                String reason = plan == null || plan.getProblem() == null ? OrderKeys.REASON_FAILED
+                    : OrderKeys.reasonKey(plan.getProblem());
+                if (plan != null && plan.hasMissing()) {
+                    reason = OrderKeys.REASON_MISSING;
+                }
+                if (activity != null) {
+                    activity.finish(false, reason, quiet);
+                    entry.activity = null;
+                }
                 markFailure(key, backend.now());
                 if (!quiet) {
-                    String reason = plan == null || plan.getProblem() == null ? OrderKeys.REASON_FAILED
-                        : OrderKeys.reasonKey(plan.getProblem());
-                    if (plan != null && plan.hasMissing()) {
-                        reason = OrderKeys.REASON_MISSING;
-                    }
                     notifyFailed(backend, key, amount, reason);
                 }
                 return;
@@ -255,6 +314,10 @@ public final class TransferOrders {
             boolean success = result != null && result.isSuccess();
             entry.inFlight = false;
             entry.waitUntil = backend.now() + (success ? SUCCESS_WAIT_TICKS : FAILURE_WAIT_TICKS);
+            if (activity != null) {
+                activity.finish(success, success ? "done" : OrderKeys.REASON_EXECUTION, quiet);
+                entry.activity = null;
+            }
             if (!quiet) {
                 if (success) {
                     try {
@@ -275,6 +338,10 @@ public final class TransferOrders {
                 io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
                 "Transfer order operation failed",
                 ignored);
+            if (activity != null) {
+                activity.finish(false, OrderKeys.REASON_EXECUTION, quiet);
+                entry.activity = null;
+            }
             markFailure(key, backend.now());
         }
     }

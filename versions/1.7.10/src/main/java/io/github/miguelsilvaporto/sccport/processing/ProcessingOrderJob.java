@@ -166,6 +166,14 @@ public final class ProcessingOrderJob {
             return tableAtomic;
         }
 
+        /** Public read-only per-run inputs for the job list report. */
+        public Map<ItemKey, Long> reportPerRunInputs() {
+            if (machine) {
+                return recipe == null ? Collections.<ItemKey, Long>emptyMap() : recipe.consumedPerRun();
+            }
+            return tablePerRunInputs == null ? tableInputs : tablePerRunInputs;
+        }
+
         static Step fromCraftStep(CraftStep step) {
             if (step == null || step.getRecipe() == null || step.getTimes() <= 0L) {
                 return null;
@@ -557,6 +565,10 @@ public final class ProcessingOrderJob {
     private String abortStatus = "";
     private boolean aborting;
     private boolean cancelRequested;
+    private boolean paused;
+    private boolean queued;
+    private String origin = "order";
+    private String rule = "";
     private String message = "";
     private final Set<String> touched = new LinkedHashSet<String>();
     private final Map<String, int[]> reported = new LinkedHashMap<String, int[]>();
@@ -568,6 +580,7 @@ public final class ProcessingOrderJob {
     private int ledgerMissingTicks;
     private long lastDelivered;
     private long lastTarget;
+    private long born;
     private int patienceTicks;
     private int idleTicks;
     private int lastSeenStep = -1;
@@ -837,6 +850,96 @@ public final class ProcessingOrderJob {
         return state == State.DONE || state == State.CANCELLED || state == State.FAILED;
     }
 
+    /** Paused jobs keep their reservations and continue when set to false. */
+    public boolean isPaused() {
+        return paused;
+    }
+
+    public boolean setPaused(boolean value) {
+        if (isFinished() || state == State.RETURNING || cancelRequested || aborting) {
+            return false;
+        }
+        if (paused == value) {
+            return false;
+        }
+        paused = value;
+        idleTicks = 0;
+        return true;
+    }
+
+    /** Queued jobs hold their reserved items and start in queue order once a slot is free. */
+    public boolean isQueued() {
+        return queued;
+    }
+
+    void setQueued(boolean value) {
+        queued = value;
+    }
+
+    /** Order source that placed this job: order, standing, logic, requester or transfer. */
+    public String origin() {
+        return origin == null || origin.isEmpty() ? "order" : origin;
+    }
+
+    public void setOrigin(String value) {
+        origin = value == null || value.isEmpty() ? "order" : value;
+    }
+
+    public String rule() {
+        return rule == null ? "" : rule;
+    }
+
+    public void setRule(String value) {
+        rule = value == null ? "" : value;
+    }
+
+    public List<Step> stepList() {
+        return steps;
+    }
+
+    public long stepRunsDone(int index) {
+        return index >= 0 && index < stepRunsDone.length ? stepRunsDone[index] : 0L;
+    }
+
+    public Map<ItemKey, Long> initialTake() {
+        return Collections.unmodifiableMap(initialTake);
+    }
+
+    public String networkKeyView() {
+        return effectiveNetworkKey();
+    }
+
+    public long deliveredTarget() {
+        return targetDelivered;
+    }
+
+    public boolean isCancelling() {
+        return cancelRequested;
+    }
+
+    public boolean isAborting() {
+        return aborting;
+    }
+
+    public String abortStatusCode() {
+        return abortStatus == null ? "" : abortStatus;
+    }
+
+    /** Engine-level reason for the current wait, or the last abort text. */
+    public String waitText() {
+        if (aborting && abortMessage != null && !abortMessage.isEmpty()) {
+            return abortMessage;
+        }
+        for (MachineUse use : uses) {
+            String text = use.engine.message();
+            if (text != null && !text.trim()
+                .isEmpty()) {
+                return text;
+            }
+        }
+        return "";
+    }
+
     void setShareKey(String key) {
         shareKey = key == null ? "" : key;
     }
@@ -1006,6 +1109,14 @@ public final class ProcessingOrderJob {
         return lastDelivered;
     }
 
+    public long born() {
+        return born;
+    }
+
+    public void setBorn(long value) {
+        born = value;
+    }
+
     public long currentTarget() {
         return lastTarget;
     }
@@ -1098,6 +1209,8 @@ public final class ProcessingOrderJob {
         if (isFinished()) {
             return false;
         }
+        paused = false;
+        queued = false;
         if (state == State.RETURNING) {
             returnState = State.CANCELLED;
             cancelRequested = true;
@@ -1136,6 +1249,12 @@ public final class ProcessingOrderJob {
             return;
         }
         if (state != State.RUNNING) {
+            return;
+        }
+        if (queued) {
+            return;
+        }
+        if (paused && !cancelRequested && !aborting) {
             return;
         }
         if (patienceTicks > 0 && !OrderTimeouts.never(patienceTicks)) {
@@ -3386,6 +3505,7 @@ public final class ProcessingOrderJob {
         tag.setString("player", playerName);
         tag.setTag("target", target == null ? new NBTTagCompound() : RecipeNbt.writeKey(target));
         tag.setLong("amount", amount);
+        tag.setLong("born", born);
         NBTTagList list = new NBTTagList();
         for (Step step : steps) {
             list.appendTag(step.writeToNBT());
@@ -3425,6 +3545,10 @@ public final class ProcessingOrderJob {
         tag.setString("returnState", returnState.name());
         tag.setBoolean("cancelRequested", cancelRequested);
         tag.setString("message", message == null ? "" : message);
+        tag.setBoolean("paused", paused);
+        tag.setBoolean("queued", queued);
+        tag.setString("origin", origin());
+        tag.setString("rule", rule());
         tag.setTag("initialTake", RecipeNbt.writeMap(initialTake));
         tag.setTag("stock", stock.writeToNBT());
         NBTTagList touchedTag = new NBTTagList();
@@ -3482,6 +3606,7 @@ public final class ProcessingOrderJob {
             null);
         job.lastDelivered = tag.getLong("lastDelivered");
         job.lastTarget = tag.getLong("lastTarget");
+        job.born = tag.getLong("born");
         job.targetDelivered = Math.max(0L, tag.getLong("targetDelivered"));
         job.touched.clear();
         NBTTagList touchedTag = tag.getTagList("touched", 8);
@@ -3560,6 +3685,10 @@ public final class ProcessingOrderJob {
             job.returnState = State.DONE;
         }
         job.cancelRequested = tag.getBoolean("cancelRequested");
+        job.paused = tag.getBoolean("paused");
+        job.queued = tag.getBoolean("queued");
+        job.origin = tag.hasKey("origin") ? tag.getString("origin") : "order";
+        job.rule = tag.hasKey("rule") ? tag.getString("rule") : "";
         job.message = tag.getString("message");
         job.patienceTicks = Math.max(0, tag.getInteger("patience"));
         job.idleTicks = Math.max(0, tag.getInteger("idle"));

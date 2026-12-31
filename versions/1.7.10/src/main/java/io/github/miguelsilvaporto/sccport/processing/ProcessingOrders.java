@@ -18,22 +18,21 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 
+import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
+import io.github.miguelsilvaporto.sccport.jobs.JobIds;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.logic.LogicJobLog;
-import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
-import io.github.miguelsilvaporto.sccport.sound.SoundRules;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -41,10 +40,11 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 public final class ProcessingOrders {
 
     private static final String DATA_NAME = "scc_processing_orders";
+    /** Original {@code TerminalBlockEntity.admits()}: main jobs that may run at once. */
+    public static final int ADMISSION_LIMIT = 12;
     private static final Map<World, Integer> MODIFY_COUNTERS = new WeakHashMap<World, Integer>();
     private static final Map<World, OrderTurns> TURNS = new WeakHashMap<World, OrderTurns>();
     private static final Set<Long> BROKEN = new HashSet<Long>();
-    private static volatile long nextId = System.currentTimeMillis();
     private static volatile boolean gateChecked;
     private static volatile boolean hasWork = true;
 
@@ -96,9 +96,8 @@ public final class ProcessingOrders {
         return data;
     }
 
-    public static synchronized long allocateId() {
-        long id = ++nextId;
-        return id;
+    public static long allocateId() {
+        return JobIds.next();
     }
 
     /**
@@ -107,11 +106,74 @@ public final class ProcessingOrders {
      */
     public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
         CraftPlan plan) {
-        return start(world, anchorX, anchorY, anchorZ, player, plan, patienceFor(world, anchorX, anchorY, anchorZ));
+        return start(
+            world,
+            anchorX,
+            anchorY,
+            anchorZ,
+            player,
+            plan,
+            patienceFor(world, anchorX, anchorY, anchorZ),
+            "order");
     }
 
     public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
         CraftPlan plan, int patienceTicks) {
+        return start(world, anchorX, anchorY, anchorZ, player, plan, patienceTicks, "order");
+    }
+
+    public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
+        CraftPlan plan, String origin) {
+        return start(
+            world,
+            anchorX,
+            anchorY,
+            anchorZ,
+            player,
+            plan,
+            patienceFor(world, anchorX, anchorY, anchorZ),
+            origin);
+    }
+
+    /** Starts a persistent job and records which order source owns it. */
+    public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
+        CraftPlan plan, int patienceTicks, String origin) {
+        return startInternal(
+            world,
+            anchorX,
+            anchorY,
+            anchorZ,
+            player == null ? "" : player.getCommandSenderName(),
+            plan,
+            patienceTicks,
+            origin,
+            0L,
+            "");
+    }
+
+    /** Starts a job with the exact id and rule given by the queue. */
+    public static ProcessingOrderJob startWithId(World world, int anchorX, int anchorY, int anchorZ, String playerName,
+        CraftPlan plan, String origin, long id, String rule) {
+        return startInternal(
+            world,
+            anchorX,
+            anchorY,
+            anchorZ,
+            playerName,
+            plan,
+            patienceFor(world, anchorX, anchorY, anchorZ),
+            origin,
+            id,
+            rule);
+    }
+
+    public static ProcessingOrderJob startWithId(World world, int anchorX, int anchorY, int anchorZ, String playerName,
+        CraftPlan plan, int patienceTicks, String origin, long id, String rule) {
+        return startInternal(world, anchorX, anchorY, anchorZ, playerName, plan, patienceTicks, origin, id, rule);
+    }
+
+    private static ProcessingOrderJob startInternal(World world, int anchorX, int anchorY, int anchorZ,
+        String playerName, CraftPlan plan, int patienceTicks, String origin, long id, String rule) {
         if (world == null || world.isRemote || plan == null || !plan.isPossible()) {
             return null;
         }
@@ -120,11 +182,11 @@ public final class ProcessingOrders {
             return null;
         }
         ProcessingOrderJob job = ProcessingOrderJob.create(
-            allocateId(),
+            id > 0L ? id : allocateId(),
             anchorX,
             anchorY,
             anchorZ,
-            player == null ? "" : player.getCommandSenderName(),
+            playerName == null ? "" : playerName,
             plan,
             patienceTicks);
         if (job == null) {
@@ -134,12 +196,119 @@ public final class ProcessingOrders {
         if (!job.begin(host)) {
             return null;
         }
+        job.setOrigin(origin);
+        job.setRule(rule);
+        job.setBorn(world.getTotalWorldTime());
+        if (activeCount(data.store.jobs()) >= ADMISSION_LIMIT) {
+            job.setQueued(true);
+        }
         data.store.add(job);
         data.markDirty();
         hasWork = true;
         gateChecked = false;
         SccStory.record(job.networkKey(), SccStory.Kind.ORDER_PLACED, job.id(), job.amount());
         return job;
+    }
+
+    /** Running, admitted jobs that occupy one of the order slots. */
+    public static int activeCount(List<ProcessingOrderJob> jobs) {
+        int active = 0;
+        if (jobs == null) {
+            return 0;
+        }
+        for (ProcessingOrderJob job : jobs) {
+            if (job != null && !job.isFinished() && !job.isQueued() && !job.isPaused()) {
+                active++;
+            }
+        }
+        return active;
+    }
+
+    private static void promoteQueued(List<ProcessingOrderJob> jobs) {
+        if (jobs == null || jobs.isEmpty()) {
+            return;
+        }
+        int active = activeCount(jobs);
+        if (active >= ADMISSION_LIMIT) {
+            return;
+        }
+        for (ProcessingOrderJob job : jobs) {
+            if (active >= ADMISSION_LIMIT) {
+                break;
+            }
+            if (job != null && job.isQueued() && !job.isPaused() && !job.isFinished()) {
+                job.setQueued(false);
+                active++;
+            }
+        }
+    }
+
+    /** Finds a job of this world by its id; loads saved data lazily like the other operations. */
+    public static ProcessingOrderJob byId(World world, long id) {
+        if (world == null || world.isRemote) {
+            return null;
+        }
+        SavedData data = data(world);
+        if (data == null) {
+            return null;
+        }
+        for (ProcessingOrderJob job : data.store.jobs()) {
+            if (job != null && job.id() == id) {
+                return job;
+            }
+        }
+        return null;
+    }
+
+    public static boolean pauseById(World world, long id, boolean paused) {
+        ProcessingOrderJob job = byId(world, id);
+        if (job == null || !job.setPaused(paused)) {
+            return false;
+        }
+        SavedData data = data(world);
+        if (data != null) {
+            data.markDirty();
+        }
+        return true;
+    }
+
+    public static boolean cancelById(World world, long id) {
+        ProcessingOrderJob job = byId(world, id);
+        if (job == null) {
+            return false;
+        }
+        boolean changed = job.cancel(new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ()));
+        if (changed) {
+            SavedData data = data(world);
+            if (data != null) {
+                data.markDirty();
+            }
+            hasWork = true;
+            gateChecked = false;
+        }
+        return changed;
+    }
+
+    /** Moves a queued job up (-1) or down (+1) among the queued jobs. */
+    public static boolean moveQueued(World world, long id, int delta) {
+        if (world == null || world.isRemote || delta == 0) {
+            return false;
+        }
+        SavedData data = data(world);
+        if (data == null) {
+            return false;
+        }
+        boolean moved = false;
+        for (ProcessingOrderJob job : data.store.jobs()) {
+            if (job != null && job.id() == id && job.isQueued()) {
+                moved = data.store.move(job, delta);
+                break;
+            }
+        }
+        if (moved) {
+            data.markDirty();
+        }
+        return moved;
     }
 
     private static int patienceFor(World world, int x, int y, int z) {
@@ -189,6 +358,7 @@ public final class ProcessingOrders {
         if (current.isEmpty()) {
             return 0;
         }
+        promoteQueued(current);
         boolean removed = false;
         long now = world.getTotalWorldTime();
         int dimension = world.provider == null ? 0 : world.provider.dimensionId;
@@ -199,6 +369,9 @@ public final class ProcessingOrders {
             TURNS.put(world, turns);
         }
         for (ProcessingOrderJob job : turns.due(current, now)) {
+            if (job == null || job.isQueued()) {
+                continue;
+            }
             long start = System.nanoTime();
             WorldOrderHost jobHost = new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ(), machines);
             try {
@@ -216,13 +389,14 @@ public final class ProcessingOrders {
             if (job.isFinished()) {
                 data.store.remove(job);
                 removed = true;
+                boolean ok = job.state() == ProcessingOrderJob.State.DONE;
+                boolean cancelled = job.state() == ProcessingOrderJob.State.CANCELLED;
                 SccStory.record(
                     job.networkKey(),
-                    job.state() == ProcessingOrderJob.State.CANCELLED ? SccStory.Kind.ORDER_CANCELLED
-                        : SccStory.Kind.ORDER_FINISHED,
+                    cancelled ? SccStory.Kind.ORDER_CANCELLED : SccStory.Kind.ORDER_FINISHED,
                     job.id(),
                     job.state());
-                if (job.state() == ProcessingOrderJob.State.DONE) {
+                if (ok) {
                     MinecraftServer server = MinecraftServer.getServer();
                     net.minecraft.entity.player.EntityPlayerMP player = server == null
                         || server.getConfigurationManager() == null ? null
@@ -240,16 +414,24 @@ public final class ProcessingOrders {
                         }
                     }
                 }
-                LogicJobLog.note(
-                    world,
-                    job.anchorX(),
-                    job.anchorY(),
-                    job.anchorZ(),
-                    job.target(),
-                    job.state() == ProcessingOrderJob.State.DONE,
-                    job.state() == ProcessingOrderJob.State.CANCELLED);
-                tellFailure(job);
-                tellSound(world, job);
+                LogicJobLog.note(world, job.anchorX(), job.anchorY(), job.anchorZ(), job.target(), ok, cancelled);
+                io.github.miguelsilvaporto.sccport.jobs.JobView view = null;
+                String detail = "";
+                try {
+                    view = io.github.miguelsilvaporto.sccport.jobs.JobCatalog
+                        .processingView(world, jobHost.view(), job);
+                    if (view != null) {
+                        detail = io.github.miguelsilvaporto.sccport.jobs.JobDetails.detailText(view);
+                    }
+                } catch (RuntimeException e) {
+                    SccPort.LOG.warn("Could not build the finished job report", e);
+                }
+                String status = ok ? "done" : (cancelled ? "cancelled" : "failed");
+                String chatReason = ok || cancelled ? status
+                    : (job.message()
+                        .isEmpty() ? "scc.msg.job.reason.failed" : job.message());
+                io.github.miguelsilvaporto.sccport.jobs.JobNotices
+                    .finished(world, view, ok, cancelled, false, status, chatReason, detail);
             }
         }
         Integer ticks = MODIFY_COUNTERS.get(world);
@@ -280,36 +462,6 @@ public final class ProcessingOrders {
                 error,
                 SccLog.Context.at(job.anchorX(), job.anchorY(), job.anchorZ())
                     .network(job.networkKey()));
-        }
-    }
-
-    /** Original JobSounds: job_done on success, job_stuck on failure, silent on cancel. */
-    private static void tellSound(World world, ProcessingOrderJob job) {
-        boolean success = job.state() == ProcessingOrderJob.State.DONE;
-        String reason = success ? "done" : (job.state() == ProcessingOrderJob.State.CANCELLED ? "cancelled" : "failed");
-        if (SoundRules.jobShouldSound(success, reason)) {
-            ServerSounds.jobEnded(world, job.playerName(), success, reason);
-        }
-    }
-
-    /** An order that ends without its result must not end silently; its items are back in the network. */
-    private static void tellFailure(ProcessingOrderJob job) {
-        if (job.state() != ProcessingOrderJob.State.FAILED || job.target() == null) {
-            return;
-        }
-        MinecraftServer server = MinecraftServer.getServer();
-        EntityPlayerMP player = server == null || server.getConfigurationManager() == null ? null
-            : server.getConfigurationManager()
-                .func_152612_a(job.playerName());
-        if (player != null) {
-            player.addChatMessage(
-                new ChatComponentTranslation(
-                    "scc_processing.order.failed",
-                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(job.amount()),
-                    job.target()
-                        .toStack(1)
-                        .func_151000_E(),
-                    Localized.chat(job.message())));
         }
     }
 

@@ -38,14 +38,18 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
 import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
+import io.github.miguelsilvaporto.sccport.order.OrderQueue;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
+import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -639,7 +643,8 @@ public final class StandingOrders {
         prunePendingPlans();
         pruneActiveJobs();
         PlannerContext context = new PlannerContext();
-        context.stock = new LinkedHashMap<ItemKey, Long>(view.list());
+        context.stock = io.github.miguelsilvaporto.sccport.order.OrderReservations
+            .stockForPlanning(world, view, view.list());
         int storages = view.storages()
             .size();
         if (storages != lastStorages) {
@@ -768,13 +773,24 @@ public final class StandingOrders {
             rule.status = "busy";
             return;
         }
-        if (activeJobs.size() + pendingPlans.size() >= MAX_RULE_JOBS) {
-            rule.status = "busy";
-            return;
-        }
-        if (activeFor(rule.id) >= rule.maxJobs) {
-            rule.status = "busy";
-            return;
+        if (OrderQueue.available(world)) {
+            if (OrderQueue.standingActive(world, view) + pendingPlans.size() >= MAX_RULE_JOBS) {
+                rule.status = "busy";
+                return;
+            }
+            if (OrderQueue.jobsOfRule(world, view, rule.id) >= rule.maxJobs) {
+                rule.status = "busy";
+                return;
+            }
+        } else {
+            if (activeJobs.size() + pendingPlans.size() >= MAX_RULE_JOBS) {
+                rule.status = "busy";
+                return;
+            }
+            if (activeFor(rule.id) >= rule.maxJobs) {
+                rule.status = "busy";
+                return;
+            }
         }
         RecipePreparer preparer = RecipePreparer.current();
         if (preparer == null || !preparer.isReady()) {
@@ -927,9 +943,29 @@ public final class StandingOrders {
         rule.ratio.put(pending.inputKey, Double.valueOf((double) consumed / Math.max(1L, created)));
         boolean machineStep = hasMachineStep(plan);
         boolean accepted = false;
-        if (machineStep) {
+        if (OrderQueue.available(world) && (machineStep || CrafterOrderRouting.hasWorkingCrafter(world, view))) {
+            OrderQueue.Request request = new OrderQueue.Request();
+            request.x = controller.xCoord;
+            request.y = controller.yCoord;
+            request.z = controller.zCoord;
+            request.networkKey = WorldOrderHost.networkKeyOf(view);
+            request.target = pending.outputKey;
+            request.amount = (int) Math.max(1L, Math.min(1000000L, plan.getTargetAmount()));
+            request.ownerName = controller.ownerName();
+            request.ownerId = controller.owner() == null ? ""
+                : controller.owner()
+                    .toString();
+            request.origin = "standing";
+            request.rule = rule.id;
+            request.plan = plan;
+            request.view = view;
+            OrderQueue.Outcome outcome = OrderQueue.submit(world, request, plan);
+            if (outcome == OrderQueue.Outcome.STARTED || outcome == OrderQueue.Outcome.QUEUED) {
+                accepted = true;
+            }
+        } else if (machineStep) {
             ProcessingOrderJob job = ProcessingOrders
-                .start(world, controller.xCoord, controller.yCoord, controller.zCoord, null, plan);
+                .start(world, controller.xCoord, controller.yCoord, controller.zCoord, null, plan, "standing");
             if (job != null) {
                 activeJobs.add(job);
                 ruleJobs.add(new RuleJob(rule.id, job));
@@ -937,11 +973,26 @@ public final class StandingOrders {
             }
         } else {
             ExecutionResult result = CraftExecutor.execute(plan, view, new NetworkFluidStore(new NetworkFluids(view)));
-            if (result != null && result.isSuccess()) {
+            boolean ok = result != null && result.isSuccess();
+            if (ok) {
                 accepted = true;
             } else if (result != null) {
                 recoverHomeless(world, view, controller, result.getHomeless());
             }
+            String reason = ok ? "done"
+                : (result == null || result.getReason() == null ? "failed" : result.getReason());
+            JobNotices.direct(
+                world,
+                "standing",
+                controller.xCoord,
+                controller.yCoord,
+                controller.zCoord,
+                WorldOrderHost.networkKeyOf(view),
+                pending.outputKey,
+                created,
+                controller.ownerName(),
+                ok,
+                reason);
         }
         if (!accepted) {
             rule.status = "rejected";

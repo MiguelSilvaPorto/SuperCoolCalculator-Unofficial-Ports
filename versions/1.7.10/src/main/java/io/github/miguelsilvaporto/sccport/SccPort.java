@@ -383,6 +383,8 @@ public class SccPort {
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
+        io.github.miguelsilvaporto.sccport.jobs.JobActivity.clear();
+        io.github.miguelsilvaporto.sccport.jobs.JobEndLog.clear();
     }
 
     @Mod.EventHandler
@@ -397,6 +399,8 @@ public class SccPort {
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
+        io.github.miguelsilvaporto.sccport.jobs.JobActivity.clear();
+        io.github.miguelsilvaporto.sccport.jobs.JobEndLog.clear();
         FacadePositions.clear();
         lastTickStart = 0L;
         SccLog.stop();

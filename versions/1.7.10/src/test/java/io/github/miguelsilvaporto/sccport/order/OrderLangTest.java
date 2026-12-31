@@ -25,6 +25,7 @@ class OrderLangTest {
         OrderKeys.REASON_TOO_COMPLEX,
         OrderKeys.REASON_FAILED,
         OrderKeys.REASON_BUSY,
+        OrderKeys.REASON_QUEUE_FULL,
         OrderKeys.REASON_EXECUTION,
         OrderKeys.REASON_FLUID_STORAGE,
         OrderKeys.MSG_ORDERED,
