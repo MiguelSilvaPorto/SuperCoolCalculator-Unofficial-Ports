@@ -5,6 +5,8 @@
 package io.github.miguelsilvaporto.sccport.container;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.ICrafting;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
@@ -49,7 +51,36 @@ public abstract class SccContainer extends Container {
                 }
             }
         }
-        return super.slotClick(slotId, button, mode, player);
+        ItemStack result = super.slotClick(slotId, button, mode, player);
+        if (mode == 1 && player.worldObj != null && !player.worldObj.isRemote) {
+            resend = true;
+        }
+        return result;
+    }
+
+    /**
+     * After a click both sides agree on, the game writes the changes down as sent without sending them. A Shift click
+     * whose result only the server knows left items on the screen that were gone, and hid those that had come.
+     */
+    private boolean resend;
+
+    @Override
+    public void detectAndSendChanges() {
+        if (resend) {
+            boolean later = false;
+            for (Object each : crafters) {
+                later |= each instanceof EntityPlayerMP && ((EntityPlayerMP) each).isChangingQuantityOnly;
+            }
+            if (!later) {
+                resend = false;
+                for (Object each : crafters) {
+                    if (each instanceof ICrafting) {
+                        ((ICrafting) each).sendContainerAndContentsToPlayer(this, getInventory());
+                    }
+                }
+            }
+        }
+        super.detectAndSendChanges();
     }
 
     private ItemStack numberKeyClick(int slotId, int button, EntityPlayer player) {

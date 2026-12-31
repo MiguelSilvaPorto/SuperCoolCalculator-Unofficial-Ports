@@ -560,9 +560,9 @@ public class TileEntityCalculationCrafter extends TileEntity {
         setActive(true);
 
         pace = Math.min(pace + paceSpeed / (double) speed(), 64.0D);
-        int rounds = (int) pace;
+        int rounds = (int) (pace + 1.0E-9D); // ten times a tenth is a little less than one
         if (rounds > 0) {
-            pace -= rounds;
+            pace = Math.max(0.0D, pace - rounds);
             int budget = capacity() * rounds;
             int passes = budget;
             for (int pass = 0; pass < passes && budget > 0; pass++) {

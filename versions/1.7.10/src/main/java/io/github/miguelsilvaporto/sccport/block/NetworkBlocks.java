@@ -34,10 +34,14 @@ public final class NetworkBlocks {
 
     private NetworkBlocks() {}
 
-    /** With a cable or a connector in the hand a click places it, as in the original, and opens no window. */
+    /**
+     * A click opens the window of a machine whatever is in the hand; a cable or connector goes onto it with Shift. The
+     * empty side of a cable has no window, so there it is placed without Shift too.
+     */
     public static boolean placesPart(EntityPlayer player) {
         ItemStack held = player == null ? null : player.getCurrentEquippedItem();
-        return held != null && (held.getItem() instanceof ItemCable || held.getItem() instanceof ItemStorageConnector
+        return held != null && player.isSneaking()
+            && (held.getItem() instanceof ItemCable || held.getItem() instanceof ItemStorageConnector
             || held.getItem() instanceof ItemTerminalPanel
             || held.getItem() instanceof ItemMonitor
             || held.getItem() instanceof io.github.miguelsilvaporto.sccport.facade.FacadeItem
