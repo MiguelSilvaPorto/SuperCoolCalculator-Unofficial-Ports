@@ -18,6 +18,7 @@ import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
+import io.github.miguelsilvaporto.sccport.NetworkEvents;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
@@ -30,9 +31,11 @@ import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
  * on. The state is cached for ten ticks per player, as in the original.
  *
  * <p>
- * 1.7.10's EntityItemPickupEvent cannot be cancelled: taking everything empties the entity's
- * stack so vanilla drops it with {@code setDead()}, and a partial take leaves the remainder for
- * the normal pickup right after the event. Nothing is lost or duplicated.
+ * 1.7.10's EntityItemPickupEvent is {@code @Cancelable}: taking everything empties the entity
+ * stack, marks it dead and cancels the event so vanilla does not pick it up a second time. A
+ * partial take leaves the remainder in the entity and does not cancel, so the normal pickup
+ * adds that remainder to the player inventory right after the event. Nothing is lost or
+ * duplicated.
  */
 public final class MagnetPickup {
 
@@ -115,6 +118,7 @@ public final class MagnetPickup {
                 stack.stackSize = 0;
                 entity.setEntityItemStack(stack);
                 entity.setDead();
+                NetworkEvents.cancel(event);
             } else {
                 stack.stackSize = remaining;
                 entity.setEntityItemStack(stack);
