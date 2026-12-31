@@ -670,13 +670,7 @@ class OrderBookServerTest {
             new BlockStorageConnector(),
             ForgeDirection.UP.ordinal(),
             new TileEntityStorageConnector(ForgeDirection.UP.ordinal()));
-        world.put(
-            1,
-            TY + 2,
-            0,
-            new SecurityTestSupport.TestBlock(net.minecraft.block.material.Material.air),
-            0,
-            chest);
+        world.put(1, TY + 2, 0, new SecurityTestSupport.TestBlock(net.minecraft.block.material.Material.air), 0, chest);
         NetworkCache.clear();
         NetworkView view = NetworkCache.view(world, TX, TY, TZ);
         assertNotNull(view);
