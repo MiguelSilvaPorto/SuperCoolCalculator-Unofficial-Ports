@@ -30,7 +30,6 @@ import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.jobs.JobIds;
-import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.logic.LogicJobLog;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;

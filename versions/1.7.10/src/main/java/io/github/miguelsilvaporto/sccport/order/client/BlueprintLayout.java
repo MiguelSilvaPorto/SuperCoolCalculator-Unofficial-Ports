@@ -15,7 +15,7 @@ public final class BlueprintLayout {
 
     public static final int PANEL_W_MAX = 460;
     public static final int PANEL_H_MAX = 276;
-    public static final int LEFT_W = 150;
+    public static final int LEFT_W = 100;
     public static final int ROW_H = 18;
     public static final int SRC_ROW = 12;
     /** Space reserved for the Craftable column, enough for "Sem receita" plus a gap. */
@@ -110,7 +110,7 @@ public final class BlueprintLayout {
         layout.button("folder", text.text("scc.gui.blueprint.folder"), 6, h - 40, 74, 15, 51);
         layout.button("rescan", text.text("scc.gui.blueprint.rescan"), 82, h - 40, 74, 15, 51);
         layout.label(text.text("scc.gui.blueprint.files"), 6, 38, Math.min(140, Math.max(10, w - 12)), true);
-        layout.lines(text.text("scc.gui.blueprint.nofiles"), 10, 51, 142, 8);
+        layout.lines(text.text("scc.gui.blueprint.nofiles"), 10, 51, Math.min(142, LEFT_W - 2), 8);
         int rx = rx(0);
         int rw = rw(w, 0);
         int need = colNeed(0, w);
@@ -156,7 +156,7 @@ public final class BlueprintLayout {
         layout.button("folder", text.text("scc.gui.blueprint.folder"), 6, h - 40, 74, 15, 51);
         layout.button("rescan", text.text("scc.gui.blueprint.rescan"), 82, h - 40, 74, 15, 51);
         layout.label(text.text("scc.gui.blueprint.files"), 6, 38, Math.min(140, Math.max(10, w - 12)), true);
-        layout.lines(text.text("scc.gui.blueprint.nofiles"), 10, 51, 142, 8);
+        layout.lines(text.text("scc.gui.blueprint.nofiles"), 10, 51, Math.min(142, LEFT_W - 2), 8);
         int rx = rx(0);
         int rw = rw(w, 0);
         layout.lines(text.text("scc.gui.blueprint.pick"), rx + 4, 40, Math.max(10, rw - 8), 8);

@@ -450,7 +450,6 @@ public final class Meteors {
             int[] meteor = Crater.dig(world, pos[0], pos[1], pos[2], radius, world.rand);
             impactEffects(world, Vec3.createVectorHelper(meteor[0] + 0.5D, meteor[1] + 0.5D, meteor[2] + 0.5D), radius);
             tellWhere(world, Vec3.createVectorHelper(pos[0] + 0.5D, pos[1] + 0.5D, pos[2] + 0.5D));
-            tell(world, Vec3.createVectorHelper(pos[0] + 0.5D, pos[1] + 1.0D, pos[2] + 0.5D), "scc.meteor.impact");
         } else if (mode == 1) {
             if (harvester == null || harvester.isInvalid()
                 || !world.blockExists(harvester.xCoord, harvester.yCoord, harvester.zCoord)) {

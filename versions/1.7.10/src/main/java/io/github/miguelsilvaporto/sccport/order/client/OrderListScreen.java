@@ -1416,11 +1416,9 @@ public final class OrderListScreen extends GuiScreen {
         }
 
         if (status != null) {
-            TextFit.Fit fit = SccGui
-                .fittedText(fontRendererObj, status, left + 6, top + panelH - 16, panelW - 186, statusColor);
-            if (fit.cut && mouseX >= left + 6
-                && mouseX < left + 6 + panelW - 186
-                && mouseY >= top + panelH - 18
+            drawWrapped(status, left + 6, top + panelH - 24, panelW - 186, 2, statusColor);
+            if (mouseX >= left + 6 && mouseX < left + 6 + panelW - 186
+                && mouseY >= top + panelH - 26
                 && mouseY < top + panelH - 6) {
                 hoverTip = Collections.singletonList(status);
             }

@@ -554,7 +554,6 @@ class CosmosMeteorSystemTest {
             assertEquals(BlockMeteorite.META_HOT, world.getBlockMetadata(10, meteorY, 10));
             assertTrue(near.damageTaken >= 4.0F);
             assertTrue(containsKey(near, "scc.meteor.impact.where"));
-            assertTrue(containsKey(near, "scc.meteor.impact"));
             assertTrue(containsKey(far, "scc.meteor.impact.where"));
 
             // Burn in an unloaded target chunk (never loads it).

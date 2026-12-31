@@ -66,6 +66,11 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
     }
 
     @Override
+    public int wantedGuiScale() {
+        return 0;
+    }
+
+    @Override
     protected String windowTitle() {
         return CosmosText.tr("block.scc.stellar_observatory", "Stellar Observatory");
     }
