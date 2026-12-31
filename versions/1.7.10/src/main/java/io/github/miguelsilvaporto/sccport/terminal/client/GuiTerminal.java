@@ -2137,6 +2137,10 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         String stacks = TerminalNumbers.stacks(entry.getCount(), stack.getMaxStackSize());
         String count = ClientLanguage.grouped(entry.getCount()) + (stacks.isEmpty() ? "" : "  (" + stacks + ")");
         lines.add(1, EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.stock.total", count));
+        String wear = ItemWear.line(stack);
+        if (wear != null) {
+            lines.add(2, EnumChatFormatting.GRAY + wear);
+        }
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint"));
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint2"));
         if (canOrder(entry.getKey())) {
@@ -2450,6 +2454,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                         SccGui
                             .aboveItem(() -> SccGui.rect(flashX + 1, flashY + 1, flashX + 17, flashY + 17, flashColor));
                     }
+                    ItemWear.draw(entry.getIcon(), x + 1, y + 1);
                     if (entry.getCount() > 1L) {
                         int color = SccGui.blend(SccGui.COUNT_TEXT, SccGui.FLASH_TO, TerminalFlashes.STRENGTH * flash);
                         SccGui.count(fontRendererObj, x, y, TerminalNumbers.shortNumber(entry.getCount()), true, color);
