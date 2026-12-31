@@ -102,6 +102,15 @@ import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 public class ProvaFabricaCircuito {
 
     private static final int MAX_LINE = 400;
+    /**
+     * Stage selector. 1 = EBF structure check, 2 = freezer structure check,
+     * 3+ = cumulative machine chain from the reference circuit plan (each stage adds one machine
+     * step boundary; stock is raw only, so previous outputs must be produced by proven machines).
+     * Stage 999 = full factory (all three circuits).
+     */
+    private static final int STAGE = 1;
+    private static final String STAGE_REFERENCE = "Circuit_Basic";
+
     private static final int BASE_Y = 10;
     private static final int CHAO = BASE_Y - 3;
     private static final int Z_MACHINE = 0;
@@ -110,7 +119,7 @@ public class ProvaFabricaCircuito {
     private static final int START_X = 14;
     private static final long RECIPE_WAIT_NANOS = 6L * 60L * 1_000_000_000L;
     private static final long PLAN_TIMEOUT_NANOS = 300L * 1_000_000_000L;
-    private static final long HARD_LIMIT_NANOS = 28L * 60L * 1_000_000_000L;
+    private static final long HARD_LIMIT_NANOS = (STAGE == 999 ? 28L : 12L) * 60L * 1_000_000_000L;
     private static final long STALL_TICKS = 20L * 60L;
     private static final long CANCEL_WAIT_TICKS = 20L * 30L;
     private static final long THIRD_ORDER_RESERVE_NANOS = 90L * 1_000_000_000L;
@@ -206,6 +215,9 @@ public class ProvaFabricaCircuito {
     private static final List<PendingStructure> pendingStructures = new ArrayList<PendingStructure>();
     private static boolean generatorLogged;
     private static boolean powerDebugLogged;
+    private static Boolean structureOk;
+    private static String structureLast = "";
+    private static boolean stageReported;
 
     private static RecipePreparer preparer;
     private static Map<ItemKey, Long> rawStock;
@@ -218,6 +230,9 @@ public class ProvaFabricaCircuito {
     private static PlanTask currentTask;
     private static int orderStartedTick;
     private static long orderStartedNanos;
+    private static StageDef activeStage;
+    private static List<String> stageMachines = new ArrayList<String>();
+    private static long stageTicks;
 
     private static volatile boolean planningDone;
     private static volatile boolean planningCancel;
@@ -296,6 +311,32 @@ public class ProvaFabricaCircuito {
             this.suffix = suffix;
             this.tier = tier;
             this.x = x;
+        }
+    }
+
+    private static final class StageDef {
+
+        final int number;
+        final String name;
+        final String structureType; // non-null for structure-only stage
+        final String targetConstant;
+        final String targetLabel;
+        final int amount;
+        final List<String> allowedTypes; // null means "all types needed by selected plan"
+
+        StageDef(int number, String name, String structureType, String targetConstant, String targetLabel,
+            int amount, List<String> allowedTypes) {
+            this.number = number;
+            this.name = name;
+            this.structureType = structureType;
+            this.targetConstant = targetConstant;
+            this.targetLabel = targetLabel;
+            this.amount = amount;
+            this.allowedTypes = allowedTypes;
+        }
+
+        boolean isStructureOnly() {
+            return structureType != null;
         }
     }
 
@@ -1175,6 +1216,80 @@ public class ProvaFabricaCircuito {
         return suffix == null ? null : MACHINE_SUFFIX.get(suffix);
     }
 
+    private static boolean isStructureStage() {
+        return STAGE == 1 || STAGE == 2;
+    }
+
+    private static String stageStructureType() {
+        if (STAGE == 1) {
+            return "gregtech:gt.recipe.blastfurnace";
+        }
+        if (STAGE == 2) {
+            return "gregtech:gt.recipe.vacuumfreezer";
+        }
+        return null;
+    }
+
+    private static long stageStepAmount(CraftStep step) {
+        if (step == null || step.getRecipe() == null) {
+            return 0L;
+        }
+        return step.getTimes() * (long) step.getRecipe().getOutputCount();
+    }
+
+    private static String stageStepOutputName(CraftStep step) {
+        if (step == null || step.getRecipe() == null) {
+            return "?";
+        }
+        ItemKey key = step.getRecipe().getOutputKey();
+        if (key == null) {
+            return "?";
+        }
+        return describeKey(key);
+    }
+
+    private static List<CraftStep> collectStageBoundaries(CraftPlan plan) {
+        List<CraftStep> boundaries = new ArrayList<CraftStep>();
+        Set<String> seen = new LinkedHashSet<String>();
+        if (plan == null || plan.getSteps() == null) {
+            return boundaries;
+        }
+        for (CraftStep step : plan.getSteps()) {
+            if (step == null || step.getRecipe() == null || !step.getRecipe().isMachineRecipe()) {
+                continue;
+            }
+            String type = step.getRecipe().getMachineType();
+            if (type == null || seen.contains(type)) {
+                continue;
+            }
+            seen.add(type);
+            boundaries.add(step);
+        }
+        return boundaries;
+    }
+
+    private static void printPlanSteps(String label, CraftPlan plan) {
+        if (plan == null || plan.getSteps() == null) {
+            diz("PASSOS " + label + " sem plano");
+            return;
+        }
+        int index = 0;
+        for (CraftStep step : plan.getSteps()) {
+            if (step == null || step.getRecipe() == null) {
+                continue;
+            }
+            CraftRecipe recipe = step.getRecipe();
+            diz("PASSO " + label + " #" + index
+                + " maq=" + (recipe.isMachineRecipe() ? recipe.getMachineType() : "craft")
+                + " saida=" + stageStepOutputName(step)
+                + " runs=" + step.getTimes()
+                + " saidaTotal=" + stageStepAmount(step)
+                + " insumos=" + describeItemMap(step.getItemsUsed(), 140)
+                + " fluidos=" + describeFluidMap(step.getFluidUsed(), 120));
+            index++;
+        }
+    }
+
     private static List<String> supportedTypesFrom(Map<String, Object> maps) {
         List<String> found = new ArrayList<String>();
         for (String type : TYPICAL_TYPES) {
@@ -1223,12 +1338,11 @@ public class ProvaFabricaCircuito {
         phaseStartedNanos = planningStartedNanos;
         final PlanResult answer = new PlanResult();
         planningResult = answer;
-        final List<String> targetConstants = Arrays.asList("Circuit_Parts_Vacuum_Tube", "Circuit_Basic", "Circuit_Good");
-        final List<String> targetLabels = Arrays.asList("Vacuum Tube (ULV)", "Electronic Circuit (LV)", "Good Electronic Circuit (MV)");
         final Map<ItemKey, Long> template = new LinkedHashMap<ItemKey, Long>(rawStock);
         final Map<String, Object> maps = new LinkedHashMap<String, Object>(gtMaps);
         final List<String> types = new ArrayList<String>(supportedTypes);
         final PlanEnvironment environment = planEnvironment;
+        final int stage = STAGE;
         Thread worker = new Thread(new Runnable() {
 
             @Override
@@ -1236,7 +1350,7 @@ public class ProvaFabricaCircuito {
                 try {
                     RecipePreparer current = RecipePreparer.current() != null ? RecipePreparer.current() : preparer;
                     answer.lines.add(
-                        "FONTE maquinas suportadas=" + types.size() + " [" + compact(types, 260) + "]");
+                        "FONTE maquinas suportadas=" + types.size() + " [" + compact(types, 260) + "] stage=" + stage);
                     List<MachineRecipeIndex> indexes = new ArrayList<MachineRecipeIndex>();
                     for (String type : types) {
                         try {
@@ -1275,7 +1389,33 @@ public class ProvaFabricaCircuito {
                     RecipeSource source = new CompositeSource(
                         current == null ? RecipeSource.empty() : current,
                         indexes);
+
+                    if (isStructureStage()) {
+                        String stype = stageStructureType();
+                        activeStage = new StageDef(stage, "estrutura " + stype, stype, null, null, 0, null);
+                        stageMachines.clear();
+                        stageMachines.add(stype);
+                        answer.lines.add("ESTAGIO " + stage + " estrutura=" + stype + " (sem plano de receita)");
+                        planningDone = true;
+                        return;
+                    }
+
+                    final List<String> targetConstants = new ArrayList<String>();
+                    final List<String> targetLabels = new ArrayList<String>();
+                    if (stage == 999) {
+                        targetConstants.add("Circuit_Parts_Vacuum_Tube");
+                        targetConstants.add("Circuit_Basic");
+                        targetConstants.add("Circuit_Good");
+                        targetLabels.add("Vacuum Tube (ULV)");
+                        targetLabels.add("Electronic Circuit (LV)");
+                        targetLabels.add("Good Electronic Circuit (MV)");
+                    } else {
+                        targetConstants.add(STAGE_REFERENCE);
+                        targetLabels.add("Referencia " + STAGE_REFERENCE);
+                    }
+
                     Set<String> freeCircuits = new LinkedHashSet<String>(types);
+                    List<PlanTask> planned = new ArrayList<PlanTask>();
                     for (int i = 0; i < targetConstants.size(); i++) {
                         if (planningCancel || now() - planningStartedNanos > PLAN_TIMEOUT_NANOS) {
                             answer.error = "tempo do planejamento esgotado";
@@ -1358,9 +1498,95 @@ public class ProvaFabricaCircuito {
                             answer.lines.add(
                                 "  FLUIDOS " + task.label + " usados=" + describeFluidMap(plan.getFluidUsed(), 200)
                                     + " faltam=" + describeFluidMap(plan.getMissingFluids(), 200));
+                            printPlanSteps(task.label, plan);
                         }
-                        answer.tasks.add(task);
+                        planned.add(task);
                     }
+
+                    if (stage == 999) {
+                        answer.tasks.addAll(planned);
+                    } else if (!planned.isEmpty()) {
+                        PlanTask ref = planned.get(0);
+                        List<CraftStep> boundaries = collectStageBoundaries(ref.plan);
+                        answer.lines.add("ESTAGIO_REF " + ref.label + " fronteiras=" + boundaries.size());
+                        for (int bi = 0; bi < boundaries.size(); bi++) {
+                            CraftStep b = boundaries.get(bi);
+                            answer.lines.add("  FRONTEIRA " + (bi + 3) + " maq=" + b.getRecipe().getMachineType()
+                                + " saida=" + stageStepOutputName(b)
+                                + " qtd=" + stageStepAmount(b)
+                                + " runs=" + b.getTimes());
+                        }
+                        int boundaryIndex = stage - 3;
+                        if (boundaryIndex < 0 || boundaryIndex >= boundaries.size()) {
+                            answer.error = "estagio " + stage + " fora do intervalo (3.." + (2 + boundaries.size()) + ")";
+                        } else {
+                            CraftStep boundary = boundaries.get(boundaryIndex);
+                            List<String> allowed = new ArrayList<String>();
+                            for (int bi = 0; bi <= boundaryIndex; bi++) {
+                                String mt = boundaries.get(bi).getRecipe().getMachineType();
+                                if (mt != null && !allowed.contains(mt)) {
+                                    allowed.add(mt);
+                                }
+                            }
+                            ItemStack targetOut = boundary.getRecipe().getOutput();
+                            long amount = stageStepAmount(boundary);
+                            if (targetOut == null || amount <= 0L) {
+                                answer.error = "fronteira do estagio " + stage + " sem saida valida";
+                            } else {
+                                ItemStack stageTarget = targetOut.copy();
+                                stageTarget.stackSize = 1;
+                                PlanEnvironment stageEnv = makeEnvironment(allowed);
+                                Set<String> stageFree = new LinkedHashSet<String>(allowed);
+                                final long beganNanos = planningStartedNanos;
+                                BooleanSupplier cancel = new BooleanSupplier() {
+
+                                    @Override
+                                    public boolean getAsBoolean() {
+                                        return planningCancel || now() - beganNanos > PLAN_TIMEOUT_NANOS;
+                                    }
+                                };
+                                CraftPlan stagePlan = CraftPlanner.plan(
+                                    stageTarget.copy(),
+                                    amount,
+                                    new LinkedHashMap<ItemKey, Long>(template),
+                                    source,
+                                    planningWater(),
+                                    FluidOption.AUTO,
+                                    Collections.<ItemKey>emptyList(),
+                                    new LinkedHashMap<ItemKey, Long>(template),
+                                    Collections.<ItemKey>emptySet(),
+                                    stageFree,
+                                    RecipeChoices.NONE,
+                                    stageEnv,
+                                    cancel);
+                                PlanTask st = new PlanTask();
+                                st.label = "Stage " + stage + " " + describeKey(ItemKey.of(stageTarget)) + " x" + amount;
+                                st.constant = "STAGE_" + stage;
+                                st.target = stageTarget;
+                                st.key = ItemKey.of(stageTarget);
+                                st.plan = stagePlan;
+                                activeStage = new StageDef(stage, st.label, null, null, st.label, (int) Math.min((long) Integer.MAX_VALUE, amount), allowed);
+                                stageMachines.clear();
+                                stageMachines.addAll(allowed);
+                                if (stagePlan == null || !stagePlan.isPossible()) {
+                                    st.stateText = "impossivel";
+                                    answer.lines.add("ESTAGIO " + stage + " impossivel alvo=" + st.label
+                                        + " maquinas=" + compact(allowed, 200)
+                                        + " faltamItens=" + (stagePlan == null ? "?" : describeItemMap(stagePlan.getMissingItems(), 160))
+                                        + " faltamFluidos=" + (stagePlan == null ? "?" : describeFluidMap(stagePlan.getMissingFluids(), 120)));
+                                } else {
+                                    st.stateText = "planejado";
+                                    answer.lines.add("ESTAGIO " + stage + " planejado alvo=" + st.label
+                                        + " maquinas=" + compact(allowed, 200)
+                                        + " passos=" + stagePlan.getSteps().size()
+                                        + " fluidosUsados=" + describeFluidMap(stagePlan.getFluidUsed(), 200));
+                                    printPlanSteps(st.label, stagePlan);
+                                }
+                                answer.tasks.add(st);
+                            }
+                        }
+                    }
+
                     if (answer.error == null && !planningCancel) {
                         Set<String> warm = new LinkedHashSet<String>();
                         for (PlanTask task : answer.tasks) {
@@ -1620,6 +1846,28 @@ public class ProvaFabricaCircuito {
             machineSpecs.add(spec);
             x += "Multi".equals(suffix) ? 5 : 3;
         }
+        stageMachines.clear();
+        for (MachineSpec spec : machineSpecs) {
+            stageMachines.add(spec.type);
+        }
+    }
+
+    private static void buildStructureStageSpecs() {
+        machineSpecs.clear();
+        powerTargets.clear();
+        stageMachines.clear();
+        String type = stageStructureType();
+        if (type == null) {
+            falhar("estagio de estrutura sem tipo");
+            return;
+        }
+        String suffix = suffixFor(type);
+        if (suffix == null) {
+            falhar("estrutura sem sufixo: " + type);
+            return;
+        }
+        machineSpecs.add(new MachineSpec(type, suffix, 3, START_X));
+        stageMachines.add(type);
     }
 
     private static int maxStationX() {
@@ -1875,22 +2123,146 @@ public class ProvaFabricaCircuito {
         Object meta = callNamed("meta " + what, controller, "getMetaTileEntity");
         if (meta == FAILED || meta == null) {
             diz("AVISO " + what + " sem meta para conferir estrutura");
+            structureLast = "sem meta para " + what;
+            structureOk = Boolean.FALSE;
             return;
         }
         Object result = callNamed("estrutura " + what, meta, "checkStructure", Boolean.TRUE, controller);
         if (result == FAILED) {
-            diz("AVISO nao consegui chamar checkStructure do " + what + " em " + cx + "," + cy + "," + cz);
+            structureLast = "nao consegui chamar checkStructure do " + what;
+            structureOk = Boolean.FALSE;
+            diz("AVISO " + structureLast + " em " + cx + "," + cy + "," + cz);
             return;
         }
         if (Boolean.TRUE.equals(result)) {
-            diz("CERTO estrutura " + what + " formada em " + cx + "," + cy + "," + cz);
+            structureOk = Boolean.TRUE;
+            structureLast = what + " formada em " + cx + "," + cy + "," + cz;
+            diz("CERTO estrutura " + structureLast);
         } else {
+            structureOk = null;
+            structureLast = what + " ainda nao formada em " + cx + "," + cy + "," + cz;
             PendingStructure pending = new PendingStructure(controller, what, cx, cy, cz);
             pending.nextTick = tick + 20L;
             pendingStructures.add(pending);
             diz(
-                "AVISO estrutura " + what + " ainda nao formada em " + cx + "," + cy + "," + cz
+                "AVISO estrutura " + structureLast
                     + "; esperando para conferir de novo");
+        }
+    }
+
+    private static void tickStructureStage() {
+        stageTicks++;
+        if (structureOk == null && !pendingStructures.isEmpty()) {
+            if ((tick % 40) == 0) {
+                diz("ESTAGIO " + STAGE + " aguardando estrutura ... pendentes=" + pendingStructures.size()
+                    + " ultimo=" + structureLast);
+            }
+            if (now() - phaseStartedNanos > 90L * 1_000_000_000L) {
+                falhar("ESTAGIO " + STAGE + " timeout esperando estrutura: " + structureLast);
+                reportStage(false, "timeout estrutura: " + structureLast);
+                finish("estrutura");
+            }
+            return;
+        }
+        if (structureOk == null) {
+            // No pending but also no result: structure was never checked? wait a bit
+            if (stageTicks < 40) {
+                return;
+            }
+            falhar("ESTAGIO " + STAGE + " sem resultado de estrutura: " + structureLast);
+            reportStage(false, "sem resultado de estrutura: " + structureLast);
+            finish("estrutura");
+            return;
+        }
+        if (Boolean.TRUE.equals(structureOk)) {
+            reportStage(true, structureLast);
+            finish("ok");
+        } else {
+            falhar("ESTAGIO " + STAGE + " estrutura falhou: " + structureLast);
+            reportStage(false, structureLast);
+            finish("estrutura");
+        }
+    }
+
+    private static void reportStage(boolean passed, String reason) {
+        if (stageReported) {
+            return;
+        }
+        stageReported = true;
+        StringBuilder sb = new StringBuilder();
+        sb.append("STAGE ").append(STAGE).append(passed ? " PASSED" : " FAILED");
+        sb.append(" maquinas=").append(compact(stageMachines, 300));
+        if (currentTask != null && currentTask.plan != null) {
+            sb.append(" alvo=").append(currentTask.label);
+            sb.append(" querido=").append(planWantedSummary(currentTask.plan, 200));
+            sb.append(" feito=").append(planMadeSummary(currentTask, 200));
+        } else if (activeStage != null) {
+            sb.append(" alvo=").append(activeStage.name);
+        } else {
+            sb.append(" alvo=?");
+        }
+        sb.append(" ticks=").append(tick);
+        if (!passed) {
+            sb.append(" motivo=").append(reason == null ? "?" : reason);
+        } else if (reason != null && !reason.isEmpty()) {
+            sb.append(" detalhe=").append(reason);
+        }
+        diz(sb.toString());
+    }
+
+    private static String planWantedSummary(CraftPlan plan, int limit) {
+        if (plan == null || plan.getSteps() == null) {
+            return "?";
+        }
+        StringBuilder b = new StringBuilder();
+        for (CraftStep step : plan.getSteps()) {
+            if (step == null || step.getRecipe() == null) continue;
+            if (b.length() > 0) b.append("; ");
+            b.append(step.getRecipe().isMachineRecipe() ? step.getRecipe().getMachineType() : "craft");
+            b.append("->").append(stageStepOutputName(step)).append("x").append(stageStepAmount(step));
+            if (b.length() >= limit) { b.append("..."); break; }
+        }
+        return b.toString();
+    }
+
+    private static String planMadeSummary(PlanTask task, int limit) {
+        if (task == null || task.plan == null || task.plan.getSteps() == null) {
+            return "?";
+        }
+        StringBuilder b = new StringBuilder();
+        int idx = 0;
+        for (CraftStep step : task.plan.getSteps()) {
+            if (step == null || step.getRecipe() == null) { idx++; continue; }
+            if (b.length() > 0) b.append("; ");
+            b.append("#").append(idx);
+            b.append(" ").append(step.getRecipe().isMachineRecipe() ? step.getRecipe().getMachineType() : "craft");
+            int runs = runsDoneForTask(task, idx);
+            b.append(" feito=").append(runs).append("/").append(step.getTimes());
+            if (b.length() >= limit) { b.append("..."); break; }
+            idx++;
+        }
+        long delivered = task.job == null ? -1L : task.job.delivered();
+        b.append(" | entregue=").append(delivered);
+        return b.toString();
+    }
+
+    private static int runsDoneForTask(PlanTask task, int stepIndex) {
+        if (task == null || task.job == null) {
+            return 0;
+        }
+        try {
+            List<ProcessingOrderJob.MachineUseView> uses = task.job.stepMachineUses(stepIndex);
+            int max = 0;
+            if (uses != null) {
+                for (ProcessingOrderJob.MachineUseView use : uses) {
+                    if (use != null && use.runsDone > max) {
+                        max = (int) use.runsDone;
+                    }
+                }
+            }
+            return max;
+        } catch (Throwable ignored) {
+            return 0;
         }
     }
 
@@ -1906,17 +2278,19 @@ public class ProvaFabricaCircuito {
             Object meta = quietCall(pending.controller, "getMetaTileEntity");
             Object result = meta == null ? null : quietCall(meta, "checkStructure", Boolean.TRUE, pending.controller);
             if (Boolean.TRUE.equals(result)) {
-                diz(
-                    "CERTO estrutura " + pending.what + " formada em " + pending.cx + "," + pending.cy + "," + pending.cz
-                        + " apos " + pending.tries + " conferencias");
+                structureOk = Boolean.TRUE;
+                structureLast = pending.what + " formada em " + pending.cx + "," + pending.cy + "," + pending.cz
+                    + " apos " + pending.tries + " conferencias";
+                diz("CERTO estrutura " + structureLast);
                 pendingStructures.remove(i);
                 continue;
             }
             pending.tries++;
             if (pending.tries >= 10) {
-                diz(
-                    "AVISO estrutura " + pending.what + " ainda nao formada em " + pending.cx + "," + pending.cy + ","
-                        + pending.cz + " motivo=" + structureReason(pending) + " check=" + result);
+                structureOk = Boolean.FALSE;
+                structureLast = pending.what + " ainda nao formada em " + pending.cx + "," + pending.cy + ","
+                    + pending.cz + " motivo=" + structureReason(pending) + " check=" + result;
+                diz("AVISO estrutura " + structureLast);
                 dumpStructureBlocks(pending);
                 pendingStructures.remove(i);
             } else {
@@ -2740,7 +3114,7 @@ public class ProvaFabricaCircuito {
             }
             if (task.cancelRequestedTick >= 0L) {
                 if (tick - task.cancelRequestedTick >= CANCEL_WAIT_TICKS) {
-                    diz("AVISO pedido " + task.label + " nao terminou de devolver itens apos cancelamento");
+                    falhar("pedido " + task.label + " nao terminou de devolver itens apos cancelamento");
                     task.stateText = "cancelamento pendente";
                     task.finished = true;
                     currentTask = null;
@@ -2750,6 +3124,8 @@ public class ProvaFabricaCircuito {
             }
             if (tick - task.lastMoveTick >= STALL_TICKS) {
                 diagnostics(task);
+                String reason = firstStuckReason(task);
+                falhar("pedido " + task.label + " sem movimento por 60s: " + reason);
                 try {
                     ProcessingOrders.cancelAll(world);
                 } catch (Throwable error) {
@@ -2757,7 +3133,7 @@ public class ProvaFabricaCircuito {
                 }
                 task.cancelRequestedTick = tick;
                 task.lastMoveTick = tick;
-                diz("AVISO pedido " + task.label + " parado 60s; cancelado e indo para o proximo");
+                diz("AVISO pedido " + task.label + " parado 60s; cancelado motivo=" + reason);
             }
         } catch (Throwable error) {
             callFail("acompanhar pedido " + task.label, error);
@@ -2860,6 +3236,63 @@ public class ProvaFabricaCircuito {
             }
         }
         return new ArrayList<Object>();
+    }
+
+    private static String firstStuckReason(PlanTask task) {
+        if (task == null || task.job == null || task.plan == null) {
+            return "sem tarefa/job/plano";
+        }
+        ProcessingOrderJob job = task.job;
+        try {
+            List<CraftStep> steps = task.plan.getSteps();
+            for (int i = 0; i < steps.size(); i++) {
+                CraftStep step = steps.get(i);
+                if (step == null || step.getRecipe() == null) {
+                    continue;
+                }
+                int done = runsDoneForTask(task, i);
+                long planned = step.getTimes();
+                if (done >= planned) {
+                    continue;
+                }
+                StringBuilder sb = new StringBuilder();
+                sb.append("passo ").append(i)
+                    .append(" maq=").append(step.getRecipe().isMachineRecipe() ? step.getRecipe().getMachineType() : "craft")
+                    .append(" saida=").append(stageStepOutputName(step))
+                    .append(" feito=").append(done).append("/").append(planned);
+                List<ProcessingOrderJob.MachineUseView> uses = job.stepMachineUses(i);
+                if (uses == null || uses.isEmpty()) {
+                    sb.append(" sem uso/maquina atribuida");
+                } else {
+                    for (ProcessingOrderJob.MachineUseView use : uses) {
+                        if (use == null) continue;
+                        sb.append(" | uso calc=").append(use.place);
+                        sb.append(" runs=").append(use.runsDone).append("/").append(use.runsPlanned);
+                        sb.append(" status=").append(use.status);
+                        sb.append(" maquina=").append(use.machineName);
+                        try {
+                            if (world != null && use.calculatorX != Integer.MIN_VALUE) {
+                                TileEntity te = world.getTileEntity(use.calculatorX, use.calculatorY, use.calculatorZ);
+                                if (te instanceof TileEntityProcessingCalculator) {
+                                    TileEntityProcessingCalculator calc = (TileEntityProcessingCalculator) te;
+                                    MachineTarget target = calc.machineInFront();
+                                    if (target != null) {
+                                        sb.append(" motivoMaquina=").append(String.valueOf(target.stallReason(null)));
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                            // best effort
+                        }
+                    }
+                }
+                sb.append(" jobMsg=").append(job.message());
+                return sb.toString();
+            }
+        } catch (Throwable error) {
+            return "erro ao explicar passo parado: " + error.getClass().getSimpleName();
+        }
+        return "nenhum passo incompleto encontrado; job=" + job.state().name() + " msg=" + job.message();
     }
 
     private static void diagnostics(PlanTask task) {
@@ -3220,8 +3653,12 @@ public class ProvaFabricaCircuito {
                 return;
             }
             printPlanResult(result);
-            tasks = result.tasks;
-            buildMachineSpecs();
+            tasks = result.tasks == null ? new ArrayList<PlanTask>() : result.tasks;
+            if (isStructureStage()) {
+                buildStructureStageSpecs();
+            } else {
+                buildMachineSpecs();
+            }
             phase = 30;
             phaseStartedNanos = now();
             settleTicks = 0;
@@ -3534,6 +3971,12 @@ public class ProvaFabricaCircuito {
         active = false;
         phase = 99;
         stopReason = reason;
+        if (STAGE != 999) {
+            reportStage(falhas == 0, falhas == 0 ? reason : ("falhas=" + falhas + " motivo=" + reason));
+        } else {
+            // stage 999: also emit a summary line
+            reportStage(falhas == 0, falhas == 0 ? reason : ("falhas=" + falhas + " motivo=" + reason));
+        }
         diz("ENCERRANDO motivo=" + reason + " tempo=" + ((now() - startNanos) / 1_000_000_000L) + "s");
         diz("FIM falhas=" + falhas);
         if (!shutdownRequested && server != null) {
@@ -3548,17 +3991,7 @@ public class ProvaFabricaCircuito {
 
     private static void failFast(String reason) {
         falhar(reason);
-        diz("FIM falhas=" + falhas);
-        if (!shutdownRequested && server != null) {
-            shutdownRequested = true;
-            try {
-                server.initiateShutdown();
-            } catch (Throwable error) {
-                callFail("desligar servidor", error);
-            }
-        }
-        active = false;
-        phase = 99;
+        finish(reason);
     }
 
     @SubscribeEvent
@@ -3579,7 +4012,6 @@ public class ProvaFabricaCircuito {
                 }
                 if (now() - startNanos > HARD_LIMIT_NANOS) {
                     falhar("limite duro de " + (HARD_LIMIT_NANOS / 60_000_000_000L) + " minutos atingido antes de comecar");
-                    diz("FIM falhas=" + falhas);
                     finish("limite");
                     return;
                 }
@@ -3667,6 +4099,11 @@ public class ProvaFabricaCircuito {
                 if (settleTicks < 20) {
                     return;
                 }
+                if (isStructureStage()) {
+                    phase = 45;
+                    phaseStartedNanos = now();
+                    return;
+                }
                 placeStockAndFluids();
                 phase = 40;
                 phaseStartedNanos = now();
@@ -3680,6 +4117,10 @@ public class ProvaFabricaCircuito {
             if (phase == 45) {
                 if ((tick % 40) == 0) {
                     loadChunksAround();
+                }
+                if (isStructureStage()) {
+                    tickStructureStage();
+                    return;
                 }
                 if (currentTask == null) {
                     nextOrder();
