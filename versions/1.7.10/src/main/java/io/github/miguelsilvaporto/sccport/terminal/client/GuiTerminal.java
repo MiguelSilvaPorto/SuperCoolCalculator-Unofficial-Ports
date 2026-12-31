@@ -446,9 +446,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         }
     }
 
-    /** Made by the crafting table, or now possible with the machines of this network. */
+    /**
+     * The plus of a stored item: made by the crafting table, or possible with the machines of this network. With "only
+     * with ingredients" on it means the same as for the other items: the network can make one more right now.
+     */
     private boolean canOrder(ItemKey key) {
-        return CraftableClient.isCraftable(key) || AvailableClient.contains(terminalX, terminalY, terminalZ, key);
+        return AvailableClient.contains(terminalX, terminalY, terminalZ, key)
+            || !preferences.isOnlyAvailableCraftable() && CraftableClient.isCraftable(key);
     }
 
     private List<ItemKey> machineOnlyKeys() {

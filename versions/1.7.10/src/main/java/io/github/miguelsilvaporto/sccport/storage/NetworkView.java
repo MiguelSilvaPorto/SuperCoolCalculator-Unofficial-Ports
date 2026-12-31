@@ -1904,7 +1904,8 @@ public final class NetworkView implements ItemStore {
         if (!readMissing()) {
             return taken;
         }
-        if (got <= 0) {
+        if (simulate || got <= 0) {
+            // A trial took nothing yet: asking for the rest would count the same items twice.
             return extract(key, amount, simulate);
         }
         ItemStack more = extract(key, amount - got, simulate);

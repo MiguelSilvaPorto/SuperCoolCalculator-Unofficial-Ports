@@ -1019,6 +1019,36 @@ class AvailabilityCheckerTest {
             Collections.emptySet());
     }
 
+    /** Coal out of a coal block out of the same coal is no way to get more coal, also with a full chest of it. */
+    @Test
+    void aStockedItemIsNotMadeOutOfItself() {
+        Item coal = TestItems.item();
+        Item block = TestItems.item();
+        Ingredient[] nine = new Ingredient[9];
+        java.util.Arrays.fill(nine, slot(stack(coal, 1)));
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(recipe(stack(block, 1), nine))
+            .add(recipe(stack(coal, 9), slot(stack(block, 1))));
+        Map<ItemKey, Long> stock = CraftTestUtil.stock(stack(coal, 64));
+        AvailabilityChecker.Result result = AvailabilityChecker.compute(
+            AvailabilityRecipes.of(source),
+            stock,
+            FluidStore.empty(),
+            FluidOption.AUTO,
+            stock,
+            Collections.<ItemKey>emptySet(),
+            source.outputKeys(),
+            Long.MAX_VALUE,
+            null);
+        assertTrue(
+            result.getAvailable()
+                .contains(ItemKey.of(stack(block, 1))));
+        assertFalse(
+            result.getAvailable()
+                .contains(ItemKey.of(stack(coal, 1))),
+            "coal only from its own block");
+    }
+
     @Test
     void packedUnpackedLoopsAgreeWithPlanner() {
         Item base = TestItems.item();
