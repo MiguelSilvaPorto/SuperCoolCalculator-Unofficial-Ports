@@ -6,12 +6,6 @@
   "target": "@env(DEFAULT)",
   "compatibilityLevel": "JAVA_8",
   "mixins": [],
-  "client": [
-    "BlockBreakableMixin",
-    "TinkersGlassMixin",
-    "TinkersGlassMetaMixin"
-  ],
+  "client": ["BlockBreakableMixin"],
   "server": []
 }
-EOF
-echo done

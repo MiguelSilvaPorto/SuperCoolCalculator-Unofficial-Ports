@@ -102,21 +102,4 @@ public final class FacadeBlocks {
             return null;
         }
     }
-
-    /** Block that the neighbour at this position really shows (facade or itself). */
-    public static Block shownBlock(net.minecraft.world.IBlockAccess world, int x, int y, int z) {
-        return FacadeGlass.shownBlock(world, x, y, z);
-    }
-
-    public static int shownMeta(net.minecraft.world.IBlockAccess world, int x, int y, int z) {
-        return FacadeGlass.shownMeta(world, x, y, z);
-    }
-
-    public static FacadeLook shownLook(net.minecraft.world.IBlockAccess world, int x, int y, int z) {
-        return FacadeGlass.shownLook(world, x, y, z);
-    }
-
-    public static boolean isFacadeHost(net.minecraft.world.IBlockAccess world, int x, int y, int z) {
-        return FacadeGlass.isFacadeHost(world, x, y, z);
-    }
 }
