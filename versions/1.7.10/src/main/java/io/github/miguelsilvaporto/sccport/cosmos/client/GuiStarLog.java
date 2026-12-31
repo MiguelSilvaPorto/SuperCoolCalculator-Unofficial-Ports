@@ -187,10 +187,8 @@ class GuiStarLog extends GuiScreen {
                 TextFit.Fit valueFit = StarLogLayout.statValue(metrics, valueText);
                 int valueWidth = valueFit.width(metrics);
                 int textX = listX + 28;
-                TextFit.Fit nameFit = StarLogLayout.statName(
-                    metrics,
-                    StatCollector.translateToLocal("scc.starlog.stat." + stat.id()),
-                    valueText);
+                TextFit.Fit nameFit = StarLogLayout
+                    .statName(metrics, StatCollector.translateToLocal("scc.starlog.stat." + stat.id()), valueText);
                 ClientFont.draw(font, nameFit, textX, y + 8, value > 0L ? SccGui.TEXT : SccGui.MUTED, false);
                 ClientFont.draw(
                     font,

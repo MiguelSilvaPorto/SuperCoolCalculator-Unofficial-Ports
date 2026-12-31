@@ -591,7 +591,13 @@ public class GuiObservatory extends SccContainerScreen<ContainerObservatory> {
             y += 24;
         }
         y += 6;
-        SccGui.fittedText(fontRendererObj, CosmosText.tr("scc.obs.suggestions", "Suggestions"), bx + 8, y, bw - 16, SccGui.MUTED);
+        SccGui.fittedText(
+            fontRendererObj,
+            CosmosText.tr("scc.obs.suggestions", "Suggestions"),
+            bx + 8,
+            y,
+            bw - 16,
+            SccGui.MUTED);
         y += 14;
         int[] totals = data.getIntArray("tot");
         int blocked = totals.length > 2 ? totals[2] : 0;

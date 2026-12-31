@@ -18,8 +18,8 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.Type;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InnerClassNode;
@@ -42,8 +42,8 @@ class SubscribedEventsTest {
             for (MethodNode method : subscribedMethods(node)) {
                 subscribed++;
                 Type[] arguments = Type.getArgumentTypes(method.desc);
-                if (arguments.length != 1 || !Event.class.isAssignableFrom(
-                    Class.forName(arguments[0].getClassName(), false, getClass().getClassLoader()))) {
+                if (arguments.length != 1 || !Event.class
+                    .isAssignableFrom(Class.forName(arguments[0].getClassName(), false, getClass().getClassLoader()))) {
                     wrong.add(node.name + "." + method.name + method.desc);
                 }
             }
@@ -159,8 +159,8 @@ class SubscribedEventsTest {
 
     private static void checkType(Map<String, ClassNode> classes, Type type, Set<String> wrong, ClassLoader loader,
         String where) {
-        String internalName = type.getSort() == Type.ARRAY ? type.getElementType().getInternalName()
-            : type.getInternalName();
+        String internalName = type.getSort() == Type.ARRAY ? type.getElementType()
+            .getInternalName() : type.getInternalName();
         if (internalName.startsWith("io/github/miguelsilvaporto/sccport/")) {
             checkClassAndOuter(classes, internalName, wrong, loader);
             return;

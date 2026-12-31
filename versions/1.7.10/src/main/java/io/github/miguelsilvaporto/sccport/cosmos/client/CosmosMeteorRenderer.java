@@ -69,10 +69,8 @@ public class CosmosMeteorRenderer extends Render {
             if (meteor.mode() == MeteorEntity.CATCH && progress > 0.5F) {
                 Vec3 end = meteor.end();
                 Vec3 now = meteor.at(progress);
-                target = Vec3.createVectorHelper(
-                    end.xCoord - now.xCoord,
-                    end.yCoord - now.yCoord,
-                    end.zCoord - now.zCoord);
+                target = Vec3
+                    .createVectorHelper(end.xCoord - now.xCoord, end.yCoord - now.yCoord, end.zCoord - now.zCoord);
             }
 
             Tessellator tess = Tessellator.instance;
@@ -113,7 +111,9 @@ public class CosmosMeteorRenderer extends Render {
         ribbon(
             tess,
             origin,
-            origin.addVector(back.xCoord * TRAIL_LENGTH * scale, back.yCoord * TRAIL_LENGTH * scale,
+            origin.addVector(
+                back.xCoord * TRAIL_LENGTH * scale,
+                back.yCoord * TRAIL_LENGTH * scale,
                 back.zCoord * TRAIL_LENGTH * scale),
             view,
             2.6F * scale,
@@ -153,8 +153,7 @@ public class CosmosMeteorRenderer extends Render {
     }
 
     /** Camera-facing glow made of ten fan segments around the head. */
-    static void halo(Tessellator tess, Vec3 center, Vec3 view, float radius, int red, int green, int blue,
-        int alpha) {
+    static void halo(Tessellator tess, Vec3 center, Vec3 view, float radius, int red, int green, int blue, int alpha) {
         Vec3 up = Math.abs(view.yCoord) > 0.95D ? Vec3.createVectorHelper(1.0D, 0.0D, 0.0D)
             : Vec3.createVectorHelper(0.0D, 1.0D, 0.0D);
         Vec3 u = up.crossProduct(view);

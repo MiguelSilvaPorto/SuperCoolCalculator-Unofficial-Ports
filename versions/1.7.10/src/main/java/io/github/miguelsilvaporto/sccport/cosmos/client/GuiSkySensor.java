@@ -30,7 +30,6 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
-import io.github.miguelsilvaporto.sccport.window.TextFit;
 import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 @SideOnly(Side.CLIENT)
@@ -298,16 +297,9 @@ public class GuiSkySensor extends SccContainerScreen<ContainerSkySensor> {
             mode.id(),
             Integer.valueOf(sensor.threshold()),
             SkyText.tr(star.nameKey(), star.id()));
-        SkySensorLayout.Description description = SkySensorLayout
-            .description(ClientFont.width(fontRendererObj), desc);
+        SkySensorLayout.Description description = SkySensorLayout.description(ClientFont.width(fontRendererObj), desc);
         for (int i = 0; i < description.lines.size(); i++) {
-            drawScaled(
-                fontRendererObj,
-                description.lines.get(i),
-                left,
-                textY + i * 10,
-                description.scale,
-                0xFF8D97AB);
+            drawScaled(fontRendererObj, description.lines.get(i), left, textY + i * 10, description.scale, 0xFF8D97AB);
         }
         String now = nowLine(mode, star);
         if (now != null && !now.isEmpty()) {

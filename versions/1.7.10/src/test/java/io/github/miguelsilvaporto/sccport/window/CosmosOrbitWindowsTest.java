@@ -175,11 +175,7 @@ class CosmosOrbitWindowsTest {
                 font,
                 StarLogLayout.PANEL_W - 16,
                 "StarLog title " + language);
-            fitsUncut(
-                StarLogLayout.count(font, count),
-                font,
-                StarLogLayout.PANEL_W - 16,
-                "StarLog count " + language);
+            fitsUncut(StarLogLayout.count(font, count), font, StarLogLayout.PANEL_W - 16, "StarLog count " + language);
             fitsUncut(
                 StarLogLayout.tab(font, text.text("scc.starlog.tab.milestones")),
                 font,
@@ -219,8 +215,7 @@ class CosmosOrbitWindowsTest {
                 assertTrue(hint.lines.size() <= StarLogLayout.HINT_LINES, "too many hint lines for " + milestone.id());
                 assertTrue(
                     hint.drawnWidth(font) <= StarLogLayout.HINT_W,
-                    "StarLog hint too wide for " + milestone.id() + " in " + language + ": "
-                        + hint.drawnWidth(font));
+                    "StarLog hint too wide for " + milestone.id() + " in " + language + ": " + hint.drawnWidth(font));
                 assertTrue(hint.scale >= StarLogLayout.HINT_MIN_SCALE, "hint scale too small for " + milestone.id());
             }
             String value = "123456";
@@ -258,7 +253,8 @@ class CosmosOrbitWindowsTest {
                     font.of(line) <= PlanetariumLayout.EMPTY_W,
                     "Planetarium empty line too wide in " + language + ": " + line);
             }
-            assertTrue(empty.lines.size() * 10 <= PlanetariumLayout.VISIBLE * PlanetariumLayout.ROW_H,
+            assertTrue(
+                empty.lines.size() * 10 <= PlanetariumLayout.VISIBLE * PlanetariumLayout.ROW_H,
                 "Planetarium empty text does not fit its list in " + language);
             String noSwitch = text.text("scc.planetarium.noswitch");
             TextFit.Wrapped wrapped = PlanetariumLayout.noSwitch(font, noSwitch);
@@ -334,9 +330,7 @@ class CosmosOrbitWindowsTest {
                 SkySensorLayout.OUTPUT_W,
                 "Sky Sensor output " + language);
             TextFit.Fit noSky = SkySensorLayout.noSky(font, text.text("scc.sky_sensor.nosky"));
-            assertTrue(
-                noSky.width(font) <= SkySensorLayout.W - 16,
-                "Sky Sensor no-sky text overflows in " + language);
+            assertTrue(noSky.width(font) <= SkySensorLayout.W - 16, "Sky Sensor no-sky text overflows in " + language);
             for (SkySensorMode mode : SkySensorMode.values()) {
                 fitsUncut(
                     SkySensorLayout.centred(font, text.text("scc.sky_sensor.mode." + mode.id())),
@@ -345,10 +339,7 @@ class CosmosOrbitWindowsTest {
                     "Sky Sensor mode " + mode.id() + " " + language);
                 for (SkyObject star : SkyObject.values()) {
                     String starName = text.text(star.nameKey());
-                    String desc = text.text(
-                        "scc.sky_sensor.mode." + mode.id() + ".desc",
-                        "45",
-                        starName);
+                    String desc = text.text("scc.sky_sensor.mode." + mode.id() + ".desc", "45", starName);
                     SkySensorLayout.Description description = SkySensorLayout.description(font, desc);
                     assertFalse(
                         description.cut,
@@ -387,22 +378,17 @@ class CosmosOrbitWindowsTest {
                 font,
                 160,
                 "chrono used " + language);
-            for (String status : new String[] { "idle", "holding", "no_chronon", "no_network", "no_sky", "off",
-                "other", "paused", "skipping" }) {
+            for (String status : new String[] { "idle", "holding", "no_chronon", "no_network", "no_sky", "off", "other",
+                "paused", "skipping" }) {
                 fitsUncut(
                     TextFit.single(text.text("scc.gui.chrono.status." + status), 160, font, true),
                     font,
                     160,
                     "chrono status " + status + " " + language);
             }
-            String covered = text.text("scc.obs.covered", text.text("scc.obs.win.month"))
-                + "  "
+            String covered = text.text("scc.obs.covered", text.text("scc.obs.win.month")) + "  "
                 + text.text("scc.obs.updated", "12345");
-            fitsUncut(
-                TextFit.single(covered, 280, font, true),
-                font,
-                280,
-                "observatory footer " + language);
+            fitsUncut(TextFit.single(covered, 280, font, true), font, 280, "observatory footer " + language);
             fitsUncut(
                 TextFit.single(text.text("scc.obs.map.hint"), 402, font, true),
                 font,
@@ -435,8 +421,8 @@ class CosmosOrbitWindowsTest {
                     || key.startsWith("scc.settings.littleStarGlow"))) {
                     continue;
                 }
-                List<String> wrapped = TooltipLayout.wrap(java.util.Collections.singletonList(entry.getValue()),
-                    maxWidth, font);
+                List<String> wrapped = TooltipLayout
+                    .wrap(java.util.Collections.singletonList(entry.getValue()), maxWidth, font);
                 assertFalse(wrapped.isEmpty(), "empty wrap for " + key + " in " + language);
                 for (String line : wrapped) {
                     assertTrue(
@@ -453,10 +439,8 @@ class CosmosOrbitWindowsTest {
         for (String language : LANGUAGES) {
             LangText text = new LangText(loadLanguage(language));
             List<List<String>> scenarios = new ArrayList<List<String>>();
-            scenarios.add(
-                java.util.Arrays.asList(
-                    text.text("scc.pedestal.empty", "4"),
-                    text.text("scc.pedestal.locked_i")));
+            scenarios
+                .add(java.util.Arrays.asList(text.text("scc.pedestal.empty", "4"), text.text("scc.pedestal.locked_i")));
             scenarios.add(
                 java.util.Arrays.asList(
                     text.text("scc.orbit.detail.collect", "1", "6"),
@@ -484,7 +468,8 @@ class CosmosOrbitWindowsTest {
                 OrbitWindowLayouts.Pedestal pedestal = OrbitWindowLayouts.pedestal(font, scenario);
                 assertFalse(pedestal.lines.isEmpty(), "pedestal loses every line in " + language);
                 assertEquals(scenario.get(0), pedestal.lines.get(0), "the first line must stay in " + language);
-                assertTrue(pedestal.scale >= OrbitWindowLayouts.PEDESTAL_MIN_SCALE,
+                assertTrue(
+                    pedestal.scale >= OrbitWindowLayouts.PEDESTAL_MIN_SCALE,
                     "pedestal text shrinks too far in " + language);
                 assertTrue(
                     pedestal.height <= OrbitWindowLayouts.PEDESTAL_MAX_H + 0.01F,

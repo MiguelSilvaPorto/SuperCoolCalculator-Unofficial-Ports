@@ -267,13 +267,8 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         if (entries.size() > VISIBLE) {
             String footer = (scroll + 1) + "-" + Math.min(entries.size(), scroll + VISIBLE) + " / " + entries.size();
-            SccGui.fittedRight(
-                fontRendererObj,
-                footer,
-                x0 + LIST_W,
-                y0 + VISIBLE * ROW_H + 12,
-                LIST_W - 6,
-                SccGui.MUTED);
+            SccGui
+                .fittedRight(fontRendererObj, footer, x0 + LIST_W, y0 + VISIBLE * ROW_H + 12, LIST_W - 6, SccGui.MUTED);
         }
     }
 
@@ -342,8 +337,7 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
                 }
                 any = true;
                 SccGui.rect(x + 4, lineY + 2, x + 8, lineY + 6, role.color);
-                TextFit.Fit roleFit = PlanetariumLayout
-                    .roleTitle(ClientFont.width(fontRendererObj), role.title());
+                TextFit.Fit roleFit = PlanetariumLayout.roleTitle(ClientFont.width(fontRendererObj), role.title());
                 ClientFont.draw(fontRendererObj, roleFit, x + 12, lineY, SccGui.TEXT, false);
                 lineY += PlanetariumLayout.ROLE_STEP;
             }

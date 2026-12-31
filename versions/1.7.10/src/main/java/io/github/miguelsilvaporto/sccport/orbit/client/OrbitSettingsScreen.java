@@ -172,14 +172,18 @@ public final class OrbitSettingsScreen extends GuiScreen {
             String[] titles = { "scc.settings.orbitHideFromOthers", "scc.settings.orbitOwn", "scc.settings.orbitStyle",
                 "scc.settings.orbitSize", "scc.settings.orbitTrail", "scc.settings.littleStarGlow" };
             for (int i = 0; i < titles.length; i++) {
-                OrbitWindowLayouts.Title title = OrbitWindowLayouts
-                    .rowTitle(io.github.miguelsilvaporto.sccport.window.client.ClientFont.width(fontRendererObj),
-                        StatCollector.translateToLocal(titles[i]));
-                int rowY = top + OrbitWindowLayouts.SETTINGS_ROW_Y
-                    + i * OrbitWindowLayouts.SETTINGS_ROW_STEP;
+                OrbitWindowLayouts.Title title = OrbitWindowLayouts.rowTitle(
+                    io.github.miguelsilvaporto.sccport.window.client.ClientFont.width(fontRendererObj),
+                    StatCollector.translateToLocal(titles[i]));
+                int rowY = top + OrbitWindowLayouts.SETTINGS_ROW_Y + i * OrbitWindowLayouts.SETTINGS_ROW_STEP;
                 int titleY = title.lines.size() > 1 ? rowY + 2 : rowY + 4;
                 for (int line = 0; line < title.lines.size(); line++) {
-                    drawScaled(fontRendererObj, title.lines.get(line), left + 10, titleY + line * 9, title.scale,
+                    drawScaled(
+                        fontRendererObj,
+                        title.lines.get(line),
+                        left + 10,
+                        titleY + line * 9,
+                        title.scale,
                         SccGui.TEXT);
                 }
             }

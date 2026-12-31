@@ -56,25 +56,41 @@ class StarSyncMessageTest {
     @Test
     void aStatisticsSyncKeepsTheMilestonesAndAMilestoneSyncKeepsTheStatistics() {
         StarLogClient.receive("network:2,meteor:7", "stored:4", "");
-        CosmosNetwork.StarSyncMessage statsOnly = throughBytes(
-            new CosmosNetwork.StarSyncMessage(null, "stored:9", ""));
+        CosmosNetwork.StarSyncMessage statsOnly = throughBytes(new CosmosNetwork.StarSyncMessage(null, "stored:9", ""));
         StarLogClient.receive(statsOnly.log, statsOnly.stats, statsOnly.fresh);
         Map<String, Integer> log = StarLogClient.log();
         assertEquals(Integer.valueOf(2), log.get("network"));
         assertEquals(Integer.valueOf(7), log.get("meteor"));
         assertEquals(2, log.size());
-        assertEquals(Long.valueOf(9L), StarLogClient.stats().get("stored"));
+        assertEquals(
+            Long.valueOf(9L),
+            StarLogClient.stats()
+                .get("stored"));
 
-        CosmosNetwork.StarSyncMessage logOnly = throughBytes(
-            new CosmosNetwork.StarSyncMessage("network:2", null, ""));
+        CosmosNetwork.StarSyncMessage logOnly = throughBytes(new CosmosNetwork.StarSyncMessage("network:2", null, ""));
         StarLogClient.receive(logOnly.log, logOnly.stats, logOnly.fresh);
-        assertEquals(Integer.valueOf(2), StarLogClient.log().get("network"));
-        assertEquals(1, StarLogClient.log().size());
-        assertEquals(Long.valueOf(9L), StarLogClient.stats().get("stored"));
+        assertEquals(
+            Integer.valueOf(2),
+            StarLogClient.log()
+                .get("network"));
+        assertEquals(
+            1,
+            StarLogClient.log()
+                .size());
+        assertEquals(
+            Long.valueOf(9L),
+            StarLogClient.stats()
+                .get("stored"));
 
         CosmosNetwork.StarSyncMessage emptyLog = throughBytes(new CosmosNetwork.StarSyncMessage("", null, ""));
         StarLogClient.receive(emptyLog.log, emptyLog.stats, emptyLog.fresh);
-        assertTrue(StarLogClient.log().isEmpty(), "an empty log that was really sent clears the milestones");
-        assertEquals(Long.valueOf(9L), StarLogClient.stats().get("stored"));
+        assertTrue(
+            StarLogClient.log()
+                .isEmpty(),
+            "an empty log that was really sent clears the milestones");
+        assertEquals(
+            Long.valueOf(9L),
+            StarLogClient.stats()
+                .get("stored"));
     }
 }

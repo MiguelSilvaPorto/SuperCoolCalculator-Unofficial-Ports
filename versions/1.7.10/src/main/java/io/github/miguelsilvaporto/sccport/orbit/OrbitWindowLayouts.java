@@ -57,11 +57,8 @@ public final class OrbitWindowLayouts {
             return new Title(text, wrapped.lines, 1.0F, false);
         }
         float scale = 0.75F;
-        TextFit.Wrapped scaled = TextFit.wrap(
-            text,
-            Math.max(1, (int) Math.floor(SETTINGS_LABEL_W / scale)),
-            2,
-            metrics);
+        TextFit.Wrapped scaled = TextFit
+            .wrap(text, Math.max(1, (int) Math.floor(SETTINGS_LABEL_W / scale)), 2, metrics);
         return new Title(text, scaled.lines, scale, scaled.cut);
     }
 

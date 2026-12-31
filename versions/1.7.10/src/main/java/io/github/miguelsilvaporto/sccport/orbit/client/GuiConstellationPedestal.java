@@ -151,16 +151,14 @@ public final class GuiConstellationPedestal extends SccContainerScreen<Container
         if (font == null) {
             return;
         }
-        OrbitWindowLayouts.Pedestal pedestal = OrbitWindowLayouts
-            .pedestal(ClientFont.width(font), lines());
+        OrbitWindowLayouts.Pedestal pedestal = OrbitWindowLayouts.pedestal(ClientFont.width(font), lines());
         int textWidth = xSize - TEXT_X - TEXT_RIGHT - 4;
         float scale = pedestal.scale;
         int wrapWidth = Math.max(1, (int) Math.floor(textWidth / scale));
         float lineHeight = 10.5F * scale;
         float y = TEXT_Y;
         for (String line : pedestal.lines) {
-            for (String wrapped : OrbitWindowLayouts
-                .wrapPedestalLine(line, wrapWidth, ClientFont.width(font))) {
+            for (String wrapped : OrbitWindowLayouts.wrapPedestalLine(line, wrapWidth, ClientFont.width(font))) {
                 GL11.glPushMatrix();
                 try {
                     GL11.glTranslatef(TEXT_X, y, 0.0F);

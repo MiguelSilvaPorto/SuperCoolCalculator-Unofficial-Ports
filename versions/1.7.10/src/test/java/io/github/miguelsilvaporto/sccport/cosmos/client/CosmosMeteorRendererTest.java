@@ -15,7 +15,9 @@ import net.minecraft.util.Vec3;
 
 import org.junit.jupiter.api.Test;
 
-/** Records the Tessellator quads of the meteor: the whole block and the trailing ribbon in the real flight direction. */
+/**
+ * Records the Tessellator quads of the meteor: the whole block and the trailing ribbon in the real flight direction.
+ */
 class CosmosMeteorRendererTest {
 
     private static final class RecordingTessellator extends Tessellator {
@@ -82,7 +84,8 @@ class CosmosMeteorRendererTest {
         Set<String> unique = new HashSet<String>();
         for (double[] vertex : face) {
             unique.add(
-                Math.round(vertex[0] * 1000.0D) + "," + Math.round(vertex[1] * 1000.0D)
+                Math.round(vertex[0] * 1000.0D) + ","
+                    + Math.round(vertex[1] * 1000.0D)
                     + ","
                     + Math.round(vertex[2] * 1000.0D));
         }
@@ -165,7 +168,10 @@ class CosmosMeteorRendererTest {
                 rim++;
                 assertEquals(2.0D, point.distanceTo(origin), 1.0E-4D, "rim point radius");
                 assertTrue(
-                    Math.abs(point.subtract(origin).dotProduct(view)) < 1.0E-4D,
+                    Math.abs(
+                        point.subtract(origin)
+                            .dotProduct(view))
+                        < 1.0E-4D,
                     "glow rim must lie in the plane facing the viewer");
             }
         }
@@ -180,8 +186,7 @@ class CosmosMeteorRendererTest {
             .normalize();
         Vec3 view = Vec3.createVectorHelper(-2.0D, 1.0D, -3.0D)
             .normalize();
-        CosmosMeteorRenderer
-            .drawTrail(tessellator, origin, heading, view, 1.0F, null, 0.8F, 1.0F);
+        CosmosMeteorRenderer.drawTrail(tessellator, origin, heading, view, 1.0F, null, 0.8F, 1.0F);
         assertTrue(tessellator.groups.size() >= 2, "two trail ribbons expected");
         double[] lengths = { 28.0D, 16.8D };
         for (int ribbon = 0; ribbon < 2; ribbon++) {
