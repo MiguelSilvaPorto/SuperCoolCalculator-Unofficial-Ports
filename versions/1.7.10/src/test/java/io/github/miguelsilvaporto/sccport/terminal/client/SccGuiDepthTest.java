@@ -289,7 +289,9 @@ class SccGuiDepthTest {
             assertTrue(
                 drawnAt[0] > dialogFront,
                 "dialog overlay " + drawnAt[0] + " must clear a dialog icon reaching " + dialogFront);
-            assertTrue(drawnAt[0] < 400.0F, "dialog overlay " + drawnAt[0] + " must stay behind windows over the terminal");
+            assertTrue(
+                drawnAt[0] < 400.0F,
+                "dialog overlay " + drawnAt[0] + " must stay behind windows over the terminal");
             assertBalanced(layer);
         } finally {
             SccGui.setLayerForTests(null);

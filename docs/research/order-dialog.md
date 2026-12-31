@@ -199,17 +199,23 @@ From the Part 1 unit tests (JUnit, on the development machine):
 ### 5.3 Overlays above item depth
 
 - `SccGui.aboveItem(Runnable)` (and `aboveItem(itemZ, Runnable)`) is the single overlay
-  helper: it saves GL attributes and the matrix, translates to 260 (60 above the normal
-  item depth 200; dialog/tree icons at 300 use 360), turns lighting off and restores the
+  helper: it saves GL attributes and the matrix, translates to 280 (80 above the normal
+  item depth 200; dialog/tree icons at 300 use 380), turns lighting off and restores the
   exact previous matrix, lighting, colour and depth state. `SccGui.count`/`countAt` and
-  `craftBadgeAt` use it, and `SccGui.item` draws an icon while restoring state.
+  `craftBadgeAt` use it, and `SccGui.item` draws an icon while restoring state. The item
+  renderer adds 50 to `zLevel` and a block model reaches about 16 further
+  (`RenderItem.renderItemAndEffectIntoGUI` + `renderItemIntoGUI` translation/scale and
+  `RenderBlocks.renderBlockAsItem`), so a block at 200 reaches about 266; 280 clears it
+  while staying below tooltips and window layers at 300, and 380 clears dialog block icons
+  at 300 while staying below the modal job window translated to 400.
 - Applied to `JobStrip`, `JobsPanel`, `JobToast`, `GuiTerminal` (grid/recent/pin rows),
   `OrderRecentRow`, `TerminalPinRow`, `OrderDialog` cost counts and `OrderTreePanel`
   hit/hover/focus marks and tooltips. `JobBoardScreen` has no own drawing; it delegates to
   `JobsPanel`, which uses the helper. `SccGuiDepthTest` replaces the GL layer with a
-  recorder and asserts depth 260/360 and balanced save/push/lighting state, records the
-  actual depths of a rendered `JobStrip` count/veil/bar, and checks that every window class
-  still calls the common helper.
+  recorder, computes the front of a block item from the vanilla numbers, demands that
+  overlays clear it and stay behind tooltips/windows at 300/400, checks balanced
+  save/push/lighting state, records the actual depths of a rendered `JobStrip`
+  count/veil/bar, and checks that every window class still calls the common helper.
 
 ### 5.4 Measurements
 
@@ -221,7 +227,26 @@ From the Part 1 unit tests (JUnit, on the development machine):
   crafter) checks tag-free log-equivalent units before and after: nothing lost, nothing
   doubled, every accepted order ends or stays visible.
 
-### 5.5 Not checked in the real game and robot steps
+ ### 5.5 Job list sync fixes after the real-game run
+
+- `JobDetails.answer` keeps one deferred ask per player (`PENDING`) instead of dropping a
+  request inside `MIN_GAP_TICKS`; `JobDetails.tickServer` answers it once the gap is over.
+  Every ask is answered (the old equal-hash suppression could swallow the empty overview
+  whose hash is 0), actions bypass the gap, and actions and stop-all invalidate the
+  per-tick overview cache so the next tick shows their result. Job list requests have
+  their own server queue drained before pending-order refresh and planner/order requests.
+- The window is seeded with `JobStrip.knownReport()` when opened; until the first answer
+  and with no strip report it shows `scc.gui.jobs.loading` instead of "No orders running".
+  While the window is open `JobPolling` lets only the panel poll; with the window closed
+  the terminal polls the strip. `JobsPanel` shows the server's `queuePosition` from the
+  overview `q` line, independent of sorting/filter and after move up/down.
+- `JobListSyncTest` drives real strip, panel, polling and server tick by tick for offsets
+  0..20 with orders given just before, including closed/reopened windows, deferred asks,
+  empty hash-0 answers, single asker while open, next-tick pause/cancel/move, queue places
+  under sort/filter/move, and cancel-all from the button back to empty window, strip and
+  returned items.
+
+### 5.6 Not checked in the real game and robot steps
 
 - Not checked in a running Minecraft client/dedicated server in this environment: actual
   GL depth buffer output, mouse hit testing, sounds, chunk unload timing and real mod

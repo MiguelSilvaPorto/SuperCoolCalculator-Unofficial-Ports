@@ -202,19 +202,13 @@ class JobListSyncTest {
 
         void openPanel() {
             panel.setSource(JobDetailRequestMessage.VIA_TERMINAL, X, Y, Z);
-            panel.open(
-                SCREEN_W / 2,
-                SCREEN_H / 2,
-                new Runnable() {
+            panel.open(SCREEN_W / 2, SCREEN_H / 2, new Runnable() {
 
-                    @Override
-                    public void run() {
-                        JobDetailsClient.stopAll(X, Y, Z);
-                    }
-                },
-                strip.knownReport(),
-                SCREEN_W,
-                SCREEN_H);
+                @Override
+                public void run() {
+                    JobDetailsClient.stopAll(X, Y, Z);
+                }
+            }, strip.knownReport(), SCREEN_W, SCREEN_H);
             panel.refresh(true);
         }
 
@@ -388,8 +382,14 @@ class JobListSyncTest {
             sim.clickRowOp(stickId, JobDetailRequestMessage.OP_PAUSE);
             sim.processOutbox();
             sim.nextClientTick();
-            assertTrue(OrderQueue.find(support.world, stickId).paused(), "server paused the stick");
-            assertEquals("Paused", sim.panel.shownStatuses().get(sim.panel.shownIndexOf(stickId)));
+            assertTrue(
+                OrderQueue.find(support.world, stickId)
+                    .paused(),
+                "server paused the stick");
+            assertEquals(
+                "Paused",
+                sim.panel.shownStatuses()
+                    .get(sim.panel.shownIndexOf(stickId)));
             sim.nextClientTick();
 
             // Cancel the queued table; the next tick removes it from server, panel and leaves items untouched.
@@ -478,8 +478,16 @@ class JobListSyncTest {
         try {
             support.requestOrder(support.chestItem, 20);
             support.requestOrder(support.table, 16);
-            assertEquals(1, OrderQueue.queued(support.world).size(), "one order waits");
-            assertEquals(2, JobCatalog.list(support.world, support.view(), false).size(), "one runs and one waits");
+            assertEquals(
+                1,
+                OrderQueue.queued(support.world)
+                    .size(),
+                "one order waits");
+            assertEquals(
+                2,
+                JobCatalog.list(support.world, support.view(), false)
+                    .size(),
+                "one runs and one waits");
             sim.requestTerminalOverview();
             sim.processOutbox();
             sim.deliverInbox();
@@ -502,8 +510,14 @@ class JobListSyncTest {
             sim.processOutbox();
             sim.nextClientTick();
 
-            assertTrue(JobCatalog.list(support.world, support.view(), false).isEmpty(), "both orders gone");
-            assertTrue(OrderQueue.entries(support.world).isEmpty(), "queue empty");
+            assertTrue(
+                JobCatalog.list(support.world, support.view(), false)
+                    .isEmpty(),
+                "both orders gone");
+            assertTrue(
+                OrderQueue.entries(support.world)
+                    .isEmpty(),
+                "queue empty");
             assertEquals(256L, support.count(support.log), "all logs back");
             assertEquals(0L, support.count(support.chestItem));
             assertEquals(0L, support.count(support.table));
