@@ -103,6 +103,7 @@ scc.gui.terminal.remember.tip=Remember the search text - it is back the next tim
 scc.settings.windowFade=Windows fade in
 scc.gui.terminal.fade.tip=Play the 160 ms fade and 420 ms light sweep when the terminal opens
 scc.settings.sounds=All SCC sounds
+scc.settings.starAnimations=Star animations
 scc.gui.terminal.sound.tip=Play button, opening, closing and item sounds
 scc.gui.terminal.resize.tip=Drag to resize: wider for more columns, taller for more rows.
 subtitles.scc.terminal_open=Terminal opens
