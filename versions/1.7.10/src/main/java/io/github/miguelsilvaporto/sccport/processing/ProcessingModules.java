@@ -163,6 +163,23 @@ public final class ProcessingModules {
         return player.capabilities != null && player.capabilities.isCreativeMode;
     }
 
+    /**
+     * Removes one matching module from the network storage. Used when installing from a machine window.
+     */
+    public static boolean takeFromNetwork(io.github.miguelsilvaporto.sccport.storage.NetworkView view, int bit) {
+        if (view == null) {
+            return false;
+        }
+        ProcessingModuleItem wanted = item(bit);
+        if (wanted == null || !isRegistered(bit)) {
+            return false;
+        }
+        io.github.miguelsilvaporto.sccport.storage.ItemKey key =
+            io.github.miguelsilvaporto.sccport.storage.ItemKey.of(new ItemStack(wanted, 1));
+        net.minecraft.item.ItemStack got = view.extract(key, 1, false);
+        return got != null && got.stackSize > 0;
+    }
+
     /** Gives a removed module back to the player, dropping it when the inventory is full. */
     public static void giveToPlayer(EntityPlayer player, int bit) {
         if (player == null) {

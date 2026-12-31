@@ -333,8 +333,16 @@ public final class ProcessingActionMessage implements IMessage {
                     if (ProcessingModules.isRegistered(message.a)) {
                         boolean had = calculator.settings()
                             .hasModule(message.a);
-                        if (!had && ProcessingModules.takeFromPlayer(player, message.a)) {
-                            changed = calculator.installModule(message.a);
+                        if (!had) {
+                            boolean took = ProcessingModules.takeFromPlayer(player, message.a);
+                            if (!took) {
+                                io.github.miguelsilvaporto.sccport.storage.NetworkView view =
+                                    io.github.miguelsilvaporto.sccport.storage.NetworkCache.view(world, message.x, message.y, message.z);
+                                took = ProcessingModules.takeFromNetwork(view, message.a);
+                            }
+                            if (took) {
+                                changed = calculator.installModule(message.a);
+                            }
                         }
                     }
                 } else if (message.action == REMOVE_MODULE) {
