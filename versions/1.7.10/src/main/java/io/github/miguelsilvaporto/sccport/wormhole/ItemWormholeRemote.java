@@ -32,7 +32,7 @@ public class ItemWormholeRemote extends Item {
     public ItemWormholeRemote() {
         setMaxStackSize(1);
         setUnlocalizedName("wormhole_remote");
-        setTextureName(WormholeMod.MODID + ":wormhole_remote");
+        setTextureName(io.github.miguelsilvaporto.sccport.SccPort.MODID + ":wormhole_remote");
     }
 
     @Override
