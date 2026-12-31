@@ -42,7 +42,10 @@ public final class TerminalTestSupport {
     }
 
     public static Item registeredItem(int maxStackSize) {
-        Item item = new Item().setMaxStackSize(maxStackSize);
+        return registeredItem(new Item().setMaxStackSize(maxStackSize));
+    }
+
+    public static Item registeredItem(Item item) {
         int id = NEXT_ITEM_ID.getAndIncrement();
         String name = "scc_terminal_test:" + id;
         try {

@@ -97,6 +97,18 @@ public final class FluidContainers {
         return fillContainer(container, network, fluid, maxAmount, simulate, DEFAULT);
     }
 
+    /** Same as above, creating FluidStacks with the given factory (tests and alternate fluid registries). */
+    public static ContainerResult fillContainer(ItemStack container, FluidNetwork network, FluidKey fluid,
+        long maxAmount, boolean simulate, FluidStackFactory stacks) {
+        return fillContainer(
+            container,
+            network,
+            fluid,
+            maxAmount,
+            simulate,
+            new Env(stacks == null ? FluidStackFactory.FORGE : stacks, ForgeFluidContainerRegistry.INSTANCE));
+    }
+
     static ContainerResult fillContainer(ItemStack container, FluidNetwork network, FluidKey fluid, long maxAmount,
         boolean simulate, Env env) {
         ItemStack single = unit(container);

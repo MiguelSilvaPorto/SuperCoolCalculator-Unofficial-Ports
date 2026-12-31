@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.fluid.FluidContainers;
 import io.github.miguelsilvaporto.sccport.fluid.FluidKey;
 import io.github.miguelsilvaporto.sccport.fluid.FluidNetwork;
+import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.gear.GearEnergy;
 import io.github.miguelsilvaporto.sccport.gear.GearNetworkEnergy;
@@ -239,11 +240,16 @@ public final class RestockTicker {
     // ------------------------------------------------------------------ fluids
 
     static void fillFluids(EntityPlayer player, NetworkView view) {
+        fillFluids(player, view, FluidStackFactory.FORGE);
+    }
+
+    static void fillFluids(EntityPlayer player, NetworkView view, FluidStackFactory stacks) {
         if (player == null || player.inventory == null || view == null) {
             return;
         }
+        FluidStackFactory factory = stacks == null ? FluidStackFactory.FORGE : stacks;
         IInventory inventory = player.inventory;
-        FluidNetwork stored = new NetworkFluids(view).storedNetwork();
+        FluidNetwork stored = new NetworkFluids(view, factory).storedNetwork();
         if (stored == null || stored.size() == 0) {
             return;
         }
@@ -275,7 +281,7 @@ public final class RestockTicker {
             }
             try {
                 FluidContainers.ContainerResult result = FluidContainers
-                    .fillContainer(stack, stored, key, FLUID_PER_PASS, false);
+                    .fillContainer(stack, stored, key, FLUID_PER_PASS, false, factory);
                 if (result.getMoved() > 0L) {
                     ItemStack filled = result.getContainer();
                     if (filled != null && filled.getItem() != null) {
