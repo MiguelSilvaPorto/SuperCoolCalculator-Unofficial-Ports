@@ -1004,3 +1004,32 @@ under `src/test/java/io/github/miguelsilvaporto/sccport`:
 
 No method name from any parent is missing (0 absent from `0411c268`, 0 from `f26cad0c`, 0 from
 `850d0ced`, and 0 from `f21aa7af`), and no existing name was renamed or weakened by this join.
+
+### Verification and open items (task 132)
+
+- Focused post-change tests: `FourthVersionSecurityTest`, `FourthVersionFacadeTest`,
+  `FourthVersionDiscoveryTest`, `FourthVersionWormholeTest`, `FourthVersionPowerGroupTest`,
+  `CableGapsTest`, `CableWireRenderTest`, `FacadeTest`, `ChatNumbersTest`,
+  `GravityNoticeNumbersTest`, `StatusCommandTest`, `VaultContentCleanerTest`, and the NEI,
+  translation, wrench, controller, gravity, wormhole, accelerator and server-side suites used
+  while joining the branches all passed (`BUILD SUCCESSFUL`).
+- Full build (`./gradlew spotlessApply build --console=plain` in `versions/1.7.10`):
+  `BUILD FAILED in 34m 32s`; 2527 tests in 489 suites, 2 failed, 0 errors, 0 skipped. Both
+  failures are timing guards while other Gradle builds shared the computer:
+  `MachineRecipeScaleTest.oneHundredNinetyThousandRecipesFitMemoryAndTimeBounds` reported
+  `compact 190k index took 3862.4223 ms (limit 3000 ms)` and
+  `MultiblockPerformanceTest.fiftyMultiblocksWithSixteenHatchesEachStayBelowHalfAMillisecondPerTick`
+  reported `milliseconds per tick: 0.53221` (limit `0.5`). No other test failed. The same two
+  tests were not changed.
+- Rerun alone: `MachineRecipeScaleTest` passed (`BUILD SUCCESSFUL in 54s`, test time 16.54 s;
+  output `190000 recipes, 42,8 MB, 2036,6 ms`). `MultiblockPerformanceTest` failed twice alone
+  under the same external load (0.5457 and 0.88216 ms/tick) and passed on the next run
+  (`BUILD SUCCESSFUL in 18s`; `PERF ms/tick=0.3060658333333333 probes/tick=0.0`).
+- `python scripts/agents.py check`: `only own or free files changed`. `conflicts`:
+  `main: no conflict`; the reported overlaps are with pre-existing open branches
+  (`real-plans`, `stellar-cradle`, `sky-events`, `orbit-satellites`, `last-parts`,
+  `failure-log`), not with `main`.
+- Not checked: no real game, dedicated server, GUI, renderer, network packet or gameplay
+  interaction was run by hand; only compilation, static checks and the JVM test suite were run.
+- Open: a full build on a quiet machine is still needed to confirm the two timing guards in
+  the complete run; all functional tests passed and both guards passed alone.
