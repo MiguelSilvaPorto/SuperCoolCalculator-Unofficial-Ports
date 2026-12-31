@@ -63,8 +63,6 @@ class NetworkItemLookupPerformanceTest {
         long nanos = threads.getCurrentThreadCpuTime() - start;
         double perTickMs = nanos / 1_000_000.0D / ticks;
         System.out.println(kinds + " kinds, 8 cradles extract+count: " + perTickMs + " ms CPU/tick");
-        assertTrue(
-            perTickMs < 0.25D,
-            "8 cradles with " + kinds + " kinds cost " + perTickMs + " ms CPU/tick");
+        assertTrue(perTickMs < 0.25D, "8 cradles with " + kinds + " kinds cost " + perTickMs + " ms CPU/tick");
     }
 }
