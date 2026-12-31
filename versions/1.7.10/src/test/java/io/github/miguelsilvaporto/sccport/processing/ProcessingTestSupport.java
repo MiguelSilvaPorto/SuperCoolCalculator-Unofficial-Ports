@@ -60,6 +60,11 @@ final class ProcessingTestSupport {
         }
     }
 
+    static void registerItem(Item item, String name) {
+        item.setUnlocalizedName("scc_test_" + name);
+        registerForTests(item, NEXT_ID.getAndIncrement(), name);
+    }
+
     private static void registerForTests(Item item, int id, String name) {
         try {
             RegistryNamespaced registry = Item.itemRegistry;
@@ -581,6 +586,27 @@ final class ProcessingTestSupport {
                 return 0;
             }
             events.add("insertIngredient:" + key + ":" + count);
+            if (!available || refuseAll) {
+                return 0;
+            }
+            int total = 0;
+            for (Integer value : inputs.values()) {
+                total += value == null ? 0 : value.intValue();
+            }
+            int room = Math.max(0, inputCapacity - total);
+            int accepted = Math.min(Math.min(count, room), 64);
+            if (accepted > 0) {
+                add(inputs, key, accepted);
+            }
+            return accepted;
+        }
+
+        @Override
+        public int insertIngredientAt(int slot, ItemKey key, int count) {
+            if (slot < 0 || count <= 0) {
+                return 0;
+            }
+            events.add("insertIngredientAt:" + slot + ":" + key + ":" + count);
             if (!available || refuseAll) {
                 return 0;
             }

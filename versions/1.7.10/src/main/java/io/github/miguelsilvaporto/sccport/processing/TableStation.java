@@ -110,7 +110,7 @@ public final class TableStation {
     }
 
     public void adjustKind(boolean anvil, int direction, boolean shift, boolean ctrl) {
-        int step = shift ? 8 : (ctrl ? 64 : 1);
+        int step = ctrl ? 64 : (shift ? 8 : 1);
         if (anvil) {
             maxLevels = clamp(maxLevels + direction * step, 1, MAX_LEVELS);
         } else {

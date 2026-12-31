@@ -70,6 +70,7 @@ class TranslationTest {
         ALLOWED_EQUAL.put("subtitles.scc.forge_supernova", "event sound Supernova");
         ALLOWED_EQUAL.put("scc.gui.redstone.title", "Redstone is the material name");
         ALLOWED_EQUAL.put("scc_processing.gui.lock.redstone", "Redstone is the material name");
+        ALLOWED_EQUAL.put("scc_processing.gui.flow.tpl.redstone", "Redstone is the material name");
         ALLOWED_EQUAL.put("scc.sort.mod", "UI technical term Mod");
         ALLOWED_EQUAL.put("scc.gui.terminal.filter.mod", "UI technical term Mod");
         ALLOWED_EQUAL.put("scc.gui.terminal.filter.mod.one", "UI technical term Mod");

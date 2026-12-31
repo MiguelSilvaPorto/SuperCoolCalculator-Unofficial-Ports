@@ -46,14 +46,25 @@ public final class StationXp {
     public static List<Fluid> experienceFluids() {
         List<Fluid> result = new ArrayList<Fluid>();
         try {
-            for (Fluid fluid : FluidRegistry.getRegisteredFluids()
-                .values()) {
-                if (fluid != null && isExperienceName(fluid.getName())) {
-                    result.add(fluid);
+            if (net.minecraft.init.Blocks.water != null && net.minecraft.init.Blocks.lava != null) {
+                for (Fluid fluid : FluidRegistry.getRegisteredFluids()
+                    .values()) {
+                    if (fluid != null && isExperienceName(fluid.getName()) && !result.contains(fluid)) {
+                        result.add(fluid);
+                    }
                 }
             }
         } catch (Throwable ignored) {
             // fluid registry absent in a headless test
+        }
+        try {
+            for (Fluid fluid : FluidNames.seen()) {
+                if (fluid != null && isExperienceName(fluid.getName()) && !result.contains(fluid)) {
+                    result.add(fluid);
+                }
+            }
+        } catch (Throwable ignored) {
+            // names never queried
         }
         return result;
     }

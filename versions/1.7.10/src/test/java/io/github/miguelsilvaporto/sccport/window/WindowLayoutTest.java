@@ -401,6 +401,14 @@ class WindowLayoutTest {
         List<WindowLayout> layouts = new ArrayList<WindowLayout>();
         ProcessingCalculatorLayout.State main = processingState(text);
         layouts.add(ProcessingCalculatorLayout.main(font, text, main));
+        ProcessingCalculatorLayout.State station = processingState(text);
+        station.station = true;
+        station.stationItem = text.text("scc_processing.gui.station.item");
+        station.stationExtra = text.text("scc_processing.gui.station.extra");
+        station.stationValue = "9999";
+        station.stationSlot = text.text("scc_processing.gui.station.slot.0");
+        station.message = text.text("scc_processing.station.enchant.idle");
+        layouts.add(ProcessingCalculatorLayout.main(font, text, station, "ProcessingCalculatorStation"));
         ProcessingCalculatorLayout.State routing = processingState(text);
         routing.routingTitle = text.text("scc_processing.gui.routing.title");
         routing.routingItems = text.text("scc_processing.gui.routing.items");
@@ -476,6 +484,7 @@ class WindowLayoutTest {
         state.moduleSlots = new String[3];
         state.batch = text.text("scc_processing.gui.batch", "1");
         state.priority = text.text("scc_processing.gui.priority", "0");
+        state.dilation = text.text("scc_processing.gui.dilation.short", "8");
         state.message = text.text("scc_processing.gui.progress", "0", "64");
         state.actions = new String[] { text.text("scc_processing.gui.start"), text.text("scc_processing.gui.cancel"),
             text.text("scc_processing.gui.forget") };

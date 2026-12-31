@@ -17,7 +17,6 @@ import net.minecraft.block.BlockAnvil;
 import net.minecraft.block.BlockChest;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.ContainerEnchantment;
@@ -42,6 +41,7 @@ import com.mojang.authlib.GameProfile;
 import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
@@ -69,6 +69,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     private final List<CustomPort> ports = new ArrayList<CustomPort>();
     private final NetworkStore networkStore = new NetworkStore();
     private final ProcessingEngine engine = new ProcessingEngine(networkStore);
+    private FluidStackFactory fluidStacks = FluidStackFactory.FORGE;
 
     private SccTier tier = SccTier.BASIC;
     private int syncRevision;
@@ -152,6 +153,10 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
     public TableStation station() {
         return station;
+    }
+
+    void setFluidStackFactory(FluidStackFactory factory) {
+        fluidStacks = factory == null ? FluidStackFactory.FORGE : factory;
     }
 
     public int stationKind() {
@@ -289,7 +294,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         markDirty();
     }
 
-    private EntityPlayer stationPlayer() {
+    EntityPlayer stationPlayer() {
         if (!(worldObj instanceof WorldServer)) {
             return null;
         }
@@ -342,10 +347,17 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
     private ItemKey lapisKey() {
         try {
-            if (Items.dye == null) {
+            net.minecraft.item.Item dye = Items.dye;
+            if (dye == null) {
+                Object registered = net.minecraft.item.Item.itemRegistry.getObject("dye");
+                if (registered instanceof net.minecraft.item.Item) {
+                    dye = (net.minecraft.item.Item) registered;
+                }
+            }
+            if (dye == null) {
                 return null;
             }
-            return ItemKey.of(new ItemStack(Items.dye, 1, 4));
+            return ItemKey.of(new ItemStack(dye, 1, 4));
         } catch (Throwable ignored) {
             return null;
         }
@@ -1353,13 +1365,9 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         if (!(tile instanceof net.minecraftforge.fluids.IFluidHandler)) {
             return 0;
         }
-        net.minecraftforge.fluids.FluidStack stack = new net.minecraftforge.fluids.FluidStack(
-            fluid.getFluid(),
+        net.minecraftforge.fluids.FluidStack stack = fluidStacks.create(
+            io.github.miguelsilvaporto.sccport.fluid.FluidKey.of(fluid.getFluid(), fluid.getTag()),
             amount);
-        if (fluid.getTag() != null) {
-            stack.tag = (NBTTagCompound) fluid.getTag()
-                .copy();
-        }
         int filled = ((net.minecraftforge.fluids.IFluidHandler) tile).fill(
             ForgeDirection.getOrientation(ports.get(index).face()),
             stack,
@@ -1379,13 +1387,9 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         if (!(tile instanceof net.minecraftforge.fluids.IFluidHandler)) {
             return 0;
         }
-        net.minecraftforge.fluids.FluidStack request = new net.minecraftforge.fluids.FluidStack(
-            fluid.getFluid(),
+        net.minecraftforge.fluids.FluidStack request = fluidStacks.create(
+            io.github.miguelsilvaporto.sccport.fluid.FluidKey.of(fluid.getFluid(), fluid.getTag()),
             amount);
-        if (fluid.getTag() != null) {
-            request.tag = (NBTTagCompound) fluid.getTag()
-                .copy();
-        }
         net.minecraftforge.fluids.FluidStack drained = ((net.minecraftforge.fluids.IFluidHandler) tile)
             .drain(
                 ForgeDirection.getOrientation(ports.get(index).face()),
@@ -1773,7 +1777,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 return 0L;
             }
             try {
-                Long amount = new NetworkFluids(current).list()
+                Long amount = new NetworkFluids(current, fluidStacks).list()
                     .get(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()));
                 return amount == null ? 0L : amount.longValue();
             } catch (Throwable ignored) {
@@ -1788,7 +1792,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 return 0L;
             }
             try {
-                return new NetworkFluids(current)
+                return new NetworkFluids(current, fluidStacks)
                     .drain(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()), amount, simulate);
             } catch (Throwable ignored) {
                 return 0L;
@@ -1802,7 +1806,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 return 0L;
             }
             try {
-                return new NetworkFluids(current)
+                return new NetworkFluids(current, fluidStacks)
                     .fill(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()), amount, simulate);
             } catch (Throwable ignored) {
                 return 0L;

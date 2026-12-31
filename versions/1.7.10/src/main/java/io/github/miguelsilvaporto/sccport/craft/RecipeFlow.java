@@ -683,13 +683,33 @@ public final class RecipeFlow {
             ItemStack stack = key.toStack(1);
             if (stack != null) {
                 stack.stackSize = 1;
-                String name = Item.itemRegistry == null ? null : Item.itemRegistry.getNameForObject(key.getItem());
-                return (name == null ? "" : name) + ":" + key.getDamage() + ":" + encodeTag(stack);
+            String name = itemName(key.getItem());
+            return (name == null ? "" : name) + ":" + key.getDamage() + ":" + encodeTag(stack);
             }
         } catch (Throwable ignored) {
             // fall through to the plain item name
         }
         return "";
+    }
+
+    private static String itemName(Item item) {
+        if (item == null || Item.itemRegistry == null) {
+            return null;
+        }
+        String name = Item.itemRegistry.getNameForObject(item);
+        if (name != null) {
+            return name;
+        }
+        try {
+            for (Object key : Item.itemRegistry.getKeys()) {
+                if (Item.itemRegistry.getObject(String.valueOf(key)) == item) {
+                    return String.valueOf(key);
+                }
+            }
+        } catch (Throwable ignored) {
+            // unregistered test item without a name map
+        }
+        return null;
     }
 
     private static String encodeTag(ItemStack stack) {
@@ -710,22 +730,27 @@ public final class RecipeFlow {
         if (text == null || text.isEmpty()) {
             return null;
         }
-        int first = text.indexOf(':');
-        int second = text.indexOf(':', first + 1);
-        if (first <= 0) {
+        int last = text.lastIndexOf(':');
+        if (last <= 0) {
             return null;
         }
-        String name = text.substring(0, first);
-        int damage = 0;
+        int previous = text.lastIndexOf(':', last - 1);
+        String name;
+        int damage;
         String tagText = "";
         try {
-            if (second > first) {
-                damage = Integer.parseInt(text.substring(first + 1, second));
-                tagText = text.substring(second + 1);
+            if (previous > 0) {
+                name = text.substring(0, previous);
+                damage = Integer.parseInt(text.substring(previous + 1, last));
+                tagText = text.substring(last + 1);
             } else {
-                damage = Integer.parseInt(text.substring(first + 1));
+                name = text.substring(0, last);
+                damage = Integer.parseInt(text.substring(last + 1));
             }
         } catch (NumberFormatException ignored) {
+            return null;
+        }
+        if (name.isEmpty()) {
             return null;
         }
         try {

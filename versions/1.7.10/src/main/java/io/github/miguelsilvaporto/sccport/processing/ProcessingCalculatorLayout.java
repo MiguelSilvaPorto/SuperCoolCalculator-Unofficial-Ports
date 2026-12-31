@@ -205,7 +205,12 @@ public final class ProcessingCalculatorLayout {
 
     /** Builds the measurable main tab layout. */
     public static WindowLayout main(TextFit.Width metrics, TextSource text, State state) {
-        WindowLayout layout = new WindowLayout("ProcessingCalculator", WIDTH, HEIGHT, metrics);
+        return main(metrics, text, state, "ProcessingCalculator");
+    }
+
+    /** Builds the main tab layout under a separate test name (for the station row state). */
+    public static WindowLayout main(TextFit.Width metrics, TextSource text, State state, String name) {
+        WindowLayout layout = new WindowLayout(name == null ? "ProcessingCalculator" : name, WIDTH, HEIGHT, metrics);
         title(layout, metrics, state.title, state.badge);
         int tabs = Math.max(1, Math.min(TAB_KEYS.length, state.visibleTabs));
         int width = tabWidth(tabs);

@@ -96,6 +96,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private SccButton stationMinusButton;
     private SccButton stationPlusButton;
     private SccButton stationSlotButton;
+    private SccButton overviewButton;
     private static final int[] ROUTE_KINDS = { SideModes.ITEMS, SideModes.FLUIDS };
     private static final String[] FACE_KEYS = { "scc_processing.face.down", "scc_processing.face.up",
         "scc_processing.face.north", "scc_processing.face.south", "scc_processing.face.west",
@@ -664,6 +665,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 guiTop + ProcessingCalculatorLayout.STATION_Y,
                 ProcessingCalculatorLayout.STATION_SLOT_W,
                 ProcessingCalculatorLayout.STATION_H));
+        overviewButton = addButton(new SccButton("", () -> openMachineOverview()).icon("eye")
+            .bounds(guiLeft + IMAGE_W - 24, guiTop + 33, 14, 14));
 
         for (int k = 0; k < ROUTE_KINDS.length; k++) {
             final int kind = ROUTE_KINDS[k];
@@ -1074,6 +1077,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         super.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
+    private void openMachineOverview() {
+        if (mc == null) {
+            return;
+        }
+        mc.displayGuiScreen(new MachineOverviewScreen(this, menu.x(), menu.y(), menu.z()));
+    }
+
     private void openMachinePicker() {
         if (mc == null) {
             return;
@@ -1240,8 +1250,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 if (recipe == null) {
                     continue;
                 }
-                ItemStack output = recipe.output()
-                    .toStack(1);
+                ItemStack output = recipeIcon(recipe);
                 if (output != null && output.getItem() != null) {
                     itemRender
                         .renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), output, x + 1, y + 1);
@@ -1325,8 +1334,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     iconX += 17;
                     count++;
                 }
-                ItemStack out = recipe.output()
-                    .toStack(1);
+                ItemStack out = recipeIcon(recipe);
                 if (out != null && out.getItem() != null) {
                     itemRender
                         .renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), out, left + 88, y + 1);
@@ -1371,6 +1379,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             }
         }
         jeiButton.hidden(tab != TAB_PATTERN);
+        if (overviewButton != null) {
+            overviewButton.hidden(tab != TAB_INFO);
+            overviewButton.describe(
+                tr("scc_processing.gui.overview"),
+                null,
+                tr("scc_processing.gui.overview.tip"));
+        }
         boolean stationActive = stationKind() != TableStation.NONE;
         boolean enchant = stationKind() == TableStation.ENCHANT;
         boolean anvil = stationKind() == TableStation.ANVIL;
@@ -1591,6 +1606,23 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             || key.endsWith(".expensive_min") || key.endsWith(".repaired") || key.endsWith(".applied");
     }
 
+    private static ItemStack recipeIcon(TaughtRecipe recipe) {
+        if (recipe == null) {
+            return null;
+        }
+        if (recipe.flow() != null && recipe.flow()
+            .icon() != null) {
+            ItemStack icon = recipe.flow()
+                .icon()
+                .toStack(1);
+            if (icon != null && icon.getItem() != null) {
+                return icon;
+            }
+        }
+        return recipe.output()
+            .toStack(1);
+    }
+
     private String displayKey(ItemKey key) {
         try {
             ItemStack stack = key.toStack(1);
@@ -1656,7 +1688,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             title,
             ProcessingCalculatorLayout.MACHINE_X,
             ProcessingCalculatorLayout.MACHINE_Y,
-            ProcessingCalculatorLayout.MACHINE_W,
+            ProcessingCalculatorLayout.MACHINE_W - 22,
             SccGui.TEXT);
         String stateKey = state.structureState();
         String stateText = stateKey.isEmpty() ? tr("scc_processing.info.empty") : tr(stateKey);
@@ -2083,8 +2115,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                                         used.get(index)
                                             .intValue());
                                 if (recipe != null) {
-                                    ItemStack out = recipe.output()
-                                        .toStack(1);
+                                    ItemStack out = recipeIcon(recipe);
+                                    if (recipe.flow() != null && !recipe.flow()
+                                        .name()
+                                        .isEmpty()) {
+                                        lines.add("\u00a7b" + recipe.flow()
+                                            .name());
+                                    }
                                     lines.add(
                                         "\u00a7f" + (out == null ? recipe.output()
                                             .toString() : out.getDisplayName()));
@@ -2146,8 +2183,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             TaughtRecipe recipe = book == null ? null : book.get(slot);
             if (recipe != null) {
                 List<String> lines = new ArrayList<String>();
-                ItemStack output = recipe.output()
-                    .toStack(1);
+                ItemStack output = recipeIcon(recipe);
+                if (recipe.flow() != null && !recipe.flow()
+                    .name()
+                    .isEmpty()) {
+                    lines.add("\u00a7b" + recipe.flow()
+                        .name());
+                }
                 lines.add(
                     "\u00a7f" + (output == null ? recipe.output()
                         .toString() : output.getDisplayName()));

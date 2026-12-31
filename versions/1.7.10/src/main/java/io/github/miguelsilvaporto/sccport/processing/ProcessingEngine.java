@@ -3644,6 +3644,35 @@ public final class ProcessingEngine {
                             + got));
             }
         }
+        for (RecipeFluid fluid : recipe.fluidOutputs()) {
+            if (fluid == null || fluid.fluid() == null) {
+                continue;
+            }
+            FluidKey key = fluid.fluid();
+            long limit = fluidOutputLimit(key);
+            long haveTaken = collectedFluidOutputs.get(key) == null ? 0L
+                : collectedFluidOutputs.get(key)
+                    .longValue();
+            long remaining = limit - haveTaken;
+            if (remaining <= 0L) {
+                continue;
+            }
+            int drained = flowHost.drainPortFluid(
+                port,
+                key,
+                (int) Math.min(Integer.MAX_VALUE, remaining),
+                false);
+            if (drained > 0) {
+                addPendingFluid(key, drained);
+                collectedFluidOutputs.put(
+                    key,
+                    Long.valueOf(
+                        (collectedFluidOutputs.get(key) == null ? 0L
+                            : collectedFluidOutputs.get(key)
+                                .longValue())
+                            + drained));
+            }
+        }
     }
 
     private long byproductLimit(ItemKey key) {

@@ -37,6 +37,16 @@ public final class ProcessingNetwork {
             Side.CLIENT);
         channel.registerMessage(MachinePickMessage.Handler.class, MachinePickMessage.class, 5, Side.SERVER);
         channel.registerMessage(StationItemMessage.Handler.class, StationItemMessage.class, 6, Side.SERVER);
+        channel.registerMessage(
+            MachineOverviewRequestMessage.Handler.class,
+            MachineOverviewRequestMessage.class,
+            7,
+            Side.SERVER);
+        channel.registerMessage(
+            MachineOverviewReplyMessage.Handler.class,
+            MachineOverviewReplyMessage.class,
+            8,
+            Side.CLIENT);
     }
 
     public static void sendProbe(int x, int y, int z) {
@@ -76,6 +86,28 @@ public final class ProcessingNetwork {
             init();
         }
         NetworkMessageGuard.sendToServer(channel, new StationItemMessage(x, y, z, field, keyTag), player);
+    }
+
+    public static void sendMachineOverviewRequest(int x, int y, int z, EntityPlayer player) {
+        if (channel == null) {
+            init();
+        }
+        if (channel != null) {
+            NetworkMessageGuard.sendToServer(channel, new MachineOverviewRequestMessage(x, y, z), player);
+        }
+    }
+
+    public static void sendMachineOverviewReply(EntityPlayerMP player, MachineOverviewReplyMessage reply) {
+        if (player == null || reply == null) {
+            return;
+        }
+        if (channel == null) {
+            init();
+        }
+        if (channel == null || !NetworkMessageGuard.fits(reply)) {
+            return;
+        }
+        channel.sendTo(reply, player);
     }
 
     public static void sendCustomRecipe(int x, int y, int z, int slot, NBTTagCompound recipe, EntityPlayer player) {
