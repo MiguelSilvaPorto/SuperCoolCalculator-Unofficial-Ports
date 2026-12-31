@@ -39,7 +39,6 @@ class CosmosOrbitChronoTest {
         assertEquals(3, dial.timeMode());
         assertEquals(0, dial.weatherMode());
         assertEquals(3, dial.hour());
-        net.minecraft.tileentity.TileEntity.addMapping(TileEntityChronoDial.class, "scc_cosmos:chrono_dial");
         NBTTagCompound tag = new NBTTagCompound();
         dial.writeToNBT(tag);
         TileEntityChronoDial loaded = new TileEntityChronoDial();

@@ -710,11 +710,47 @@ satellites/sounds/light, dedicated server with no optional mods, item counts bef
 | Star bolts | No custom projectile entity: the Gunner fires a real range/LOS check, pays 150 FE, deals 4 damage (+50% undead, +25% glowing combo), supports the strength-2 second target, and plays the original particle/sound feedback. This avoids a new entity id and is documented for the reviewer. |
 | Orbit light | Invisible block with metadata light 1..15, side/lookup safe, zero drops/collision, updated every 20 ticks by `OrbitLights` (expiry) and the Little Star setting. No creative-tab item. |
 | Constellation Pedestal | Formation is a real tile slot; the six satellite slots are virtual placeholders generated from the formation's ring NBT. Clicking/taking clears the role and gives the matching satellite item; placing consumes one item and writes the role. Closing/breaking never duplicates or loses the formation or placeholders. Pedestal item NBT stores `PedestalSlots` so expansions survive breaking. |
-| Planetarium | Menu has 40 hidden real player-inventory slots (instead of 41 dummy slots) to keep item charge/NBT synced; gear switches reuse the port's `GearPanel`; formation toggles via action 60; Little Stars use public `sitting()/setSitting()/recall()`. Projection is a client TESR with raycast/dome points and glow (no VoxelMesh/shaders); orrery is Tessellator rings + planets. The projection toggle travels in the block item; the placer becomes the owner on placement. |
+| Planetarium | Menu has 41 hidden slots matching the original count: 40 real player-inventory slots (36 main + 4 armour; 1.7.10 has no offhand) to keep item charge/NBT synced plus one non-interactive dummy slot, all at (-2000,-2000). Gear switches reuse the port's `GearPanel`; formation toggles via action 60; Little Stars use public `sitting()/setSitting()/recall()`. Projection is a client TESR with raycast/dome points and glow (no VoxelMesh/shaders); orrery is Tessellator rings + planets. The projection toggle travels in the block item; the placer becomes the owner on placement. |
 | Recipes | `amethyst_shard` uses OreDictionary `gemAmethyst` with quartz fallback; spyglass uses the Basic lens (`Sky.LENSES[0]`); terminal uses the port storage terminal; shield satellite uses `star_shield` (fallback iron block); `end_crystal` uses the registered item if present, else Nether Star; Magic Ward is unconditional. Obsidian/blackstone/basalt/magma/coarse dirt/rooted dirt fall back as documented in §9 and resolve `etfuturum:*` blocks when present. |
-| StarStats hooks | Hooked: meteors caught, shower nights, completed orders, items crafted by orders, Star Forge runs. `stored`, `quarry`, `wormhole` remain counters that can be filled by future port hooks rather than fake totals. |
+| StarStats hooks | Hooked: meteors caught, shower nights, completed orders, items crafted by orders, Star Forge runs. The joiner hooks are `StarStats.stored(player, amount)`, `StarStats.quarry(player, amount)`, `StarStats.wormhole(player, amount)`, `StarStats.cradle(player)` and `StarStats.chronon(player)` (the last two award their logbook milestones). `stored`/`quarry`/`wormhole` remain counters until those systems call them; no fake totals are recorded. |
 
-### 11.3 Reviewer checklist (in-game, no server needed to be started during development)
+### 11.3 Canonical orbit package and the Stellar Cradle joiner
+
+The merged `agent/omp/orbit-satellites` implementation is canonical under `io.github.miguelsilvaporto.sccport.orbit`
+(mod id `scc_orbit`). The duplicated Cosmos copy of Orbit Formation, satellites, expansions, Constellation
+Pedestal, Orbit Light, their window/recipes/textures/texts/commands/settings/tab entries/sounds and orbit-only
+tests were removed from `sccport.cosmos`. Registry names stay as the orbit task registered them:
+`scc_orbit:orbit_formation`, `scc_orbit:orbit_satellite_<role>`, `scc_orbit:constellation_expansion_i/ii`,
+`scc_orbit:constellation_pedestal`, `scc_orbit:orbit_light` (no item). Planetarium, Star Logbook, statistics,
+`/scc` commands and the gear panel now point at `orbit` classes (`OrbitFormationItem`, `OrbitRole`,
+`ContainerConstellationPedestal`, `OrbitLightSupport`, `OrbitContent`).
+
+| Area | Cosmos copy (removed) | Canonical orbit implementation |
+|---|---|---|
+| Ring representation | `int[]` ring in `OrbitRole` | `List<Integer>` ring with container `extra()` trimming; `OrbitRole.detail(ring, role)` made public for the planetarium window (same formulas/texts as the old private GUI copy). |
+| Formation toggle | `ItemOrbitFormation.toggle` root NBT | `OrbitFormationItem.toggle(stack)` flips `StellarGear` `off` bit and returns `on(stack)`; NBT stays in the `StellarGear` sub-tag (`orbit_satellites` int array, `off`, energy default 0, matching the original and the orbit study). |
+| Pedestal | Block item NBT `PedestalSlots`, drops through `getDrops`/pending map, no tile inventory | Tile-backed 7-slot pedestal (`TileEntityConstellationPedestal`), block metadata 0..2 for expansion slots, one-item guard, real formation stack and virtual satellite placeholders, `breakBlock` drops formation/satellites once and closes viewers with `viewer.closeScreen()` (never `closeContainer`). |
+| Orbit ticker/effects | Shield only removed arrows, glow ignored expiry, light/owner gaps | Timed `OrbitGlow`, full projectile/absorption/ward handling, Little Star protection/owner checks, light metadata, config/hide/sync packets and optional Baubles lookup. |
+| Orbit Light | `cosmos.BlockOrbitLight`, no owner/protection, light default 12/min 1 | `OrbitLightBlock` with metadata light 1..15 (`light(0) == 12`), invisible/replaceable/no drops, 20-tick check through `OrbitLightSupport.lightsHere`, owner/protection checks, and the new shared keeper hook below. |
+| Textures/lang/recipes | Cosmos copies | Textures and recipes live under `scc_orbit`; the 14 `scc.guide.stellar_gear.orbit*` keys moved to `assets/scc_orbit/lang/{en_US,pt_BR}.lang`; `scc_cosmos` no longer duplicates orbit keys. |
+
+**Stellar Cradle joiner (do not merge `agent/omp/stellar-cradle`; follow these steps):**
+1. Remove `cradle/BlockOrbitLight.java` and its `GameRegistry.registerBlock(ORBIT_LIGHT, null, "orbit_light")` registration. Do not register a second `orbit_light` block or item.
+2. Use the canonical block `OrbitContent.ORBIT_LIGHT` (`scc_orbit:orbit_light`, `OrbitLightBlock`) everywhere the cradle placed or checked `Cradle.ORBIT_LIGHT` (`TileEntityMiniSun`, `SunLights`, etc.); check `block instanceof OrbitLightBlock` if a type test is needed. Mini Sun places metadata 15, which `OrbitLightBlock.light(15)` returns as 15; `OrbitLightBlock.updateTick` removes the block when no keeper reports a light at that position.
+3. In the cradle's initialization (after orbit's `OrbitContent` fields exist at runtime), register the Mini Sun as a keeper instead of editing `OrbitLightSupport`:
+   ```java
+   OrbitLightSupport.registerKeeper(new OrbitLightSupport.LightKeeper() {
+       @Override
+       public boolean lightsHere(World world, int x, int y, int z) {
+           return SunLights.lightsHere(world, x, y, z);
+       }
+   });
+   ```
+   (A lambda `OrbitLightSupport.registerKeeper((world, x, y, z) -> SunLights.lightsHere(world, x, y, z));` is equivalent.) `OrbitLightSupport.lightsHere` checks `OrbitTicker.lightsHere` first, then every keeper (exceptions ignored), then the Little Star option, so both Lantern/Little Star and Mini Sun keep the same block alive.
+4. Keep `SunLights` for its spawn guard, reach-9 lookup, `count` and `clear` on server stop; remove any duplicate block registration, textures or lang keys for a second orbit light. No Orbit Light item is registered (creative tab has none).
+5. Wire the logbook/statistics joiner hooks with one call each: `StarStats.cradle(player)` when a cradle is completed, `StarStats.chronon(player)` when Chronon is produced, and `StarStats.stored/quarry/wormhole(player, amount)` from those systems. The calls are idempotent for milestones and accumulate counters without loss.
+
+### 11.4 Reviewer checklist (in-game, no server needed to be started during development)
 
 1. Creative tab: 18 new entries appear at the original positions (`meteorite` before `star_shard`, `sky_sensor` after `gravity_lift`, `chrono_dial` between `item_collector` and `toggle_bus`, `stellar_observatory` after `toggle_bus`, orbit formation/satellites/expansions/pedestal after `gravity_grenade` before `star_shield`, `planetarium` after `little_star`, `star_logbook` before `design_brush`). No Orbit Light item.
 2. Meteor: `/scc meteor` as OP at night near a player; watch the trail, hear flyby, find the crater (magma/obsidian/stone fallbacks), mine the hot Meteorite (light 12 cooling after 60 s, step damage, silk keeps the block, normal drops ores + 1..3 star shards, occasional bonus). Repeat near a formed Sky Harvester with power (catch message, 10,000 FE, no crater, loot in network, nearby players get Star Logbook milestone/stat). Protected/claimed area or no sky should fizzle with `scc.meteor.burned`. `/scc sky shower` and `/scc sky shower jump`; observe shower streak overlay and 4 meteors per player.

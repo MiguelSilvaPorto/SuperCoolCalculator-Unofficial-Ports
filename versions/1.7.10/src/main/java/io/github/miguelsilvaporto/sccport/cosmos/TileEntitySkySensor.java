@@ -118,10 +118,8 @@ public class TileEntitySkySensor extends TileEntity implements BlockSettingsHost
             return;
         }
         int[] values = evaluate(world, x, y, z);
+        // SkySensorRules already applies inversion (except HARVEST); do not invert a second time here.
         int signal = values[0];
-        if (invert && mode != SkySensorMode.HARVEST) {
-            signal = signal > 0 ? 0 : 15;
-        }
         boolean analogChanged = analog != values[1];
         analog = values[1];
         altitudeTenths = values[2];

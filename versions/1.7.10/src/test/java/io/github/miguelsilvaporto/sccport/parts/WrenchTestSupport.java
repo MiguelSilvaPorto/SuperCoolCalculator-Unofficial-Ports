@@ -1336,6 +1336,8 @@ final class WrenchTestSupport {
                 world.metadata = new HashMap<Long, Integer>();
                 world.tiles = new HashMap<Long, TileEntity>();
                 world.spawned = new ArrayList<Entity>();
+                world.playerEntities = new ArrayList<net.minecraft.entity.player.EntityPlayer>();
+                world.loadedEntityList = new ArrayList<Entity>();
                 world.rules = new GameRules();
                 world.isRemote = false;
                 world.rand = new Random(0x5CC0L);

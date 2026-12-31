@@ -14,6 +14,8 @@ import java.util.Set;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
@@ -39,6 +41,33 @@ public class ContainerPlanetarium extends SccContainer {
     public static final int STAR_CALL = 5001;
     public static final int STAR_RANGE = 128;
 
+    private static final IInventory DUMMY_INVENTORY = new InventoryBasic("planetarium_dummy", false, 1);
+
+    private static final class HiddenDummySlot extends Slot {
+
+        HiddenDummySlot(IInventory inventory) {
+            super(inventory, 0, -2000, -2000);
+        }
+
+        @Override
+        public boolean isItemValid(ItemStack stack) {
+            return false;
+        }
+
+        @Override
+        public boolean canTakeStack(EntityPlayer player) {
+            return false;
+        }
+
+        @Override
+        public ItemStack getStack() {
+            return null;
+        }
+
+        @Override
+        public void putStack(ItemStack stack) {}
+    }
+
     private final int x;
     private final int y;
     private final int z;
@@ -56,6 +85,8 @@ public class ContainerPlanetarium extends SccContainer {
         for (int i = 0; i < 4; i++) {
             addSlotToContainer(new Slot(inventory, 36 + i, -2000, -2000));
         }
+        // Original SLOTS=41: 1.7.10 has no offhand, so the 41st hidden slot is a non-interactive dummy.
+        addSlotToContainer(new HiddenDummySlot(DUMMY_INVENTORY));
     }
 
     public int x() {

@@ -32,6 +32,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -269,6 +270,10 @@ public class ConstellationPedestalBlock extends BlockContainer {
 
     private static void drop(World world, int x, int y, int z, ItemStack stack) {
         if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
+            return;
+        }
+        // A wrench dismantle collects its contents into the player's inventory instead of the ground.
+        if (WrenchDrops.record(stack)) {
             return;
         }
         EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack.copy());

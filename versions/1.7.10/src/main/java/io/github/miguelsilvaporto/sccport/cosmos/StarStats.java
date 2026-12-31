@@ -59,6 +59,33 @@ public final class StarStats {
 
     private StarStats() {}
 
+    /** Clear hook for the storage terminal: counts stored items and never touches the logbook. */
+    public static void stored(EntityPlayer player, long amount) {
+        add(player, STORED, amount);
+    }
+
+    /** Clear hook for Star Quarry completion: counts items and awards the quarry milestone. */
+    public static void quarry(EntityPlayer player, long amount) {
+        add(player, QUARRY, amount);
+        StarLog.award(player, "quarry");
+    }
+
+    /** Clear hook for a Wormhole jump: counts the jump and awards the wormhole milestone. */
+    public static void wormhole(EntityPlayer player, long amount) {
+        add(player, WORMHOLE, amount);
+        StarLog.award(player, "wormhole");
+    }
+
+    /** Clear hook for the stellar-cradle joiner: awards the cradle milestone once. */
+    public static void cradle(EntityPlayer player) {
+        StarLog.award(player, "cradle");
+    }
+
+    /** Clear hook for the Chronon source joiner: awards the chronon milestone once. */
+    public static void chronon(EntityPlayer player) {
+        StarLog.award(player, "chronon");
+    }
+
     public static void add(EntityPlayer player, String id, long amount) {
         if (!(player instanceof EntityPlayerMP) || id == null || amount <= 0L) {
             return;

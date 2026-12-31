@@ -281,9 +281,9 @@ public final class MeteorLoot {
         } catch (Throwable ignored) {
             registry = "";
         }
-        if (registry.startsWith("scc_unofficial:") || registry.startsWith("scc_cosmos:")
-            || registry.startsWith("scc_gravity:")
-            || registry.startsWith("scc_sky:")) {
+        int colon = registry.indexOf(':');
+        String namespace = colon >= 0 ? registry.substring(0, colon) : registry;
+        if ("scc".equals(namespace) || namespace.startsWith("scc_")) {
             return false;
         }
         String haystack = (registry + " " + item.getUnlocalizedName(stack)).toLowerCase(Locale.ROOT);
