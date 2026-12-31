@@ -10,6 +10,7 @@ package io.github.miguelsilvaporto.sccport.terminal.client;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -93,7 +94,22 @@ public abstract class TerminalPanelScreen extends GuiScreen implements ScaledWin
 
     @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, preferredWidth(), preferredHeight());
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) {
+            return 0;
+        }
+        return wantedGuiScaleFor(
+            mc.displayWidth,
+            mc.displayHeight,
+            preferredWidth(),
+            preferredHeight(),
+            SccGuiScale.base());
+    }
+
+    /** Scale wanted by a child panel; the original panels use the player's scale unless they ask for one. */
+    static int wantedGuiScaleFor(int displayWidth, int displayHeight, int preferredWidth, int preferredHeight,
+        int base) {
+        return SccGuiScale.wantedFor(displayWidth, displayHeight, 0, 0, base);
     }
 
     @Override
