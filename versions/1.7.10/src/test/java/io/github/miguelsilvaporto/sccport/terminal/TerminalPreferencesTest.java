@@ -235,4 +235,27 @@ class TerminalPreferencesTest {
             preferences.getPinnedBar()
                 .contains("category"));
     }
+
+    @Test
+    void jobToastAndNoticeLevelDefaultPersistAndSanitize(@TempDir Path directory) {
+        Path file = directory.resolve("config/scc_unofficial-client.properties");
+        TerminalPreferences preferences = new TerminalPreferences();
+        assertTrue(preferences.isJobToast());
+        assertEquals("all", preferences.getAutocraftNotices());
+        preferences.setJobToast(false);
+        preferences.setAutocraftNotices("errors");
+        assertTrue(preferences.save(file));
+
+        TerminalPreferences loaded = new TerminalPreferences();
+        assertTrue(loaded.load(file));
+        assertFalse(loaded.isJobToast());
+        assertEquals("errors", loaded.getAutocraftNotices());
+        loaded.setAutocraftNotices("bogus");
+        assertEquals("all", loaded.getAutocraftNotices());
+        loaded.setAutocraftNotices("off");
+        assertEquals("off", loaded.getAutocraftNotices());
+        assertFalse(loaded.load(directory.resolve("missing.properties")));
+        assertTrue(loaded.isJobToast());
+        assertEquals("all", loaded.getAutocraftNotices());
+    }
 }

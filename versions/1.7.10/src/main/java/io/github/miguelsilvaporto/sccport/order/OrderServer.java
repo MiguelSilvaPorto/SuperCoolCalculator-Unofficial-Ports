@@ -41,10 +41,14 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage;
+import io.github.miguelsilvaporto.sccport.jobs.JobDetails;
+import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
 import io.github.miguelsilvaporto.sccport.processing.FluidOutputStorage;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
+import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -307,6 +311,19 @@ public final class OrderServer {
                 @Override
                 public void run() {
                     handleOrderRequest(player, message);
+                }
+            });
+        }
+    }
+
+    /** Queue a job list request/action from the packet thread; the server tick runs it. */
+    public static void enqueueJobRequest(final EntityPlayerMP player, final JobDetailRequestMessage message) {
+        if (player != null && message != null) {
+            REQUESTS.add(new Runnable() {
+
+                @Override
+                public void run() {
+                    JobDetails.answer(player, message);
                 }
             });
         }
@@ -846,8 +863,21 @@ public final class OrderServer {
                     return;
                 }
                 refreshTerminal(player, network, x, y, z);
+                boolean directOk = execution.isSuccess();
+                JobNotices.direct(
+                    world,
+                    "order",
+                    x,
+                    y,
+                    z,
+                    WorldOrderHost.networkKeyOf(network),
+                    targetKey,
+                    amount,
+                    player.getCommandSenderName(),
+                    directOk,
+                    directOk ? "done" : OrderKeys.REASON_EXECUTION);
                 OrderResultData result;
-                if (execution.isSuccess()) {
+                if (directOk) {
                     long crafts = 0L;
                     for (CraftStep step : plan.getSteps()) {
                         crafts += step.getTimes();

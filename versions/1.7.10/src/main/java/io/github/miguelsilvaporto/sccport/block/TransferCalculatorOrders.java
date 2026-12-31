@@ -77,8 +77,33 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
         }
     }
 
-    private World world() {
+    @Override
+    public World world() {
         return tile == null ? null : tile.getWorldObj();
+    }
+
+    @Override
+    public int anchorX() {
+        return tile == null ? 0 : tile.xCoord;
+    }
+
+    @Override
+    public int anchorY() {
+        return tile == null ? 0 : tile.yCoord;
+    }
+
+    @Override
+    public int anchorZ() {
+        return tile == null ? 0 : tile.zCoord;
+    }
+
+    @Override
+    public String networkKey() {
+        NetworkView current = view();
+        if (current == null) {
+            return "";
+        }
+        return io.github.miguelsilvaporto.sccport.processing.WorldOrderHost.networkKeyOf(current);
     }
 
     private NetworkView view() {

@@ -13,11 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
+import io.github.miguelsilvaporto.sccport.jobs.JobActivity;
 import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
@@ -33,6 +35,7 @@ import io.github.miguelsilvaporto.sccport.order.OrderChoices;
 import io.github.miguelsilvaporto.sccport.order.OrderMaxPlanner;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
+import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.transfer.TransferFluidStore;
@@ -56,14 +59,17 @@ public final class RequesterOrders {
         final long requestedAmount;
         final boolean quiet;
         final int token;
+        final JobActivity.Entry activity;
         int attempts;
 
-        PendingRequest(TileEntityRequester tile, int rowIndex, long requestedAmount, boolean quiet, int token) {
+        PendingRequest(TileEntityRequester tile, int rowIndex, long requestedAmount, boolean quiet, int token,
+            JobActivity.Entry activity) {
             this.tile = tile;
             this.rowIndex = rowIndex;
             this.requestedAmount = requestedAmount;
             this.quiet = quiet;
             this.token = token;
+            this.activity = activity;
         }
     }
 
@@ -185,11 +191,17 @@ public final class RequesterOrders {
             TileEntityRequester tile = pending.tile;
             if (tile == null || tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote) {
                 waiting.remove();
+                if (pending.activity != null) {
+                    pending.activity.finish(false, "failed", pending.quiet);
+                }
                 continue;
             }
             RequesterRow row = tile.row(pending.rowIndex);
             if (row.requestId != pending.token) {
                 waiting.remove();
+                if (pending.activity != null) {
+                    pending.activity.finish(false, "failed", pending.quiet);
+                }
                 continue;
             }
             NetworkView live = tile.orderView();
@@ -215,7 +227,12 @@ public final class RequesterOrders {
             waiting.remove();
             row.inFlight = false;
             if (live != null) {
-                request(tile, pending.rowIndex, row, pending.requestedAmount, pending.quiet, true);
+                if (pending.activity != null) {
+                    pending.activity.setState("processing");
+                }
+                request(tile, pending.rowIndex, row, pending.requestedAmount, pending.quiet, true, pending.activity);
+            } else if (pending.activity != null) {
+                pending.activity.finish(false, "failed", pending.quiet);
             }
         }
     }
@@ -228,6 +245,11 @@ public final class RequesterOrders {
                 // Best effort.
             }
             worker = null;
+        }
+        for (PendingRequest pending : PENDING) {
+            if (pending.activity != null) {
+                pending.activity.finish(false, "failed", pending.quiet);
+            }
         }
         PENDING.clear();
         active = 0;
@@ -246,11 +268,47 @@ public final class RequesterOrders {
      */
     public static boolean request(final TileEntityRequester tile, final int rowIndex, final RequesterRow row,
         long wanted, final boolean quiet) {
-        return request(tile, rowIndex, row, wanted, quiet, false);
+        return request(tile, rowIndex, row, wanted, quiet, false, null);
+    }
+
+    private static JobActivity.Entry startActivity(TileEntityRequester tile, RequesterRow row, ItemKey key, long wanted,
+        NetworkView view) {
+        World world = tile.getWorldObj();
+        EntityPlayer owner = tile.ownerPlayer();
+        String ownerName = owner == null ? "" : owner.getCommandSenderName();
+        String networkKey = WorldOrderHost.networkKeyOf(view);
+        JobActivity.Entry activity = JobActivity.start(
+            world,
+            "requester",
+            key,
+            Math.min(wanted, MAX_ORDER),
+            ownerName,
+            networkKey,
+            tile.xCoord,
+            tile.yCoord,
+            tile.zCoord);
+        activity.setState("processing");
+        final TileEntityRequester targetTile = tile;
+        final RequesterRow targetRow = row;
+        activity.onCancel(new Runnable() {
+
+            @Override
+            public void run() {
+                targetRow.requestId++;
+                targetRow.inFlight = false;
+                targetRow.waiting = 0;
+                targetRow.state = targetRow.have >= targetRow.amount ? "ok" : "low";
+                targetRow.nextAt = targetTile.getWorldObj() == null ? 0L
+                    : targetTile.getWorldObj()
+                        .getTotalWorldTime() + Math.max(1, targetRow.intervalSeconds()) * 20L;
+                targetTile.markSync();
+            }
+        });
+        return activity;
     }
 
     private static boolean request(final TileEntityRequester tile, final int rowIndex, final RequesterRow row,
-        long wanted, final boolean quiet, final boolean refreshed) {
+        long wanted, final boolean quiet, final boolean refreshed, final JobActivity.Entry existingActivity) {
         if (tile == null || row == null || row.item == null || row.inFlight || wanted <= 0L) {
             return false;
         }
@@ -271,12 +329,15 @@ public final class RequesterOrders {
             row.nextAt = world.getTotalWorldTime() + 200L;
             return false;
         }
+        JobActivity.Entry activity = existingActivity != null ? existingActivity
+            : startActivity(tile, row, row.item, wanted, view);
         if (!refreshed && view.isDiscovering() && !view.readMissing()) {
             int token = ++row.requestId;
             row.inFlight = true;
             row.waiting = 600;
             row.state = "order";
-            PENDING.add(new PendingRequest(tile, rowIndex, wanted, quiet, token));
+            activity.setState("waiting");
+            PENDING.add(new PendingRequest(tile, rowIndex, wanted, quiet, token, activity));
             return true;
         }
         final Map<ItemKey, Long> stock;
@@ -287,6 +348,7 @@ public final class RequesterOrders {
         } catch (Throwable ignored) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
+            activity.finish(false, "failed", quiet);
             return false;
         }
         final int amount = (int) Math.min(wanted, MAX_ORDER);
@@ -311,7 +373,7 @@ public final class RequesterOrders {
 
             @Override
             public void done(PlannedOrder order, Throwable error) {
-                complete(tile, rowIndex, key, amount, quiet, token, order, error, refreshed);
+                complete(tile, rowIndex, key, amount, quiet, token, order, error, refreshed, activity);
             }
         });
         return true;
@@ -322,15 +384,21 @@ public final class RequesterOrders {
     }
 
     private static void complete(TileEntityRequester tile, int rowIndex, ItemKey key, int requestedAmount,
-        boolean quiet, int token, PlannedOrder order, Throwable error, boolean refreshed) {
+        boolean quiet, int token, PlannedOrder order, Throwable error, boolean refreshed, JobActivity.Entry activity) {
         try {
             CraftPlan plan = order == null ? null : order.getPlan();
             int amount = order == null ? requestedAmount : order.getAmount();
             if (tile == null || tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote) {
+                if (activity != null) {
+                    activity.finish(false, "failed", quiet);
+                }
                 return;
             }
             RequesterRow row = tile.row(rowIndex);
             if (row.requestId != token) {
+                if (activity != null) {
+                    activity.finish(false, "failed", quiet);
+                }
                 return;
             }
             row.inFlight = false;
@@ -338,10 +406,16 @@ public final class RequesterOrders {
             World world = tile.getWorldObj();
             long now = world.getTotalWorldTime();
             if (!world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord)) {
+                if (activity != null) {
+                    activity.finish(false, "failed", quiet);
+                }
                 return;
             }
             if (row.item == null || !row.item.equals(key) || !row.enabled) {
                 tile.markSync();
+                if (activity != null) {
+                    activity.finish(false, "failed", quiet);
+                }
                 return;
             }
             if (error != null || plan == null || !plan.isPossible()) {
@@ -353,13 +427,19 @@ public final class RequesterOrders {
                     }
                     if (view != null && view.isRefreshing()) {
                         if (view.readMissing()) {
-                            request(tile, rowIndex, row, requestedAmount, quiet, true);
+                            if (activity != null) {
+                                activity.setState("processing");
+                            }
+                            request(tile, rowIndex, row, requestedAmount, quiet, true, activity);
                             return;
                         }
                         row.inFlight = true;
                         row.waiting = 600;
                         row.state = "order";
-                        PENDING.add(new PendingRequest(tile, rowIndex, requestedAmount, quiet, token));
+                        if (activity != null) {
+                            activity.setState("waiting");
+                        }
+                        PENDING.add(new PendingRequest(tile, rowIndex, requestedAmount, quiet, token, activity));
                         return;
                     }
                 }
@@ -371,6 +451,10 @@ public final class RequesterOrders {
                 row.lastFail = Localized
                     .translate(missing ? "scc_parts.requester.fail.missing" : "scc_parts.requester.fail.norecipe");
                 tile.markSync();
+                if (activity != null) {
+                    activity.setHint(missing ? "scc_parts.requester.fail.missing" : "scc_parts.requester.fail.norecipe");
+                    activity.finish(false, missing ? "missing" : "recipe", quiet);
+                }
                 return;
             }
             NetworkView live = tile.orderView();
@@ -380,6 +464,10 @@ public final class RequesterOrders {
                 row.lastFail = Localized.translate("scc_parts.requester.fail.network_closed");
                 row.nextAt = now + backoffSeconds(row, true) * 20L;
                 tile.markSync();
+                if (activity != null) {
+                    activity.setHint("scc_parts.requester.fail.network_closed");
+                    activity.finish(false, "failed", quiet);
+                }
                 return;
             }
             ExecutionResult result = null;
@@ -399,6 +487,9 @@ public final class RequesterOrders {
                 if (!quiet) {
                     notifyOwner(tile, row, key, amount, true);
                 }
+                if (activity != null) {
+                    activity.finish(true, "done", quiet);
+                }
                 return;
             }
             if (result != null && result.getHomeless() != null
@@ -417,6 +508,10 @@ public final class RequesterOrders {
             if (!quiet) {
                 notifyOwner(tile, row, key, amount, false);
             }
+            if (activity != null) {
+                activity.setHint(row.lastFail);
+                activity.finish(false, "failed", quiet);
+            }
         } finally {
             finished();
         }
@@ -425,6 +520,20 @@ public final class RequesterOrders {
     private static void abandonPending(TileEntityRequester tile, RequesterRow row) {
         if (row == null) {
             return;
+        }
+        if (tile != null) {
+            int index = -1;
+            for (int i = 0; i < TileEntityRequester.ROWS; i++) {
+                if (tile.row(i) == row) {
+                    index = i;
+                    break;
+                }
+            }
+            for (PendingRequest pending : new ArrayList<PendingRequest>(PENDING)) {
+                if (pending.tile == tile && pending.rowIndex == index && pending.activity != null) {
+                    pending.activity.finish(false, "failed", pending.quiet);
+                }
+            }
         }
         row.inFlight = false;
         row.waiting = 0;

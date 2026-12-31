@@ -47,6 +47,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
 import io.github.miguelsilvaporto.sccport.processing.MachineTarget;
@@ -54,6 +55,7 @@ import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -1696,7 +1698,7 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         ItemKey targetKey = decoded == null || !decoded.isItem() ? null : decoded.item();
         if (hasMachineStep(craftPlan)) {
             ProcessingOrderJob job = ProcessingOrders
-                .start(worldObj, terminal.x(), terminal.y(), terminal.z(), ownerPlayer(), craftPlan);
+                .start(worldObj, terminal.x(), terminal.y(), terminal.z(), ownerPlayer(), craftPlan, "logic");
             if (job == null) {
                 refused(node, memory, now, "rejected");
                 return;
@@ -1722,13 +1724,29 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         if (result != null) {
             dropHomeless(result.getHomeless());
         }
-        if (result != null && result.isSuccess()) {
+        boolean ok = result != null && result.isSuccess();
+        EntityPlayerMP owner = ownerPlayer();
+        String ownerName = owner == null ? "" : owner.getCommandSenderName();
+        String reason = ok ? "done"
+            : (result == null || result.getReason() == null ? "failed" : result.getReason());
+        JobNotices.direct(
+            worldObj,
+            "logic",
+            terminal.x(),
+            terminal.y(),
+            terminal.z(),
+            WorldOrderHost.networkKeyOf(view),
+            targetKey,
+            craftPlan.getTargetAmount(),
+            ownerName,
+            ok,
+            reason);
+        if (ok) {
             LogicJobLog.note(worldObj, xCoord, yCoord, zCoord, targetKey, true, false);
             memory[3] = 0L;
             memory[4] = 0L;
             errors.remove(Integer.valueOf(nodeId));
         } else {
-            String reason = result == null ? "?" : result.getReason();
             LogicJobLog.note(worldObj, xCoord, yCoord, zCoord, targetKey, false, false);
             jobFailed(node, memory, now, reason);
         }

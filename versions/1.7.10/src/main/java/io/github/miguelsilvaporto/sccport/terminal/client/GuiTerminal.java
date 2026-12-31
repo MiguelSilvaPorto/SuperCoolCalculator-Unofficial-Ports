@@ -115,6 +115,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private final TerminalPins pins;
     private final TerminalPinRow pinRow = new TerminalPinRow();
     private final OrderDialog orderDialog;
+    private final JobsPanel jobsPanel = new JobsPanel();
+    private final JobStrip jobStrip = new JobStrip();
+    private int jobPollTicks;
     private int craftableRevision = -1;
     private List<ItemKey> machineOnly = Collections.emptyList();
     private int availableRevision = -1;
@@ -171,6 +174,15 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         this.terminalY = y;
         this.terminalZ = z;
         this.orderDialog = new OrderDialog(terminalX, terminalY, terminalZ);
+        this.jobsPanel.setSource(io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage.VIA_TERMINAL, terminalX,
+            terminalY, terminalZ);
+        this.jobsPanel.setOnClose(new Runnable() {
+
+            @Override
+            public void run() {
+                buildTabs();
+            }
+        });
         this.xSize = TerminalLayout.windowWidth(container.getColumns());
         this.ySize = windowHeightFor(container.getRows());
         this.sortMode = preferences.getSortMode();
@@ -227,6 +239,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             availableRequested = true;
             AvailableClient.requestFull(terminalX, terminalY, terminalZ);
         }
+        JobDetailsClient.requestOverview(terminalX, terminalY, terminalZ);
         if (preferences.isNeiSync() && NeiSearch.available()) {
             neiSyncAt = System.currentTimeMillis() + NEI_SYNC_DELAY_MS;
         }
@@ -234,7 +247,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected int leftGutter() {
-        return -RAIL_X;
+        // Reserve 72 px on the left so the 58x49 job strip always fits beside the rail without covering the window.
+        return 72;
     }
 
     @Override
@@ -244,7 +258,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected boolean modalOpen() {
-        return orderDialog.isOpen() || categoryMenu.isOpen() || filterWindow.isOpen() || bar.isOpen();
+        return orderDialog.isOpen() || categoryMenu.isOpen() || filterWindow.isOpen() || bar.isOpen()
+            || jobsPanel.isOpen();
     }
 
     @Override
@@ -917,7 +932,39 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             .selected(storedScale > 0)
             .help(I18n.format("scc.gui.terminal.bar.scale.tip"))
             .keepOpen());
-        entries.add(TerminalBar.reserved("jobs"));
+        entries.add(TerminalBar.entry("jobs", "list", I18n.format("scc.gui.terminal.bar.jobs"), new Runnable() {
+
+            @Override
+            public void run() {
+                openJobs();
+            }
+        })
+            .selected(jobsPanel.isOpen())
+            .help(I18n.format("scc.gui.terminal.bar.jobs.tip")));
+        final String noticeLevel = JobNoticeSettings.level();
+        entries.add(
+            TerminalBar.entry("notices", "bell", I18n.format("scc.settings.autocraftNotices"), new Runnable() {
+
+                @Override
+                public void run() {
+                    JobNoticeSettings.cycle();
+                    JobDetailsClient.requestOverview(terminalX, terminalY, terminalZ);
+                    buildTabs();
+                }
+            })
+                .state(JobNoticeSettings.label(noticeLevel))
+                .selected(!JobNoticeSettings.OFF.equals(noticeLevel))
+                .help(I18n.format("scc.gui.terminal.notices.tip"))
+                .keepOpen());
+        entries.add(
+            TerminalBar.entry("explain", "question", I18n.format("scc.gui.terminal.bar.explain"), new Runnable() {
+
+                @Override
+                public void run() {
+                    JobDetailsClient.explain(terminalX, terminalY, terminalZ);
+                }
+            })
+                .help(I18n.format("scc.gui.terminal.explain.tip")));
         bar.layout(
             entries,
             fontRendererObj,
@@ -1001,7 +1048,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         if (wheel != 0) {
             int mouseX = Mouse.getEventX() * this.width / this.mc.displayWidth;
             int mouseY = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
-            if (orderDialog.isOpen()) {
+            if (jobsPanel.isOpen()) {
+                jobsPanel.mouseScrolled(wheel);
+            } else if (orderDialog.isOpen()) {
                 orderDialog.mouseScrolled(mouseX, mouseY, wheel);
             } else if (!filterWindow.mouseScrolled(mouseX, mouseY, wheel) && !categoryMenu.isOpen()
                 && !bar.isOpen()
@@ -1073,6 +1122,26 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (jobsPanel.isOpen()) {
+            jobsPanel.mouseClicked(mouseX, mouseY, mouseButton);
+            if (!jobsPanel.isOpen()) {
+                buildTabs();
+            }
+            return;
+        }
+        if (jobStrip.over(mouseX, mouseY)) {
+            if (mouseButton == 1) {
+                io.github.miguelsilvaporto.sccport.storage.ItemKey done = jobStrip.finishedAt(mouseX, mouseY);
+                if (done != null) {
+                    jobStrip.dismiss(done);
+                    return;
+                }
+            }
+            if (mouseButton == 0) {
+                openJobs();
+            }
+            return;
+        }
         if (orderDialog.mouseClicked(mouseX, mouseY, mouseButton, width, height)) {
             return;
         }
@@ -1356,6 +1425,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
+        if (jobsPanel.isOpen()) {
+            jobsPanel.keyPressed(keyCode);
+            if (!jobsPanel.isOpen()) {
+                buildTabs();
+            }
+            return;
+        }
         if (orderDialog.keyTyped(typedChar, keyCode)) {
             return;
         }
@@ -1426,6 +1502,12 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             rebuildView();
         }
         ticks++;
+        jobsPanel.refresh(true);
+        jobPollTicks++;
+        if (jobPollTicks >= 20) {
+            jobPollTicks = 0;
+            JobDetailsClient.requestOverview(terminalX, terminalY, terminalZ);
+        }
         if (rowsOld && ticks % 5 == 0) {
             rowsOld = false;
             rebuildView();
@@ -1446,6 +1528,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     public void onGuiClosed() {
         readingState.closed();
         orderDialog.close();
+        jobsPanel.close();
+        jobStrip.clear();
         searchField.remember();
         if (lastSearchDirty) {
             if (preferences.isRememberSearch()) {
@@ -1519,7 +1603,37 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         categoryMenu.close();
         filterWindow.close();
         bar.close();
+        jobsPanel.close();
         orderDialog.open(key, presetAmount, width, height);
+    }
+
+    private void openJobs() {
+        categoryMenu.close();
+        filterWindow.close();
+        bar.close();
+        orderDialog.close();
+        jobsPanel.setSource(io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage.VIA_TERMINAL, terminalX,
+            terminalY, terminalZ);
+        jobsPanel.open(width / 2, height / 2, new Runnable() {
+
+            @Override
+            public void run() {
+                JobDetailsClient.stopAll(terminalX, terminalY, terminalZ);
+            }
+        });
+        JobDetailsClient.requestOverview(terminalX, terminalY, terminalZ);
+        buildTabs();
+    }
+
+    public void handleJobAnswer(io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage message, String overview,
+        String detail) {
+        if (message == null || !matchesTerminal(message.getX(), message.getY(), message.getZ())) {
+            return;
+        }
+        jobStrip.update(overview);
+        if (jobsPanel.isOpen()) {
+            jobsPanel.accept(message, overview, detail);
+        }
     }
 
     private void drawGrip(int mouseX, int mouseY) {
@@ -1545,6 +1659,15 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void drawOverlay(int mouseX, int mouseY) {
+        if (jobsPanel.isOpen()) {
+            beginOverlay();
+            try {
+                jobsPanel.render(fontRendererObj, mouseX, mouseY, width, height);
+            } finally {
+                endOverlay();
+            }
+            return;
+        }
         if (orderDialog.isOpen()) {
             beginOverlay();
             try {
@@ -1591,6 +1714,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return;
         }
         if (resizing || isSizing()) {
+            return;
+        }
+        if (jobStrip.over(mouseX, mouseY)) {
+            List<String> stripTip = jobStrip.tooltip(mouseX, mouseY);
+            if (stripTip != null && !stripTip.isEmpty()) {
+                drawTooltip(stripTip, mouseX, mouseY);
+            }
             return;
         }
         if (overGrip(mouseX, mouseY)) {
@@ -1712,6 +1842,14 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
         bar.render(mouseX, mouseY);
         updateFilterButton();
+        jobStrip.render(
+            fontRendererObj,
+            net.minecraft.client.renderer.entity.RenderItem.getInstance(),
+            mc.getTextureManager(),
+            left + RAIL_X - JobStrip.W,
+            top + RAIL_Y,
+            mouseX,
+            mouseY);
 
         int hoveredIndex = hoveredIndex(mouseX, mouseY);
         if (hoveredIndex >= 0 && !categoryMenu.isOpen() && !filterWindow.isOpen() && !bar.isOpen()) {

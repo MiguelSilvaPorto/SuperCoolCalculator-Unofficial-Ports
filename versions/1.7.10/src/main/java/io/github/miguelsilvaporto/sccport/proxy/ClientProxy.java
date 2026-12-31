@@ -84,6 +84,10 @@ import io.github.miguelsilvaporto.sccport.sound.client.JobSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkMessage;
 import io.github.miguelsilvaporto.sccport.sparks.UpgradeFxMessage;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.client.JobDetailsClient;
+import io.github.miguelsilvaporto.sccport.terminal.client.JobLocate;
+import io.github.miguelsilvaporto.sccport.terminal.client.JobNoticeSettings;
+import io.github.miguelsilvaporto.sccport.terminal.client.JobToast;
 import io.github.miguelsilvaporto.sccport.terminal.client.NetworkHum;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
@@ -179,6 +183,13 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.client.MultiblockNumberHud());
         MinecraftForge.EVENT_BUS.register(new SettingsTooltipHandler());
         MinecraftForge.EVENT_BUS.register(FacadeXray.INSTANCE);
+        ClientRegistry.registerKeyBinding(JobToast.KEY);
+        JobToast jobToast = new JobToast();
+        FMLCommonHandler.instance()
+            .bus()
+            .register(jobToast);
+        MinecraftForge.EVENT_BUS.register(jobToast);
+        MinecraftForge.EVENT_BUS.register(new JobLocate());
     }
 
     @Override
@@ -190,6 +201,39 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {
         RecipeProgressHud.STATE.accept(progress);
+    }
+
+    @Override
+    public void handleJobDetail(final io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                JobDetailsClient.receive(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleJobToast(final io.github.miguelsilvaporto.sccport.jobs.JobToastMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                JobToast.show(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleJobNotice(final io.github.miguelsilvaporto.sccport.jobs.JobNoticeMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                JobNoticeSettings.show(message);
+            }
+        });
     }
 
     @Override
@@ -459,6 +503,8 @@ public class ClientProxy extends CommonProxy {
         GearLook.stopAll();
         JobSounds.reset();
         FacadeXray.clear();
+        JobToast.reset();
+        JobLocate.clear();
     }
 
     @SubscribeEvent

@@ -43,6 +43,8 @@ public final class TerminalPreferences {
     private static final String KEY_NETWORK_HUM = "networkHum";
     private static final String KEY_JOB_SOUND = "jobSound";
     private static final String KEY_JOB_SOUND_VOLUME = "jobSoundVolume";
+    private static final String KEY_JOB_TOAST = "jobToast";
+    private static final String KEY_AUTOCRAFT_NOTICES = "autocraftNotices";
     private static final String KEY_GEAR_CHARGE_WARNING = "gearChargeWarning";
     private static final String KEY_STAR_SOUNDS = "starSounds";
     private static final String KEY_MUTED_SOUNDS = "mutedSounds";
@@ -74,6 +76,8 @@ public final class TerminalPreferences {
     private boolean networkHum;
     private boolean jobSound = true;
     private float jobSoundVolume = DEFAULT_JOB_SOUND_VOLUME;
+    private boolean jobToast = true;
+    private String autocraftNotices = "all";
     private boolean gearChargeWarning = true;
     private boolean starSounds = true;
     private List<String> mutedSounds = new ArrayList<String>();
@@ -217,6 +221,31 @@ public final class TerminalPreferences {
 
     public void setJobSoundVolume(float value) {
         jobSoundVolume = Float.isNaN(value) ? DEFAULT_JOB_SOUND_VOLUME : Math.max(0.0F, Math.min(1.0F, value));
+    }
+
+    /** Original SccConfig.jobToast: show a toast when an order finishes or fails. */
+    public boolean isJobToast() {
+        return jobToast;
+    }
+
+    public void setJobToast(boolean jobToast) {
+        this.jobToast = jobToast;
+    }
+
+    /** Original SccConfig.autocraftNotices: all, errors or off. */
+    public String getAutocraftNotices() {
+        return autocraftNotices;
+    }
+
+    public void setAutocraftNotices(String value) {
+        autocraftNotices = normalizeNotices(value);
+    }
+
+    private static String normalizeNotices(String value) {
+        if ("errors".equals(value) || "off".equals(value)) {
+            return value;
+        }
+        return "all";
     }
 
     /** Original SccConfig.gearChargeWarning: low battery warning below 10 %, default on. */
@@ -446,6 +475,8 @@ public final class TerminalPreferences {
         networkHum = readBoolean(properties, KEY_NETWORK_HUM, false);
         jobSound = readBoolean(properties, KEY_JOB_SOUND, true);
         jobSoundVolume = readFloat(properties, KEY_JOB_SOUND_VOLUME, DEFAULT_JOB_SOUND_VOLUME, 0.0F, 1.0F);
+        jobToast = readBoolean(properties, KEY_JOB_TOAST, true);
+        autocraftNotices = normalizeNotices(properties.getProperty(KEY_AUTOCRAFT_NOTICES));
         gearChargeWarning = readBoolean(properties, KEY_GEAR_CHARGE_WARNING, true);
         starSounds = readBoolean(properties, KEY_STAR_SOUNDS, true);
         moduleHud = readBoolean(properties, KEY_MODULE_HUD, true);
@@ -496,6 +527,8 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_NETWORK_HUM, Boolean.toString(networkHum));
         properties.setProperty(KEY_JOB_SOUND, Boolean.toString(jobSound));
         properties.setProperty(KEY_JOB_SOUND_VOLUME, Float.toString(jobSoundVolume));
+        properties.setProperty(KEY_JOB_TOAST, Boolean.toString(jobToast));
+        properties.setProperty(KEY_AUTOCRAFT_NOTICES, autocraftNotices);
         properties.setProperty(KEY_GEAR_CHARGE_WARNING, Boolean.toString(gearChargeWarning));
         properties.setProperty(KEY_STAR_SOUNDS, Boolean.toString(starSounds));
         properties.setProperty(KEY_MUTED_SOUNDS, joinList(mutedSounds));
@@ -564,6 +597,8 @@ public final class TerminalPreferences {
         networkHum = false;
         jobSound = true;
         jobSoundVolume = DEFAULT_JOB_SOUND_VOLUME;
+        jobToast = true;
+        autocraftNotices = "all";
         gearChargeWarning = true;
         starSounds = true;
         moduleHud = true;

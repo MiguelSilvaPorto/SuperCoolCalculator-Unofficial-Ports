@@ -27,8 +27,11 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.JobCatalog;
+import io.github.miguelsilvaporto.sccport.jobs.JobDetails;
+import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
+import io.github.miguelsilvaporto.sccport.jobs.JobView;
 import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
-import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -125,6 +128,71 @@ public class TileEntityCalculationCrafter extends TileEntity {
 
     public List<CrafterJob> rawJobs() {
         return Collections.unmodifiableList(jobs);
+    }
+
+    public CrafterJob findJob(long owner) {
+        for (CrafterJob job : jobs) {
+            if (job.owner() == owner) {
+                return job;
+            }
+        }
+        return null;
+    }
+
+    /** Pauses or resumes one job; paused jobs keep their slot and their progress. */
+    public boolean pauseJob(long owner, boolean paused) {
+        CrafterJob job = findJob(owner);
+        if (job == null || !job.setPaused(paused)) {
+            return false;
+        }
+        lastSignature = Long.MIN_VALUE;
+        sync();
+        return true;
+    }
+
+    /** Cancels one job by owner. Nothing was taken from storage, so nothing has to be returned. */
+    public boolean cancelJob(long owner) {
+        CrafterJob job = findJob(owner);
+        if (job == null) {
+            return false;
+        }
+        NetworkView view = networkQuietly();
+        jobs.remove(job);
+        afterJobsChanged();
+        sync();
+        noteEnded(job, false, true, "cancelled", "cancelled", view);
+        return true;
+    }
+
+    private NetworkView networkQuietly() {
+        if (worldObj == null || worldObj.isRemote) {
+            return null;
+        }
+        try {
+            return network();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private void noteEnded(CrafterJob job, boolean ok, boolean cancelled, String reason, String chatReason,
+        NetworkView view) {
+        if (worldObj == null || worldObj.isRemote || job == null) {
+            return;
+        }
+        JobView snapshot = null;
+        String detail = "";
+        try {
+            snapshot = JobCatalog.crafterView(worldObj, view, this, job);
+            if (snapshot != null) {
+                snapshot.state = ok ? "done" : (cancelled ? "cancelled" : "failed");
+                snapshot.finishedAtMillis = System.currentTimeMillis();
+                detail = JobDetails.detailText(snapshot);
+            }
+        } catch (RuntimeException ignored) {
+            // A notification must never break the crafter tick.
+        }
+        JobNotices.finished(worldObj, snapshot, ok, cancelled, false, reason, chatReason, detail);
     }
 
     public boolean isBusy() {
@@ -258,6 +326,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
         if (jobs.isEmpty()) {
             pace = 1.0D;
         }
+        job.setBorn(worldObj == null ? 0L : worldObj.getTotalWorldTime());
         jobs.add(job);
         horizon(job);
         sync();
@@ -363,18 +432,26 @@ public class TileEntityCalculationCrafter extends TileEntity {
             return false;
         }
         if (items instanceof NetworkView) {
-            NetworkView network = (NetworkView) items;
-            network.keepFresh(this);
-            if (network.isDiscovering() && !network.readMissing()) {
-                return false;
+            ((NetworkView) items).keepFresh(this);
+        }
+        boolean anyUnpaused = false;
+        for (CrafterJob job : jobs) {
+            if (!job.isPaused()) {
+                anyUnpaused = true;
+                break;
             }
+        }
+        if (!anyUnpaused) {
+            setActive(false);
+            syncIfChanged();
+            return false;
         }
         boolean changed = false;
 
         // Retry jobs that are waiting for storage room / missing ingredients.
         for (int i = jobs.size() - 1; i >= 0; i--) {
             CrafterJob job = jobs.get(i);
-            if (job.remaining() > 0L) {
+            if (job.isPaused() || job.remaining() > 0L) {
                 continue;
             }
             if (job.retry() > 0) {
@@ -405,7 +482,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
                 boolean crafted = false;
                 for (int i = 0; i < jobs.size();) {
                     CrafterJob job = jobs.get(i);
-                    if (job.remaining() <= 0L) {
+                    if (job.isPaused() || job.remaining() <= 0L) {
                         i++;
                         continue;
                     }
@@ -441,16 +518,18 @@ public class TileEntityCalculationCrafter extends TileEntity {
         String beforeStatus = job.status();
         ExecutionResult result = job.execute(items, fluids);
         if (result.isSuccess()) {
+            NetworkView view = items instanceof NetworkView ? (NetworkView) items : null;
             jobs.remove(job);
             completed++;
             if (jobs.isEmpty()) {
                 pace = 0.0D;
             }
-            ServerSounds.jobEnded(worldObj, job.playerName(), true, "done");
+            noteEnded(job, true, false, "done", "done", view);
             return true;
         }
         if ("failed".equals(job.status()) && !"failed".equals(beforeStatus)) {
-            ServerSounds.jobEnded(worldObj, job.playerName(), false, "failed");
+            NetworkView view = items instanceof NetworkView ? (NetworkView) items : null;
+            noteEnded(job, false, false, "failed", "scc.msg.job.reason.failed", view);
         }
         if (result.getHomeless() != null && !result.getHomeless()
             .isEmpty()) {
@@ -499,6 +578,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
             hash = hash * 31L + job.status()
                 .hashCode();
             hash = hash * 31L + job.owner();
+            hash = hash * 31L + (job.isPaused() ? 1L : 0L);
         }
         return hash;
     }

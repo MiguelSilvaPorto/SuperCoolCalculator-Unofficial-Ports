@@ -47,6 +47,12 @@ public class CommonProxy {
 
     public void handleOrderResult(OrderResultMessage message) {}
 
+    public void handleJobDetail(io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage message) {}
+
+    public void handleJobToast(io.github.miguelsilvaporto.sccport.jobs.JobToastMessage message) {}
+
+    public void handleJobNotice(io.github.miguelsilvaporto.sccport.jobs.JobNoticeMessage message) {}
+
     public void handleOrderCraftable(OrderCraftableMessage message) {}
 
     public void handleOrderAvailable(OrderAvailableMessage message) {}

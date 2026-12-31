@@ -37,11 +37,13 @@ import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
 import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
+import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -748,7 +750,7 @@ public final class StandingOrders {
             boolean accepted = false;
             if (machineStep) {
                 ProcessingOrderJob job = ProcessingOrders
-                    .start(world, controller.xCoord, controller.yCoord, controller.zCoord, null, plan);
+                    .start(world, controller.xCoord, controller.yCoord, controller.zCoord, null, plan, "standing");
                 if (job != null) {
                     activeJobs.add(job);
                     ruleJobs.add(new RuleJob(rule.id, job));
@@ -757,11 +759,26 @@ public final class StandingOrders {
             } else {
                 ExecutionResult result = CraftExecutor
                     .execute(plan, view, new NetworkFluidStore(new NetworkFluids(view)));
-                if (result != null && result.isSuccess()) {
+                boolean ok = result != null && result.isSuccess();
+                if (ok) {
                     accepted = true;
                 } else if (result != null) {
                     recoverHomeless(world, view, controller, result.getHomeless());
                 }
+                String reason = ok ? "done"
+                    : (result == null || result.getReason() == null ? "failed" : result.getReason());
+                JobNotices.direct(
+                    world,
+                    "standing",
+                    controller.xCoord,
+                    controller.yCoord,
+                    controller.zCoord,
+                    WorldOrderHost.networkKeyOf(view),
+                    outputKey,
+                    created,
+                    controller.ownerName(),
+                    ok,
+                    reason);
             }
             if (!accepted) {
                 rule.status = "rejected";
