@@ -181,7 +181,7 @@ public class SccPort {
 
         cable = new BlockCable();
         cableCovered = new BlockCableCovered();
-        cableCoveredClear = new BlockCableCovered(false, 0);
+        cableCoveredClear = new BlockCableCovered(false, 1);
         storageConnector = new BlockStorageConnector();
         GameRegistry.registerBlock(cable, ItemCable.class, "cable");
         GameRegistry.registerBlock(cableCovered, null, "cable_covered");
