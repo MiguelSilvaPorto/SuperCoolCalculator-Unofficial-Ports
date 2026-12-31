@@ -12,6 +12,7 @@ import java.util.List;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -52,7 +53,16 @@ public class BlockNetworkAntenna extends SettingsBlockContainer {
 
     @Override
     public TileEntity createNewTileEntity(World world, int metadata) {
-        return new TileEntityNetworkAntenna();
+        return TileEntityNetworkAntenna.create();
+    }
+
+    @Override
+    public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
+        super.onBlockPlacedBy(world, x, y, z, placer, stack);
+        TileEntity tile = world.isRemote ? null : world.getTileEntity(x, y, z);
+        if (tile instanceof TileEntityNetworkAntenna && placer instanceof EntityPlayer) {
+            ((TileEntityNetworkAntenna) tile).setPlacer((EntityPlayer) placer);
+        }
     }
 
     @Override

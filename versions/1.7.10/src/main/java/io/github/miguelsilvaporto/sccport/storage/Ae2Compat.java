@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -36,6 +37,8 @@ import appeng.api.storage.data.IItemList;
 import appeng.api.util.DimensionalCoord;
 import io.github.miguelsilvaporto.sccport.fluid.FluidSide;
 
+import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
+
 /** Only loaded when Applied Energistics 2 is installed. */
 public final class Ae2Compat {
 
@@ -54,9 +57,20 @@ public final class Ae2Compat {
 
     /** True for a block that joins an ME network and is no machine with slots of its own. */
     public static boolean isNetworkBlock(TileEntity tile) {
-        return tile instanceof IGridHost && !MACHINES.contains(
+        return tile instanceof IGridHost && !(tile instanceof TileEntityNetworkAntenna)
+            && !MACHINES.contains(
             tile.getClass()
                 .getName());
+    }
+
+    /** Takes items for an ME network, so not from an ME network. */
+    public static ItemStack takeOutsideMe(NetworkView view, ItemKey key, int amount, boolean simulate) {
+        Ae2NetworkStorage.enter();
+        try {
+            return view.extract(key, amount, simulate);
+        } finally {
+            Ae2NetworkStorage.leave();
+        }
     }
 
     /** The ME network this block belongs to, or null when it is no block of one. */

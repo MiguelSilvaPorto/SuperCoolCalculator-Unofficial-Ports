@@ -110,6 +110,7 @@ public final class ControllerConfig {
     public static final int MIN_CRADLE_FOOD_PER_CHRONON = 0;
     public static final int MAX_CRADLE_FOOD_PER_CHRONON = 1000000;
     public static final boolean DEFAULT_FACTORY_LOG = true;
+    public static final boolean DEFAULT_AE2_PROVIDER = true;
     public static final boolean DEFAULT_METEORS = true;
     public static final int DEFAULT_METEOR_CHANCE = 12;
     public static final int MIN_METEOR_CHANCE = 0;
@@ -179,6 +180,7 @@ public final class ControllerConfig {
     private int cradleFoodPerChronon = DEFAULT_CRADLE_FOOD_PER_CHRONON;
     private boolean cradleBlast = DEFAULT_CRADLE_BLAST;
     private boolean factoryLog = DEFAULT_FACTORY_LOG;
+    private boolean ae2Provider = DEFAULT_AE2_PROVIDER;
     private boolean meteors = DEFAULT_METEORS;
     private int meteorChance = DEFAULT_METEOR_CHANCE;
     private boolean meteorsAvoidClaims = DEFAULT_METEORS_AVOID_CLAIMS;
@@ -253,6 +255,7 @@ public final class ControllerConfig {
         copy.cradleFoodPerChronon = cradleFoodPerChronon;
         copy.cradleBlast = cradleBlast;
         copy.factoryLog = factoryLog;
+        copy.ae2Provider = ae2Provider;
         copy.meteors = meteors;
         copy.meteorChance = meteorChance;
         copy.meteorsAvoidClaims = meteorsAvoidClaims;
@@ -678,6 +681,15 @@ public final class ControllerConfig {
         return Math.max(0, Math.min(DEFAULT_BREAK_BLOCKS.length - 1, tier));
     }
 
+    /** Does the Network Antenna offer what SCC can build to an ME network next to it? */
+    public boolean ae2Provider() {
+        return ae2Provider;
+    }
+
+    public void setAe2Provider(boolean value) {
+        ae2Provider = value;
+    }
+
     public boolean factoryLog() {
         return factoryLog;
     }
@@ -907,6 +919,14 @@ public final class ControllerConfig {
                 return false;
             }
             cradleFoodPerChronon = number;
+            return true;
+        }
+        if ("ae2Provider".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            ae2Provider = bool.booleanValue();
             return true;
         }
         if ("factoryLog".equalsIgnoreCase(key)) {
@@ -1352,6 +1372,9 @@ public final class ControllerConfig {
         if ("cradleFoodPerChronon".equalsIgnoreCase(name)) {
             return "cradleFoodPerChronon = " + cradleFoodPerChronon;
         }
+        if ("ae2Provider".equalsIgnoreCase(name)) {
+            return "ae2Provider = " + (ae2Provider ? "on" : "off");
+        }
         if ("factoryLog".equalsIgnoreCase(name)) {
             return "factoryLog = " + (factoryLog ? "on" : "off");
         }
@@ -1424,6 +1447,7 @@ public final class ControllerConfig {
         properties.setProperty("overdriveMax", Integer.toString(overdriveMax));
         properties.setProperty("overdriveRampSeconds", Integer.toString(overdriveRampSeconds));
         properties.setProperty("factoryLog", Boolean.toString(factoryLog));
+        properties.setProperty("ae2Provider", Boolean.toString(ae2Provider));
         properties.setProperty("meteors", Boolean.toString(meteors));
         properties.setProperty("meteorChance", Integer.toString(meteorChance));
         properties.setProperty("meteorsAvoidClaims", Boolean.toString(meteorsAvoidClaims));
@@ -1487,7 +1511,7 @@ public final class ControllerConfig {
             "wormholeBase", "wormholePerBlock", "wormholeDimension", "wormholeCooldown", "wormholeLeashed",
             "wormholeRemoteCost", "wormholeRemoteCooldown", "wormholeRemoteOpen", "wormholeRemoteShared",
             "wormholePreview", "wormholeBlockedDimensions", "cradleSpeed", "cradleRange", "cradleHoleMerges",
-            "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast", "factoryLog", "meteors", "meteorChance",
+            "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast", "factoryLog", "ae2Provider", "meteors", "meteorChance",
             "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors",
             "littleStarLightBlocks", "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost",
             "orbitMagicResistPerStrength", "orbitMagicResistCap", "orbitVisualsEnabled" };

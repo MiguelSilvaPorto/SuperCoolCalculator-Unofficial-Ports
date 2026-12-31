@@ -73,7 +73,7 @@ public final class ControllerCommandLogic {
         "overdriveMax", "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
         "breakBlocksBasic", "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant",
         "breakBlocksNeutronStar", "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf",
-        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "factoryLog",
+        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "factoryLog", "ae2Provider",
         "meteors", "meteorChance", "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors",
         "littleStarLightBlocks", "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost", "orbitMagicResistPerStrength",
         "orbitMagicResistCap", "orbitVisualsEnabled", "wormholeBase",
@@ -271,6 +271,7 @@ public final class ControllerCommandLogic {
             || "wormholePreview".equals(name)
             || "cradleBlast".equals(name)
             || "factoryLog".equals(name)
+            || "ae2Provider".equals(name)
             || "meteors".equals(name)
             || "meteorsAvoidClaims".equals(name)
             || "meteorShowers".equals(name)

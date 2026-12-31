@@ -331,7 +331,6 @@ public final class AvailableServer {
         final Map<ItemKey, Long> stock = Collections.unmodifiableMap(positiveCopy(state.latestStock));
         // Changes from here on belong to the next pass.
         state.dirty = false;
-        final Set<ItemKey> craftable = cache.getOutputKeys();
         FluidStore fluids;
         try {
             fluids = NetworkFluidStore.snapshot(new NetworkFluids(state.view));
@@ -347,7 +346,6 @@ public final class AvailableServer {
         }
         final NetworkMachines.Info machineInfo = machines;
         final PlanEnvironment environment = OrderServer.planEnvironment(state.world, state.view, machineInfo);
-        final Set<ItemKey> machineTools = new LinkedHashSet<ItemKey>(machineInfo.heldTools());
         final RecipeRules rules = ControllerRules.recipeRules(state.world, state.view);
         state.lastRules = rules.encode();
         final ComputeToken token = new ComputeToken();
@@ -358,54 +356,13 @@ public final class AvailableServer {
 
             @Override
             public AvailabilityChecker.Result run() {
-                if (token.isCancelled() || Thread.currentThread()
-                    .isInterrupted()) {
-                    return null;
-                }
-                AvailabilityIndex base = cache.getAvailabilityIndex();
-                if (token.isCancelled() || Thread.currentThread()
-                    .isInterrupted()) {
-                    return null;
-                }
-                AvailabilityIndex extra = AvailabilityIndex.empty();
-                Set<ItemKey> orderable = craftable;
-                try {
-                    RecipeSource machineSource = machineInfo.source(cache);
-                    if (machineSource instanceof MachineRecipeSource) {
-                        // Like an order: a machine without power or with too little voltage makes nothing.
-                        List<CraftRecipe> extraRecipes = new ArrayList<CraftRecipe>();
-                        for (CraftRecipe recipe : ((MachineRecipeSource) machineSource).extraRecipes()) {
-                            if (environment.machineTiming(
-                                recipe.getMachineType(),
-                                recipe.getDurationTicks(),
-                                recipe.getEuPerTick()) != null) {
-                                extraRecipes.add(recipe);
-                            }
-                        }
-                        if (!extraRecipes.isEmpty()) {
-                            extra = AvailabilityIndex.ofRecipes(extraRecipes);
-                            orderable = orderable(craftable, extraRecipes);
-                        }
-                    }
-                } catch (Throwable e) {
-                    SccPort.LOG.warn("Could not index machine recipes for the available set", e);
-                }
-                if (token.isCancelled() || Thread.currentThread()
-                    .isInterrupted()) {
-                    return null;
-                }
-                AvailabilityRecipes graph = AvailabilityRecipes.of(base, extra);
-                return AvailabilityChecker.compute(
-                    graph,
+                return compute(
+                    cache,
+                    machineInfo,
+                    environment,
                     stock,
                     fluidSnapshot,
-                    FluidOption.AUTO,
-                    stock,
-                    machineTools,
-                    machineInfo.selectableCircuitTypes(),
-                    orderable,
                     rules,
-                    BUDGET_NANOS,
                     token,
                     state.passCache);
             }
@@ -416,6 +373,63 @@ public final class AvailableServer {
                 onComputeDone(jobEpoch, state, token, result, error);
             }
         });
+    }
+
+    /** What can be ordered with this stock; for the terminal and for an ME network. Runs on a worker thread. */
+    static AvailabilityChecker.Result compute(RecipeCache cache, NetworkMachines.Info machineInfo,
+        PlanEnvironment environment, Map<ItemKey, Long> stock, FluidStore fluids, RecipeRules rules,
+        ComputeToken token, AvailabilityChecker.Cache passCache) {
+        if (token.isCancelled() || Thread.currentThread()
+            .isInterrupted()) {
+            return null;
+        }
+        AvailabilityIndex base = cache.getAvailabilityIndex();
+        if (token.isCancelled() || Thread.currentThread()
+            .isInterrupted()) {
+            return null;
+        }
+        AvailabilityIndex extra = AvailabilityIndex.empty();
+        final Set<ItemKey> craftable = cache.getOutputKeys();
+        Set<ItemKey> orderable = craftable;
+        try {
+            RecipeSource machineSource = machineInfo.source(cache);
+            if (machineSource instanceof MachineRecipeSource) {
+                // Like an order: a machine without power or with too little voltage makes nothing.
+                List<CraftRecipe> extraRecipes = new ArrayList<CraftRecipe>();
+                for (CraftRecipe recipe : ((MachineRecipeSource) machineSource).extraRecipes()) {
+                    if (environment.machineTiming(
+                        recipe.getMachineType(),
+                        recipe.getDurationTicks(),
+                        recipe.getEuPerTick()) != null) {
+                        extraRecipes.add(recipe);
+                    }
+                }
+                if (!extraRecipes.isEmpty()) {
+                    extra = AvailabilityIndex.ofRecipes(extraRecipes);
+                    orderable = orderable(craftable, extraRecipes);
+                }
+            }
+        } catch (Throwable e) {
+            SccPort.LOG.warn("Could not index machine recipes for the available set", e);
+        }
+        if (token.isCancelled() || Thread.currentThread()
+            .isInterrupted()) {
+            return null;
+        }
+        AvailabilityRecipes graph = AvailabilityRecipes.of(base, extra);
+        return AvailabilityChecker.compute(
+            graph,
+            stock,
+            fluids,
+            FluidOption.AUTO,
+            stock,
+            new LinkedHashSet<ItemKey>(machineInfo.heldTools()),
+            machineInfo.selectableCircuitTypes(),
+            orderable,
+            rules,
+            BUDGET_NANOS,
+            token,
+            passCache);
     }
 
     /** What the table makes and what the machines of this network make: both can be ordered, so both are listed. */
