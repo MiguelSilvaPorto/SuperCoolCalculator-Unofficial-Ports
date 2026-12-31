@@ -255,6 +255,10 @@ public class TileEntityMonitor extends TileEntity implements BlockSettingsHost {
             try {
                 sampleNow(NetworkCache.view(worldObj, xCoord, yCoord, zCoord));
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                    "Monitor operation failed",
+                    ignored);
                 // A broken network must never crash the tick loop; keep the previous lines.
             }
             return;

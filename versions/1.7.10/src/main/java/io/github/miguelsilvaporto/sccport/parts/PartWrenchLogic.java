@@ -25,6 +25,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil;
@@ -383,6 +384,7 @@ public final class PartWrenchLogic {
                     after.markPartChanged();
                 }
                 PlayerItems.give(player, FacadeItem.of(facadeBlock, facadeMeta));
+                SccStory.recordAt(world, x, y, z, SccStory.Kind.WRENCH_DISMANTLED, x, y, z, "facade");
                 world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.click", 0.8F, 1.0F);
                 say(player, "scc.msg.wrench.facade");
                 return true;
@@ -404,6 +406,7 @@ public final class PartWrenchLogic {
                         return false;
                     }
                     giveAll(player, direct);
+                    SccStory.recordAt(world, x, y, z, SccStory.Kind.WRENCH_DISMANTLED, x, y, z, String.valueOf(block));
                     playBreakSound(world, x, y, z, block);
                     return true;
                 }
@@ -426,6 +429,7 @@ public final class PartWrenchLogic {
             return false;
         }
         collect(collected, direct);
+        SccStory.recordAt(world, x, y, z, SccStory.Kind.WRENCH_DISMANTLED, x, y, z, String.valueOf(block));
         NetworkCache.invalidate(world);
         playBreakSound(world, x, y, z, block);
         giveAll(player, collected);

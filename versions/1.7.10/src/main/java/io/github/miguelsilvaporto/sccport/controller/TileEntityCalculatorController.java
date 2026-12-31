@@ -31,12 +31,13 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import cofh.api.energy.IEnergyReceiver;
 import cpw.mods.fml.common.Optional;
-import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.craft.AutoCompress;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -272,7 +273,14 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
         try {
             return NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
+            SccLog.warning(
+                SccLog.Part.NETWORK,
+                "TileEntityCalculatorController.networkView",
+                "Could not open the network of the controller",
+                error,
+                SccLog.Context.at(worldObj, xCoord, yCoord, zCoord)
+                    .block("scc_unofficial:calculator_controller"));
             return null;
         }
     }
@@ -419,8 +427,15 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             if (worldObj.getTotalWorldTime() % BILL_EVERY == 0L) {
                 bill();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
             // A controller must never crash the server tick because of a foreign block entity.
+            SccLog.warning(
+                SccLog.Part.NETWORK,
+                "TileEntityCalculatorController.updateEntity",
+                "Controller tick failed at " + labelOf(),
+                error,
+                SccLog.Context.at(worldObj, xCoord, yCoord, zCoord)
+                    .block("scc_unofficial:calculator_controller"));
         }
     }
 
@@ -497,6 +512,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         BatteryPool pool = new BatteryPool(entries, ControllerHooks.energyPolicy());
 
         this.resting = leader != this;
+        boolean wasOnline = this.online;
         if (leader == this) {
             this.leadAt = "";
             List<ControllerEnergy> others = new ArrayList<ControllerEnergy>();
@@ -508,6 +524,14 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             ControllerEnergy.BillResult result = energy.bill(costs.rate, pool, others);
             this.ratePerTick = costs.rate;
             this.online = !config.power() || energy.isOnline();
+            if (wasOnline && !this.online) {
+                SccStory.record(view, SccStory.Kind.CONTROLLER_OFF, xCoord, yCoord, zCoord);
+                if (result.offlineNow() || energy.isPowerOffline()) {
+                    SccStory.record(view, SccStory.Kind.ENERGY_OUT, xCoord, yCoord, zCoord);
+                }
+            } else if (!wasOnline && this.online) {
+                SccStory.record(view, SccStory.Kind.CONTROLLER_ON, xCoord, yCoord, zCoord);
+            }
             this.usedLastSecond = result.charge();
             long fedNow = this.fedLastSecond;
             this.fedLastSecond = 0L;
@@ -590,7 +614,13 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                     }
                 }
             } catch (Throwable error) {
-                SccPort.LOG.warn("Controller {} standing order tick failed: {}", labelOf(), error.toString());
+                SccLog.warning(
+                    SccLog.Part.ORDER,
+                    "TileEntityCalculatorController.standingOrders",
+                    "Controller standing order tick failed at " + labelOf(),
+                    error,
+                    SccLog.Context.at(worldObj, xCoord, yCoord, zCoord)
+                        .block("scc_unofficial:calculator_controller"));
             }
         }
         updateActiveMetadata();
@@ -602,6 +632,52 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
 
     private String labelOf() {
         return xCoord + "/" + yCoord + "/" + zCoord;
+    }
+
+    /** Read-only lines for {@code /scc report}; no player names and no item contents. */
+    public static List<String> reportLines() {
+        List<String> lines = new ArrayList<String>();
+        synchronized (CONTROLLERS) {
+            IdentityHashMap<TileEntityCalculatorController, Boolean> seen = new IdentityHashMap<TileEntityCalculatorController, Boolean>();
+            for (Map.Entry<NetworkView, List<TileEntityCalculatorController>> entry : CONTROLLERS.entrySet()) {
+                String key = io.github.miguelsilvaporto.sccport.processing.WorldOrderHost.networkKeyOf(entry.getKey());
+                List<TileEntityCalculatorController> list = entry.getValue();
+                if (list == null) {
+                    continue;
+                }
+                for (TileEntityCalculatorController controller : list) {
+                    if (controller == null || seen.put(controller, Boolean.TRUE) != null) {
+                        continue;
+                    }
+                    lines.add(
+                        "controller network=" + key
+                            + " dim="
+                            + (controller.worldObj == null || controller.worldObj.provider == null ? 0
+                                : controller.worldObj.provider.dimensionId)
+                            + " pos="
+                            + controller.xCoord
+                            + ","
+                            + controller.yCoord
+                            + ","
+                            + controller.zCoord
+                            + " online="
+                            + controller.online
+                            + " power="
+                            + controller.powerEnabled
+                            + " stored="
+                            + controller.stored
+                            + " capacity="
+                            + controller.capacity
+                            + " transfer="
+                            + controller.transfer
+                            + " nodes="
+                            + controller.nodeCount
+                            + " rate="
+                            + controller.ratePerTick);
+                }
+            }
+        }
+        return lines;
     }
 
     private void dropAtController(ItemKey item, long amount) {

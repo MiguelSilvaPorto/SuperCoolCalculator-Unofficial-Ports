@@ -6,7 +6,6 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
-import io.github.miguelsilvaporto.sccport.SccPort;
 
 /** Server handler of order requests; validation and execution happen on the server thread. */
 public final class OrderRequestHandler implements IMessageHandler<OrderRequestMessage, IMessage> {
@@ -23,7 +22,10 @@ public final class OrderRequestHandler implements IMessageHandler<OrderRequestMe
             }
             OrderServer.enqueueOrderRequest(player, message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid order request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Ignoring invalid order request",
+                e);
         }
         return null;
     }

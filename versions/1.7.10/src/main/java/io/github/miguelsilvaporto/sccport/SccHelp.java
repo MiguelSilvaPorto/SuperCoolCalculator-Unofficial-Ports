@@ -25,7 +25,7 @@ final class SccHelp {
     static final String[][] TOPICS = { { "network", "/scc network [x y z]", "/scc network", "all" },
         { "settings", "/scc <setting> [value|on|off]", "/scc powerFactor 50", "op" },
         { "power", "/scc power [on|off]", "/scc power off", "op" }, { "list", "/scc list", "/scc list", "op" },
-        { "status", "/scc status", "/scc status", "op" },
+        { "status", "/scc status", "/scc status", "op" }, { "report", "/scc report", "/scc report", "op" },
         { "trust", "/scc trust <player> [rights]", "/scc trust Steve take,order", "owner" },
         { "untrust", "/scc untrust <player>", "/scc untrust Steve", "owner" },
         { "rights", "/scc rights", "/scc rights", "owner" },

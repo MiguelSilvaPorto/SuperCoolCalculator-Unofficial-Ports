@@ -49,6 +49,13 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
 
     public void setFilterEntry(int slot, String entry) {
         filter.set(slot, entry);
+        io.github.miguelsilvaporto.sccport.diagnostics.SccStory.recordAt(
+            worldObj,
+            xCoord,
+            yCoord,
+            zCoord,
+            io.github.miguelsilvaporto.sccport.diagnostics.SccStory.Kind.FILTER_CHANGED,
+            "destructor");
         markSync();
     }
 
@@ -198,6 +205,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
         try {
             run(worldObj);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Destructor operation failed",
+                ignored);
             // A broken target or block never stops the server tick.
         }
     }
@@ -245,6 +256,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
         try {
             targetTile = world.getTileEntity(tx, ty, tz);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Destructor operation failed",
+                ignored);
             targetTile = null;
         }
         if (PartMachineLogic.isOwnNetworkBlock(block, targetTile)) {
@@ -255,6 +270,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
         try {
             view = NetworkCache.view(world, xCoord, yCoord, zCoord);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Destructor operation failed",
+                ignored);
             view = null;
         }
         if (view == null || view.storages()
@@ -292,6 +311,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
         try {
             removed = world.setBlockToAir(tx, ty, tz);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Destructor operation failed",
+                ignored);
             removed = false;
         }
         if (!removed) {
@@ -301,6 +324,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
         try {
             world.playAuxSFX(2001, tx, ty, tz, Block.getIdFromBlock(block) + (metadata << 12));
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Destructor operation failed",
+                ignored);
             // Particles are optional.
         }
         PartMachineLogic.deliverDrops(view, drops, new PartMachineLogic.Sink() {
@@ -365,6 +392,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
                 owner = UUID.fromString(tag.getString("owner"));
                 ownerName = tag.getString("ownerName");
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Destructor operation failed",
+                    ignored);
                 owner = null;
                 ownerName = "";
             }
@@ -378,6 +409,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
                     tool.stackSize = 1;
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Destructor operation failed",
+                    ignored);
                 tool = null;
             }
         }

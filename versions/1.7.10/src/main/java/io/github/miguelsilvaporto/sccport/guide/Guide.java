@@ -332,6 +332,7 @@ public final class Guide {
         list.add(buildForge());
         list.add(buildTools());
         list.add(buildPower());
+        list.add(buildFailures());
         list.add(buildRecipes());
         return list;
     }
@@ -1420,6 +1421,25 @@ public final class Guide {
         p.link("automation");
         p.link("gt");
         return chapter("power", controller(), p);
+    }
+
+    private static Chapter buildFailures() {
+        Page p = new Page("failures");
+        p.text("intro");
+        p.gap();
+        p.head("log");
+        p.text("log");
+        p.gap();
+        p.head("what");
+        p.text("what");
+        p.bullet("repeat");
+        p.gap();
+        p.head("report");
+        p.text("report");
+        p.bullet("chat");
+        p.note("silent");
+        p.link("power");
+        return chapter("failures", controller(), p);
     }
 
     private static Chapter buildRecipes() {

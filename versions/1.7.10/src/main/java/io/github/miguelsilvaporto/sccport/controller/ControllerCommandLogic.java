@@ -128,6 +128,8 @@ public final class ControllerCommandLogic {
             words.add("network");
             if (operator) {
                 words.add("list");
+                words.add("report");
+                words.add("relatorio");
                 Collections.addAll(words, NAMES);
             }
             return words.toArray(new String[0]);

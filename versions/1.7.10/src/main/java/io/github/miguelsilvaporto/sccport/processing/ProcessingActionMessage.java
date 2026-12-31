@@ -356,6 +356,10 @@ public final class ProcessingActionMessage implements IMessage {
                     ProcessingNetwork.sendSync(player, calculator);
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Processing calculator action failed",
+                    ignored);
                 // forged or broken window actions must never disconnect or crash the player
             }
             return null;

@@ -632,3 +632,12 @@ scc.help.setting.wormholePreview=Portal/Controle de Buraco de Minhoca: mostrar a
 scc.help.setting.wormholeBlockedDimensions=Dimensões (ids separados por vírgula) onde a viagem por buraco de minhoca é bloqueada; none ou off limpa a lista.
 scc.cmd.security.usage=Uso: /scc trust <jogador> [direitos] | /scc untrust <jogador> | /scc rights
 scc.jei.facade=Dois caminhos para uma fachada. Quatro pepitas de ferro em volta de qualquer bloco inteiro, vanilla ou de mod, dão quatro fachadas com a aparência desse bloco. Quatro pepitas de ferro em volta de um meio vazio dão quatro fachadas em branco - fabrique uma em branco junto com qualquer bloco e ela assume a aparência desse bloco, uma por uma. Uma fachada em branco pode ser estampada uma vez; uma já estampada não é aceita, então uma fachada nunca é repintada perdendo o bloco antigo. Coloque uma num cabo com clique direito e o cabo some na parede - ela mantém o formato de um bloco inteiro, bloqueia a luz como uma parede e os blocos vizinhos se conectam a ela. A rede continua funcionando por baixo. A chave inglesa tira a fachada de novo com Shift + clique direito.
+
+# Diagnóstico e registro de falhas
+scc.cmd.report.noperm=Somente operadores podem usar /scc report.
+scc.cmd.report.done=Relatório escrito em %s (%s falhas no total).
+scc.cmd.report.failed=Não foi possível escrever o relatório: %s
+scc.cmd.report.usage=Uso: /scc report (também /scc relatorio)
+scc.help.cmd.report=Escreve um relatório de diagnóstico do mod inteiro para um desenvolvedor.
+scc.help.cmd.report.more=Cria logs/scc/scc-report-<data>.txt com versões, configurações, tempos de tick, redes, pedidos, últimos eventos e as últimas 50 falhas diferentes com suas contagens. Operadores usam /scc report; /scc relatorio é o mesmo comando. Um cliente conectado também grava suas próprias falhas num arquivo em sua pasta logs/scc.
+scc.diag.fault.chat=Algo no SCC falhou. Use /scc report para ver o que aconteceu.

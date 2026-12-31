@@ -316,6 +316,11 @@ public final class StorageAccess {
         return refusedTypes.size();
     }
 
+    /** Configured refused storage names, for the diagnostics report. */
+    public static Set<String> refusedStorages() {
+        return Collections.unmodifiableSet(new java.util.TreeSet<String>(refusedTypes));
+    }
+
     private static Set<String> normalize(Collection<String> names) {
         Set<String> normalized = new HashSet<String>();
         if (names != null) {

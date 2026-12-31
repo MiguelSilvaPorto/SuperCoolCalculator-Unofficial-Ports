@@ -79,6 +79,9 @@ public class CommonProxy {
 
     public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {}
 
+    /** Client side report trigger; the server proxy has no client file to write. */
+    public void handleDiagnosticsReport() {}
+
     public void handleSparkMessage(SparkMessage message) {}
 
     public void handleUpgradeFxMessage(UpgradeFxMessage message) {}

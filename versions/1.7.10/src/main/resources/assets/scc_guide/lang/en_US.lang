@@ -617,3 +617,13 @@ scc.help.cmd.guide=Opens the SCC Manual.
 scc.help.cmd.guide.more=With no argument it opens the first page. A chapter id and an optional heading jump straight to that section: /scc guide quarry.
 scc.cmd.guide.player=Only a player can open the SCC Manual with this command.
 scc.cmd.guide.usage=Usage: /scc guide [chapter] [heading]
+
+# Failure log page
+scc.guide.chapter.failures=When something fails
+scc.guide.failures.intro=The mod writes down its failures so one file is enough to tell a developer what happened. You only need to say that it failed.
+scc.guide.failures.log=The latest log is logs/scc/scc-latest.log in the game or server folder. The five older files are kept next to it, five megabytes each.
+scc.guide.failures.what=Each entry has the time, server tick, mod version, side and thread, part of the mod, dimension and position, block or item, player, the message and the exception with its stack. A fault also carries the last events of its network.
+scc.guide.failures.repeat=The same fault is written in full once, then counted and summed up at most once a minute; a server that keeps failing does not slow down or fill the disk.
+scc.guide.failures.report=Operators can run /scc report or /scc relatorio. It writes logs/scc/scc-report-<date>.txt with versions, settings, tick times, networks, orders, events and the last 50 different faults with counts. A connected client also writes its own faults on its side.
+scc.guide.failures.chat=When a fault is written, operators see one short chat line at most every ten minutes. The setting faultMessage in config/scc_unofficial.cfg turns that line off.
+scc.guide.failures.silent=Optional mods, missing files and simple probes stay silent; items, fluids, energy, orders, vaults, network packets and saving write their failures down.

@@ -29,6 +29,7 @@ import net.minecraft.nbt.NBTTagList;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -387,6 +388,7 @@ public final class ProcessingEngine {
         try {
             return machine.id() == null ? "" : machine.id();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return "";
         }
     }
@@ -835,6 +837,7 @@ public final class ProcessingEngine {
         try {
             machine.release(ownerKey);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // foreign machine
         }
         machine = next;
@@ -1127,6 +1130,7 @@ public final class ProcessingEngine {
         try {
             simulated = fluidStore.fill(key, amount, true);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             simulated = 0L;
         }
         long accepted = Math.max(0L, Math.min(amount, simulated));
@@ -1142,6 +1146,7 @@ public final class ProcessingEngine {
         try {
             filled = fluidStore.fill(key, taken, false);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             filled = 0L;
         }
         long moved = Math.max(0L, Math.min(taken, filled));
@@ -1155,6 +1160,7 @@ public final class ProcessingEngine {
         try {
             return storage.insert(stack, simulate);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return stack;
         }
     }
@@ -1190,6 +1196,7 @@ public final class ProcessingEngine {
             String type = target.machineType();
             return type == null || type.isEmpty();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -1199,6 +1206,7 @@ public final class ProcessingEngine {
         try {
             machine.release(ownerKey);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // the old object is not used any more
         }
         machine = null;
@@ -1230,6 +1238,7 @@ public final class ProcessingEngine {
                         return only;
                     }
                 } catch (Throwable ignored) {
+                    SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                     // fall through to the full scan
                 }
             }
@@ -2216,6 +2225,7 @@ public final class ProcessingEngine {
             long got = fluidStore.drain(key, amount, true);
             return Math.max(0L, Math.min(amount, got));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0L;
         }
     }
@@ -2228,6 +2238,7 @@ public final class ProcessingEngine {
             long got = fluidStore.drain(key, amount, false);
             return Math.max(0L, Math.min(amount, got));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0L;
         }
     }
@@ -4382,6 +4393,7 @@ public final class ProcessingEngine {
                     try {
                         left = storage.insert(offered, false);
                     } catch (Throwable ignored) {
+                        SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                         left = offered;
                     }
                     int leftCount = left == null ? 0 : Math.max(0, left.stackSize);
@@ -4424,6 +4436,7 @@ public final class ProcessingEngine {
                 try {
                     left = storage.insert(offered, false);
                 } catch (Throwable ignored) {
+                    SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                     left = offered;
                 }
                 int leftCount = left == null ? 0 : Math.max(0, left.stackSize);
@@ -4464,6 +4477,7 @@ public final class ProcessingEngine {
                     fluidOutputFlushedUnits += credited;
                 }
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                 // storage unavailable: keep the rest for the next tick
             }
             if (remaining > 0L) {
@@ -4486,6 +4500,7 @@ public final class ProcessingEngine {
         try {
             return storage.extract(key, amount, false);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -4498,6 +4513,7 @@ public final class ProcessingEngine {
             long drained = fluidStore.drain(key, amount, false);
             return Math.max(0L, Math.min(amount, drained));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0L;
         }
     }
@@ -4509,6 +4525,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0L, storage.count(key));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0L;
         }
     }
@@ -4793,6 +4810,7 @@ public final class ProcessingEngine {
         try {
             machine.release(ownerKey);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // foreign machine
         }
         machine = null;
@@ -4883,6 +4901,7 @@ public final class ProcessingEngine {
         try {
             return target.id() == null ? "" : target.id();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return "";
         }
     }
@@ -4891,6 +4910,7 @@ public final class ProcessingEngine {
         try {
             return target.machineIdentity();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return target;
         }
     }
@@ -4899,6 +4919,7 @@ public final class ProcessingEngine {
         try {
             return target.salvageAfterGone();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4909,6 +4930,7 @@ public final class ProcessingEngine {
             int size = stack.getMaxStackSize();
             return size > 0 ? size : 64;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 64;
         }
     }
@@ -4917,6 +4939,7 @@ public final class ProcessingEngine {
         try {
             return StructuredTarget.matches(recipe, target);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4925,6 +4948,7 @@ public final class ProcessingEngine {
         try {
             return target.available();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4933,6 +4957,7 @@ public final class ProcessingEngine {
         try {
             return target.busy();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return true;
         }
     }
@@ -4941,6 +4966,7 @@ public final class ProcessingEngine {
         try {
             return target.recognised();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4949,6 +4975,7 @@ public final class ProcessingEngine {
         try {
             return target.running();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4957,6 +4984,7 @@ public final class ProcessingEngine {
         try {
             return target.progress();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return -1;
         }
     }
@@ -4967,6 +4995,7 @@ public final class ProcessingEngine {
             return reason == null || reason.trim()
                 .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -4975,6 +5004,7 @@ public final class ProcessingEngine {
         try {
             return target.owner();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -4983,6 +5013,7 @@ public final class ProcessingEngine {
         try {
             return target.claim(ownerKey);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4991,6 +5022,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, target.countTool(key));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -4999,6 +5031,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.insertTool(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5007,6 +5040,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.takeTool(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5015,6 +5049,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, target.countIngredient(key));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5023,6 +5058,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.insertIngredient(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5031,6 +5067,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.takeIngredient(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5040,6 +5077,7 @@ public final class ProcessingEngine {
             Map<ItemKey, Integer> map = target.outputContents();
             return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -5048,6 +5086,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.takeOutput(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5056,6 +5095,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, target.countFluid(key));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5064,6 +5104,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(amount, target.insertFluid(key, amount)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5072,6 +5113,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(amount, target.takeFluid(key, amount)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5081,6 +5123,7 @@ public final class ProcessingEngine {
             Map<ItemKey, Integer> map = target.inputContents();
             return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -5090,6 +5133,7 @@ public final class ProcessingEngine {
             Map<ItemKey, Integer> map = target.storedItemContents();
             return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -5098,6 +5142,7 @@ public final class ProcessingEngine {
         try {
             return target != null && target.hasStoredItemContents();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5106,6 +5151,7 @@ public final class ProcessingEngine {
         try {
             return target != null && target.hasInputFluidContents();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5114,6 +5160,7 @@ public final class ProcessingEngine {
         try {
             return target != null && target.hasOutputItemContents();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5122,6 +5169,7 @@ public final class ProcessingEngine {
         try {
             return target != null && target.hasOutputFluidContents();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5131,6 +5179,7 @@ public final class ProcessingEngine {
             Map<FluidKey, Integer> map = target.inputFluids();
             return map == null ? Collections.<FluidKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -5140,6 +5189,7 @@ public final class ProcessingEngine {
             Map<FluidKey, Integer> map = target.outputFluids();
             return map == null ? Collections.<FluidKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -5151,6 +5201,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(amount, target.takeOutputFluid(key, amount)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5161,6 +5212,7 @@ public final class ProcessingEngine {
             return reason == null || reason.trim()
                 .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return "Cannot prepare machine: " + ignored.getClass()
                 .getSimpleName();
         }
@@ -5170,6 +5222,7 @@ public final class ProcessingEngine {
         try {
             return target.selectableCircuit();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5178,6 +5231,7 @@ public final class ProcessingEngine {
         try {
             return target.selectedCircuit();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -5186,6 +5240,7 @@ public final class ProcessingEngine {
         try {
             return target.acceptsGhostCircuit(key);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5194,6 +5249,7 @@ public final class ProcessingEngine {
         try {
             return target.selectGhostCircuit(key);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5202,6 +5258,7 @@ public final class ProcessingEngine {
         try {
             return target.hasSpecialSlot();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5210,6 +5267,7 @@ public final class ProcessingEngine {
         try {
             return target.specialSlotItem();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -5218,6 +5276,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.insertSpecialItem(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5226,6 +5285,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.takeSpecialItem(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5236,6 +5296,7 @@ public final class ProcessingEngine {
             return reason == null || reason.trim()
                 .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -5259,6 +5320,7 @@ public final class ProcessingEngine {
                 return name;
             }
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // fall through
         }
         try {
@@ -5269,6 +5331,7 @@ public final class ProcessingEngine {
                 return name;
             }
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // fall through
         }
         return key.toString();

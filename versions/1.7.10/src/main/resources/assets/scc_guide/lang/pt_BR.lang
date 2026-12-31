@@ -618,3 +618,13 @@ scc.help.cmd.guide=Abre o Manual do SCC.
 scc.help.cmd.guide.more=Sem argumento abre a primeira página. Um id de capítulo e um título opcional levam direto à seção: /scc guide quarry.
 scc.cmd.guide.player=Só um jogador pode abrir o Manual do SCC com este comando.
 scc.cmd.guide.usage=Uso: /scc guide [capítulo] [título]
+
+# Página do registro de falhas
+scc.guide.chapter.failures=Quando algo falha
+scc.guide.failures.intro=O mod anota suas falhas para que um arquivo só baste para um desenvolvedor entender o que houve. Você só precisa dizer que falhou.
+scc.guide.failures.log=O registro mais recente é logs/scc/scc-latest.log na pasta do jogo ou do servidor. Os cinco arquivos anteriores ficam ao lado, com cinco megabytes cada.
+scc.guide.failures.what=Cada entrada tem a hora, o tick do servidor, a versão do mod, o lado e a thread, a parte do mod, dimensão e posição, bloco ou item, jogador, a mensagem e a exceção com a pilha. Uma falha também traz os últimos eventos da rede dela.
+scc.guide.failures.repeat=A mesma falha é escrita inteira uma vez, depois contada e somada no máximo uma vez por minuto; um servidor que falha sem parar não fica lento nem enche o disco.
+scc.guide.failures.report=Operadores podem usar /scc report ou /scc relatorio. Ele escreve logs/scc/scc-report-<data>.txt com versões, configurações, tempos de tick, redes, pedidos, eventos e as últimas 50 falhas diferentes com contagens. Um cliente conectado também grava suas próprias falhas do lado dele.
+scc.guide.failures.chat=Quando uma falha é escrita, os operadores veem uma linha curta no chat no máximo a cada dez minutos. A configuração faultMessage em config/scc_unofficial.cfg desliga essa linha.
+scc.guide.failures.silent=Mods opcionais, arquivos ausentes e sondagens simples ficam em silêncio; itens, fluidos, energia, pedidos, cofres, pacotes de rede e salvamento escrevem suas falhas.

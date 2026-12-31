@@ -16,7 +16,6 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
-import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -173,7 +172,10 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
             }
         } catch (RuntimeException e) {
             cancelPendingShift();
-            SccPort.LOG.warn("A shift click in a crafting terminal was stopped by an error", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                "A shift click in a crafting terminal was stopped by an error",
+                e);
         }
         deliverHomeless();
     }
@@ -282,7 +284,10 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
                     stepShiftCraft();
                 } catch (RuntimeException e) {
                     cancelPendingShift();
-                    SccPort.LOG.warn("A shift click in a crafting terminal was stopped by an error", e);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                        "A shift click in a crafting terminal was stopped by an error",
+                        e);
                 }
                 homeless.addAll(pendingHomeless);
                 pendingHomeless.clear();

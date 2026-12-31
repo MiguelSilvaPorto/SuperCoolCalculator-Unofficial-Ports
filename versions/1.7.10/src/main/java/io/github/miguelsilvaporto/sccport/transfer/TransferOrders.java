@@ -233,6 +233,10 @@ public final class TransferOrders {
             try {
                 result = backend.execute(plan);
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Transfer order operation failed",
+                    ignored);
                 result = null;
             }
             if (result != null && result.getHomeless() != null
@@ -241,6 +245,10 @@ public final class TransferOrders {
                 try {
                     backend.deliverHomeless(result.getHomeless());
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                        "Transfer order operation failed",
+                        ignored);
                     // The caller already tried the network; a broken drop sink must not kill the tick.
                 }
             }
@@ -252,6 +260,10 @@ public final class TransferOrders {
                     try {
                         backend.ordered(key, amount);
                     } catch (Throwable ignored) {
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                            "Transfer order operation failed",
+                            ignored);
                         // Notices must never stop an order.
                     }
                 } else {
@@ -259,6 +271,10 @@ public final class TransferOrders {
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer order operation failed",
+                ignored);
             markFailure(key, backend.now());
         }
     }
@@ -277,6 +293,10 @@ public final class TransferOrders {
         try {
             return backend.hasTerminal();
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer order operation failed",
+                ignored);
             return false;
         }
     }
@@ -285,6 +305,10 @@ public final class TransferOrders {
         try {
             return backend.recipeSource();
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer order operation failed",
+                ignored);
             return null;
         }
     }
@@ -293,6 +317,10 @@ public final class TransferOrders {
         try {
             backend.failed(key, amount, reason);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer order operation failed",
+                ignored);
             // Notices must never stop an order.
         }
     }
@@ -349,6 +377,10 @@ public final class TransferOrders {
             try {
                 orders.tick();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Transfer order operation failed",
+                    ignored);
                 // One broken order must not stop the other networks.
             }
         }
@@ -365,6 +397,10 @@ public final class TransferOrders {
             try {
                 orders.worker.close();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Transfer order operation failed",
+                    ignored);
                 // Shutdown is best effort.
             }
         }

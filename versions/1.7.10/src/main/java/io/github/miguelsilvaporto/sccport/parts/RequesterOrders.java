@@ -201,6 +201,10 @@ public final class RequesterOrders {
             try {
                 fresh = live == null || !live.isRefreshing() || live.readMissing();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Requester order operation failed",
+                    ignored);
                 waiting.remove();
                 abandonPending(tile, row);
                 continue;
@@ -226,6 +230,10 @@ public final class RequesterOrders {
             try {
                 worker.close();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Requester order operation failed",
+                    ignored);
                 // Best effort.
             }
             worker = null;
@@ -286,6 +294,10 @@ public final class RequesterOrders {
             stock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(view.list()));
             fluids = new TransferFluidStore(new NetworkFluids(view)).snapshot();
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Requester order operation failed",
+                ignored);
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
             return false;
@@ -387,6 +399,10 @@ public final class RequesterOrders {
             try {
                 result = CraftExecutor.execute(plan, live, new TransferFluidStore(new NetworkFluids(live)));
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Requester order operation failed",
+                    ignored);
                 result = null;
             }
             if (result != null && result.isSuccess()) {

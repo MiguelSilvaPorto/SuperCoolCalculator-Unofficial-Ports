@@ -34,6 +34,8 @@ import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -485,6 +487,7 @@ public final class ProcessingOrderJob {
             try {
                 identityValue = target.machineIdentity();
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 identityValue = id;
             }
             this.identity = identityValue == null ? id : identityValue;
@@ -492,6 +495,7 @@ public final class ProcessingOrderJob {
             try {
                 typeValue = target.machineType();
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 typeValue = "";
             }
             this.type = typeValue == null ? "" : typeValue;
@@ -571,6 +575,8 @@ public final class ProcessingOrderJob {
     private long lastSeenRuns = -1L;
     /** Target items already handed to storage by this order, across all runs and machines. */
     private long targetDelivered;
+    private long initialTakenTotal;
+    private long returnedTotal;
     private transient String shareKey = "";
     private transient long etaTicks = -1L;
     private transient List<ProcessingOrderHost.MachineSlot> lastSlots = Collections.emptyList();
@@ -587,6 +593,10 @@ public final class ProcessingOrderJob {
     private transient boolean reportedOnce;
     private transient long tickSeq;
     private transient long etaAt = -1L;
+    private transient int lastStoryStep = -1;
+    private transient String lastStoryStatus = "";
+    private transient String lastRecordedStuck = "";
+    private transient State lastStoryState;
 
     private ProcessingOrderJob(long id, int anchorX, int anchorY, int anchorZ, String playerName, ItemKey target,
         long amount, List<Step> steps, Map<ItemKey, Long> initialTake, VirtualItemStore stock,
@@ -676,6 +686,7 @@ public final class ProcessingOrderJob {
         try {
             available = storage.list();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             available = Collections.emptyMap();
         }
         if (initialTake != null) {
@@ -706,6 +717,7 @@ public final class ProcessingOrderJob {
                 if (got > 0L) {
                     extracted.put(entry.getKey(), Long.valueOf(got));
                     stock.add(entry.getKey(), got);
+                    initialTakenTotal = saturatedAdd(initialTakenTotal, got);
                 }
                 if (got < needed) {
                     rollback(storage, extracted);
@@ -724,6 +736,7 @@ public final class ProcessingOrderJob {
         try {
             key = host.networkKey();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             key = "";
         }
         if (key != null && !key.isEmpty()) {
@@ -732,6 +745,7 @@ public final class ProcessingOrderJob {
             networkKey = anchorX + "," + anchorY + "," + anchorZ;
         }
         OrderShare.start(this);
+        recordStory(true);
         return true;
     }
 
@@ -754,6 +768,7 @@ public final class ProcessingOrderJob {
                 }
                 remaining -= moved;
                 stock.take(entry.getKey(), moved);
+                returnedTotal = saturatedAdd(returnedTotal, moved);
             }
         }
     }
@@ -766,6 +781,7 @@ public final class ProcessingOrderJob {
             try {
                 got = storage.extract(key, chunk, false);
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 got = null;
             }
             if (got == null || got.stackSize <= 0) {
@@ -1110,6 +1126,9 @@ public final class ProcessingOrderJob {
         if (!prepareNetwork(host.storage(), this)) {
             return;
         }
+        if (lastStoryState == null) {
+            recordStory(true);
+        }
         if (state == State.RETURNING) {
             List<ProcessingOrderHost.MachineSlot> slots = host.machines();
             recoverLedger(host, slots == null ? Collections.<ProcessingOrderHost.MachineSlot>emptyList() : slots);
@@ -1190,6 +1209,96 @@ public final class ProcessingOrderJob {
         }
     }
 
+    /** Records only changes of step, status or state, never one event per tick or per item. */
+    private void recordStory(boolean checkStatus) {
+        try {
+            boolean changed = false;
+            String key = effectiveNetworkKey();
+            int step = stepIndex();
+            if (step != lastStoryStep) {
+                if (lastStoryStep >= 0 && lastStoryStep < steps.size()
+                    && stepRunsDone[lastStoryStep] >= steps.get(lastStoryStep).times) {
+                    SccStory.record(key, SccStory.Kind.STEP_FINISHED, lastStoryStep, stepRunsDone[lastStoryStep]);
+                }
+                if (step < steps.size()) {
+                    Step next = steps.get(step);
+                    SccStory.record(
+                        key,
+                        SccStory.Kind.STEP_STARTED,
+                        step,
+                        next.machine ? next.machineType : "table",
+                        next.times);
+                }
+                lastStoryStep = step;
+                lastRecordedStuck = "";
+                changed = true;
+            }
+            if (state != lastStoryState) {
+                if (state == State.DONE) {
+                    SccStory.record(key, SccStory.Kind.ORDER_FINISHED, id, lastDelivered);
+                } else if (state == State.CANCELLED) {
+                    SccStory.record(key, SccStory.Kind.ORDER_CANCELLED, id);
+                } else if (state == State.FAILED) {
+                    SccStory.record(key, SccStory.Kind.ORDER_STUCK, id, "FAILED", message);
+                }
+                lastStoryState = state;
+                changed = true;
+            }
+            // A running order's status is checked only at events and rare polls: new slot objects
+            // every tick must not turn a status check into a per-tick scan of every machine.
+            if (checkStatus && state == State.RUNNING) {
+                String status = storyStatus();
+                if (!status.equals(lastStoryStatus)) {
+                    if ((status.startsWith("WAITING") || status.startsWith("FAILED") || status.startsWith("MACHINE"))
+                        && !status.equals(lastRecordedStuck)) {
+                        SccStory.record(
+                            key,
+                            SccStory.Kind.ORDER_STUCK,
+                            id,
+                            status,
+                            message == null || message.isEmpty() ? status : message);
+                        lastRecordedStuck = status;
+                    }
+                    lastStoryStatus = status;
+                }
+            }
+        } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
+            // the story must never stop an order
+        }
+    }
+
+    private String storyStatus() {
+        if (state != State.RUNNING) {
+            return state.name();
+        }
+        if (!uses.isEmpty()) {
+            ProcessingEngine.Status first = null;
+            ProcessingEngine.Status firstWaiting = null;
+            for (MachineUse use : uses) {
+                ProcessingEngine.Status status = use.engine.status();
+                if (first == null) {
+                    first = status;
+                }
+                if (ProcessingEngine.isFailure(status) || status == ProcessingEngine.Status.FAILED_MACHINE_GONE) {
+                    return status.name();
+                }
+                if (firstWaiting == null && status.name()
+                    .startsWith("WAITING")) {
+                    firstWaiting = status;
+                }
+            }
+            if (firstWaiting != null) {
+                return firstWaiting.name();
+            }
+            return first == null ? ProcessingEngine.Status.IDLE.name() : first.name();
+        }
+        if (!message.isEmpty()) {
+            return message;
+        }
+        return isWaitingForMachine() ? "WAITING_MACHINE" : "RUNNING";
+    }
+
     private static boolean sameSlots(List<ProcessingOrderHost.MachineSlot> first,
         List<ProcessingOrderHost.MachineSlot> second) {
         if (first.size() != second.size()) {
@@ -1247,6 +1356,7 @@ public final class ProcessingOrderJob {
                 networkKey = anchorX + "," + anchorY + "," + anchorZ;
             }
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             // world-free host
         }
         if (cancelRequested) {
@@ -1333,6 +1443,7 @@ public final class ProcessingOrderJob {
                     use.engine.cancel();
                 }
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 // foreign engine must never break the tick
             }
         }
@@ -1353,6 +1464,7 @@ public final class ProcessingOrderJob {
             try {
                 engine.setFluidStore(fluidsFor(host));
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 // foreign fluid store
             }
         }
@@ -1416,6 +1528,7 @@ public final class ProcessingOrderJob {
                         use.progress = matched.target.progress();
                         use.maxProgress = matched.target.maxProgress();
                     } catch (Throwable ignored) {
+                        SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                         use.progress = -1;
                         use.maxProgress = -1;
                     }
@@ -1429,6 +1542,7 @@ public final class ProcessingOrderJob {
                 engine.tickOffer(use.offer);
             }
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             // foreign machine failures must never stop the server tick
         }
         long done = engine.runsDone();
@@ -1436,8 +1550,12 @@ public final class ProcessingOrderJob {
             long add = done - use.observedRuns;
             long have = stepRunsDone[use.stepIndex];
             long max = steps.get(use.stepIndex).times;
-            stepRunsDone[use.stepIndex] = Math.min(max, have + add);
+            long updated = Math.min(max, have + add);
+            stepRunsDone[use.stepIndex] = updated;
             use.observedRuns = done;
+            if (updated >= max) {
+                recordStory(false);
+            }
         }
         if (engine.isActive()) {
             use.toolsReady = true;
@@ -1469,6 +1587,13 @@ public final class ProcessingOrderJob {
             use.machineY,
             use.machineZ);
         if (look.place == ProcessingOrderHost.MachineLook.Place.GONE) {
+            SccStory.record(
+                effectiveNetworkKey(),
+                SccStory.Kind.MACHINE_LOST,
+                use.machineId,
+                use.calcX,
+                use.calcY,
+                use.calcZ);
             use.engine.machineLost();
         } else if (look.place == ProcessingOrderHost.MachineLook.Place.STANDING) {
             use.engine.windDown();
@@ -1528,6 +1653,7 @@ public final class ProcessingOrderJob {
             abortState = finalState;
             abortMessage = text == null ? "" : text;
             abortStatus = status == null ? "" : status;
+            recordStory(true);
         }
         cancelAllEngines();
     }
@@ -1602,6 +1728,7 @@ public final class ProcessingOrderJob {
                 }
             }
             stepRunsDone[index] += runs;
+            recordStory(false);
             return true;
         }
         if (stepRunsDone[index] > 0L) {
@@ -1632,6 +1759,7 @@ public final class ProcessingOrderJob {
             }
         }
         stepRunsDone[index] = step.times;
+        recordStory(false);
         return true;
     }
 
@@ -1943,6 +2071,7 @@ public final class ProcessingOrderJob {
         try {
             engine.setFluidStore(host.fluids());
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             // foreign fluid store
         }
         Object owner = engine.ownerKey();
@@ -1994,6 +2123,7 @@ public final class ProcessingOrderJob {
                     return true;
                 }
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 // fall back to id
             }
         }
@@ -2083,6 +2213,7 @@ public final class ProcessingOrderJob {
             int value = target.estimatedTicks(recipe);
             return value > 0 ? value : 20;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return 20;
         }
     }
@@ -2091,6 +2222,7 @@ public final class ProcessingOrderJob {
         try {
             return step.recipe != null && target != null && StructuredTarget.matches(step.recipe, target);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return false;
         }
     }
@@ -2168,6 +2300,7 @@ public final class ProcessingOrderJob {
                 && safeStallReason(target, recipe) == null
                 && contentsUsable(target, recipe);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return false;
         }
     }
@@ -2371,6 +2504,7 @@ public final class ProcessingOrderJob {
                 FluidStore store = host.fluids();
                 tickFluids = store == null ? FluidStore.empty() : store;
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 tickFluids = FluidStore.empty();
             }
         }
@@ -2392,6 +2526,7 @@ public final class ProcessingOrderJob {
                 available = fluids == null ? 0L
                     : Math.max(0L, fluids.getAmount(ingredient.fluid()) - reservedFluid(ingredient.fluid()));
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 available = 0L;
             }
             runs = Math.min(runs, available / ingredient.amount());
@@ -2430,6 +2565,7 @@ public final class ProcessingOrderJob {
         try {
             network = host.networkKey();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             network = null;
         }
         if (network != null && !network.isEmpty()) {
@@ -2603,6 +2739,7 @@ public final class ProcessingOrderJob {
             try {
                 left = storage.insert(stack, false);
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 left = stack;
             }
             long moved = chunk - (left == null ? 0L : Math.max(0L, left.stackSize));
@@ -2755,6 +2892,7 @@ public final class ProcessingOrderJob {
         try {
             host.progressJob(x, y, z, etaTicks, machines.size(), machines);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             // foreign host
         }
     }
@@ -2793,6 +2931,7 @@ public final class ProcessingOrderJob {
         try {
             host.progress(x, y, z, working, status, text, delivered, target, runsDone, runsPlanned);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             // foreign host
         }
     }
@@ -2810,6 +2949,7 @@ public final class ProcessingOrderJob {
             try {
                 host.clearProgress(x, y, z);
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 // foreign host
             }
         }
@@ -2821,6 +2961,7 @@ public final class ProcessingOrderJob {
                 try {
                     host.clearProgress(coords[0], coords[1], coords[2]);
                 } catch (Throwable ignored) {
+                    SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                     // foreign host
                 }
             }
@@ -2934,6 +3075,7 @@ public final class ProcessingOrderJob {
             try {
                 left = storage.insert(key.toStack(offered), false);
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                 continue;
             }
             stock.take(key, offered - (left == null ? 0 : Math.max(0, left.stackSize)));
@@ -3003,6 +3145,13 @@ public final class ProcessingOrderJob {
                     }
                     break;
                 case GONE:
+                    SccStory.record(
+                        effectiveNetworkKey(),
+                        SccStory.Kind.MACHINE_LOST,
+                        parked.machineId,
+                        parked.calcX,
+                        parked.calcY,
+                        parked.calcZ);
                     ledger.forget(parked);
                     break;
                 case UNLOADED:
@@ -3047,6 +3196,7 @@ public final class ProcessingOrderJob {
                 .lookForMachine(machineId, calcX, calcY, calcZ, machineX, machineY, machineZ);
             return look == null ? ProcessingOrderHost.MachineLook.UNKNOWN : look;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return ProcessingOrderHost.MachineLook.UNKNOWN;
         }
     }
@@ -3054,6 +3204,7 @@ public final class ProcessingOrderJob {
     private void startReturn(ProcessingOrderHost host, State finalState) {
         if (host == null) {
             state = finalState;
+            recordStory(true);
             return;
         }
         if (finalState == State.DONE && cancelRequested) {
@@ -3076,6 +3227,7 @@ public final class ProcessingOrderJob {
             if (state == State.CANCELLED) {
                 message = Localized.key("scc_processing.msg.cancelled");
             }
+            recordStory(true);
             return;
         }
         if (!stock.isEmpty()) {
@@ -3096,6 +3248,7 @@ public final class ProcessingOrderJob {
                     try {
                         left = storage.insert(stack, false);
                     } catch (Throwable ignored) {
+                        SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
                         left = stack;
                     }
                     long moved = chunk - (left == null ? 0 : Math.max(0, left.stackSize));
@@ -3103,6 +3256,7 @@ public final class ProcessingOrderJob {
                         break;
                     }
                     stock.take(entry.getKey(), moved);
+                    returnedTotal = saturatedAdd(returnedTotal, moved);
                     if (target != null && target.equals(entry.getKey())) {
                         targetDelivered = saturatedAdd(targetDelivered, moved);
                     }
@@ -3115,6 +3269,35 @@ public final class ProcessingOrderJob {
             if (state == State.CANCELLED) {
                 message = Localized.key("scc_processing.msg.cancelled");
             }
+            checkFinishedCount();
+            recordStory(true);
+        }
+    }
+
+    /** A finished DONE order must have delivered its target; all numbers are already at hand. */
+    private void checkFinishedCount() {
+        if (returnState != State.DONE || target == null) {
+            return;
+        }
+        long delivered = deliveredTargets();
+        if (delivered < amount) {
+            SccLog.fault(
+                SccLog.Part.PROCESSING,
+                "ProcessingOrderJob.checkFinishedCount",
+                "Order finished short: requested=" + amount
+                    + " delivered="
+                    + delivered
+                    + " targetDelivered="
+                    + targetDelivered
+                    + " taken="
+                    + initialTakenTotal
+                    + " returned="
+                    + returnedTotal
+                    + " stock="
+                    + stock.count(target),
+                null,
+                SccLog.Context.at(anchorX, anchorY, anchorZ)
+                    .network(effectiveNetworkKey()));
         }
     }
 
@@ -3441,6 +3624,7 @@ public final class ProcessingOrderJob {
             String id = target.id();
             return id == null ? "" : id;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return "";
         }
     }
@@ -3450,6 +3634,7 @@ public final class ProcessingOrderJob {
             Object identity = target.machineIdentity();
             return identity == null ? fallback : identity;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return fallback;
         }
     }
@@ -3458,6 +3643,7 @@ public final class ProcessingOrderJob {
         try {
             return target.machineType();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return null;
         }
     }
@@ -3466,6 +3652,7 @@ public final class ProcessingOrderJob {
         try {
             return target != null && target.available();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return false;
         }
     }
@@ -3474,6 +3661,7 @@ public final class ProcessingOrderJob {
         try {
             return target != null && target.salvageAfterGone();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return false;
         }
     }
@@ -3482,6 +3670,7 @@ public final class ProcessingOrderJob {
         try {
             return target.busy();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return true;
         }
     }
@@ -3490,6 +3679,7 @@ public final class ProcessingOrderJob {
         try {
             return target.running();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return false;
         }
     }
@@ -3500,6 +3690,7 @@ public final class ProcessingOrderJob {
             return reason == null || reason.trim()
                 .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return "Machine refused";
         }
     }
@@ -3510,6 +3701,7 @@ public final class ProcessingOrderJob {
             return reason == null || reason.trim()
                 .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return null;
         }
     }
@@ -3518,6 +3710,7 @@ public final class ProcessingOrderJob {
         try {
             return target.owner();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return null;
         }
     }
@@ -3526,6 +3719,7 @@ public final class ProcessingOrderJob {
         try {
             return target.claim(owner);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return false;
         }
     }
@@ -3534,6 +3728,7 @@ public final class ProcessingOrderJob {
         try {
             target.release(owner);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             // foreign machine
         }
     }
@@ -3542,6 +3737,7 @@ public final class ProcessingOrderJob {
         try {
             return Math.max(0, target.countTool(key));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return 0;
         }
     }
@@ -3551,6 +3747,7 @@ public final class ProcessingOrderJob {
             Map<ItemKey, Integer> map = target.storedItemContents();
             return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -3560,6 +3757,7 @@ public final class ProcessingOrderJob {
             Map<FluidKey, Integer> map = target.inputFluids();
             return map == null ? Collections.<FluidKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -3569,6 +3767,7 @@ public final class ProcessingOrderJob {
             Map<ItemKey, Integer> map = target.outputContents();
             return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -3578,6 +3777,7 @@ public final class ProcessingOrderJob {
             Map<FluidKey, Integer> map = target.outputFluids();
             return map == null ? Collections.<FluidKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -3586,6 +3786,7 @@ public final class ProcessingOrderJob {
         try {
             return target.selectableCircuit();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return false;
         }
     }
@@ -3594,6 +3795,7 @@ public final class ProcessingOrderJob {
         try {
             return target.acceptsGhostCircuit(key);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return false;
         }
     }
@@ -3602,6 +3804,7 @@ public final class ProcessingOrderJob {
         try {
             return target.hasSpecialSlot();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return false;
         }
     }
@@ -3610,6 +3813,7 @@ public final class ProcessingOrderJob {
         try {
             return target.hasSpecialSlot() ? target.specialSlotItem() : null;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
             return null;
         }
     }

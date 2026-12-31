@@ -23,6 +23,13 @@ public final class StorageConfig {
 
     private StorageConfig() {}
 
+    /** Current setting for the diagnostics report. */
+    public static java.util.List<String> reportSettings() {
+        java.util.List<String> lines = new java.util.ArrayList<String>();
+        lines.add("storage.refusedStorages = " + StorageAccess.refusedStorages());
+        return lines;
+    }
+
     public static void load(File file) {
         if (file == null) {
             StorageAccess.resetRefusedStorages();

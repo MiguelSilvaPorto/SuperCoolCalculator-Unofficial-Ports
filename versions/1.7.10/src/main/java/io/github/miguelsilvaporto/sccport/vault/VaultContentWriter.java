@@ -15,6 +15,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 
 /**
@@ -116,6 +117,11 @@ final class VaultContentWriter {
                 done = VaultContentFiles.write(next.directory, next.id, next.version, next.owner, next.contents);
             } catch (Throwable error) {
                 failed(next.id, error);
+                SccLog.fault(
+                    SccLog.Part.VAULT,
+                    "VaultContentWriter.work",
+                    "Vault file " + next.id + " version " + next.version + " could not be written; will retry",
+                    error);
             }
             synchronized (JOBS) {
                 if (done) {
@@ -218,6 +224,11 @@ final class VaultContentWriter {
                 done = VaultContentFiles.write(next.directory, next.id, next.version, next.owner, next.contents);
             } catch (Throwable error) {
                 failed(next.id, error);
+                SccLog.fault(
+                    SccLog.Part.VAULT,
+                    "VaultContentWriter.work",
+                    "Vault file " + next.id + " version " + next.version + " could not be written; will retry",
+                    error);
             }
             tried.add(next);
             synchronized (JOBS) {
@@ -284,6 +295,14 @@ final class VaultContentWriter {
                 job.id,
                 job.contents.stored(),
                 job.owner);
+            SccLog.fault(
+                SccLog.Part.VAULT,
+                "VaultContentWriter.finish",
+                "The contents of vault " + job.id
+                    + " ("
+                    + job.contents.stored()
+                    + " items) could not be written before the server stopped",
+                null);
         }
     }
 
@@ -313,6 +332,11 @@ final class VaultContentWriter {
         failures++;
         tell = true;
         SccPort.LOG.warn("Could not write the contents of vault {}: {}", id, String.valueOf(error));
+        SccLog.warning(
+            SccLog.Part.VAULT,
+            "VaultContentWriter.failed",
+            "Could not write the contents of vault " + id,
+            error);
     }
 
     static void tellOperators(String key, Object... args) {

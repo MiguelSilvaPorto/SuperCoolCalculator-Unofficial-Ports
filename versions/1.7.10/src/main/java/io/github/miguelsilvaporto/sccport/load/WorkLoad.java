@@ -204,6 +204,27 @@ public final class WorkLoad {
         return Math.max(SMALLEST_SLICE_NANOS, Math.min(kind.each, kind.total / workers));
     }
 
+    /** Current limits for the diagnostics report. */
+    public static List<String> reportSettings() {
+        List<String> lines = new ArrayList<String>();
+        lines.add(
+            String.format(
+                java.util.Locale.ROOT,
+                "load.networkMsPerTick = %.2f",
+                Double.valueOf(shareNanos / 1_000_000.0D)));
+        for (Kind kind : Kind.values()) {
+            lines.add(
+                String.format(
+                    java.util.Locale.ROOT,
+                    "load.%sMsEach = %.2f, load.%sMsTotal = %.2f",
+                    kind.id,
+                    Double.valueOf(kind.each / 1_000_000.0D),
+                    kind.id,
+                    Double.valueOf(kind.total / 1_000_000.0D)));
+        }
+        return lines;
+    }
+
     /** Adds time spent for a network; the position names it in the report. */
     public static void spent(Kind kind, Object network, int dimension, int x, int y, int z, long nanos) {
         if (network == null || nanos <= 0L) {

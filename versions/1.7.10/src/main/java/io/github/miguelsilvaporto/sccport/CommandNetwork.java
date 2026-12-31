@@ -18,6 +18,7 @@ import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccReport;
 import io.github.miguelsilvaporto.sccport.guide.Guide;
 import io.github.miguelsilvaporto.sccport.guide.GuideNetwork;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
@@ -39,7 +40,7 @@ public class CommandNetwork extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/scc help [command] | guide [chapter] [heading] | network [x y z] | trust <player> [rights] | untrust <player> | rights | list | status | power [on|off] | <setting> [value]";
+        return "/scc help [command] | guide [chapter] [heading] | network [x y z] | trust <player> [rights] | untrust <player> | rights | list | status | report | power [on|off] | <setting> [value]";
     }
 
     @SuppressWarnings("unchecked")
@@ -56,7 +57,7 @@ public class CommandNetwork extends CommandBase {
         } else {
             words = ControllerCommandLogic.suggestions(args, operator);
             if (args.length == 1) {
-                String[] extras = { "trust", "untrust", "rights" };
+                String[] extras = { "trust", "untrust", "rights", "report", "relatorio" };
                 String[] withExtras = new String[words.length + extras.length + 1];
                 System.arraycopy(words, 0, withExtras, 0, words.length);
                 int index = words.length;
@@ -111,6 +112,14 @@ public class CommandNetwork extends CommandBase {
                 return;
             }
             sendStatus(sender);
+            return;
+        }
+        if ("report".equalsIgnoreCase(args[0]) || "relatorio".equalsIgnoreCase(args[0])) {
+            if (!operator) {
+                sender.addChatMessage(new ChatComponentTranslation("scc.cmd.report.noperm"));
+                return;
+            }
+            SccReport.start(sender);
             return;
         }
         if ("guide".equalsIgnoreCase(args[0])) {

@@ -17,7 +17,10 @@ public final class OrderRecipesResponseHandler implements IMessageHandler<OrderR
         try {
             SccPort.proxy.handleOrderRecipes(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring recipe page answer", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Ignoring recipe page answer",
+                e);
         }
         return null;
     }
