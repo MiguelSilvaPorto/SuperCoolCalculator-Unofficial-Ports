@@ -81,6 +81,12 @@ final class FluidContainerInfo {
             return null;
         }
         ItemStack remainder = ToolLogic.containerItem(probe);
+        if (remainder != null && !ToolLogic.sameStack(empty, remainder)) {
+            // A container callback may name a separate empty item (a cell returns Empty Cell,
+            // a bucket returns Bucket) even when the fluid interface drains in place or cannot
+            // change the item; that callback result is the real empty container.
+            empty = remainder;
+        }
         boolean returnsEmpty = empty != null && remainder != null && ToolLogic.sameStack(empty, remainder);
         return new FluidContainerInfo(fluid, amount, empty, returnsEmpty);
     }

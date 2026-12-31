@@ -59,6 +59,8 @@ public final class ProcessingOrderJob {
         public final long times;
         public final ItemKey output;
         public final int outputCount;
+        public final FluidKey outputFluid;
+        public final long outputFluidAmount;
         public final Map<ItemKey, Long> tableInputs;
         public final Map<ItemKey, Long> tableOutputs;
         private final Map<ItemKey, Long> consumedPerRun;
@@ -69,13 +71,16 @@ public final class ProcessingOrderJob {
         private final boolean tableAtomic;
 
         private Step(boolean machine, String machineType, TaughtRecipe recipe, long times, ItemKey output,
-            int outputCount, Map<ItemKey, Long> tableInputs, Map<ItemKey, Long> tableOutputs) {
+            int outputCount, FluidKey outputFluid, long outputFluidAmount, Map<ItemKey, Long> tableInputs,
+            Map<ItemKey, Long> tableOutputs) {
             this.machine = machine;
             this.machineType = machineType == null ? "" : machineType;
             this.recipe = recipe;
             this.times = times;
             this.output = output;
             this.outputCount = outputCount;
+            this.outputFluid = outputFluid;
+            this.outputFluidAmount = outputFluidAmount;
             this.tableInputs = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(tableInputs));
             this.tableOutputs = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(tableOutputs));
             if (machine && recipe != null) {
@@ -166,13 +171,19 @@ public final class ProcessingOrderJob {
             CraftRecipe recipe = step.getRecipe();
             ItemStack outputStack = recipe.getOutput();
             ItemKey outputKey = ItemKey.of(outputStack);
-            if (outputKey == null) {
-                return null;
-            }
             if (recipe.isMachineRecipe()) {
                 TaughtRecipe taught = MachineRecipes.fromCraftRecipe(recipe);
                 if (taught == null) {
                     return null;
+                }
+                FluidKey outputFluid = null;
+                long outputFluidAmount = 0L;
+                if (outputKey == null) {
+                    outputFluid = taught.mainFluid();
+                    if (outputFluid == null) {
+                        return null;
+                    }
+                    outputFluidAmount = Math.multiplyExact(taught.mainFluidAmount(), step.getTimes());
                 }
                 return new Step(
                     true,
@@ -180,9 +191,14 @@ public final class ProcessingOrderJob {
                     taught,
                     step.getTimes(),
                     outputKey,
-                    outputStack.stackSize,
+                    outputStack == null ? 0 : outputStack.stackSize,
+                    outputFluid,
+                    outputFluidAmount,
                     Collections.<ItemKey, Long>emptyMap(),
                     Collections.<ItemKey, Long>emptyMap());
+            }
+            if (outputKey == null) {
+                return null;
             }
             Map<ItemKey, Long> inputs = new LinkedHashMap<ItemKey, Long>();
             for (Map.Entry<ItemKey, Long> entry : step.getItemsUsed()
@@ -205,7 +221,12 @@ public final class ProcessingOrderJob {
                     }
                 }
             }
-            return new Step(false, "", null, times, outputKey, outputStack.stackSize, inputs, outputs);
+            for (CraftRecipe.ItemOutput extra : recipe.getChanceOutputs()) {
+                if (extra.getChance() >= RecipeByproduct.FULL_CHANCE) {
+                    addCount(outputs, extra.getItem(), (long) extra.getCount() * times);
+                }
+            }
+            return new Step(false, "", null, times, outputKey, outputStack.stackSize, null, 0L, inputs, outputs);
         }
 
         /**
@@ -298,6 +319,8 @@ public final class ProcessingOrderJob {
                         runs,
                         step.output,
                         step.outputCount,
+                        step.outputFluid,
+                        step.outputFluidAmount,
                         step.tableInputs,
                         step.tableOutputs));
                 open -= runs;
@@ -334,6 +357,8 @@ public final class ProcessingOrderJob {
             tag.setLong("times", times);
             tag.setTag("output", RecipeNbt.writeKey(output));
             tag.setInteger("outputCount", outputCount);
+            tag.setString("outputFluid", outputFluid == null ? "" : outputFluid.getName());
+            tag.setLong("outputFluidAmount", outputFluidAmount);
             tag.setTag("tableInputs", RecipeNbt.writeMap(tableInputs));
             tag.setTag("tableOutputs", RecipeNbt.writeMap(tableOutputs));
             if (recipe != null) {
@@ -349,12 +374,29 @@ public final class ProcessingOrderJob {
             ItemKey output = RecipeNbt.readKey(tag.getCompoundTag("output"));
             int outCount = tag.getInteger("outputCount");
             long times = tag.getLong("times");
-            if (output == null || outCount <= 0 || times <= 0L) {
+            if (times <= 0L) {
                 return null;
             }
             boolean machine = tag.getBoolean("machine");
             TaughtRecipe recipe = machine ? RecipeNbt.readRecipe(tag.getCompoundTag("recipe")) : null;
             if (machine && recipe == null) {
+                return null;
+            }
+            FluidKey outputFluid = null;
+            String fluidName = tag.getString("outputFluid");
+            long outputFluidAmount = tag.getLong("outputFluidAmount");
+            if (!fluidName.isEmpty()) {
+                net.minecraftforge.fluids.Fluid found = net.minecraftforge.fluids.FluidRegistry.getFluid(fluidName);
+                outputFluid = found == null ? null : FluidKey.of(found, null);
+                if (outputFluid == null) {
+                    return null;
+                }
+            }
+            if (machine) {
+                if (output == null && outputFluid == null) {
+                    return null;
+                }
+            } else if (output == null || outCount <= 0 || outputFluid != null) {
                 return null;
             }
             return new Step(
@@ -364,6 +406,8 @@ public final class ProcessingOrderJob {
                 times,
                 output,
                 outCount,
+                outputFluid,
+                outputFluidAmount,
                 RecipeNbt.readMap(tag.getCompoundTag("tableInputs")),
                 RecipeNbt.readMap(tag.getCompoundTag("tableOutputs")));
         }
@@ -1905,7 +1949,8 @@ public final class ProcessingOrderJob {
         if (!safeClaim(info.target, owner)) {
             return false;
         }
-        long gain = step.selfConsuming() ? step.recipe.netGainPerRun() : step.recipe.outputCount();
+        long gain = step.recipe.fluidOnly() ? step.recipe.mainFluidAmount()
+            : step.selfConsuming() ? step.recipe.netGainPerRun() : step.recipe.outputCount();
         if (gain <= 0L || !engine.start(step.recipe, saturatedMultiply(runs, gain))) {
             safeRelease(info.target, owner);
             return false;

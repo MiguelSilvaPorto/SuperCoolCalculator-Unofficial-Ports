@@ -10,6 +10,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
@@ -36,6 +37,24 @@ public final class OrderTreePlanner {
             choices);
     }
 
+    /** Builds the tree with the network's free ghost-circuit machine types. */
+    public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices) {
+        return planAndBuild(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            PlanEnvironment.DEFAULT);
+    }
+
     /** Tree without free ghost circuits, obeying the network's recipe rules. */
     public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
@@ -54,10 +73,10 @@ public final class OrderTreePlanner {
             rules);
     }
 
-    /** Builds the tree with the network's free ghost-circuit machine types. */
+    /** Builds the tree obeying the network's recipe rules. */
     public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
-        Set<String> freeCircuitTypes, RecipeChoices choices) {
+        Set<String> freeCircuitTypes, RecipeChoices choices, RecipeRules rules) {
         return planAndBuild(
             nonce,
             target,
@@ -69,13 +88,33 @@ public final class OrderTreePlanner {
             machineTools,
             freeCircuitTypes,
             choices,
+            PlanEnvironment.DEFAULT,
+            rules);
+    }
+
+    /** Builds the tree of the plan that an order would get with the machines of this network. */
+    public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment) {
+        return planAndBuild(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            environment,
             RecipeRules.EMPTY);
     }
 
-    /** Builds the tree obeying the network's recipe rules. */
+    /** Builds the tree of the plan that an order would get with machines and recipe rules. */
     public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
-        Set<String> freeCircuitTypes, RecipeChoices choices, RecipeRules rules) {
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules) {
         ItemKey targetKey = ItemKey.of(target);
         if (targetKey == null || source == null) {
             return OrderTreeData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
@@ -93,7 +132,10 @@ public final class OrderTreePlanner {
             machineTools == null ? Collections.<ItemKey>emptySet() : machineTools,
             freeCircuitTypes == null ? Collections.<String>emptySet() : freeCircuitTypes,
             choices,
-            rules);
-        return OrderTreeBuilder.build(nonce, target, amount, plan, planning, source, choices, rules);
+            environment,
+            rules == null ? RecipeRules.EMPTY : rules,
+            null);
+        return OrderTreeBuilder
+            .build(nonce, target, amount, plan, planning, source, choices, rules == null ? RecipeRules.EMPTY : rules);
     }
 }

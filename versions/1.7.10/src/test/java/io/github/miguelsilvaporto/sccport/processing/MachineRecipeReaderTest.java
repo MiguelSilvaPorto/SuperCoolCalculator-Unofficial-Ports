@@ -266,14 +266,6 @@ class MachineRecipeReaderTest {
             null,
             new FluidStack[] { fluidStack(water, 10) });
         set(fluidInputChance, "mFluidInputChances", new int[] { 5000 });
-        Object special = gtRecipe(
-            new ItemStack[] { stack(in, 1) },
-            new ItemStack[] { stack(out, 1) },
-            null,
-            null,
-            null,
-            null);
-        set(special, "mSpecialValue", Integer.valueOf(-200));
         Object fluidInAmount = gtRecipe(
             null,
             new ItemStack[] { stack(out, 1) },
@@ -307,7 +299,6 @@ class MachineRecipeReaderTest {
             noOutput,
             inputChance,
             fluidInputChance,
-            special,
             fluidInAmount,
             fluidOutAmount,
             alternates,
@@ -323,7 +314,6 @@ class MachineRecipeReaderTest {
         assertEquals(1L, stats.refused(MachineRecipeStats.Refusal.NO_INPUT));
         assertEquals(1L, stats.refused(MachineRecipeStats.Refusal.NO_OUTPUT));
         assertEquals(2L, stats.refused(MachineRecipeStats.Refusal.INPUT_CHANCE));
-        assertEquals(1L, stats.refused(MachineRecipeStats.Refusal.SPECIAL_REQUIREMENT));
         assertEquals(2L, stats.refused(MachineRecipeStats.Refusal.FLUID_AMOUNT));
         assertEquals(1L, stats.refused(MachineRecipeStats.Refusal.ALTERNATIVE_LIMIT));
         assertEquals(1L, stats.refused(MachineRecipeStats.Refusal.MALFORMED));

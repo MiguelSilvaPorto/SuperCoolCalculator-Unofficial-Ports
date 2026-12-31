@@ -19,7 +19,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 public final class OrderTreeCodec {
 
     private static final int MAGIC = 0x53435454; // "SCTT"
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final int MAX_DECOMPRESSED = 2 * 1024 * 1024;
 
     private OrderTreeCodec() {}
@@ -65,10 +65,15 @@ public final class OrderTreeCodec {
         if (depth > 64 || ++nodes[0] > OrderLimits.MAX_TREE_NODES) {
             throw new IOException("craft tree too large or too deep");
         }
-        if (node.getItem() == null || node.getAmount() <= 0L) {
+        if ((node.getItem() == null && node.getFluid() == null) || node.getAmount() <= 0L) {
             throw new IOException("empty tree node");
         }
-        OrderWire.writeKey(out, node.getItem(), resolver);
+        out.writeBoolean(node.isFluid());
+        if (node.isFluid()) {
+            OrderWire.writeFluid(out, node.getFluid(), resolver);
+        } else {
+            OrderWire.writeKey(out, node.getItem(), resolver);
+        }
         OrderWire.writeVarLong(out, node.getAmount());
         int flags = node.getKind()
             .ordinal();
@@ -150,7 +155,12 @@ public final class OrderTreeCodec {
         if (depth > 64 || ++nodes[0] > OrderLimits.MAX_TREE_NODES) {
             throw new IOException("craft tree too large or too deep");
         }
-        ItemKey item = OrderWire.readKey(in, resolver);
+        boolean fluid = in.readBoolean();
+        ItemKey item = fluid ? null : OrderWire.readKey(in, resolver);
+        io.github.miguelsilvaporto.sccport.craft.FluidKey fluidKey = fluid ? OrderWire.readFluid(in, resolver) : null;
+        if (!fluid && item == null || fluid && fluidKey == null) {
+            throw new IOException("empty tree node");
+        }
         long amount = OrderBinary.readLong(in, 1L, Long.MAX_VALUE);
         int flags = in.readUnsignedByte();
         int kindOrdinal = flags & 0x3;
@@ -176,6 +186,7 @@ public final class OrderTreeCodec {
         }
         return new OrderTreeData.Node(
             item,
+            fluidKey,
             amount,
             OrderTreeData.NodeKind.values()[kindOrdinal],
             recipeId,

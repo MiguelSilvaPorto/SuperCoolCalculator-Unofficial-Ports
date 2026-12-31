@@ -10,6 +10,8 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.IFluidContainerItem;
 import net.minecraftforge.oredict.OreDictionary;
 
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
 /** Tool and ingredient matching helpers. Tool wear is always obtained from the item itself. */
 final class ToolLogic {
 
@@ -57,6 +59,25 @@ final class ToolLogic {
             return isValidFluid(fluid);
         } catch (RuntimeException e) {
             return false;
+        }
+    }
+
+    /**
+     * A real fluid container either holds fluid or has room to hold some. GregTech tools extend
+     * MetaBaseItem, which implements IFluidContainerItem with capacity 0 and no fluid: they are
+     * tools, not containers.
+     */
+    static boolean isFluidContainer(ItemStack stack) {
+        if (!isValid(stack) || !(stack.getItem() instanceof IFluidContainerItem)) {
+            return false;
+        }
+        if (isFilledFluidContainer(stack)) {
+            return true;
+        }
+        try {
+            return ((IFluidContainerItem) stack.getItem()).getCapacity(copySingle(stack)) > 0;
+        } catch (RuntimeException e) {
+            return true;
         }
     }
 
@@ -110,12 +131,76 @@ final class ToolLogic {
         return copySingle(result);
     }
 
+    /**
+     * Key of a tool without its wear, keeping material NBT and the tool type. Used to name a
+     * tool once in a plan even when its wear changed between steps.
+     */
+    static ItemKey normalizedToolKey(ItemStack stack, ToolKind kind) {
+        if (!isValid(stack)) {
+            return null;
+        }
+        if (kind == null) {
+            kind = describeKnown(stack);
+        }
+        ItemStack copy = copySingle(stack);
+        if (kind != null) {
+            if (kind.getMode() == ToolKind.WearMode.DAMAGE_WEAR) {
+                copy.setItemDamage(0);
+            } else if (kind.getMode() == ToolKind.WearMode.NBT_WEAR) {
+                copy.stackTagCompound = withoutToolWear(copy.stackTagCompound);
+            }
+        }
+        return ItemKey.of(copy);
+    }
+
+    private static NBTTagCompound withoutToolWear(NBTTagCompound tag) {
+        if (tag == null) {
+            return null;
+        }
+        NBTTagCompound copy = (NBTTagCompound) tag.copy();
+        if (copy.hasKey("GT.ToolStats", 10)) {
+            NBTTagCompound stats = (NBTTagCompound) copy.getCompoundTag("GT.ToolStats")
+                .copy();
+            stats.removeTag("Damage");
+            copy.setTag("GT.ToolStats", stats);
+        }
+        copy.removeTag("wear");
+        copy.removeTag("Damage");
+        return copy;
+    }
+
+    /** Material named by a tool's own NBT, or null when it does not name one. */
+    static String materialName(ItemStack stack) {
+        if (!isValid(stack) || stack.stackTagCompound == null) {
+            return null;
+        }
+        NBTTagCompound tag = stack.stackTagCompound;
+        if (tag.hasKey("GT.ToolStats", 10)) {
+            NBTTagCompound stats = tag.getCompoundTag("GT.ToolStats");
+            if (stats.hasKey("PrimaryMaterial", 8)) {
+                String name = stats.getString("PrimaryMaterial");
+                if (name != null && !name.trim()
+                    .isEmpty()) {
+                    return name.trim();
+                }
+            }
+        }
+        if (tag.hasKey("PrimaryMaterial", 8)) {
+            String name = tag.getString("PrimaryMaterial");
+            if (name != null && !name.trim()
+                .isEmpty()) {
+                return name.trim();
+            }
+        }
+        return null;
+    }
+
     static boolean isToolStack(ItemStack stack) {
-        if (!isValid(stack) || isFilledFluidContainer(stack) || stack.getItem() instanceof IFluidContainerItem) {
+        if (!isValid(stack) || isFluidContainer(stack)) {
             return false;
         }
-        ItemStack original = copySingle(stack);
-        ItemStack probe = copySingle(original);
+        // The callback works on a copy, so the caller's stack stays untouched.
+        ItemStack probe = copySingle(stack);
         Item item = probe.getItem();
         if (!item.hasContainerItem(probe)) {
             return false;
@@ -124,16 +209,7 @@ final class ToolLogic {
         if (!isValid(result)) {
             return true;
         }
-        if (result.getItem() != item) {
-            return false;
-        }
-        // Compare against a snapshot: a container item may mutate the stack it receives.
-        if (sameStack(original, result)) {
-            // A container that returns itself is a kept, reusable tool (electric tools,
-            // catalysts). Fluid containers were excluded above.
-            return true;
-        }
-        return true;
+        return result.getItem() == item;
     }
 
     /**
@@ -155,35 +231,35 @@ final class ToolLogic {
 
     private static ToolKind describe(ItemStack template, boolean trusted) {
         if (!isValid(template) || template.getItemDamage() == OreDictionary.WILDCARD_VALUE
-            || isFilledFluidContainer(template)
-            || template.getItem() instanceof IFluidContainerItem) {
+            || isFluidContainer(template)) {
             return null;
         }
-        ItemStack original = copySingle(template);
-        ItemStack probe = copySingle(original);
+        // The callback works on a copy, so the recipe template stays untouched.
+        ItemStack probe = copySingle(template);
         Item item = probe.getItem();
         if (!item.hasContainerItem(probe)) {
             return null;
         }
         ItemStack result = item.getContainerItem(probe);
+        int damage = template.getItemDamage();
         if (!isValid(result)) {
             if (!trusted) {
                 return null;
             }
-            return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.ONE_USE, original);
+            return new ToolKind(item, damage, ToolKind.WearMode.ONE_USE, template);
         }
         if (result.getItem() != item) {
             return null;
         }
-        if (sameStack(original, result)) {
+        if (sameStack(template, result)) {
             // Reusable kept tool: its container call reports no wear (for example an electric
             // tool whose charge is not part of the crafting callback).
-            return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.REUSABLE, original);
+            return new ToolKind(item, damage, ToolKind.WearMode.REUSABLE, template);
         }
-        if (result.getItemDamage() != original.getItemDamage()) {
-            return new ToolKind(item, -1, ToolKind.WearMode.DAMAGE_WEAR, original);
+        if (result.getItemDamage() != damage) {
+            return new ToolKind(item, -1, ToolKind.WearMode.DAMAGE_WEAR, template);
         }
-        return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.NBT_WEAR, original);
+        return new ToolKind(item, damage, ToolKind.WearMode.NBT_WEAR, template);
     }
 
     static boolean compatible(ToolKind kind, ItemStack stack) {

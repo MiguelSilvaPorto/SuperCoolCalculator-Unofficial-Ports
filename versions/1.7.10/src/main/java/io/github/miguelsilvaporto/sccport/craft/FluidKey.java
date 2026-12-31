@@ -11,10 +11,12 @@ public final class FluidKey {
 
     private final Fluid fluid;
     private final NBTTagCompound tag;
+    private final int tagHash;
 
     private FluidKey(Fluid fluid, NBTTagCompound tag) {
         this.fluid = fluid;
         this.tag = tag == null ? null : (NBTTagCompound) tag.copy();
+        this.tagHash = this.tag == null ? 0 : this.tag.hashCode();
     }
 
     public static FluidKey of(FluidStack stack) {
@@ -38,6 +40,16 @@ public final class FluidKey {
     /** Returns a copy of the NBT tag, or null when the fluid has none. */
     public NBTTagCompound getTag() {
         return tag == null ? null : (NBTTagCompound) tag.copy();
+    }
+
+    /** True when this fluid carries NBT data. */
+    public boolean hasTag() {
+        return tag != null;
+    }
+
+    /** Hash of the stored tag, computed once; zero without NBT. */
+    public int tagHash() {
+        return tagHash;
     }
 
     public String getName() {
@@ -67,7 +79,7 @@ public final class FluidKey {
 
     @Override
     public int hashCode() {
-        return 31 * System.identityHashCode(fluid) + (tag == null ? 0 : tag.hashCode());
+        return 31 * System.identityHashCode(fluid) + tagHash;
     }
 
     @Override

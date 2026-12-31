@@ -115,6 +115,33 @@ behaviour, layout rules, text keys and sound were adapted.
   per-player 4 plans/20 ticks rate limit, recipe-preparer state key) and submits immutable
   stock snapshots to `OrderWorker` threads. Worker completions are drained in the same
   server tick, so world access stays single-threaded.
+- **Five millisecond plan budget**: the queued request handoff and the worker completion
+  callbacks share `OrderServer.TICK_BUDGET_NANOS` (5 ms) in every `tickServer()`. Both
+  `OrderRequestQueue.drain(budget, clock)` and `OrderWorker.drain(budget, clock)` check the
+  elapsed time before taking the next item and leave the rest for the next tick; the clock
+  is injectable so `OrderServerTest` verifies the split deterministically with five 1 ms
+  callbacks and the remaining two deferred. A single request or completion cannot be
+  preempted inside its own call; the search itself always runs on the worker.
+- **Window close cancels the search**: `ContainerTerminal.onContainerClosed` calls
+  `OrderServer.playerClosedTerminal`, which calls `PLAN_TRACKER.cancel(player)` before the
+  availability cleanup. The running `OrderPlanTracker.Search` token becomes cancelled, the
+  planner's cancellation checks (`search::isCancelled`) stop the worker, and the completion
+  callback sees `isCurrent(search) == false` and sends nothing. `OrderServerTest` covers a
+  worker search that observes this cancellation after `playerClosedTerminal` with a null
+  world.
+- **Slow plan feedback**: `OrderDialogModel` records when a preview or max request is sent
+  and exposes `isWaitingLong(now)` after `WORKING_DELAY_MS` (1000 ms). `OrderDialog.drawPreview`
+  shows `scc.gui.order.preview.working` ("still working ...", "ainda trabalhando ...") once
+  that threshold is reached; before it the text stays `scc.gui.order.preview.wait`.
+  `OrderDialogModelTest` checks the 999/1000 ms boundary for both plan and max requests,
+  and `OrderLangTest` requires the key in both language files.
+- **Other entry points**: `OrderMaxPlanner`, tree requests and order requests also run on
+  `OrderWorker`; availability checks use the same worker pool. `StandingOrders.tick` and
+  `ControllerJoin`/`UpgradeRun` planning also submit to the shared `OrderWorker` (or an
+  injected test worker) and their completions are drained by `OrderServer.tickServer()`
+  under the same five-millisecond budget. Stale rule/controller/input answers are discarded
+  and an in-flight submission is not duplicated; see `StandingOrdersAsyncTest`,
+  `ControllerJoinTest` and the real-plans note.
 - **Plan answer**: includes the preparation state key when recipes are not ready; rate
   limiting answers `BUSY`; all failures carry `scc_order.reason.*` keys. Large orders are
   planned asynchronously; plan answers are bounded to 30,000 bytes.
@@ -131,10 +158,15 @@ behaviour, layout rules, text keys and sound were adapted.
 
 From the Part 1 unit tests (JUnit, on the development machine):
 
-- `OrderPerformanceTest`: planning a depth-24, 6-alternatives-per-level graph for amount
-  1,000 averages about 5 ms; amount 1,000,000 about 3 ms; submitting to `OrderWorker` took
-  about 4 ms on the caller thread and the worker finished in about 6 ms wall time (the
-  completion callback was observed on the caller/server-drain thread).
+ - `OrderPerformanceTest`: planning a depth-24, 6-alternatives-per-level graph for amount
+   1,000 averages about 5 ms; amount 1,000,000 about 3 ms; submitting to `OrderWorker` took
+   about 4 ms on the caller thread and the worker finished in about 6 ms wall time (the
+   completion callback was observed on the caller/server-drain thread).
+- `OrderServerTest`: a worker blocked inside a job does not hold `tickServer()` (the tick
+  returns while the worker is still waiting); with a fake 1 ms-per-completion clock the
+  five-millisecond tick runs five of seven completions and the second tick runs the other
+  two. `OrderRequestQueueTest` and `OrderWorkerTest` check the same budget boundary for
+  requests and completions separately.
 - `CraftableTest`: 40,020 entries (40,000 plain plus 20 exact-NBT) compress to about 435
   bytes and encode in about 6 ms / decode in about 88 ms. That fixture uses highly
   repetitive synthetic ids; real recipe sets with spread-out ids produce larger payloads,

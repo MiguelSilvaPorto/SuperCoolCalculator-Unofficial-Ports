@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -30,16 +31,20 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
+import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
 import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
+import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.FluidOutputStorage;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
@@ -75,7 +80,9 @@ public final class OrderServer {
         OrderLimits.CHOICE_REQUESTS_PER_WINDOW,
         OrderLimits.REQUEST_WINDOW_TICKS);
     private static final OrderRequestQueue REQUESTS = new OrderRequestQueue();
-    private static final OrderPlanTracker PLAN_TRACKER = new OrderPlanTracker();
+    static final OrderPlanTracker PLAN_TRACKER = new OrderPlanTracker();
+    /** Planning work on the server thread in one tick: queued requests and finished plans. */
+    public static final long TICK_BUDGET_NANOS = 5_000_000L;
     private static final AtomicLong EPOCH = new AtomicLong();
     private static volatile OrderWorker worker;
     private static final Map<EntityPlayerMP, Boolean> OPENED = new WeakHashMap<EntityPlayerMP, Boolean>();
@@ -163,6 +170,16 @@ public final class OrderServer {
         worker().submit(job, done);
     }
 
+    /** Submits controller planning/order work to the shared worker pool drained by {@link #tickServer()}. */
+    public static <T> void submitControllerJob(OrderWorker.Job<T> job, OrderWorker.Done<T> done) {
+        worker().submit(job, done);
+    }
+
+    /** Session epoch; changes when the server starts or stops and invalidates old answers. */
+    public static long sessionEpoch() {
+        return EPOCH.get();
+    }
+
     private static void resetSession(boolean closeWorker) {
         EPOCH.incrementAndGet();
         AvailableServer.reset();
@@ -228,7 +245,12 @@ public final class OrderServer {
 
     /** Called from ContainerTerminal when a server side terminal closes. */
     public static void playerClosedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
-        if (player != null && world != null) {
+        if (player == null) {
+            return;
+        }
+        // A plan that is still being searched for is no longer wanted once the window is gone.
+        PLAN_TRACKER.cancel(player);
+        if (world != null) {
             AvailableServer.playerClosedTerminal(player, world, x, y, z);
         }
     }
@@ -340,20 +362,26 @@ public final class OrderServer {
 
     /** Called every server tick after recipe preparation; drains queued requests and worker results. */
     public static void tickServer() {
+        tickServer(TICK_BUDGET_NANOS, System::nanoTime);
+    }
+
+    /** Testable tick entry: planning handoff and completions share one budget for the tick. */
+    static void tickServer(long budgetNanos, LongSupplier clock) {
+        long start = clock.getAsLong();
         try {
             tickPendingOrders();
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Order refresh failed", e);
         }
         try {
-            REQUESTS.drain();
+            REQUESTS.drain(remainingBudget(budgetNanos, start, clock), clock);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Order request failed", e);
         }
         OrderWorker current = worker;
         if (current != null) {
             try {
-                current.drain();
+                current.drain(remainingBudget(budgetNanos, start, clock), clock);
             } catch (RuntimeException e) {
                 SccPort.LOG.warn("Order completion failed", e);
             }
@@ -402,6 +430,16 @@ public final class OrderServer {
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Available set tick failed", e);
         }
+    }
+
+    private static long remainingBudget(long budgetNanos, long start, LongSupplier clock) {
+        long elapsed = clock.getAsLong() - start;
+        return elapsed >= budgetNanos ? 0L : budgetNanos - elapsed;
+    }
+
+    static int pendingCompletions() {
+        OrderWorker current = worker;
+        return current == null ? 0 : current.pendingCompletions();
     }
 
     private static boolean isOnline(EntityPlayerMP player) {
@@ -508,9 +546,10 @@ public final class OrderServer {
         final Map<ItemKey, Long> liveStock;
         final FluidStore liveFluids;
         final NetworkMachines.Info machines;
+        final NetworkView network;
         final RecipeRules rules;
         try {
-            NetworkView network = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
+            network = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
             network.keepFresh(player);
             if (network.isDiscovering() && !network.readMissing()) {
                 sendPlan(player, encodeBoundedOrFallback(OrderPlanData.busy(nonce, targetKey, amount)));
@@ -530,6 +569,7 @@ public final class OrderServer {
         final ItemStack planTarget = targetStack.copy();
         planTarget.stackSize = 1;
         final RecipeSource source = machines.source(preparer);
+        final PlanEnvironment environment = planEnvironment(world, network, machines);
         final Map<ItemKey, Long> seedStock = liveStock;
         final Set<ItemKey> machineTools = machines.heldTools();
         final boolean maxRequest = message.isMaxRequest();
@@ -565,6 +605,7 @@ public final class OrderServer {
                                 machineTools,
                                 machines.selectableCircuitTypes(),
                                 choices,
+                                environment,
                                 rules,
                                 search::isCancelled);
                             answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
@@ -581,6 +622,7 @@ public final class OrderServer {
                                 machineTools,
                                 machines.selectableCircuitTypes(),
                                 choices,
+                                environment,
                                 rules,
                                 search::isCancelled);
                         }
@@ -678,10 +720,11 @@ public final class OrderServer {
         final Map<ItemKey, Long> liveStock;
         final FluidStore liveFluids;
         final NetworkMachines.Info machines;
+        final NetworkView network;
         final RecipeRules rules;
         final NetworkView snapshotView;
         try {
-            NetworkView network = NetworkCache.view(world, x, y, z);
+            network = NetworkCache.view(world, x, y, z);
             snapshotView = network;
             network.keepFresh(player);
             if (network.isDiscovering() && !network.readMissing()) {
@@ -700,6 +743,7 @@ public final class OrderServer {
         final ItemStack planTarget = targetStack.copy();
         planTarget.stackSize = 1;
         final RecipeSource source = machines.source(preparer);
+        final PlanEnvironment environment = planEnvironment(world, network, machines);
         final Map<ItemKey, Long> seedStock = liveStock;
         final Set<ItemKey> machineTools = machines.heldTools();
         final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
@@ -720,7 +764,9 @@ public final class OrderServer {
                     machineTools,
                     machines.selectableCircuitTypes(),
                     pruned.kept,
-                    rules);
+                    environment,
+                    rules,
+                    null);
                 return new OrderTask(planned, pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
             }
         }, new OrderWorker.Done<OrderTask>() {
@@ -917,9 +963,12 @@ public final class OrderServer {
         final Map<ItemKey, Long> stock;
         final FluidStore fluids;
         final NetworkMachines.Info machines;
+        final PlanEnvironment environment;
         final RecipeRules rules;
 
-        NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines, RecipeRules rules) {
+        NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines,
+            PlanEnvironment environment, RecipeRules rules) {
+            this.environment = environment;
             this.stock = stock;
             this.fluids = fluids;
             this.machines = machines;
@@ -927,13 +976,55 @@ public final class OrderServer {
         }
     }
 
+    /** Plans and starts making new fluid for an order from the terminal fluid view. */
+    public static boolean startFluidOrder(World world, int x, int y, int z, EntityPlayerMP player, FluidKey fluid,
+        long amount) {
+        if (world == null || world.isRemote || player == null || fluid == null || amount <= 0L) {
+            return false;
+        }
+        NetworkSnapshot snap;
+        try {
+            snap = snapshot(world, x, y, z);
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not open network for fluid order", e);
+            return false;
+        }
+        RecipePreparer preparer = RecipePreparer.current();
+        if (preparer == null) {
+            return false;
+        }
+        RecipeSource source = snap.machines.source(preparer);
+        if (!source.isReady()) {
+            return false;
+        }
+        CraftPlan plan = OrderPlanning.planFluid(
+            fluid,
+            amount,
+            snap.stock,
+            source,
+            snap.fluids,
+            FluidOption.AUTO,
+            snap.stock,
+            snap.machines.heldTools(),
+            snap.machines.selectableCircuitTypes(),
+            RecipeChoices.NONE,
+            snap.environment,
+            snap.rules,
+            null);
+        if (plan == null || !plan.isPossible() || !hasMachineStep(plan)) {
+            return false;
+        }
+        return ProcessingOrders.start(world, x, y, z, player, plan) != null;
+    }
+
     private static NetworkSnapshot snapshot(World world, int x, int y, int z) {
         NetworkView network = NetworkCache.view(world, x, y, z);
         Map<ItemKey, Long> stock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
         FluidStore fluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
         NetworkMachines.Info machines = NetworkMachines.scan(world, network);
+        PlanEnvironment environment = planEnvironment(world, network, machines);
         RecipeRules rules = ControllerRules.recipeRules(world, network);
-        return new NetworkSnapshot(stock, fluids, machines, rules);
+        return new NetworkSnapshot(stock, fluids, machines, environment, rules);
     }
 
     /** Server thread handler for tree, recipe page, ingredient option and fixed choice requests. */
@@ -1071,6 +1162,7 @@ public final class OrderServer {
                         snap.machines.heldTools(),
                         snap.machines.selectableCircuitTypes(),
                         pruned.kept,
+                        snap.environment,
                         snap.rules);
                     return new TreeTask(treeBytes(tree), pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
@@ -1351,7 +1443,9 @@ public final class OrderServer {
                         snap.fluids,
                         snap.stock,
                         snap.machines.heldTools(),
+                        snap.machines.selectableCircuitTypes(),
                         updated,
+                        snap.environment,
                         snap.rules);
                     return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
@@ -1484,7 +1578,9 @@ public final class OrderServer {
                         snap.fluids,
                         snap.stock,
                         snap.machines.heldTools(),
+                        snap.machines.selectableCircuitTypes(),
                         updated,
+                        snap.environment,
                         snap.rules);
                     return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
@@ -1577,6 +1673,29 @@ public final class OrderServer {
         if (isOnline(player) && data != null && data.length > 0) {
             OrderNetwork.sendTo(new OrderIngredientMessage(data), player);
         }
+    }
+
+    static PlanEnvironment planEnvironment(World world, NetworkView network, NetworkMachines.Info machines) {
+        PlanEnvironment.Builder builder = PlanEnvironment.builder();
+        if (machines.machineUnits()
+            .isEmpty()) {
+            builder.noMachines();
+        } else {
+            for (NetworkMachines.MachineUnit unit : machines.machineUnits()) {
+                builder.machine(unit.machineType(), 1, unit.voltage(), unit.powered());
+            }
+        }
+        List<TileEntityCalculationCrafter> crafters = CrafterNetwork.crafters(world, network);
+        for (TileEntityCalculationCrafter crafter : crafters) {
+            if (crafter == null) {
+                continue;
+            }
+            int capacity = crafter.capacity();
+            if (capacity > 0) {
+                builder.crafter(crafter.speed(), capacity, crafter.remaining());
+            }
+        }
+        return builder.build();
     }
 
     private static boolean hasMachineStep(CraftPlan plan) {

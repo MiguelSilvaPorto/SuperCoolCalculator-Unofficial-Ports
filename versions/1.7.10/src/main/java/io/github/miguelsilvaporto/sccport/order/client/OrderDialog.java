@@ -285,7 +285,7 @@ public final class OrderDialog {
 
         drawAmountRow(font, x, y, width);
         SccGui.rect(x + 8, y + 94, x + width - 8, y + 95, SccGui.BORDER);
-        drawPreview(font, x, y, width, height);
+        drawPreview(font, x, y, width, height, now);
         drawCosts(font, x, y, width, mouseX, mouseY);
 
         SccButton.renderAll(buttons, font, mouseX, mouseY);
@@ -348,7 +348,7 @@ public final class OrderDialog {
         }
     }
 
-    private void drawPreview(FontRenderer font, int x, int y, int width, int height) {
+    private void drawPreview(FontRenderer font, int x, int y, int width, int height, long now) {
         int top = y + 99;
         OrderPlanData plan = model.getPlan();
         if (model.getMaxErrorKey() != null) {
@@ -357,11 +357,17 @@ public final class OrderDialog {
         }
         if (plan == null) {
             if (model.previewAmount() > 0) {
-                fitted.text(I18n.format("scc.gui.order.preview.wait"), x + 8, top, width - 16, SccGui.MUTED);
+                String waitKey = model.isWaitingLong(now) ? "scc.gui.order.preview.working"
+                    : "scc.gui.order.preview.wait";
+                fitted.text(I18n.format(waitKey), x + 8, top, width - 16, SccGui.MUTED);
                 if (model.isConfirmWhenReady()) {
                     fitted.text(I18n.format("scc.gui.order.confirm.wait"), x + 8, top + 10, width - 16, SccGui.ACCENT);
                 }
             }
+            return;
+        }
+        if (model.isWaitingLong(now)) {
+            fitted.text(I18n.format("scc.gui.order.preview.working"), x + 8, top, width - 16, SccGui.MUTED);
             return;
         }
         if (plan.getKind() != OrderPlanData.Kind.PLAN) {
@@ -389,16 +395,14 @@ public final class OrderDialog {
             int line2 = top + 10;
             if (!plan.getTools()
                 .isEmpty()) {
-                fitted.text(
-                    I18n.format(
-                        "scc.gui.order.preview.tools",
-                        Integer.valueOf(
-                            plan.getTools()
-                                .size())),
+                fitted.wrapped(
+                    I18n.format("scc.gui.order.preview.tools", describeTools(plan)),
                     x + 8,
                     line2,
                     width - 16,
-                    SccGui.MUTED);
+                    2,
+                    SccGui.MUTED,
+                    9);
             } else if (!plan.getFluidsUsed()
                 .isEmpty()) {
                     fitted.text(
@@ -412,6 +416,17 @@ public final class OrderDialog {
                         width - 16,
                         SccGui.MUTED);
                 }
+            String fluidSteps = describeFluidSteps(plan);
+            if (!fluidSteps.isEmpty()) {
+                fitted.wrapped(
+                    I18n.format("scc.gui.order.preview.fluidSteps", fluidSteps),
+                    x + 8,
+                    top + 29,
+                    width - 16,
+                    1,
+                    SccGui.MUTED,
+                    9);
+            }
             return;
         }
         String reason = model.getReasonKey();
@@ -447,9 +462,7 @@ public final class OrderDialog {
                 }
                 names.append(ClientLanguage.grouped(missing.getAmount()))
                     .append(" mB ")
-                    .append(
-                        missing.getFluid()
-                            .getName());
+                    .append(OrderPlanData.fluidName(missing.getFluid()));
             }
         }
         total += plan.getOmitted(OrderPlanData.LIST_MISSING_FLUIDS);
@@ -467,6 +480,87 @@ public final class OrderDialog {
         } else if (reason == null) {
             fitted.text(I18n.format("scc.gui.order.preview.none"), x + 8, top, width - 16, SccGui.MUTED);
         }
+    }
+
+    private static String describeFluidSteps(OrderPlanData plan) {
+        StringBuilder all = new StringBuilder();
+        for (OrderPlanData.Step step : plan.getSteps()) {
+            if (step == null || !step.isFluid()) {
+                continue;
+            }
+            if (all.length() > 0) {
+                all.append(", ");
+            }
+            all.append(ClientLanguage.grouped(step.getFluidAmount()))
+                .append(" mB ")
+                .append(OrderPlanData.fluidName(step.getOutputFluid()));
+        }
+        return all.toString();
+    }
+
+    private static String describeTools(OrderPlanData plan) {
+        StringBuilder all = new StringBuilder();
+        for (OrderPlanData.Tool tool : plan.getTools()) {
+            if (tool == null || tool.getTemplate() == null) {
+                continue;
+            }
+            ItemStack stack = tool.getTemplate()
+                .toStack(1);
+            String name = stack.getDisplayName();
+            String material = tool.getMaterial();
+            String label = name;
+            if (material != null && !material.trim()
+                .isEmpty()
+                && !name.toLowerCase(java.util.Locale.ROOT)
+                    .contains(material.toLowerCase(java.util.Locale.ROOT))) {
+                label = material + " " + name;
+            }
+            String entry;
+            if (tool.getToolsCrafted() > 0L) {
+                entry = I18n.format(
+                    "scc.gui.order.preview.tool.made",
+                    label,
+                    ClientLanguage.grouped(tool.getToolsCrafted()),
+                    describeToolCost(tool));
+                if (tool.getToolsTaken() > 0L) {
+                    entry = entry + " + "
+                        + I18n.format(
+                            "scc.gui.order.preview.tool.used",
+                            label,
+                            ClientLanguage.grouped(tool.getToolsTaken()));
+                }
+            } else if (tool.getToolsTaken() > 0L) {
+                entry = I18n
+                    .format("scc.gui.order.preview.tool.used", label, ClientLanguage.grouped(tool.getToolsTaken()));
+            } else {
+                continue;
+            }
+            if (all.length() > 0) {
+                all.append("; ");
+            }
+            all.append(entry);
+        }
+        return all.toString();
+    }
+
+    private static String describeToolCost(OrderPlanData.Tool tool) {
+        StringBuilder cost = new StringBuilder();
+        for (OrderPlanData.ItemAmount part : tool.getCost()) {
+            if (part == null || part.getItem() == null) {
+                continue;
+            }
+            if (cost.length() > 0) {
+                cost.append(", ");
+            }
+            cost.append(
+                I18n.format(
+                    "scc.gui.order.preview.tool.cost",
+                    ClientLanguage.grouped(part.getAmount()),
+                    part.getItem()
+                        .toStack(1)
+                        .getDisplayName()));
+        }
+        return cost.length() == 0 ? I18n.format("scc.gui.order.preview.tool.noCost") : cost.toString();
     }
 
     private void drawCosts(FontRenderer font, int x, int y, int width, int mouseX, int mouseY) {

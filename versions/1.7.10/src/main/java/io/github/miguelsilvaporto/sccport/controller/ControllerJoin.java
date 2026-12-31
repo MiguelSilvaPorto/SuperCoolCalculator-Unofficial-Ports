@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityItem;
@@ -41,6 +42,8 @@ import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.logic.BlockLogicCalculator;
+import io.github.miguelsilvaporto.sccport.order.OrderServer;
+import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -80,24 +83,104 @@ public final class ControllerJoin {
     private static final class OrderStates {
 
         private final Map<ItemKey, Autocrafting.OrderState> states = new ConcurrentHashMap<ItemKey, Autocrafting.OrderState>();
+        private final Map<ItemKey, Long> tokens = new ConcurrentHashMap<ItemKey, Long>();
+        private final Map<ItemKey, Long> epochs = new ConcurrentHashMap<ItemKey, Long>();
+        private final Map<ItemKey, Autocrafting.CraftProbe> failures = new ConcurrentHashMap<ItemKey, Autocrafting.CraftProbe>();
+        private final AtomicLong nextToken = new AtomicLong();
 
-        Autocrafting.OrderState get(ItemKey item) {
+        synchronized Autocrafting.OrderState get(ItemKey item) {
             if (item == null) {
                 return Autocrafting.OrderState.NONE;
             }
             Autocrafting.OrderState state = states.get(item);
-            return state == null ? Autocrafting.OrderState.NONE : state;
+            if (state == null) {
+                return Autocrafting.OrderState.NONE;
+            }
+            Long epoch = epochs.get(item);
+            if ((state == Autocrafting.OrderState.QUEUED || state == Autocrafting.OrderState.RUNNING)
+                && (epoch == null || epoch.longValue() != OrderServer.sessionEpoch())) {
+                clearLocked(item);
+                return Autocrafting.OrderState.NONE;
+            }
+            return state;
         }
 
-        void set(ItemKey item, Autocrafting.OrderState state) {
+        synchronized boolean inFlight(ItemKey item) {
+            Autocrafting.OrderState state = get(item);
+            return state == Autocrafting.OrderState.QUEUED || state == Autocrafting.OrderState.RUNNING;
+        }
+
+        synchronized long begin(ItemKey item) {
+            if (item == null || inFlight(item)) {
+                return 0L;
+            }
+            long token = nextToken.incrementAndGet();
+            tokens.put(item, Long.valueOf(token));
+            epochs.put(item, Long.valueOf(OrderServer.sessionEpoch()));
+            states.put(item, Autocrafting.OrderState.QUEUED);
+            failures.remove(item);
+            return token;
+        }
+
+        synchronized boolean isCurrent(ItemKey item, long token) {
+            if (item == null) {
+                return false;
+            }
+            Long current = tokens.get(item);
+            Autocrafting.OrderState state = states.get(item);
+            return current != null && current.longValue() == token
+                && (state == Autocrafting.OrderState.QUEUED || state == Autocrafting.OrderState.RUNNING);
+        }
+
+        synchronized void finishDone(ItemKey item, long token) {
+            if (isCurrent(item, token)) {
+                states.put(item, Autocrafting.OrderState.DONE);
+            }
+        }
+
+        synchronized void finishFailed(ItemKey item, long token) {
+            if (isCurrent(item, token)) {
+                states.put(item, Autocrafting.OrderState.FAILED);
+            }
+        }
+
+        synchronized void finishPlanFailure(ItemKey item, long token, Autocrafting.CraftProbe failure) {
+            if (isCurrent(item, token)) {
+                states.remove(item);
+                tokens.remove(item);
+                epochs.remove(item);
+                if (failure != null) {
+                    failures.put(item, failure);
+                }
+            }
+        }
+
+        synchronized void finishStale(ItemKey item, long token) {
+            if (isCurrent(item, token)) {
+                clearLocked(item);
+            }
+        }
+
+        synchronized Autocrafting.CraftProbe takeFailure(ItemKey item) {
+            return item == null ? null : failures.remove(item);
+        }
+
+        synchronized void set(ItemKey item, Autocrafting.OrderState state) {
             if (item == null) {
                 return;
             }
             if (state == null || state == Autocrafting.OrderState.NONE) {
-                states.remove(item);
+                clearLocked(item);
             } else {
                 states.put(item, state);
+                epochs.put(item, Long.valueOf(OrderServer.sessionEpoch()));
             }
+        }
+
+        private void clearLocked(ItemKey item) {
+            states.remove(item);
+            tokens.remove(item);
+            epochs.remove(item);
         }
     }
 
@@ -149,13 +232,20 @@ public final class ControllerJoin {
     /** Same autocrafting seam obeying the network's recipe rules. */
     public static Autocrafting autocrafting(ItemStore items, RecipeSource source, FluidStore fluids,
         HomelessSink homeless, RecipeRules rules) {
+        return autocrafting(items, source, fluids, homeless, rules, null);
+    }
+
+    /** Test seam: run the same asynchronous autocrafting on an explicit worker. */
+    static Autocrafting autocrafting(ItemStore items, RecipeSource source, FluidStore fluids, HomelessSink homeless,
+        RecipeRules rules, OrderWorker worker) {
         return new JoinAutocrafting(
             items,
             source,
             fluids == null ? FluidStore.empty() : fluids,
             homeless,
             new OrderStates(),
-            rules);
+            rules,
+            worker);
     }
 
     private static final class LiveTierAccess implements ControllerHooks.TierAccess {
@@ -293,7 +383,8 @@ public final class ControllerJoin {
                 new NetworkFluidStore(view),
                 new ControllerDropSink(world, controller),
                 states,
-                ControllerRules.recipeRules(world, view));
+                ControllerRules.recipeRules(world, view),
+                null);
         }
     }
 
@@ -390,9 +481,45 @@ public final class ControllerJoin {
             }
             return Math.max(0L, fluids().fill(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()), amount, simulate));
         }
+
+        /** Immutable copy of the live tanks, safe for the worker thread. */
+        FluidStore snapshot() {
+            final Map<FluidKey, Long> amounts = new LinkedHashMap<FluidKey, Long>();
+            for (Map.Entry<TerminalFluidKey, Long> entry : fluids().list()
+                .entrySet()) {
+                TerminalFluidKey key = entry.getKey();
+                Long value = entry.getValue();
+                if (key == null || value == null || value.longValue() <= 0L) {
+                    continue;
+                }
+                amounts.put(FluidKey.of(key.getFluid(), key.getTag()), value);
+            }
+            final Map<FluidKey, Long> copy = Collections.unmodifiableMap(amounts);
+            return new FluidStore() {
+
+                @Override
+                public long getAmount(FluidKey fluid) {
+                    Long value = copy.get(fluid);
+                    return value == null ? 0L : value.longValue();
+                }
+
+                @Override
+                public long drain(FluidKey fluid, long amount, boolean simulate) {
+                    if (!simulate || fluid == null || amount <= 0L) {
+                        return 0L;
+                    }
+                    return Math.max(0L, Math.min(amount, getAmount(fluid)));
+                }
+
+                @Override
+                public long fill(FluidKey fluid, long amount, boolean simulate) {
+                    return 0L;
+                }
+            };
+        }
     }
 
-    private static final class JoinAutocrafting implements Autocrafting {
+    private static final class JoinAutocrafting implements AsyncAutocrafting {
 
         private static final Map<ItemKey, Long> NO_ITEMS = Collections.emptyMap();
 
@@ -402,15 +529,17 @@ public final class ControllerJoin {
         private final HomelessSink homeless;
         private final OrderStates states;
         private final RecipeRules rules;
+        private final OrderWorker worker;
 
         JoinAutocrafting(ItemStore items, RecipeSource source, FluidStore fluids, HomelessSink homeless,
-            OrderStates states, RecipeRules rules) {
+            OrderStates states, RecipeRules rules, OrderWorker worker) {
             this.items = items;
             this.source = source;
             this.fluids = fluids == null ? FluidStore.empty() : fluids;
             this.homeless = homeless;
             this.states = states == null ? new OrderStates() : states;
             this.rules = rules == null ? RecipeRules.EMPTY : rules;
+            this.worker = worker;
         }
 
         @Override
@@ -512,46 +641,199 @@ public final class ControllerJoin {
                 return false;
             }
             try {
-                Map<ItemKey, Long> live = items.list();
-                Map<ItemKey, Long> free = copyStock(live);
-                free.remove(item);
-                CraftPlan plan = CraftPlanner.plan(
-                    item.toStack(1),
-                    amount,
-                    free,
-                    source,
-                    fluids,
-                    FluidOption.AUTO,
-                    Collections.<ItemKey>emptyList(),
-                    Collections.<ItemKey, Long>emptyMap(),
-                    Collections.<ItemKey>emptySet(),
-                    Collections.<String>emptySet(),
-                    RecipeChoices.NONE,
-                    rules);
-                if (plan == null || !plan.isPossible()) {
+                if (source.recipesFor(item)
+                    .isEmpty()) {
                     states.set(item, OrderState.NONE);
                     return false;
                 }
-                ExecutionResult result = CraftExecutor.execute(plan, items, fluids);
-                if (result != null && result.isSuccess()) {
-                    states.set(item, OrderState.DONE);
-                    return true;
-                }
-                if (result != null) {
-                    returnHomeless(result.getHomeless());
-                }
-                states.set(item, OrderState.FAILED);
-                return false;
             } catch (Throwable error) {
-                LOG.warn("Could not craft {}: {}", itemName(item), error.toString());
-                states.set(item, OrderState.FAILED);
+                states.set(item, OrderState.NONE);
                 return false;
             }
+            return requestOrder(item, amount, null);
+        }
+
+        @Override
+        public boolean requestOrder(ItemKey item, long amount, Map<ItemKey, Long> stock) {
+            if (item == null || item.getItem() == null || amount <= 0L || !hasPlanner()) {
+                states.set(item, OrderState.NONE);
+                return false;
+            }
+            if (states.inFlight(item)) {
+                return false;
+            }
+            final Map<ItemKey, Long> live;
+            try {
+                live = copyStock(items.list());
+            } catch (Throwable error) {
+                states.set(item, OrderState.NONE);
+                return false;
+            }
+            final long token = states.begin(item);
+            if (token == 0L) {
+                return false;
+            }
+            final Map<ItemKey, Long> free = copyStock(live);
+            free.remove(item);
+            final Map<ItemKey, Long> planningStock = Collections.unmodifiableMap(free);
+            final long targetCount = live.containsKey(item) ? live.get(item)
+                .longValue() : 0L;
+            final long epoch = OrderServer.sessionEpoch();
+            final FluidStore plannedFluids = snapshotFluids(fluids);
+            final RecipeRules plannedRules = rules.copy();
+            final RecipeSource plannedSource = source;
+            final ItemStack target = item.toStack(1);
+            try {
+                OrderWorker.Job<CraftPlan> job = new OrderWorker.Job<CraftPlan>() {
+
+                    @Override
+                    public CraftPlan run() {
+                        return CraftPlanner.plan(
+                            target,
+                            amount,
+                            planningStock,
+                            plannedSource,
+                            plannedFluids,
+                            FluidOption.AUTO,
+                            Collections.<ItemKey>emptyList(),
+                            Collections.<ItemKey, Long>emptyMap(),
+                            Collections.<ItemKey>emptySet(),
+                            Collections.<String>emptySet(),
+                            RecipeChoices.NONE,
+                            plannedRules);
+                    }
+                };
+                OrderWorker.Done<CraftPlan> done = new OrderWorker.Done<CraftPlan>() {
+
+                    @Override
+                    public void done(CraftPlan plan, Throwable error) {
+                        completeOrder(item, token, epoch, targetCount, plan, error);
+                    }
+                };
+                if (worker != null) {
+                    worker.submit(job, done);
+                } else {
+                    OrderServer.submitControllerJob(job, done);
+                }
+            } catch (Throwable error) {
+                states.finishPlanFailure(item, token, CraftProbe.cannot(String.valueOf(error)));
+                return false;
+            }
+            return true;
+        }
+
+        @Override
+        public CraftProbe takePlanFailure(ItemKey item) {
+            return states.takeFailure(item);
         }
 
         @Override
         public OrderState state(ItemKey item) {
             return states.get(item);
+        }
+
+        private void completeOrder(final ItemKey item, final long token, final long epoch, final long targetCount,
+            final CraftPlan plan, final Throwable error) {
+            if (epoch != OrderServer.sessionEpoch()) {
+                states.finishStale(item, token);
+                return;
+            }
+            if (!states.isCurrent(item, token)) {
+                return;
+            }
+            if (!hasPlanner()) {
+                states.finishStale(item, token);
+                return;
+            }
+            if (error != null) {
+                LOG.warn("Could not craft {}: {}", itemName(item), error.toString());
+                states.finishPlanFailure(item, token, CraftProbe.cannot(String.valueOf(error)));
+                return;
+            }
+            if (plan == null || !plan.isPossible()) {
+                states.finishPlanFailure(
+                    item,
+                    token,
+                    CraftProbe.partial(
+                        0L,
+                        NO_ITEMS,
+                        plan == null ? NO_ITEMS : nonNull(plan.getMissingItems()),
+                        reasonOf(plan, "cannot craft " + itemName(item))));
+                return;
+            }
+            final Map<ItemKey, Long> current;
+            try {
+                current = copyStock(items.list());
+            } catch (Throwable listError) {
+                states.finishStale(item, token);
+                return;
+            }
+            long nowTarget = current.containsKey(item) ? current.get(item)
+                .longValue() : 0L;
+            boolean fresh;
+            try {
+                fresh = nowTarget == targetCount && stillHasInputs(current, plan) && stillHasFluids(plan);
+            } catch (Throwable freshError) {
+                fresh = false;
+            }
+            if (!fresh) {
+                // The network changed while the worker was planning; discard the stale answer.
+                states.finishStale(item, token);
+                return;
+            }
+            ExecutionResult result = null;
+            try {
+                result = CraftExecutor.execute(plan, items, fluids);
+            } catch (Throwable executeError) {
+                LOG.warn("Could not craft {}: {}", itemName(item), executeError.toString());
+                states.finishFailed(item, token);
+                return;
+            }
+            if (result != null && result.isSuccess()) {
+                states.finishDone(item, token);
+                return;
+            }
+            if (result != null) {
+                returnHomeless(result.getHomeless());
+            }
+            states.finishFailed(item, token);
+        }
+
+        private static FluidStore snapshotFluids(FluidStore live) {
+            if (live instanceof NetworkFluidStore) {
+                return ((NetworkFluidStore) live).snapshot();
+            }
+            return live == null ? FluidStore.empty() : live;
+        }
+
+        private static boolean stillHasInputs(Map<ItemKey, Long> current, CraftPlan plan) {
+            for (Map.Entry<ItemKey, Long> entry : plan.getItemsTaken()
+                .entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) {
+                    continue;
+                }
+                long have = current.containsKey(entry.getKey()) ? current.get(entry.getKey())
+                    .longValue() : 0L;
+                if (have < entry.getValue()
+                    .longValue()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private boolean stillHasFluids(CraftPlan plan) {
+            for (Map.Entry<FluidKey, Long> entry : plan.getFluidUsed()
+                .entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) {
+                    continue;
+                }
+                if (fluids.getAmount(entry.getKey()) < entry.getValue()
+                    .longValue()) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private long maximumCraftable(ItemStack target, long maximum, Map<ItemKey, Long> stock) {

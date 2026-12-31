@@ -23,7 +23,7 @@ public final class MachineRecipe {
         private final boolean tool;
         private final int slot;
 
-        ItemInput(ItemKey[] items, int[] counts, boolean tool, int slot) {
+        public ItemInput(ItemKey[] items, int[] counts, boolean tool, int slot) {
             if (items == null || items.length == 0 || counts == null || counts.length != items.length) {
                 throw new IllegalArgumentException("item input choices");
             }
@@ -74,7 +74,7 @@ public final class MachineRecipe {
         private final int[] amounts;
         private final int slot;
 
-        FluidInput(FluidKey[] fluids, int[] amounts, int slot) {
+        public FluidInput(FluidKey[] fluids, int[] amounts, int slot) {
             if (fluids == null || fluids.length == 0 || amounts == null || amounts.length != fluids.length) {
                 throw new IllegalArgumentException("fluid input choices");
             }
@@ -119,7 +119,7 @@ public final class MachineRecipe {
         private final int count;
         private final int chance;
 
-        ItemOutput(ItemKey item, int count, int chance) {
+        public ItemOutput(ItemKey item, int count, int chance) {
             if (item == null || count <= 0 || chance <= 0 || chance > 10000) {
                 throw new IllegalArgumentException("item output");
             }
@@ -152,7 +152,7 @@ public final class MachineRecipe {
         private final int amount;
         private final int chance;
 
-        FluidOutput(FluidKey fluid, int amount, int chance) {
+        public FluidOutput(FluidKey fluid, int amount, int chance) {
             if (fluid == null || amount <= 0 || chance <= 0 || chance > 10000) {
                 throw new IllegalArgumentException("fluid output");
             }
@@ -196,8 +196,9 @@ public final class MachineRecipe {
     private final int specialValue;
     private final ItemKey specialItem;
 
-    MachineRecipe(String machineType, String mapName, int ordinal, ItemInput[] itemInputs, FluidInput[] fluidInputs,
-        ItemOutput[] itemOutputs, FluidOutput[] fluidOutputs, boolean hidden, int duration, int euT, int specialValue) {
+    public MachineRecipe(String machineType, String mapName, int ordinal, ItemInput[] itemInputs,
+        FluidInput[] fluidInputs, ItemOutput[] itemOutputs, FluidOutput[] fluidOutputs, boolean hidden, int duration,
+        int euT, int specialValue) {
         this(
             machineType,
             mapName,
@@ -213,9 +214,9 @@ public final class MachineRecipe {
             null);
     }
 
-    MachineRecipe(String machineType, String mapName, int ordinal, ItemInput[] itemInputs, FluidInput[] fluidInputs,
-        ItemOutput[] itemOutputs, FluidOutput[] fluidOutputs, boolean hidden, int duration, int euT, int specialValue,
-        ItemKey specialItem) {
+    public MachineRecipe(String machineType, String mapName, int ordinal, ItemInput[] itemInputs,
+        FluidInput[] fluidInputs, ItemOutput[] itemOutputs, FluidOutput[] fluidOutputs, boolean hidden, int duration,
+        int euT, int specialValue, ItemKey specialItem) {
         if (machineType == null || machineType.isEmpty()) {
             throw new IllegalArgumentException("machine type");
         }

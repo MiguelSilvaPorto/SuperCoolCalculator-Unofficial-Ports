@@ -136,15 +136,21 @@ public final class GregTechRecipes {
         if (isIntegratedCircuit(stack)) {
             return true;
         }
-        try {
-            Class<?> circuit = Class.forName("gregtech.common.items.ItemIntegratedCircuit");
-            if (circuit.isInstance(stack.getItem())) {
-                return true;
+        return CircuitItem.TYPE != null && CircuitItem.TYPE.isInstance(stack.getItem());
+    }
+
+    /** The circuit item of GregTech, looked up once; GregTech is optional. */
+    private static final class CircuitItem {
+
+        static final Class<?> TYPE = find();
+
+        private static Class<?> find() {
+            try {
+                return Class.forName("gregtech.common.items.ItemIntegratedCircuit");
+            } catch (ClassNotFoundException | LinkageError e) {
+                return null;
             }
-        } catch (Throwable ignored) {
-            // GregTech is optional and may not be present in unit tests.
         }
-        return false;
     }
 
     static boolean isGhostCircuitKey(ItemKey key) {
@@ -728,7 +734,8 @@ public final class GregTechRecipes {
                 continue;
             }
             FluidStack stack = (FluidStack) value;
-            if (stack.getFluid() == null || stack.amount <= 0 || chanceOf(chances, i) <= 0) {
+            int chance = chanceOf(chances, i);
+            if (stack.getFluid() == null || stack.amount <= 0 || chance <= 0) {
                 continue;
             }
             if (stack.amount > RecipeFluid.MAX_AMOUNT) {
@@ -736,7 +743,7 @@ public final class GregTechRecipes {
             }
             FluidKey key = FluidKey.of(stack);
             if (key != null) {
-                result.add(new RecipeFluid(key, stack.amount));
+                result.add(new RecipeFluid(key, stack.amount, Math.min(RecipeFluid.FULL_CHANCE, chance)));
             }
         }
         return result;

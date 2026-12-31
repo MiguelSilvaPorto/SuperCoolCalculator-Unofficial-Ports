@@ -28,6 +28,8 @@ public final class OrderDialogModel {
     public static final int COST_CELL = 18;
     public static final int COST_ROWS_MAX = 3;
     public static final int PREVIEW_DELAY_MS = 250;
+    /** Time after asking for a plan before the dialog tells the player it is still working. */
+    public static final long WORKING_DELAY_MS = 1000L;
     public static final int AMOUNT_Y = 72;
     public static final int AMOUNT_H = 14;
     public static final int AMOUNT_X = 52;
@@ -108,7 +110,9 @@ public final class OrderDialogModel {
     private int awaitingPlanNonce;
     private ItemKey awaitingPlanItem;
     private int awaitingPlanAmount;
+    private long awaitingPlanSince;
     private int awaitingMaxNonce;
+    private long awaitingMaxSince = -1L;
     private boolean confirmWhenReady;
     private OrderPlanData plan;
     private String maxErrorKey;
@@ -184,7 +188,9 @@ public final class OrderDialogModel {
         confirmWhenReady = false;
         maxErrorKey = null;
         awaitingPlanNonce = 0;
+        awaitingPlanSince = 0L;
         awaitingMaxNonce = 0;
+        awaitingMaxSince = -1L;
         planDueAt = 0L;
         revision++;
     }
@@ -241,7 +247,9 @@ public final class OrderDialogModel {
         this.costScroll = 0;
         this.planDueAt = now + PREVIEW_DELAY_MS;
         this.awaitingPlanNonce = 0;
+        this.awaitingPlanSince = 0L;
         this.awaitingMaxNonce = 0;
+        this.awaitingMaxSince = -1L;
         this.awaitingPlanItem = null;
         this.awaitingPlanAmount = 0;
         this.revision++;
@@ -257,7 +265,9 @@ public final class OrderDialogModel {
         maxErrorKey = null;
         planDueAt = -1L;
         awaitingPlanNonce = 0;
+        awaitingPlanSince = 0L;
         awaitingMaxNonce = 0;
+        awaitingMaxSince = -1L;
         awaitingPlanItem = null;
         awaitingPlanAmount = 0;
         costScroll = 0;
@@ -302,6 +312,14 @@ public final class OrderDialogModel {
                     .equals(item));
     }
 
+    /** True when the preview or max request has been waiting at least one second for its answer. */
+    public boolean isWaitingLong(long now) {
+        if (isWaitingForPlan() && awaitingPlanNonce != 0 && now - awaitingPlanSince >= WORKING_DELAY_MS) {
+            return true;
+        }
+        return awaitingMaxNonce != 0 && awaitingMaxSince >= 0L && now - awaitingMaxSince >= WORKING_DELAY_MS;
+    }
+
     public boolean canConfirm() {
         if (!open || item == null || maxErrorKey != null || previewAmount() <= 0) {
             return false;
@@ -326,6 +344,9 @@ public final class OrderDialogModel {
 
     /** Sends a delayed plan request when due and finishes a waiting confirm. */
     public void tick(long now) {
+        if (awaitingMaxNonce != 0 && awaitingMaxSince < 0L) {
+            awaitingMaxSince = now;
+        }
         if (!open || item == null) {
             return;
         }
@@ -357,6 +378,7 @@ public final class OrderDialogModel {
         }
         int nonce = ++nonceCounter;
         awaitingPlanNonce = nonce;
+        awaitingPlanSince = now;
         awaitingPlanItem = item;
         awaitingPlanAmount = wanted;
         actions.sendPlan(item, wanted, nonce);
@@ -376,12 +398,14 @@ public final class OrderDialogModel {
                 return;
             }
             awaitingMaxNonce = 0;
+            awaitingMaxSince = -1L;
             if (data.getMaxAmount() > 0) {
                 amount = String.valueOf(clamp(data.getMaxAmount(), 1L, MAX_AMOUNT));
                 pristine = true;
                 maxErrorKey = null;
                 plan = null;
                 awaitingPlanNonce = 0;
+                awaitingPlanSince = 0L;
                 planDueAt = 0L;
                 revision++;
             } else {
@@ -397,6 +421,7 @@ public final class OrderDialogModel {
             return;
         }
         awaitingPlanNonce = 0;
+        awaitingPlanSince = 0L;
         plan = data;
         planDueAt = data.getKind() == OrderPlanData.Kind.PLAN ? -1L : 0L;
         revision++;
@@ -490,7 +515,9 @@ public final class OrderDialogModel {
         confirmWhenReady = false;
         maxErrorKey = null;
         awaitingPlanNonce = 0;
+        awaitingPlanSince = 0L;
         awaitingMaxNonce = 0;
+        awaitingMaxSince = -1L;
         awaitingPlanItem = null;
         awaitingPlanAmount = 0;
         planDueAt = -1L;
@@ -572,6 +599,7 @@ public final class OrderDialogModel {
             }
             int nonce = ++nonceCounter;
             awaitingMaxNonce = nonce;
+            awaitingMaxSince = -1L;
             maxErrorKey = null;
             confirmWhenReady = false;
             revision++;

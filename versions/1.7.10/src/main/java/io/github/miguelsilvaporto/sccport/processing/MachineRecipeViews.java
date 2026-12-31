@@ -36,7 +36,24 @@ public final class MachineRecipeViews {
         if (outputCount <= 0) {
             return new ArrayList<CraftRecipe>();
         }
-        return buildCraftRecipes(model, targetOutput, outputCount);
+        return buildCraftRecipes(model, targetOutput, outputCount, null, 0L);
+    }
+
+    /** Planner views whose main output is one guaranteed fluid of the model. */
+    public static List<CraftRecipe> craftFluidRecipes(MachineRecipe model, FluidKey targetFluid) {
+        if (model == null || targetFluid == null) {
+            return new ArrayList<CraftRecipe>();
+        }
+        long outputAmount = 0L;
+        for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
+            if (output.guaranteed() && targetFluid.equals(output.fluid())) {
+                outputAmount += output.amount();
+            }
+        }
+        if (outputAmount <= 0L) {
+            return new ArrayList<CraftRecipe>();
+        }
+        return buildCraftRecipes(model, null, 0, targetFluid, outputAmount);
     }
 
     /** All guaranteed output targets of one model, as TaughtRecipe views for the legacy helper. */
@@ -53,7 +70,7 @@ public final class MachineRecipeViews {
                 targetOrdinal++;
                 continue;
             }
-            List<CraftRecipe> concrete = buildCraftRecipes(model, target, outputCount);
+            List<CraftRecipe> concrete = buildCraftRecipes(model, target, outputCount, null, 0L);
             int variant = 0;
             for (CraftRecipe recipe : concrete) {
                 result.add(toTaught(model, recipe, target, outputCount, targetOrdinal, variant++));
@@ -100,31 +117,39 @@ public final class MachineRecipeViews {
             }
         }
         List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
-        for (Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
-            .entrySet()) {
-            long amount = entry.getValue() == null ? 0L
-                : entry.getValue()
-                    .longValue();
-            while (amount > 0L) {
-                int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
-                fluidOutputs.add(new RecipeFluid(entry.getKey(), chunk));
-                amount -= chunk;
+        if (!recipe.getChanceFluidOutputs()
+            .isEmpty()) {
+            for (CraftRecipe.FluidOutput output : recipe.getChanceFluidOutputs()) {
+                long amount = output.getAmount();
+                while (amount > 0L) {
+                    int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
+                    fluidOutputs.add(new RecipeFluid(output.getFluid(), chunk, output.getChance()));
+                    amount -= chunk;
+                }
+            }
+        } else {
+            for (Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
+                .entrySet()) {
+                long amount = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
+                while (amount > 0L) {
+                    int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
+                    fluidOutputs.add(new RecipeFluid(entry.getKey(), chunk));
+                    amount -= chunk;
+                }
             }
         }
         List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
-        for (MachineRecipe.ItemOutput output : model.itemOutputs()) {
+        for (CraftRecipe.ItemOutput output : recipe.getChanceOutputs()) {
             if (byproducts.size() >= RecipeByproduct.MAX_COUNT) {
                 break;
             }
-            if (output.guaranteed() && output.item()
-                .equals(target)) {
-                continue;
-            }
             byproducts.add(
                 new RecipeByproduct(
-                    output.item(),
-                    Math.max(1, Math.min(RecipeByproduct.MAX_COUNT, output.count())),
-                    Math.max(1, Math.min(RecipeByproduct.FULL_CHANCE, output.chance()))));
+                    output.getItem(),
+                    Math.max(1, Math.min(RecipeByproduct.MAX_COUNT, output.getCount())),
+                    Math.max(1, Math.min(RecipeByproduct.FULL_CHANCE, output.getChance()))));
         }
         String id = "gt:" + model.mapName() + ":" + model.ordinal() + ":" + targetOrdinal + ":" + variant;
         return new TaughtRecipe(
@@ -143,24 +168,23 @@ public final class MachineRecipeViews {
             recipe.getGtDuration());
     }
 
-    private static List<CraftRecipe> buildCraftRecipes(MachineRecipe model, ItemKey targetOutput, int outputCount) {
+    private static List<CraftRecipe> buildCraftRecipes(MachineRecipe model, ItemKey targetOutput, int outputCount,
+        FluidKey targetFluid, long targetFluidAmount) {
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
         boolean gregTech = model.machineType()
             .startsWith("gregtech:");
-        Map<ItemKey, Long> byproducts = new LinkedHashMap<ItemKey, Long>();
+        List<CraftRecipe.ItemOutput> extraOutputs = new ArrayList<CraftRecipe.ItemOutput>();
         for (MachineRecipe.ItemOutput output : model.itemOutputs()) {
-            if (output.guaranteed() && output.item()
-                .equals(targetOutput)) {
+            if (targetOutput != null && output.guaranteed()
+                && output.item()
+                    .equals(targetOutput)) {
                 continue;
             }
-            Long current = byproducts.get(output.item());
-            byproducts.put(output.item(), Long.valueOf((current == null ? 0L : current.longValue()) + output.count()));
+            extraOutputs.add(new CraftRecipe.ItemOutput(output.item(), output.count(), output.chance()));
         }
-        Map<FluidKey, Long> chanceFluids = new LinkedHashMap<FluidKey, Long>();
+        List<CraftRecipe.FluidOutput> fluidOutputChances = new ArrayList<CraftRecipe.FluidOutput>();
         for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
-            if (!output.guaranteed()) {
-                addAmount(chanceFluids, output.fluid(), output.amount());
-            }
+            fluidOutputChances.add(new CraftRecipe.FluidOutput(output.fluid(), output.amount(), output.chance()));
         }
         if (model.hasAlternatives() && model.variantCount() > MAX_VARIANTS) {
             return result;
@@ -206,8 +230,11 @@ public final class MachineRecipeViews {
                 addAmount(fluidInputs, key, cursor.amount());
             }
             Map<FluidKey, Long> fluidOutputs = new LinkedHashMap<FluidKey, Long>();
+            if (targetFluid != null) {
+                addAmount(fluidOutputs, targetFluid, targetFluidAmount);
+            }
             for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
-                if (output.guaranteed()) {
+                if (output.guaranteed() && (targetFluid == null || !targetFluid.equals(output.fluid()))) {
                     addAmount(fluidOutputs, output.fluid(), output.amount());
                 }
             }
@@ -218,22 +245,22 @@ public final class MachineRecipeViews {
                 tools.add(Ingredient.of(special));
             }
             if (!ingredients.isEmpty() || !fluidInputs.isEmpty()) {
-                ItemStack output = targetOutput.toStack(outputCount);
+                ItemStack output = targetOutput == null ? null : targetOutput.toStack(outputCount);
                 result.add(
-                    CraftRecipe
-                        .machine(
-                            output,
-                            model.machineType(),
-                            tools,
-                            ingredients,
-                            fluidInputs,
-                            fluidOutputs,
-                            circuit,
-                            special,
-                            circuit != null && GregTechRecipes.isGhostCircuitKey(ItemKey.of(circuit)),
-                            model.euT(),
-                            model.duration())
-                        .withByproducts(byproducts, chanceFluids));
+                    CraftRecipe.machine(
+                        output,
+                        model.machineType(),
+                        tools,
+                        ingredients,
+                        fluidInputs,
+                        fluidOutputs,
+                        circuit,
+                        special,
+                        circuit != null && GregTechRecipes.isGhostCircuitKey(ItemKey.of(circuit)),
+                        model.euT(),
+                        model.duration(),
+                        extraOutputs,
+                        fluidOutputChances));
             }
             if (!advance(itemCursors, fluidCursors)) {
                 break;

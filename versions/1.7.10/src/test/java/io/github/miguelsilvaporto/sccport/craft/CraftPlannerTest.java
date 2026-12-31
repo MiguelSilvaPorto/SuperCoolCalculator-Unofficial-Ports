@@ -618,21 +618,35 @@ class CraftPlannerTest {
     void visitedNodeLimitIsReportedInsteadOfHanging() {
         Item out = TestItems.item();
         Item raw = TestItems.item();
-        int ingredientCount = CraftPlanner.MAX_VISITED_NODES / 2 + 10;
-        Ingredient ingredient = Ingredient.of(stack(raw, 1));
+        Item other = TestItems.item();
+        int ingredientCount = CraftPlanner.MAX_VISITED_NODES + 10;
         Ingredient[] ingredients = new Ingredient[ingredientCount];
         for (int i = 0; i < ingredients.length; i++) {
-            ingredients[i] = ingredient;
+            ingredients[i] = Ingredient.of(stack(raw, 1), stack(other, 1, i));
         }
         TestRecipeSource source = new TestRecipeSource();
         source.add(CraftRecipe.of(stack(out, 1), ingredients));
-        CraftPlan plan = CraftPlanner.plan(stack(out, 1), 1L, stock(), source);
+        CraftPlan plan = CraftPlanner.plan(stack(out, 1), 1L, stock(stack(raw, ingredientCount)), source);
         assertFalse(plan.isPossible());
         assertEquals(PlanProblem.VISITED_LIMIT, plan.getProblem());
         assertTrue(plan.isLimitReached());
         assertTrue(
             plan.getSteps()
                 .isEmpty());
+
+        // Without the material no search is needed: the answer names it instead of a limit.
+        Item repeatedOut = TestItems.item();
+        Ingredient ingredient = Ingredient.of(stack(raw, 1));
+        Ingredient[] repeated = new Ingredient[ingredientCount];
+        for (int i = 0; i < repeated.length; i++) {
+            repeated[i] = ingredient;
+        }
+        TestRecipeSource repeatedSource = new TestRecipeSource();
+        repeatedSource.add(CraftRecipe.of(stack(repeatedOut, 1), repeated));
+        CraftPlan without = CraftPlanner.plan(stack(repeatedOut, 1), 1L, stock(), repeatedSource);
+        assertFalse(without.isPossible());
+        assertEquals(PlanProblem.NONE, without.getProblem());
+        assertCount(without.getMissingItems(), stack(raw, 1), ingredientCount);
     }
 
     @Test
@@ -708,6 +722,89 @@ class CraftPlannerTest {
                 .getItemsUsed(),
             stack(ordinary, 1),
             5L);
+    }
+
+    @Test
+    void missingPlanPrefersGatherableRawMaterialOverUnknownAndSymbol() {
+        Item tube = TestItems.item();
+        Item raw = TestItems.item();
+        Item unknown = TestItems.item();
+        Item symbol = TestItems.item();
+        final RecipeSource recipes = new TestRecipeSource().add(recipe(stack(tube, 1), stack(unknown, 1)))
+            .add(recipe(stack(tube, 1), stack(symbol, 1)))
+            .add(recipe(stack(tube, 1), stack(raw, 1), stack(raw, 1)));
+        RecipeSource source = new RecipeSource() {
+
+            @Override
+            public java.util.Set<ItemKey> outputKeys() {
+                return recipes.outputKeys();
+            }
+
+            @Override
+            public List<CraftRecipe> recipesFor(ItemKey output) {
+                return recipes.recipesFor(output);
+            }
+
+            @Override
+            public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+                return recipes.recipesMatchingOutput(pattern);
+            }
+
+            @Override
+            public MissingKind missingKind(ItemKey key) {
+                if (key.equals(ItemKey.of(stack(raw, 1)))) {
+                    return MissingKind.RAW;
+                }
+                if (key.equals(ItemKey.of(stack(unknown, 1)))) {
+                    return MissingKind.UNKNOWN;
+                }
+                if (key.equals(ItemKey.of(stack(symbol, 1)))) {
+                    return MissingKind.SYMBOL;
+                }
+                return MissingKind.UNKNOWN;
+            }
+        };
+        CraftPlan plan = CraftPlanner.plan(stack(tube, 1), 1L, stock(), source);
+        assertFalse(plan.isPossible());
+        assertEquals(
+            Long.valueOf(2L),
+            plan.getMissingItems()
+                .get(ItemKey.of(stack(raw, 1))),
+            "raw material is better than unknown or symbol items: " + plan.getMissingItems());
+        assertEquals(
+            1,
+            plan.getMissingItems()
+                .size());
+    }
+
+    @Test
+    void missingPlanNeverTurnsACircuitIntoItselfAgain() {
+        Item circuit = TestItems.item();
+        Item programmed = TestItems.item();
+        Item raw = TestItems.item();
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(recipe(stack(circuit, 1), stack(programmed, 1)))
+            .add(recipe(stack(programmed, 1), stack(circuit, 1)))
+            .add(recipe(stack(circuit, 1), stack(raw, 1)));
+        CraftPlan plan = CraftPlanner.plan(stack(circuit, 1), 1L, stock(), source);
+        assertFalse(plan.isPossible());
+        assertEquals(
+            Long.valueOf(1L),
+            plan.getMissingItems()
+                .get(ItemKey.of(stack(raw, 1))),
+            "the normal recipe must win over circuit -> programmed circuit -> circuit: " + plan.getMissingItems());
+        assertEquals(
+            1,
+            plan.getMissingItems()
+                .size());
+        assertFalse(
+            plan.getSteps()
+                .stream()
+                .anyMatch(
+                    step -> ItemKey.of(stack(programmed, 1))
+                        .equals(
+                            step.getRecipe()
+                                .getOutputKey())));
     }
 
     @Test
