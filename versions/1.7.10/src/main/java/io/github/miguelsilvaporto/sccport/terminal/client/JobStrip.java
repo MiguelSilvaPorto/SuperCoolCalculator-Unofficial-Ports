@@ -624,7 +624,7 @@ public final class JobStrip {
         return y + 11 + index / 3 * 18;
     }
 
-    private static int colorOf(String state) {
+    static int colorOf(String state) {
         if ("missing".equals(state) || "nomachine".equals(state)
             || "nocrafter".equals(state)
             || "failed".equals(state)

@@ -617,13 +617,26 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private List<TerminalCell> cells() {
         List<TerminalEntry> items = view();
         Map<TerminalFluidKey, Long> fluids = TerminalFluidClientState.list(terminalX, terminalY, terminalZ);
-        String look = searchField.getText() + '|' + sortMode + '|' + category + '|' + filterMod;
+        // An item in the row above leaves the list, unless it is searched for.
+        java.util.Set<ItemKey> above = pinRows() > 0 && searchField.getText()
+            .trim()
+            .isEmpty() ? pinRow.keys() : Collections.<ItemKey>emptySet();
+        String look = searchField.getText() + '|' + sortMode + '|' + category + '|' + filterMod + '|' + above.hashCode();
         if (items != cellItems || !fluids.equals(cellFluids) || !look.equals(cellLook)) {
             cellItems = items;
             cellFluids = fluids;
             cellLook = look;
+            List<TerminalEntry> below = items;
+            if (!above.isEmpty()) {
+                below = new ArrayList<TerminalEntry>(items.size());
+                for (TerminalEntry entry : items) {
+                    if (!above.contains(entry.getKey())) {
+                        below.add(entry);
+                    }
+                }
+            }
             cells = TerminalCell.join(
-                items,
+                below,
                 TerminalFluidClient.view(
                     terminalX,
                     terminalY,
@@ -1467,7 +1480,17 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             ItemKey pinned = pinRow.keyAt(pinIndex);
             if (pinned != null) {
                 if (mouseButton == 1 && cursorEmpty()) {
-                    unpin(pinned);
+                    if (GuiScreen.isShiftKeyDown() && !pins.contains(pinned)) {
+                        togglePin(pinned);
+                    } else {
+                        pinRow.dismiss(pinned);
+                        unpin(pinned);
+                        rebuildView();
+                    }
+                    return;
+                }
+                if (cursorEmpty() && (mouseButton == 2 || mouseButton == 0 && stockFor(pinned) <= 0L)) {
+                    openOrderDialog(pinned, pinRow.ordered(pinIndex));
                     return;
                 }
                 sendStorageClick(mouseButton, pinned.toStack(1));
@@ -1900,7 +1923,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         return lines;
     }
 
-    private List<String> pinTooltipLines(ItemKey key) {
+    private List<String> pinTooltipLines(ItemKey key, int index) {
         List<String> lines = new ArrayList<String>(5);
         ItemStack stack = key.toStack(1);
         String name;
@@ -1910,10 +1933,25 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             name = "";
         }
         lines.add(name);
+        lines.addAll(pinRow.orderLines(index));
         lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.pin.stock", ClientLanguage.grouped(stockFor(key))));
+        String wear = ItemWear.line(stack);
+        if (wear != null) {
+            lines.add(EnumChatFormatting.GRAY + wear);
+        }
         lines.add("");
-        lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.pin.take"));
-        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.unpin"));
+        if (stockFor(key) > 0L) {
+            lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.pin.take"));
+            lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.order.middle"));
+        } else {
+            lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.pin.order"));
+        }
+        if (pins.contains(key)) {
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.unpin"));
+        } else {
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.dismiss"));
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.keep"));
+        }
         return lines;
     }
 
@@ -1955,6 +1993,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             return;
         }
         jobStrip.update(overview);
+        if (pinRow.orders(overview, System.currentTimeMillis())) {
+            rebuildView();
+        }
         if (jobsPanel.isOpen()) {
             jobsPanel.accept(message, overview, detail);
         }
@@ -2096,7 +2137,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         if (pinIndex >= 0) {
             ItemKey pinned = pinRow.keyAt(pinIndex);
             if (pinned != null) {
-                drawTooltip(pinTooltipLines(pinned), mouseX, mouseY);
+                drawTooltip(pinTooltipLines(pinned, pinIndex), mouseX, mouseY);
                 return;
             }
         }
