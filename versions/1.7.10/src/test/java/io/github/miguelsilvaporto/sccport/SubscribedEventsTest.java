@@ -53,7 +53,7 @@ class SubscribedEventsTest {
     }
 
     @Test
-    void everyListenerListenerMethodAndClassAroundThemArePublic() throws Exception {
+    void everyListenerMethodAndClassAroundThemArePublic() throws Exception {
         Map<String, ClassNode> classes = modClasses();
         Set<String> wrong = new TreeSet<String>();
         int subscribed = 0;
