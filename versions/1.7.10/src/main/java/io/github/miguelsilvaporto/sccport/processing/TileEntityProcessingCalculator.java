@@ -27,12 +27,18 @@ import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
+import io.github.miguelsilvaporto.sccport.controller.EnergyEndpoint;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.distributor.DistributorEndpointFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.order.NetworkBuilder;
+import io.github.miguelsilvaporto.sccport.order.OrderReservations;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
+import io.github.miguelsilvaporto.sccport.sky.SkyPower;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -60,6 +66,11 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     private int syncRevision;
     private int engineCooldown;
     private int fuelCooldown;
+    /** Ticks until fuel may be ordered again. */
+    private int fuelWaiting;
+    private TileEntity supplyTarget;
+    private EnergyEndpoint supplyEnergy;
+    private final NetworkEnergy networkEnergy = new NetworkEnergy();
     private int idleCooldown;
     private int activeSlot = -1;
     private long lastRunsDone = -1L;
@@ -374,22 +385,6 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             return name == null ? "" : name;
         } catch (Throwable ignored) {
             return "";
-        }
-    }
-
-    private long networkEnergy() {
-        if (worldObj == null || worldObj.isRemote) {
-            return 0L;
-        }
-        try {
-            NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-            if (view == null) {
-                return 0L;
-            }
-            // Best effort: sum controller energy buffers.
-            return 0L;
-        } catch (Throwable ignored) {
-            return 0L;
         }
     }
 
@@ -743,44 +738,167 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         return JobAccelerators.processingCooldown(ticks, jobSpeed);
     }
 
+    /** The Supply Module works whether an order runs or not, as in the original. */
+    private void tickSupply() {
+        if (!settings.supplyModule()) {
+            supplyTarget = null;
+            return;
+        }
+        try {
+            if (settings.fuelEnergy()) {
+                long rate = tier.energyPerTick();
+                ProcessingFuel.topUpEnergy(machineEnergy(), networkEnergy, rate <= 0L ? Integer.MAX_VALUE : rate);
+            }
+            if (fuelWaiting > 0) {
+                fuelWaiting--;
+            }
+            NetworkBuilder.tick();
+            if (fuelCooldown-- > 0) {
+                return;
+            }
+            fuelCooldown = 20;
+            MachineTarget front = settings.fuelItem() == null && settings.fuelFluid() == null ? null : machineInFront();
+            if (front == null) {
+                return;
+            }
+            if (settings.fuelFluid() != null) {
+                ProcessingFuel.topUpFluid(front, networkStore, settings.fuelFluid(), settings.fuelFluidKeep());
+            } else {
+                supplyItem(front, settings.fuelItem());
+            }
+        } catch (RuntimeException e) {
+            SccLog.warning(SccLog.Part.PROCESSING, "The Supply Module could not supply a machine", e);
+            fuelCooldown = 200;
+        } catch (LinkageError e) {
+            SccLog.warning(SccLog.Part.PROCESSING, "The Supply Module could not supply a machine", e);
+            fuelCooldown = 200;
+        }
+    }
+
+    private void supplyItem(MachineTarget front, ItemKey fuel) {
+        int missing = ProcessingFuel.missing(front, fuel, settings.fuelKeep());
+        NetworkView view = networkStore.view();
+        if (view == null || view.isDiscovering() && !view.readMissing()) {
+            return;
+        }
+        // What a running order has set aside is not burnt.
+        Long free = missing <= 0 ? null
+            : OrderReservations.stockForPlanning(worldObj, view, view.list())
+                .get(fuel);
+        int moved = ProcessingFuel
+            .topUpItem(front, networkStore, fuel, settings.fuelKeep(), free == null ? 0L : free.longValue());
+        if (moved > 0 || missing <= 0 || fuelWaiting > 0) {
+            return;
+        }
+        fuelWaiting = 600;
+        if (!ProcessingOrders.activeTargets(worldObj, WorldOrderHost.networkKeyOf(view))
+            .containsKey(fuel)) {
+            NetworkBuilder.build(worldObj, view, xCoord, yCoord, zCoord, fuel, missing, new NetworkBuilder.Built() {
+
+                @Override
+                public void built(boolean started) {}
+            });
+        }
+    }
+
+    /** Energy side of the machine in front, or null; looked up again only when the machine is another one. */
+    private EnergyEndpoint machineEnergy() {
+        int tx = targetX();
+        int ty = targetY();
+        int tz = targetZ();
+        TileEntity tile = worldObj.blockExists(tx, ty, tz) ? worldObj.getTileEntity(tx, ty, tz) : null;
+        if (tile == null || tile.isInvalid()) {
+            supplyTarget = null;
+            return null;
+        }
+        if (supplyTarget != tile || worldObj.getTotalWorldTime() % 100L == 0L) {
+            supplyTarget = tile;
+            DistributorEndpointFactory.Probe probe = DistributorEndpointFactory.probe(
+                tile,
+                Block.blockRegistry.getNameForObject(worldObj.getBlock(tx, ty, tz)),
+                worldObj.getBlockMetadata(tx, ty, tz),
+                "supply:" + tx + "," + ty + "," + tz);
+            supplyEnergy = probe == null || !probe.info.canReceive ? null : probe.endpoint;
+        }
+        if (supplyEnergy instanceof TickAwareEndpoint) {
+            ((TickAwareEndpoint) supplyEnergy).beginTick();
+        }
+        return supplyEnergy;
+    }
+
+    /** The energy of the whole network, as the Stellar Distributor uses it. */
+    private final class NetworkEnergy implements EnergyEndpoint {
+
+        @Override
+        public String id() {
+            return "supply:network";
+        }
+
+        @Override
+        public Kind kind() {
+            return Kind.BATTERY;
+        }
+
+        @Override
+        public long stored() {
+            return SkyPower.available(worldObj, xCoord, yCoord, zCoord);
+        }
+
+        @Override
+        public long capacity() {
+            return Long.MAX_VALUE;
+        }
+
+        @Override
+        public long insert(long amount, boolean simulate) {
+            return simulate ? amount : SkyPower.give(worldObj, xCoord, yCoord, zCoord, amount);
+        }
+
+        @Override
+        public long extract(long amount, boolean simulate) {
+            return SkyPower.draw(worldObj, xCoord, yCoord, zCoord, amount, simulate)
+                .drawn();
+        }
+    }
+
+    private void writeSupply(NBTTagCompound tag, MachineTarget front) {
+        if (!settings.supplyModule()) {
+            return;
+        }
+        if (front != null) {
+            tag.setInteger(
+                "fuelInside",
+                settings.fuelFluid() == null ? front.hasFuelSlot() ? front.countFuelItems() : -1
+                    : front.countFluid(settings.fuelFluid()));
+        }
+        EnergyEndpoint energy = machineEnergy();
+        if (energy != null) {
+            tag.setLong("feInside", energy.stored());
+            tag.setLong("feRoom", energy.capacity());
+        }
+    }
+
     @Override
     public void updateEntity() {
         if (worldObj == null || worldObj.isRemote) {
             return;
         }
+        tickSupply();
         boolean engineActive = engine.isActive();
-        if (!engineActive && !externalActive && !settings.supplyModule()) {
+        if (!engineActive && !externalActive) {
             tickIdle();
             return;
         }
         Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
         if (!(block instanceof BlockProcessingCalculator)) {
-            if (!engineActive && !externalActive) {
-                tickIdle();
-            }
             return;
         }
         SccTier blockTier = ((BlockProcessingCalculator) block).tier();
         if (blockTier != null && blockTier != tier) {
             setTier(blockTier);
         }
-        if (settings.supplyModule()) {
-            if (fuelCooldown > 0) {
-                fuelCooldown--;
-            } else {
-                fuelCooldown = 20;
-                try {
-                    MachineTarget front = machineInFront();
-                    if (front != null) {
-                        ProcessingFuel.topUp(front, networkStore, networkStore, networkEnergy(), settings, tier);
-                    }
-                } catch (Throwable ignored) {
-                    // a foreign machine must never break the tick
-                }
-            }
-        }
         if (!engineActive) {
-            if (!externalWorking && !settings.supplyModule()) {
+            if (!externalWorking) {
                 // The order may be waiting because of what lies in the machine.
                 tickIdle();
             }
@@ -1051,6 +1169,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         String machineType = targetMachineType();
         tag.setString("machineType", machineType == null ? "" : machineType);
         MachineTarget front = machineInFront();
+        writeSupply(tag, front);
         if (front instanceof StructuredTarget) {
             StructuredTarget structured = (StructuredTarget) front;
             String structureBlock = structured.structureBlockName();

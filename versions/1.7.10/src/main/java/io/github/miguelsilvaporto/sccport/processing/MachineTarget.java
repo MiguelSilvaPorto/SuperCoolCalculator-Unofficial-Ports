@@ -89,26 +89,6 @@ public interface MachineTarget {
         return 32L;
     }
 
-    /** True when this machine can receive energy through the Supply Module. */
-    default boolean acceptsEnergy() {
-        return false;
-    }
-
-    /** Stored energy in FE/RF units. */
-    default long energyStored() {
-        return 0L;
-    }
-
-    /** Energy capacity in FE/RF units. */
-    default long energyCapacity() {
-        return 0L;
-    }
-
-    /** Inserts up to {@code amount} FE; returns how much was accepted. */
-    default long insertEnergy(long amount) {
-        return 0L;
-    }
-
     /** True when the machine has energy to run; a present machine without power cannot work now. */
     default boolean powered() {
         return true;
@@ -350,6 +330,14 @@ public interface MachineTarget {
     default boolean acceptsFuelItem(ItemKey key) {
         return false;
     }
+
+    /** Takes out what is left of a burnt fuel, such as the bucket of lava; null when there is nothing. */
+    default net.minecraft.item.ItemStack takeEmptyFuel(ItemKey fuel) {
+        return null;
+    }
+
+    /** Fuel that neither the machine nor the network takes ends up here, next to the machine. */
+    default void dropFuel(net.minecraft.item.ItemStack stack) {}
 
     default int insertFuelItem(ItemKey key, int count) {
         return 0;

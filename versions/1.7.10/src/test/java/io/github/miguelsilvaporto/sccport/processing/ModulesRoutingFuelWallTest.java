@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.controller.ControllerJoin;
 import io.github.miguelsilvaporto.sccport.controller.UpgradeGroup;
+import io.github.miguelsilvaporto.sccport.controller.EnergyEndpoint;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -80,8 +81,7 @@ class ModulesRoutingFuelWallTest {
         assertFalse(settings.removeModule(ProcessingSettings.MODULE_ROUTING), "already removed");
         settings.setFuelKeep(11);
         settings.setFuelFluidKeep(2500);
-        settings.setFuelItem(false);
-        settings.setFuelFluid(true);
+        settings.setFuelEnergy(true);
         settings.sides()
             .set(
                 io.github.miguelsilvaporto.sccport.transfer.SideModes.ITEMS,
@@ -104,8 +104,8 @@ class ModulesRoutingFuelWallTest {
         restored.writeToNBT(actual);
         assertEquals(expected, actual);
         assertTrue(restored.hasModule(ProcessingSettings.MODULE_SUPPLY));
-        assertFalse(restored.fuelItem());
-        assertTrue(restored.fuelFluid());
+        assertEquals(null, restored.fuelItem());
+        assertTrue(restored.fuelEnergy());
         assertEquals(11, restored.fuelKeep());
         assertEquals(2500, restored.fuelFluidKeep());
         assertEquals(
@@ -173,26 +173,37 @@ class ModulesRoutingFuelWallTest {
                 .manual(items));
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.SET_SIDE, fluids, north, 3).applyTo(tile));
-        assertTrue(
-            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.TOGGLE_FUEL_ITEM, 0, 0, 0).applyTo(tile));
         assertFalse(
+            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.TOGGLE_FUEL_ENERGY, 0, 0, 0).applyTo(tile),
+            "nothing to switch without the module");
+        tile.settings()
+            .installModule(ProcessingSettings.MODULE_SUPPLY);
+        assertTrue(
+            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.TOGGLE_FUEL_ENERGY, 0, 0, 0).applyTo(tile));
+        assertTrue(
+            tile.settings()
+                .fuelEnergy());
+        assertTrue(
+            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CHOOSE_FUEL, 0, 0, 0).applyTo(tile));
+        for (int id : new int[] { -1, 31999, Integer.MAX_VALUE, Integer.MIN_VALUE }) {
+            assertFalse(
+                new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CHOOSE_FUEL, 1, id, 0).applyTo(tile),
+                "no such item");
+        }
+        assertEquals(
+            null,
             tile.settings()
                 .fuelItem());
         assertTrue(
-            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.TOGGLE_FUEL_FLUID, 0, 0, 0).applyTo(tile));
-        assertTrue(
-            tile.settings()
-                .fuelFluid());
-        assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_FUEL_KEEP, 0, 0, 3).applyTo(tile));
         assertEquals(
-            9,
+            11,
             tile.settings()
                 .fuelKeep());
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_FUEL_KEEP, 0, 0, -100).applyTo(tile));
         assertEquals(
-            8,
+            ProcessingSettings.FUEL_KEEP_MIN,
             tile.settings()
                 .fuelKeep());
         for (int i = 0; i < 12; i++) {
@@ -353,7 +364,12 @@ class ModulesRoutingFuelWallTest {
         assertEquals(0, machine.fuelCount);
 
         assertTrue(settings.installModule(ProcessingSettings.MODULE_SUPPLY));
-        settings.setFuelItemKey(coalKey);
+        assertFalse(
+            ProcessingFuel.topUp(machine, items, FluidStore.empty(), settings),
+            "without a chosen fuel nothing is burnt");
+        Item planks = ProcessingTestSupport.item("fuel_planks");
+        items.put(planks, 64);
+        settings.setFuelItem(coalKey);
         assertEquals(8, settings.fuelKeep());
         assertTrue(ProcessingFuel.topUp(machine, items, FluidStore.empty(), settings));
         assertEquals(8, machine.fuelCount);
@@ -380,11 +396,15 @@ class ModulesRoutingFuelWallTest {
         assertEquals(4L, untouched.count(coalKey));
         assertEquals(0, refusing.fuelCount);
 
-        settings.setFuelItem(false);
-        settings.setFuelFluid(true);
+        assertEquals(
+            64L,
+            items.count(ProcessingTestSupport.key(planks)),
+            "planks burn too, but nobody chose them");
         settings.setFuelFluidKeep(600);
         Fluid fluid = testFluid("scc_fuel_fluid");
         FluidKey key = fluidKey(fluid);
+        settings.setFuelFluid(key);
+        assertEquals(null, settings.fuelItem(), "one fuel at a time");
         machine.hasFuelSlot = false;
         machine.acceptFluids = true;
         machine.fluids.put(key, 100);
@@ -420,11 +440,79 @@ class ModulesRoutingFuelWallTest {
         emptyTank.acceptFluids = true;
         ProcessingTestSupport.TestFluidStore emptyStore = new ProcessingTestSupport.TestFluidStore();
         emptyStore.put(key, 500);
-        assertFalse(
-            ProcessingFuel.topUp(emptyTank, items, emptyStore, settings),
-            "fluid fuel only tops up a tank that already contains fluid");
-        assertEquals(500L, emptyStore.getAmount(key));
-        assertTrue(emptyTank.fluids.isEmpty());
+        assertTrue(ProcessingFuel.topUp(emptyTank, items, emptyStore, settings), "a chosen fluid fills an empty tank");
+        assertEquals(0L, emptyStore.getAmount(key));
+        assertEquals(Integer.valueOf(500), emptyTank.fluids.get(key));
+    }
+
+    /** Takes only whole packets, as a GregTech machine does. */
+    private static final class Battery implements EnergyEndpoint {
+
+        long stored;
+        final long capacity;
+        final long packet;
+
+        Battery(long stored, long capacity, long packet) {
+            this.stored = stored;
+            this.capacity = capacity;
+            this.packet = packet;
+        }
+
+        @Override
+        public String id() {
+            return "battery";
+        }
+
+        @Override
+        public Kind kind() {
+            return Kind.BATTERY;
+        }
+
+        @Override
+        public long stored() {
+            return stored;
+        }
+
+        @Override
+        public long capacity() {
+            return capacity;
+        }
+
+        @Override
+        public long insert(long amount, boolean simulate) {
+            long in = Math.min(amount, capacity - stored) / packet * packet;
+            stored += simulate ? 0L : in;
+            return in;
+        }
+
+        @Override
+        public long extract(long amount, boolean simulate) {
+            long out = Math.min(amount, stored);
+            stored -= simulate ? 0L : out;
+            return out;
+        }
+    }
+
+    @Test
+    void energyIsPaidExactlyAndNeverMadeUp() {
+        Battery network = new Battery(1000L, 1000000L, 1L);
+        Battery machine = new Battery(0L, 10000L, 1L);
+        assertEquals(400L, ProcessingFuel.topUpEnergy(machine, network, 400L), "not faster than the tier");
+        assertEquals(600L, network.stored);
+        assertEquals(600L, ProcessingFuel.topUpEnergy(machine, network, Integer.MAX_VALUE));
+        assertEquals(0L, ProcessingFuel.topUpEnergy(machine, network, 400L), "an empty network gives nothing");
+        assertEquals(1000L, machine.stored);
+        Battery full = new Battery(500L, 500L, 1L);
+        assertEquals(0L, ProcessingFuel.topUpEnergy(full, machine, 400L));
+        assertEquals(1000L, machine.stored);
+        java.util.Random random = new java.util.Random(7L);
+        for (int i = 0; i < 2000; i++) {
+            Battery from = new Battery(random.nextInt(3000), 1000000L, 1L);
+            Battery to = new Battery(random.nextInt(500), 500 + random.nextInt(4000), 1 + random.nextInt(130));
+            long before = from.stored + to.stored;
+            ProcessingFuel.topUpEnergy(to, from, 1 + random.nextInt(2000));
+            assertEquals(before, from.stored + to.stored);
+        }
     }
 
     @Test

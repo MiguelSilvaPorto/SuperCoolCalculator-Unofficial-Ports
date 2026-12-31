@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.item.ItemStack;
@@ -971,6 +972,41 @@ public class InventoryMachineTarget implements MachineTarget {
             }
         }
         return true;
+    }
+
+    @Override
+    public ItemStack takeEmptyFuel(ItemKey fuel) {
+        if (fuel == null || !hasFuelSlot()) {
+            return null;
+        }
+        ItemStack current = stack(fuelSlot);
+        ItemStack full = fuel.toStack(1);
+        if (!valid(current) || !full.getItem()
+            .hasContainerItem(full)) {
+            return null;
+        }
+        ItemStack empty = full.getItem()
+            .getContainerItem(full);
+        if (empty == null || fuel.matches(current) || !empty.isItemEqual(current)) {
+            return null;
+        }
+        ItemStack taken = current.copy();
+        return set(fuelSlot, null) ? taken : null;
+    }
+
+    @Override
+    public void dropFuel(ItemStack stack) {
+        if (inventory instanceof TileEntity && ((TileEntity) inventory).getWorldObj() != null) {
+            TileEntity tile = (TileEntity) inventory;
+            tile.getWorldObj()
+                .spawnEntityInWorld(
+                    new EntityItem(
+                        tile.getWorldObj(),
+                        tile.xCoord + 0.5D,
+                        tile.yCoord + 1.2D,
+                        tile.zCoord + 0.5D,
+                        stack));
+        }
     }
 
     @Override

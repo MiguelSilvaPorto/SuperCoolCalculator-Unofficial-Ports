@@ -108,19 +108,17 @@ public final class ProcessingCalculatorLayout {
     public static final int ROUTING_HINT_Y = 129;
 
     public static final int SUPPLY_TITLE_Y = 35;
-    public static final int SUPPLY_ITEM_Y = 47;
-    public static final int SUPPLY_FLUID_Y = 65;
-    public static final int SUPPLY_BUTTON_W = 96;
-    public static final int SUPPLY_STATE_X = 108;
-    public static final int SUPPLY_STATE_W = 60;
-    public static final int SUPPLY_KEEP_ITEM_Y = 84;
-    public static final int SUPPLY_KEEP_FLUID_Y = 102;
-    public static final int SUPPLY_KEEP_W = 120;
-    public static final int SUPPLY_KEEP_MINUS_X = 132;
-    public static final int SUPPLY_KEEP_PLUS_X = 148;
-    public static final int SUPPLY_KEEP_ITEM_BTN_Y = 81;
-    public static final int SUPPLY_KEEP_FLUID_BTN_Y = 99;
-    public static final int SUPPLY_HINT_Y = 116;
+    public static final int SUPPLY_FUEL_X = 30;
+    public static final int SUPPLY_FUEL_Y = 48;
+    public static final int SUPPLY_FUEL_W = 82;
+    public static final int SUPPLY_MINUS_X = 116;
+    public static final int SUPPLY_PLUS_X = 154;
+    public static final int SUPPLY_NAME_Y = 67;
+    public static final int SUPPLY_FE_Y = 80;
+    public static final int SUPPLY_FE_W = 80;
+    public static final int SUPPLY_BAR_X = 92;
+    public static final int SUPPLY_BAR_W = 76;
+    public static final int SUPPLY_HINT_Y = 100;
 
     public static final String[] TAB_KEYS = { "scc_processing.tab.main", "scc_processing.tab.routing",
         "scc_processing.tab.supply", "scc_processing.tab.pattern", "scc_processing.tab.info" };
@@ -164,8 +162,10 @@ public final class ProcessingCalculatorLayout {
         public String[] routeToggle = new String[3];
         public String routingHint = "";
         public String supplyTitle = "";
-        public String[] supplyFuel = new String[2];
-        public String[] supplyState = new String[2];
+        public String supplyFuel = "";
+        public String supplyName = "";
+        public String supplyFe = "";
+        public String supplyNoFe = "";
         public String supplyHint = "";
         public String patternTitle = "";
         public String patternEmpty = "";
@@ -283,36 +283,12 @@ public final class ProcessingCalculatorLayout {
             layout.label(label, tabX(i, tabs) + 3, TAB_Y + 3, width - 6, true);
         }
         layout.label(state.supplyTitle, 8, SUPPLY_TITLE_Y, WIDTH - 16, true);
-        layout.button(
-            "fuel-item",
-            state.supplyFuel.length > 0 ? state.supplyFuel[0] : "",
-            8,
-            SUPPLY_ITEM_Y,
-            SUPPLY_BUTTON_W,
-            14);
-        layout.label(
-            state.supplyState.length > 0 ? state.supplyState[0] : "",
-            SUPPLY_STATE_X,
-            SUPPLY_ITEM_Y + 3,
-            SUPPLY_STATE_W,
-            true);
-        layout.button(
-            "fuel-fluid",
-            state.supplyFuel.length > 1 ? state.supplyFuel[1] : "",
-            8,
-            SUPPLY_FLUID_Y,
-            SUPPLY_BUTTON_W,
-            14);
-        layout.label(
-            state.supplyState.length > 1 ? state.supplyState[1] : "",
-            SUPPLY_STATE_X,
-            SUPPLY_FLUID_Y + 3,
-            SUPPLY_STATE_W,
-            true);
-        layout.button("keep-item-", "-", SUPPLY_KEEP_MINUS_X, SUPPLY_KEEP_ITEM_BTN_Y, 14, 14);
-        layout.button("keep-item+", "+", SUPPLY_KEEP_PLUS_X, SUPPLY_KEEP_ITEM_BTN_Y, 14, 14);
-        layout.button("keep-fluid-", "-", SUPPLY_KEEP_MINUS_X, SUPPLY_KEEP_FLUID_BTN_Y, 14, 14);
-        layout.button("keep-fluid+", "+", SUPPLY_KEEP_PLUS_X, SUPPLY_KEEP_FLUID_BTN_Y, 14, 14);
+        layout.button("fuel", state.supplyFuel, SUPPLY_FUEL_X, SUPPLY_FUEL_Y, SUPPLY_FUEL_W, 14);
+        layout.button("fuel-", "-", SUPPLY_MINUS_X, SUPPLY_FUEL_Y, 14, 14);
+        layout.button("fuel+", "+", SUPPLY_PLUS_X, SUPPLY_FUEL_Y, 14, 14);
+        layout.label(state.supplyName, SUPPLY_FUEL_X, SUPPLY_NAME_Y, WIDTH - SUPPLY_FUEL_X - 8, true);
+        layout.button("fe", state.supplyFe, 8, SUPPLY_FE_Y, SUPPLY_FE_W, 14);
+        layout.label(state.supplyNoFe, SUPPLY_BAR_X, SUPPLY_FE_Y + 3, SUPPLY_BAR_W, true);
         layout.lines(state.supplyHint, 8, SUPPLY_HINT_Y, WIDTH - 16, 3);
         return layout;
     }

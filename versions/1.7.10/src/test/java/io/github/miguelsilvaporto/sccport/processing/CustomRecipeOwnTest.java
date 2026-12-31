@@ -718,8 +718,8 @@ class CustomRecipeOwnTest {
         assertTrue(settings.installModule(ProcessingSettings.MODULE_ROUTING));
         assertTrue(settings.installModule(ProcessingSettings.MODULE_SUPPLY));
         settings.setAlsoJei(true);
-        settings.setFuelItem(false);
-        settings.setFuelFluid(true);
+        settings.setFuelItem(ProcessingTestSupport.key(ProcessingTestSupport.item("own_fuel")));
+        settings.setFuelEnergy(true);
         assertTrue(settings.isDefault() == false);
         NBTTagCompound tag = settings.writeToNBT();
         ProcessingSettings loaded = new ProcessingSettings();
@@ -729,8 +729,8 @@ class CustomRecipeOwnTest {
         assertTrue(loaded.routingModule());
         assertTrue(loaded.supplyModule());
         assertTrue(loaded.alsoJei());
-        assertFalse(loaded.fuelItem());
-        assertTrue(loaded.fuelFluid());
+        assertEquals(settings.fuelItem(), loaded.fuelItem());
+        assertTrue(loaded.fuelEnergy());
         assertTrue(loaded.removeModule(ProcessingSettings.MODULE_PATTERN));
         assertFalse(loaded.patternModule());
     }

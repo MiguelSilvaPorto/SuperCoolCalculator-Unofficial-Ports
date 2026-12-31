@@ -450,11 +450,11 @@ class WindowLayoutTest {
         layouts.add(ProcessingCalculatorLayout.routing(font, text, routing));
         ProcessingCalculatorLayout.State supply = processingState(text);
         supply.supplyTitle = text.text("scc_processing.gui.supply.title");
-        supply.supplyFuel = new String[] { text.text("scc_processing.gui.supply.fuel_item"),
-            text.text("scc_processing.gui.supply.fuel_fluid") };
-        supply.supplyState = new String[] { text.text("scc_processing.gui.on"), text.text("scc_processing.gui.off") };
-        supply.supplyHint = text.text("scc_processing.gui.supply.hint") + " "
-            + text.text("scc_processing.gui.supply.fluid_hint");
+        supply.supplyFuel = text.text("scc_processing.gui.supply.fuel");
+        supply.supplyName = text.text("scc_processing.gui.supply.nofuel");
+        supply.supplyFe = text.text("scc_processing.gui.supply.fe");
+        supply.supplyNoFe = text.text("scc_processing.gui.supply.fe.none");
+        supply.supplyHint = text.text("scc_processing.gui.supply.hint");
         layouts.add(ProcessingCalculatorLayout.supply(font, text, supply));
         ProcessingCalculatorLayout.State pattern = processingState(text);
         pattern.patternTitle = text.text("scc_processing.gui.proc.recipes.title", "2", "6");
