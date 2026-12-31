@@ -353,6 +353,7 @@ class ModulesRoutingFuelWallTest {
         assertEquals(0, machine.fuelCount);
 
         assertTrue(settings.installModule(ProcessingSettings.MODULE_SUPPLY));
+        settings.setFuelItemKey(coalKey);
         assertEquals(8, settings.fuelKeep());
         assertTrue(ProcessingFuel.topUp(machine, items, FluidStore.empty(), settings));
         assertEquals(8, machine.fuelCount);

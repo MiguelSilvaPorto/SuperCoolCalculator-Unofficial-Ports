@@ -839,3 +839,5 @@ scc.help.cmd.meteor=Faz cair um meteoro.
 scc.help.cmd.meteor.more=Sem posição, cai a 24-48 blocos ao seu redor; com x y z, cai lá. Uma Colheitadeira Celeste próxima o captura; senão ele deixa uma cratera com um Meteorito - ou queima no ar onde os blocos são protegidos. No console do servidor a posição é obrigatória.
 scc.help.cmd.sky=Mostra a conjunção celeste atual e a próxima.
 scc.help.cmd.sky.more=Informa qual conjunção celeste está ativa agora, quanto tempo ainda dura e quando começa a próxima. Durante uma conjunção a Colheitadeira Celeste rende o dobro dos dois objetos celestes envolvidos (configuração conjunctions).
+
+scc.machine.status.nofuel=O forno não tem combustível

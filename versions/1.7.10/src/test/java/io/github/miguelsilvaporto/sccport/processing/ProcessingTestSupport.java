@@ -345,6 +345,10 @@ final class ProcessingTestSupport {
         int fuelCapacity = 64;
         ItemKey fuelKey;
         int fuelCount;
+        boolean acceptsEnergy = true;
+        boolean energyRefuse;
+        long energyStored;
+        long energyCapacity = 10000;
         final List<String> events = new ArrayList<String>();
         TaughtRecipe activeRecipe;
         ItemKey extraOutputKey;
@@ -786,6 +790,32 @@ final class ProcessingTestSupport {
                 }
                 fuelCount += accepted;
             }
+            return accepted;
+        }
+
+        @Override
+        public boolean acceptsEnergy() {
+            return acceptsEnergy && !energyRefuse;
+        }
+
+        @Override
+        public long energyStored() {
+            return energyStored;
+        }
+
+        @Override
+        public long energyCapacity() {
+            return energyCapacity;
+        }
+
+        @Override
+        public long insertEnergy(long amount) {
+            if (amount <= 0 || !acceptsEnergy()) {
+                return 0L;
+            }
+            long room = Math.max(0L, energyCapacity - energyStored);
+            long accepted = Math.min(amount, room);
+            energyStored += accepted;
             return accepted;
         }
 

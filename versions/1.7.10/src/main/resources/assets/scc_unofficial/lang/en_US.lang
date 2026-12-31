@@ -839,3 +839,5 @@ scc.help.cmd.meteor=Sends a meteor down.
 scc.help.cmd.meteor.more=Without a position it falls 24 to 48 blocks around you; with x y z it falls there. A Sky Harvester nearby catches it, otherwise it leaves a crater with a Meteorite - or burns up where blocks are protected. From the server console a position is required.
 scc.help.cmd.sky=Shows the current and the next sky conjunction.
 scc.help.cmd.sky.more=Tells you which sky conjunction is active right now, how long it still lasts and when the next one starts. During a conjunction the Sky Harvester gets double yield of the two sky objects involved (setting conjunctions).
+
+scc.machine.status.nofuel=The furnace has no fuel

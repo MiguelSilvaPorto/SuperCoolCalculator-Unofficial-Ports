@@ -89,6 +89,26 @@ public interface MachineTarget {
         return 32L;
     }
 
+    /** True when this machine can receive energy through the Supply Module. */
+    default boolean acceptsEnergy() {
+        return false;
+    }
+
+    /** Stored energy in FE/RF units. */
+    default long energyStored() {
+        return 0L;
+    }
+
+    /** Energy capacity in FE/RF units. */
+    default long energyCapacity() {
+        return 0L;
+    }
+
+    /** Inserts up to {@code amount} FE; returns how much was accepted. */
+    default long insertEnergy(long amount) {
+        return 0L;
+    }
+
     /** True when the machine has energy to run; a present machine without power cannot work now. */
     default boolean powered() {
         return true;

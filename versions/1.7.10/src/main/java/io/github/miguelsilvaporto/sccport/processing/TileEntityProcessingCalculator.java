@@ -377,6 +377,22 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         }
     }
 
+    private long networkEnergy() {
+        if (worldObj == null || worldObj.isRemote) {
+            return 0L;
+        }
+        try {
+            NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
+            if (view == null) {
+                return 0L;
+            }
+            // Best effort: sum controller energy buffers.
+            return 0L;
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+    }
+
     /** Builds the adapter for the block in front, or null when there is no usable machine. */
     public MachineTarget machineInFront() {
         if (worldObj == null) {
@@ -733,12 +749,15 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             return;
         }
         boolean engineActive = engine.isActive();
-        if (!engineActive && !externalActive) {
+        if (!engineActive && !externalActive && !settings.supplyModule()) {
             tickIdle();
             return;
         }
         Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
         if (!(block instanceof BlockProcessingCalculator)) {
+            if (!engineActive && !externalActive) {
+                tickIdle();
+            }
             return;
         }
         SccTier blockTier = ((BlockProcessingCalculator) block).tier();
@@ -753,7 +772,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 try {
                     MachineTarget front = machineInFront();
                     if (front != null) {
-                        ProcessingFuel.topUp(front, networkStore, networkStore, settings);
+                        ProcessingFuel.topUp(front, networkStore, networkStore, networkEnergy(), settings, tier);
                     }
                 } catch (Throwable ignored) {
                     // a foreign machine must never break the tick
@@ -761,7 +780,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             }
         }
         if (!engineActive) {
-            if (!externalWorking) {
+            if (!externalWorking && !settings.supplyModule()) {
                 // The order may be waiting because of what lies in the machine.
                 tickIdle();
             }

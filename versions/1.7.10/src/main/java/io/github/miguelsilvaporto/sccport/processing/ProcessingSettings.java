@@ -5,8 +5,12 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fluids.Fluid;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 
 /**
@@ -95,6 +99,9 @@ public final class ProcessingSettings {
     private boolean alsoJei = false;
     private boolean fuelItem = true;
     private boolean fuelFluid = false;
+    private ItemKey fuelItemKey;
+    private FluidKey fuelFluidKey;
+    private boolean fuelEnergy = false;
     private final SideModes sides = new SideModes();
 
     public boolean autoPull() {
@@ -253,6 +260,106 @@ public final class ProcessingSettings {
         fuelFluid = value;
     }
 
+    /** The item the player chose as fuel (null = none chosen). */
+    public ItemKey fuelItemKey() {
+        return fuelItemKey;
+    }
+
+    public void setFuelItemKey(ItemKey value) {
+        fuelItemKey = value;
+    }
+
+    public ItemStack fuelItemStack() {
+        return fuelItemKey == null ? null : fuelItemKey.toStack(1);
+    }
+
+    public void setFuelItemStack(ItemStack stack) {
+        setFuelItemKey(stack == null ? null : ItemKey.of(stack));
+    }
+
+    public void chooseFuel(ItemKey key) {
+        setFuelItemKey(key);
+    }
+
+    public void chooseFuel(ItemStack stack) {
+        setFuelItemStack(stack);
+    }
+
+    /** Alias for the chosen fuel item. */
+    public ItemKey chosenFuel() {
+        return fuelItemKey;
+    }
+
+    public ItemKey chosenFuelItem() {
+        return fuelItemKey;
+    }
+
+    public ItemKey fuelChoice() {
+        return fuelItemKey;
+    }
+
+    public ItemKey fuel() {
+        return fuelItemKey;
+    }
+
+    /** The fluid the player chose as fuel (null = none chosen). */
+    public FluidKey fuelFluidKey() {
+        return fuelFluidKey;
+    }
+
+    public void setFuelFluidKey(FluidKey value) {
+        fuelFluidKey = value;
+    }
+
+    public Fluid fuelFluidType() {
+        return fuelFluidKey == null ? null : fuelFluidKey.getFluid();
+    }
+
+    public void setFuelFluid(Fluid value) {
+        setFuelFluidKey(value == null ? null : FluidKey.of(value, null));
+    }
+
+    public void chooseFuelFluid(Fluid value) {
+        setFuelFluid(value);
+    }
+
+    public void chooseFuelFluid(FluidKey value) {
+        setFuelFluidKey(value);
+    }
+
+    public FluidKey chosenFluid() {
+        return fuelFluidKey;
+    }
+
+    public FluidKey chosenFluidKey() {
+        return fuelFluidKey;
+    }
+
+    /** Energy push switch (FE). */
+    public boolean fuelEnergy() {
+        return fuelEnergy;
+    }
+
+    public void setFuelEnergy(boolean value) {
+        fuelEnergy = value;
+    }
+
+    public boolean fe() {
+        return fuelEnergy;
+    }
+
+    public void setFe(boolean value) {
+        setFuelEnergy(value);
+    }
+
+    public boolean pushEnergy() {
+        return fuelEnergy;
+    }
+
+    public void setPushEnergy(boolean value) {
+        setFuelEnergy(value);
+    }
+
     public SideModes sides() {
         return sides;
     }
@@ -282,6 +389,9 @@ public final class ProcessingSettings {
         alsoJei = false;
         fuelItem = true;
         fuelFluid = false;
+        fuelItemKey = null;
+        fuelFluidKey = null;
+        fuelEnergy = false;
         for (int kind = 0; kind < SideModes.TYPES; kind++) {
             sides.reset(kind);
         }
@@ -305,6 +415,9 @@ public final class ProcessingSettings {
             && !alsoJei
             && fuelItem
             && !fuelFluid
+            && fuelItemKey == null
+            && fuelFluidKey == null
+            && !fuelEnergy
             && !sidesManual();
     }
 
@@ -333,6 +446,25 @@ public final class ProcessingSettings {
         tag.setBoolean("alsoJei", alsoJei);
         tag.setBoolean("fuelItem", fuelItem);
         tag.setBoolean("fuelFluid", fuelFluid);
+        if (fuelItemKey != null) {
+            net.minecraft.nbt.NBTTagCompound itemTag = new net.minecraft.nbt.NBTTagCompound();
+            fuelItemKey.writeToNBTTag(itemTag, 1);
+            tag.setTag("fuelItemKey", itemTag);
+        } else {
+            tag.removeTag("fuelItemKey");
+        }
+        if (fuelFluidKey != null) {
+            tag.setString("fuelFluidName", fuelFluidKey.getName());
+            if (fuelFluidKey.hasTag()) {
+                tag.setTag("fuelFluidTag", fuelFluidKey.getTag());
+            } else {
+                tag.removeTag("fuelFluidTag");
+            }
+        } else {
+            tag.removeTag("fuelFluidName");
+            tag.removeTag("fuelFluidTag");
+        }
+        tag.setBoolean("fuelEnergy", fuelEnergy);
         sides.writeToNBT(tag, "sides");
     }
 
@@ -381,6 +513,36 @@ public final class ProcessingSettings {
         }
         if (tag.hasKey("fuelFluid")) {
             fuelFluid = tag.getBoolean("fuelFluid");
+        }
+        fuelItemKey = null;
+        if (tag.hasKey("fuelItemKey")) {
+            try {
+                net.minecraft.item.ItemStack stack = net.minecraft.item.ItemStack
+                    .loadItemStackFromNBT(tag.getCompoundTag("fuelItemKey"));
+                if (stack != null) {
+                    fuelItemKey = ItemKey.of(stack);
+                }
+            } catch (Throwable ignored) {
+                fuelItemKey = null;
+            }
+        }
+        fuelFluidKey = null;
+        if (tag.hasKey("fuelFluidName")) {
+            try {
+                net.minecraftforge.fluids.Fluid fluid = net.minecraftforge.fluids.FluidRegistry
+                    .getFluid(tag.getString("fuelFluidName"));
+                net.minecraft.nbt.NBTTagCompound fluidTag = tag.hasKey("fuelFluidTag")
+                    ? tag.getCompoundTag("fuelFluidTag")
+                    : null;
+                if (fluid != null) {
+                    fuelFluidKey = FluidKey.of(fluid, fluidTag);
+                }
+            } catch (Throwable ignored) {
+                fuelFluidKey = null;
+            }
+        }
+        if (tag.hasKey("fuelEnergy")) {
+            fuelEnergy = tag.getBoolean("fuelEnergy");
         }
         sides.readFromNBT(tag, "sides");
     }
