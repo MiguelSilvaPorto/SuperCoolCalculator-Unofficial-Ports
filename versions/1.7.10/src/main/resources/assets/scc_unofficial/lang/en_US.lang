@@ -366,6 +366,12 @@ scc.help.setting.calcRangeBonusYellowStar=Network devices (Yellow Star): range i
 scc.help.setting.calcRangeBonusBlueGiant=Network devices (Blue Giant): range in blocks a device adds to the network (-1 = use the built-in tier values).
 scc.help.setting.calcRangeBonusNeutronStar=Network devices (Neutron Star): range in blocks a device adds to the network (-1 = use the built-in tier values).
 scc.help.setting.calcRangeBonusSingularity=Network devices (Singularity): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.cradleSpeed=Stellar Cradle: how fast star lifetimes run, in percent (100 = normal).
+scc.help.setting.cradleRange=Stellar Cradle: range of gravitational interference and black hole mergers, in blocks.
+scc.help.setting.cradleHoleMerges=Stellar Cradle: how many other black holes one black hole may absorb (0 = they never merge). Each one raises its limit by cradleHoleMergeBonus.
+scc.help.setting.cradleHoleMergeBonus=Stellar Cradle: FE/t more limit for each absorbed black hole (10,000 = 10 more items eaten per second).
+scc.help.setting.cradleFoodPerChronon=Stellar Cradle: how many eaten food items make one Chronon in a black hole (0 = none).
+scc.help.setting.cradleBlast=Stellar Cradle: does a failed supernova explode and break blocks?
 scc.jei.star_forging=Star Forge
 scc.jei.star_forging.tip=The pylons charge the forge with this much power per item, then the workpiece rises one tier. Up to 64 go through in one reaction.
 scc.jei.star_anvil=Star Anvil

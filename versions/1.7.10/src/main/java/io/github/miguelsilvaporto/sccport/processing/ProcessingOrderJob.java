@@ -1786,13 +1786,19 @@ public final class ProcessingOrderJob {
             configured = ControllerConfig.get()
                 .parallelSteps();
         } catch (Throwable ignored) {
-            // keep the original default
+            SccLog.warning(
+                SccLog.Part.PROCESSING,
+                "Could not read controller parallel steps; using the default",
+                ignored);
         }
         int accelerators = 0;
         try {
             accelerators = host.accelerators();
         } catch (Throwable ignored) {
-            // world-free host or broken network: no bonus steps
+            SccLog.warning(
+                SccLog.Part.PROCESSING,
+                "Could not read network accelerators for a processing order; using none",
+                ignored);
         }
         return JobAccelerators.parallelSteps(configured, accelerators);
     }
@@ -3493,6 +3499,7 @@ public final class ProcessingOrderJob {
             try {
                 job.abortState = State.valueOf(tag.getString("abortState"));
             } catch (RuntimeException ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "Could not read processing abort state; using failed", ignored);
                 job.abortState = State.FAILED;
             }
             job.abortMessage = tag.getString("abortMessage");
@@ -3543,11 +3550,13 @@ public final class ProcessingOrderJob {
         try {
             job.state = State.valueOf(tag.getString("state"));
         } catch (RuntimeException ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Could not read processing order state; using running", ignored);
             job.state = State.RUNNING;
         }
         try {
             job.returnState = State.valueOf(tag.getString("returnState"));
         } catch (RuntimeException ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "Could not read processing return state; using done", ignored);
             job.returnState = State.DONE;
         }
         job.cancelRequested = tag.getBoolean("cancelRequested");

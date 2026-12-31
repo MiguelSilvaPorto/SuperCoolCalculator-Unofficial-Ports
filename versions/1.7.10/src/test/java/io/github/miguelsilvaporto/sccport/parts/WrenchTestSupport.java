@@ -76,6 +76,13 @@ import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.cradle.BlockConfinementCoil;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleDeck;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleObelisk;
+import io.github.miguelsilvaporto.sccport.cradle.BlockGreatCradle;
+import io.github.miguelsilvaporto.sccport.cradle.BlockMiniSun;
+import io.github.miguelsilvaporto.sccport.cradle.BlockOrbitLight;
+import io.github.miguelsilvaporto.sccport.cradle.BlockStellarCradle;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
@@ -279,6 +286,14 @@ final class WrenchTestSupport {
         add(starlight);
         Gear.STARLIGHT = starlight;
         add(new BlockGravityLift());
+        add(new BlockStellarCradle());
+        add(new BlockGreatCradle(5));
+        add(new BlockGreatCradle(7));
+        add(new BlockConfinementCoil());
+        add(new BlockCradleDeck());
+        add(new BlockCradleObelisk());
+        add(new BlockMiniSun());
+        add(new BlockOrbitLight());
 
         BlockInterface iface = new BlockInterface();
         BlockRequester requester = new BlockRequester();

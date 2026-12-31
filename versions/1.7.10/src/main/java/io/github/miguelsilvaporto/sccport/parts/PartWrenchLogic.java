@@ -25,6 +25,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
@@ -349,6 +350,11 @@ public final class PartWrenchLogic {
                     hostTile = world.getTileEntity(x, y, z);
                 }
             } catch (Throwable ignored) {
+                SccLog.warning(
+                    SccLog.Part.NETWORK,
+                    "PartWrenchLogic.dismantle",
+                    "Could not read the block tile entity before dismantling its facade",
+                    ignored);
                 hostTile = null;
             }
             if (hostTile instanceof FacadeHost && ((FacadeHost) hostTile).hasFacade()) {

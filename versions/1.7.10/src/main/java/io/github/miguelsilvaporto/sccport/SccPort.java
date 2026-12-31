@@ -120,6 +120,7 @@ public class SccPort {
     public static final int GUI_SECURITY = 14;
     /** Cable-side Security Terminal panels use GUI_SECURITY_BASE + side (15..20). */
     public static final int GUI_SECURITY_BASE = 15;
+    public static final int GUI_STELLAR_CRADLE = 21;
 
     @Mod.Instance(MODID)
     public static SccPort instance;
@@ -183,7 +184,7 @@ public class SccPort {
         network.registerMessage(TerminalResyncHandler.class, TerminalResyncMessage.class, 3, Side.SERVER);
         network.registerMessage(TerminalLayoutHandler.class, TerminalLayoutMessage.class, 4, Side.SERVER);
         network.registerMessage(TerminalLayoutSyncHandler.class, TerminalLayoutSyncMessage.class, 5, Side.CLIENT);
-        network.registerMessage(TerminalReadingHandler.class, TerminalReadingMessage.class, 8, Side.CLIENT);
+        network.registerMessage(TerminalReadingHandler.class, TerminalReadingMessage.class, 11, Side.CLIENT);
         network.registerMessage(NoticeMessage.Handler.class, NoticeMessage.class, 9, Side.CLIENT);
         network.registerMessage(SccReportHandler.class, SccReportMessage.class, 10, Side.CLIENT);
         network.registerMessage(
@@ -386,6 +387,9 @@ public class SccPort {
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        io.github.miguelsilvaporto.sccport.cradle.SunLights.clear();
+        io.github.miguelsilvaporto.sccport.cradle.MiniSunItem.clearCooldowns();
+        io.github.miguelsilvaporto.sccport.cradle.CradleTracker.clear();
         VaultStorage.serverStopped();
         WorkLoad.clear();
         StockLog.clear();

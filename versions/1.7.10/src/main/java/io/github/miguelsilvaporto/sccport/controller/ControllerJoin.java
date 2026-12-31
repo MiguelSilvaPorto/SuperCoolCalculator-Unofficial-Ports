@@ -40,6 +40,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.logic.BlockLogicCalculator;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
@@ -647,6 +648,10 @@ public final class ControllerJoin {
                     return false;
                 }
             } catch (Throwable error) {
+                SccLog.warning(
+                    SccLog.Part.ORDER,
+                    "Could not check autocrafting recipes for " + item + "; order not started",
+                    error);
                 states.set(item, OrderState.NONE);
                 return false;
             }
@@ -666,6 +671,10 @@ public final class ControllerJoin {
             try {
                 live = copyStock(items.list());
             } catch (Throwable error) {
+                SccLog.warning(
+                    SccLog.Part.ORDER,
+                    "Could not read network stock for autocrafting " + item + "; order not started",
+                    error);
                 states.set(item, OrderState.NONE);
                 return false;
             }
@@ -716,6 +725,7 @@ public final class ControllerJoin {
                     OrderServer.submitControllerJob(job, done);
                 }
             } catch (Throwable error) {
+                SccLog.warning(SccLog.Part.ORDER, "Could not submit autocrafting plan for " + item, error);
                 states.finishPlanFailure(item, token, CraftProbe.cannot(String.valueOf(error)));
                 return false;
             }
@@ -765,6 +775,10 @@ public final class ControllerJoin {
             try {
                 current = copyStock(items.list());
             } catch (Throwable listError) {
+                SccLog.warning(
+                    SccLog.Part.ORDER,
+                    "Could not read network stock after autocrafting " + item + "; order discarded",
+                    listError);
                 states.finishStale(item, token);
                 return;
             }
@@ -774,6 +788,10 @@ public final class ControllerJoin {
             try {
                 fresh = nowTarget == targetCount && stillHasInputs(current, plan) && stillHasFluids(plan);
             } catch (Throwable freshError) {
+                SccLog.warning(
+                    SccLog.Part.ORDER,
+                    "Could not check autocrafting inputs for " + item + "; order discarded",
+                    freshError);
                 fresh = false;
             }
             if (!fresh) {

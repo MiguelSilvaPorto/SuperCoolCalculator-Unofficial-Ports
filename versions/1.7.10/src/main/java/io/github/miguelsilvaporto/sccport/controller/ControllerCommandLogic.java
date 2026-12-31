@@ -83,7 +83,8 @@ public final class ControllerCommandLogic {
         "calcParallelJobsSingularity", "calcEnergyPerTickBasic", "calcEnergyPerTickRedDwarf",
         "calcEnergyPerTickYellowStar", "calcEnergyPerTickBlueGiant", "calcEnergyPerTickNeutronStar",
         "calcEnergyPerTickSingularity", "calcRangeBonusBasic", "calcRangeBonusRedDwarf", "calcRangeBonusYellowStar",
-        "calcRangeBonusBlueGiant", "calcRangeBonusNeutronStar", "calcRangeBonusSingularity" };
+        "calcRangeBonusBlueGiant", "calcRangeBonusNeutronStar", "calcRangeBonusSingularity", "cradleSpeed",
+        "cradleRange", "cradleHoleMerges", "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast" };
 
     private ControllerCommandLogic() {}
 
@@ -205,6 +206,18 @@ public final class ControllerCommandLogic {
                 return ControllerConfig.MIN_WORMHOLE_REMOTE_OPEN + "-" + ControllerConfig.MAX_WORMHOLE_REMOTE_OPEN;
             case "wormholeBlockedDimensions":
                 return "comma-separated ids";
+            case "cradleSpeed":
+                return ControllerConfig.MIN_CRADLE_SPEED + "-" + ControllerConfig.MAX_CRADLE_SPEED;
+            case "cradleRange":
+                return ControllerConfig.MIN_CRADLE_RANGE + "-" + ControllerConfig.MAX_CRADLE_RANGE;
+            case "cradleHoleMerges":
+                return ControllerConfig.MIN_CRADLE_HOLE_MERGES + "-" + ControllerConfig.MAX_CRADLE_HOLE_MERGES;
+            case "cradleHoleMergeBonus":
+                return ControllerConfig.MIN_CRADLE_HOLE_MERGE_BONUS + "-"
+                    + ControllerConfig.MAX_CRADLE_HOLE_MERGE_BONUS;
+            case "cradleFoodPerChronon":
+                return ControllerConfig.MIN_CRADLE_FOOD_PER_CHRONON + "-"
+                    + ControllerConfig.MAX_CRADLE_FOOD_PER_CHRONON;
             default:
                 if (name.startsWith("breakBlocks")) {
                     return ControllerConfig.MIN_BREAK_BLOCKS + "-" + ControllerConfig.MAX_BREAK_BLOCKS;
@@ -239,7 +252,8 @@ public final class ControllerCommandLogic {
             || "overdrive".equals(name)
             || "wormholeLeashed".equals(name)
             || "wormholeRemoteShared".equals(name)
-            || "wormholePreview".equals(name);
+            || "wormholePreview".equals(name)
+            || "cradleBlast".equals(name);
     }
 
     private static String match(String word) {

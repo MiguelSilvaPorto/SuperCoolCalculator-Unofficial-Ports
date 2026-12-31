@@ -106,6 +106,11 @@ public final class StructureHintText {
                 return tr("scc.gui.harvester.state.incomplete.great", "Needs every deck mirror and mast");
             case GREAT_CRAFTER:
                 return tr("scc.gui.greatcrafter.build", "Build the multiblock to craft");
+            case CRADLE:
+                if (kind.normalizedSize(size) <= 3) {
+                    return tr("scc.gui.cradle.state.incomplete", "Needs eight frames and four confinement coils");
+                }
+                return tr("scc.gui.cradle.state.incomplete.great", "Needs every deck block and obelisk");
             default:
                 return null;
         }

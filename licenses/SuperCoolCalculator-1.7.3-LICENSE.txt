@@ -1627,3 +1627,46 @@ Wormhole Gate and Wormhole Remote:
   -> versions/1.7.10/src/main/resources/assets/scc_wormhole/textures/effect/
   -> versions/1.7.10/src/main/resources/assets/scc_wormhole/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_wormhole/lang/pt_BR.lang
+
+Stellar Cradle, Chronon source, great cradles and Mini Sun (adapted from 1.7.3):
+- de/scc/calculator/star/StellarCradleBlockEntity.java, StellarCradleBlock.java,
+  GreatCradleBlock.java, ConfinementCoilBlock.java, CradleDeckBlock.java, CradleObeliskBlock.java,
+  StellarCradleMenu.java, star/StarForgingRecipe.java, client/star/CradleShow.java,
+  client/star/CradleClient.java, client/star/StellarCradleRenderer.java (ignition, star life,
+  day/moon bonuses, supernova barrier and yields, pulsar spin/fuel/collapse, black hole
+  diet/hunger/Chronon/merges, keep burning, order food, interference, filters and NBT layout)
+- de/scc/calculator/gear/StellarGear.java and gear/MiniSunBlock.java, MiniSunBlockEntity.java,
+  MiniSunItem.java, MiniSunEntity.java, OrbitLightBlock.java, client/gear/MiniSunRenderer.java
+  (250k FE buffer, 10 FE/t, orbit lights, crop growth, spawn guard, thrown placement and energy copy)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cradle/ (main classes)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cradle/client/ (GUI, ISBRH,
+     TESR and Mini Sun renderer)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/ (shared CRADLE
+     structure, deck/obelisk/coil parts and ghost support)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerConfig.java
+     and ControllerCommandLogic.java (cradle server settings)
+- x/data/scc/recipe/{stellar_cradle,confinement_coil,cradle_deck,cradle_obelisk,mini_sun}.json
+  and Star Forge recipe JSON for big_stellar_cradle / huge_stellar_cradle; fallback ingredients
+  documented in docs/research/stellar-cradle.md
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeRecipes.java
+- x/assets/scc/textures/block/cradle/*.png and *.png.mcmeta (91 files)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/cradle/
+- x/assets/scc/textures/block/stellar_cradle/winding.png, top_c.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/stellar_cradle/
+- x/assets/scc/textures/item/mini_sun.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/mini_sun.png
+- x/assets/scc/models/block/cradle/*.json (46 files)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/star_parts/cradle/
+- x/assets/scc/models/block/{confinement_coil,stellar_cradle,mini_sun}.json and
+  models/block/stellar_cradle/{coil,ring}.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/star_parts/
+- x/assets/scc/lang/en_us.json and pt_br.json (cradle window, stage, tooltip, Chronon and Mini Sun
+  texts) and the original CradleShow/StellarCradle screen labels
+  -> versions/1.7.10/src/main/resources/assets/scc_cradle/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_cradle/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang and pt_BR.lang
+- de/scc/calculator/client/screen/StellarCradleScreen.java (window layout, slots, buttons, star viewport,
+  diet grid, tooltips and action packet)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cradle/client/GuiStellarCradle.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cradle/ContainerStellarCradle.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/cradle/CradleActionMessage.java

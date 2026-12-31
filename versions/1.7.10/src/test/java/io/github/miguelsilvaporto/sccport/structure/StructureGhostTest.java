@@ -23,6 +23,9 @@ import net.minecraft.tileentity.TileEntity;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.cradle.BlockConfinementCoil;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleDeck;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleObelisk;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
 import io.github.miguelsilvaporto.sccport.crafter.Multiblock;
@@ -49,7 +52,8 @@ class StructureGhostTest {
     private static Case[] cases() {
         return new Case[] { new Case(StructureKind.STAR_FORGE, 0), new Case(StructureKind.SKY_HARVESTER, 1),
             new Case(StructureKind.SKY_HARVESTER, 3), new Case(StructureKind.SKY_HARVESTER, 5),
-            new Case(StructureKind.GREAT_CRAFTER, 3), new Case(StructureKind.GREAT_CRAFTER, 5) };
+            new Case(StructureKind.GREAT_CRAFTER, 3), new Case(StructureKind.GREAT_CRAFTER, 5),
+            new Case(StructureKind.CRADLE, 3), new Case(StructureKind.CRADLE, 5), new Case(StructureKind.CRADLE, 7) };
     }
 
     private static Block blockFor(StructurePartKind kind) {
@@ -66,6 +70,12 @@ class StructureGhostTest {
                 return new BlockCrafterLattice();
             case CRAFTER_SPIRE:
                 return new BlockCrafterSpire();
+            case CONFINEMENT_COIL:
+                return new BlockConfinementCoil();
+            case CRADLE_DECK:
+                return new BlockCradleDeck();
+            case CRADLE_OBELISK:
+                return new BlockCradleObelisk();
             default:
                 throw new IllegalArgumentException(String.valueOf(kind));
         }

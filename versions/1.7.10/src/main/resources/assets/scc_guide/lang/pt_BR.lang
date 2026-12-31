@@ -292,7 +292,7 @@ scc.guide.stellar_gear.modules2=Módulos são feitos na Forja Estelar. Cada mód
 scc.guide.stellar_gear.anvil=Bigorna Estelar
 scc.guide.stellar_gear.anvil1=Clique direito na Bigorna Estelar para abri-la. Coloque equipamento no slot superior (Broca, Lâmina, Arco, Escudo Estelar ou peça Exo) e um aditivo no inferior: o próximo Núcleo Estelar do nível, um Módulo Estelar, a Melhoria de Mineração Total (Broca) ou um Elytra (peitoral Exo nível 5 para Asas Estelares). Pressione Melhorar para aplicar e consumir um aditivo.
 scc.guide.stellar_gear.anvil2=Uma Lâmina Estelar pode receber ressonância pelo botão Ressonância: cada ponto custa Chronon igual ao novo nível de ressonância no inventário principal e adiciona 1,0 de dano; o limite padrão é 50 (ajuste do servidor, 0 desativa).
-scc.guide.stellar_gear.anvil3=Chronon e Fragmentos Estelares não têm fonte de sobrevivência nesta versão (Berço Estelar e meteoritos não foram portados); ficam disponíveis no criativo ou por suprimento do servidor. Nove Fragmentos Estelares fazem uma Brasa de Anã Vermelha.
+scc.guide.stellar_gear.anvil3=Chronon é produzido por um buraco negro do Berço Estelar a partir de itens e fluidos filtrados (40 itens de comida por Chronon por padrão) e entregue à rede ou ao slot de saída. Fragmentos Estelares continuam sem fonte de sobrevivência porque os meteoritos não foram portados; use o criativo ou suprimento do servidor. Nove Fragmentos Estelares fazem uma Brasa de Anã Vermelha.
 scc.guide.stellar_gear.anvil4=A bigorna guarda seus dois slots no bloco; quebrá-la solta o equipamento e o aditivo guardados sem perda.
 
 # Cabeamento
@@ -354,8 +354,8 @@ scc.guide.terminals.window3=Arraste a alça inferior direita em janelas que não
 scc.guide.terminals.window4=Fechar uma janela nunca solta o conteúdo; grades de armazenamento e de fabricação ficam salvas no bloco.
 scc.guide.terminals.hidden=Entradas ocultas
 scc.guide.terminals.hidden1=Itens ocultos no NEI (hiddenitems.cfg) são deixados fora da lista de fabricáveis sem estoque, dos recentes e dos fixados; o que está no armazenamento sempre aparece. Esta versão não tem gesto separado de ocultar dentro do terminal.
-scc.guide.terminals.hole1=O Berço Estelar, seu buraco negro e o descarte pelo terminal não existem nesta versão. Use o Destruidor ou uma lata de lixo.
-scc.guide.terminals.hole2=Nada neste manual exige o Berço Estelar; ele é omitido junto com meteoritos e recursos do cosmos.
+scc.guide.terminals.hole1=O Berço Estelar e seu buraco negro estão disponíveis; filtre itens ou baldes de fluido na janela do berço para alimentar o buraco negro e produzir Chronon. O terminal não tem botão de descarte de itens; use o Destruidor, uma lata de lixo ou o filtro do berço.
+scc.guide.terminals.hole2=O Berço Estelar é construído como berço 3x3 ou berço grande 5x5/7x7; meteoritos e os outros recursos do cosmos continuam fora desta versão.
 scc.guide.terminals.crafting=Terminal de Fabricação
 scc.guide.terminals.crafting1=A mesma grade de armazenamento com uma grade 3x3 e slot de resultado. A grade pertence ao bloco, não à janela, e sobrevive ao fechamento para todos os jogadores.
 scc.guide.terminals.crafting2=Clique no resultado para fabricar um para o cursor, Shift+clique para fabricar o máximo que caiba. Após cada fabricação a grade reabastece slots vazios do padrão a partir do armazenamento; o botão Limpar devolve a grade à rede e esquece os padrões.
@@ -526,12 +526,12 @@ scc.guide.forge.upgrades1=O slot superior esquerdo aceita até quatro Acelerador
 scc.guide.forge.upgrades2=Cada Acelerador encurta a reação em 18%% (mínimo 8 ticks), acelera a carga dos pilares em 50%% e aumenta o custo de energia em 12%%.
 scc.guide.forge.upgrades3=Cada Regulador economiza 7%% de energia. Quatro de cada dão cerca de 3,5x mais velocidade por 20%% mais energia.
 scc.guide.forge.materials=Materiais estelares
-scc.guide.forge.materials1=A matéria estelar vem da Colheitadeira Celeste e vira Aço Estelar, prismas e materiais de nível maior na Forja. Chronon e Fragmentos Estelares não têm fonte de sobrevivência nesta versão, então só existem no criativo ou por suprimento do servidor.
-scc.guide.forge.materials2=Nove Fragmentos Estelares fazem uma Brasa de Anã Vermelha. Fragmentos Estelares e Chronon ficam fora do loot do mundo porque meteoritos e o Berço Estelar não foram portados.
+scc.guide.forge.materials1=A matéria estelar vem da Colheitadeira Celeste e vira Aço Estelar, prismas e materiais de nível maior na Forja. O Chronon vem de um buraco negro do Berço Estelar (itens e fluidos filtrados, 40 itens de comida cada por padrão); Fragmentos Estelares continuam sem fonte de sobrevivência nesta versão.
+scc.guide.forge.materials2=Nove Fragmentos Estelares fazem uma Brasa de Anã Vermelha. Fragmentos Estelares e Chronon de meteoritos ficam fora do loot do mundo porque meteoritos não foram portados; construa um Berço Estelar para obter Chronon.
 scc.guide.forge.anvil=Bigorna Estelar e ressonância
 scc.guide.forge.anvil1=A Bigorna Estelar melhora equipamentos e monta módulos. Ponha o equipamento no slot superior e um Núcleo Estelar compatível, módulo, Melhoria de Mineração Total ou Elytra no inferior; pressione Melhorar.
 scc.guide.forge.anvil2=A ressonância da lâmina custa Chronon do inventário principal do jogador (custo igual ao novo nível de ressonância); o limite padrão é 50 e 0 desativa.
-scc.guide.forge.anvil3=Chronon não tem fonte de sobrevivência nesta versão, então a ressonância da lâmina precisa do criativo/suprimento do servidor; Asas Estelares também precisam de um Elytra de outra fonte.
+scc.guide.forge.anvil3=Chronon vem do buraco negro de um Berço Estelar; sem um, a ressonância da lâmina precisa do criativo/suprimento do servidor. Asas Estelares também precisam de um Elytra de outra fonte.
 scc.guide.forge.anvil4=A bigorna guarda seus dois slots no bloco; fechar a janela ou quebrar o bloco solta/devolve os itens sem alteração.
 
 # Itens e Ferramentas

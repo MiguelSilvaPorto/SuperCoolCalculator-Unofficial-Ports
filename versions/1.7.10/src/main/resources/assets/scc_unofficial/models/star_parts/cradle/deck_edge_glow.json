@@ -1,0 +1,138 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "gl_deck_groove": "scc:block/cradle/gl_deck_groove",
+  "gl_deck_rim": "scc:block/cradle/gl_deck_rim",
+  "gl_edge": "scc:block/cradle/gl_edge",
+  "particle": "scc:block/cradle/side_deck"
+ },
+ "elements": [
+  {
+   "from": [
+    0.45,
+    2,
+    0.45
+   ],
+   "to": [
+    15.55,
+    4,
+    15.55
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.45,
+      12,
+      15.55,
+      14
+     ],
+     "texture": "#gl_deck_groove",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "south": {
+     "uv": [
+      0.45,
+      12,
+      15.55,
+      14
+     ],
+     "texture": "#gl_deck_groove",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "east": {
+     "uv": [
+      0.45,
+      12,
+      15.55,
+      14
+     ],
+     "texture": "#gl_deck_groove",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "west": {
+     "uv": [
+      0.45,
+      12,
+      15.55,
+      14
+     ],
+     "texture": "#gl_deck_groove",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6,
+    -0.05
+   ],
+   "to": [
+    16,
+    8,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      8,
+      16,
+      10
+     ],
+     "texture": "#gl_deck_rim",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    7,
+    2
+   ],
+   "to": [
+    16,
+    7.05,
+    3
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      0,
+      2,
+      16,
+      3
+     ],
+     "texture": "#gl_edge",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  }
+ ],
+ "render_type": "minecraft:translucent"
+}

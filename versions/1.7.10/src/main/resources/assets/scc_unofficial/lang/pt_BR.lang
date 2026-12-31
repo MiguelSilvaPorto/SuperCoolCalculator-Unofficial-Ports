@@ -366,6 +366,12 @@ scc.help.setting.calcRangeBonusYellowStar=Dispositivos de rede (Estrela Amarela)
 scc.help.setting.calcRangeBonusBlueGiant=Dispositivos de rede (Gigante Azul): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
 scc.help.setting.calcRangeBonusNeutronStar=Dispositivos de rede (Estrela de Nêutrons): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
 scc.help.setting.calcRangeBonusSingularity=Dispositivos de rede (Singularidade): alcance em blocos que um dispositivo adiciona à rede (-1 = usar os valores integrados do tier).
+scc.help.setting.cradleSpeed=Berço Estelar: velocidade da vida das estrelas, em porcentagem (100 = normal).
+scc.help.setting.cradleRange=Berço Estelar: alcance da interferência gravitacional e da fusão de buracos negros, em blocos.
+scc.help.setting.cradleHoleMerges=Berço Estelar: quantos outros buracos negros um buraco negro pode absorver (0 = nunca se fundem). Cada um aumenta o limite em cradleHoleMergeBonus.
+scc.help.setting.cradleHoleMergeBonus=Berço Estelar: FE/t a mais de limite por buraco negro absorvido (10.000 = 10 itens a mais comidos por segundo).
+scc.help.setting.cradleFoodPerChronon=Berço Estelar: quantos itens de alimento devorados geram um Chronon num buraco negro (0 = nenhum).
+scc.help.setting.cradleBlast=Berço Estelar: uma supernova fracassada explode e quebra blocos?
 scc.jei.star_forging=Forja Estelar
 scc.jei.star_forging.tip=Os pilares carregam a forja com esta quantidade de energia por item, e então a peça sobe um nível. Até 64 passam numa única reação.
 scc.jei.star_anvil=Bigorna Estelar

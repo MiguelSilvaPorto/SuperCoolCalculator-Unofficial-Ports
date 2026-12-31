@@ -76,13 +76,13 @@ class NeiRecipePagesTest {
     void forgePagesMirrorEveryStarForgeRecipeAndMatchInputsAndMatters() {
         NeiRecipePages index = new NeiRecipePages();
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(98, recipes.size());
+        assertEquals(100, recipes.size());
         assertEquals(
             recipes.size(),
             index.forging()
                 .size());
         assertEquals(
-            98,
+            100,
             index.pages(NeiPage.Kind.STAR_FORGING)
                 .size());
 
@@ -531,7 +531,7 @@ class NeiRecipePagesTest {
             assertTrue(index.isCatalyst(NeiPage.Kind.STAR_FORGING, forge));
             assertTrue(index.isCatalyst(NeiPage.Kind.STAR_ANVIL, anvil));
             assertEquals(
-                98,
+                100,
                 index.forUsage(NeiPage.Kind.STAR_FORGING, forge)
                     .size());
             assertEquals(
@@ -539,7 +539,7 @@ class NeiRecipePagesTest {
                 index.forUsage(NeiPage.Kind.STAR_ANVIL, anvil)
                     .size());
             assertEquals(
-                98,
+                100,
                 index.forUsage(forge)
                     .size());
             assertEquals(
@@ -558,9 +558,9 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(233, order.length);
+        assertEquals(240, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
-        assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
+        assertEquals(2, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
             assertTrue(tabNames.contains(exception), exception);
         }

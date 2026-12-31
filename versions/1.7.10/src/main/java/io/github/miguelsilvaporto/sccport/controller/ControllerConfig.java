@@ -93,6 +93,23 @@ public final class ControllerConfig {
     public static final String[] BREAKING_TIERS = { "Basic", "RedDwarf", "YellowStar", "BlueGiant", "NeutronStar",
         "Singularity" };
 
+    public static final int DEFAULT_CRADLE_SPEED = 100;
+    public static final int DEFAULT_CRADLE_RANGE = 64;
+    public static final int DEFAULT_CRADLE_HOLE_MERGES = 1;
+    public static final int DEFAULT_CRADLE_HOLE_MERGE_BONUS = 10000;
+    public static final int DEFAULT_CRADLE_FOOD_PER_CHRONON = 40;
+    public static final boolean DEFAULT_CRADLE_BLAST = false;
+    public static final int MIN_CRADLE_SPEED = 1;
+    public static final int MAX_CRADLE_SPEED = 100000000;
+    public static final int MIN_CRADLE_RANGE = 0;
+    public static final int MAX_CRADLE_RANGE = 1024;
+    public static final int MIN_CRADLE_HOLE_MERGES = 0;
+    public static final int MAX_CRADLE_HOLE_MERGES = 1000;
+    public static final int MIN_CRADLE_HOLE_MERGE_BONUS = 0;
+    public static final int MAX_CRADLE_HOLE_MERGE_BONUS = 100000000;
+    public static final int MIN_CRADLE_FOOD_PER_CHRONON = 0;
+    public static final int MAX_CRADLE_FOOD_PER_CHRONON = 1000000;
+
     private static ControllerConfig global = new ControllerConfig();
 
     private boolean power = DEFAULT_POWER;
@@ -125,6 +142,12 @@ public final class ControllerConfig {
     private boolean wormholeRemoteShared = DEFAULT_WORMHOLE_REMOTE_SHARED;
     private boolean wormholePreview = DEFAULT_WORMHOLE_PREVIEW;
     private int[] wormholeBlockedDimensions = DEFAULT_WORMHOLE_BLOCKED_DIMENSIONS.clone();
+    private int cradleSpeed = DEFAULT_CRADLE_SPEED;
+    private int cradleRange = DEFAULT_CRADLE_RANGE;
+    private int cradleHoleMerges = DEFAULT_CRADLE_HOLE_MERGES;
+    private int cradleHoleMergeBonus = DEFAULT_CRADLE_HOLE_MERGE_BONUS;
+    private int cradleFoodPerChronon = DEFAULT_CRADLE_FOOD_PER_CHRONON;
+    private boolean cradleBlast = DEFAULT_CRADLE_BLAST;
 
     public static ControllerConfig get() {
         return global;
@@ -179,6 +202,12 @@ public final class ControllerConfig {
         copy.wormholeRemoteShared = wormholeRemoteShared;
         copy.wormholePreview = wormholePreview;
         copy.wormholeBlockedDimensions = wormholeBlockedDimensions.clone();
+        copy.cradleSpeed = cradleSpeed;
+        copy.cradleRange = cradleRange;
+        copy.cradleHoleMerges = cradleHoleMerges;
+        copy.cradleHoleMergeBonus = cradleHoleMergeBonus;
+        copy.cradleFoodPerChronon = cradleFoodPerChronon;
+        copy.cradleBlast = cradleBlast;
         return copy;
     }
 
@@ -536,6 +565,57 @@ public final class ControllerConfig {
         return text.toString();
     }
 
+    public int cradleSpeed() {
+        return cradleSpeed;
+    }
+
+    public void setCradleSpeed(int value) {
+        cradleSpeed = value < MIN_CRADLE_SPEED ? DEFAULT_CRADLE_SPEED : Math.min(MAX_CRADLE_SPEED, value);
+    }
+
+    public int cradleRange() {
+        return cradleRange;
+    }
+
+    public void setCradleRange(int value) {
+        cradleRange = value < MIN_CRADLE_RANGE ? DEFAULT_CRADLE_RANGE : Math.min(MAX_CRADLE_RANGE, value);
+    }
+
+    public int cradleHoleMerges() {
+        return cradleHoleMerges;
+    }
+
+    public void setCradleHoleMerges(int value) {
+        cradleHoleMerges = value < MIN_CRADLE_HOLE_MERGES ? DEFAULT_CRADLE_HOLE_MERGES
+            : Math.min(MAX_CRADLE_HOLE_MERGES, value);
+    }
+
+    public int cradleHoleMergeBonus() {
+        return cradleHoleMergeBonus;
+    }
+
+    public void setCradleHoleMergeBonus(int value) {
+        cradleHoleMergeBonus = value < MIN_CRADLE_HOLE_MERGE_BONUS ? DEFAULT_CRADLE_HOLE_MERGE_BONUS
+            : Math.min(MAX_CRADLE_HOLE_MERGE_BONUS, value);
+    }
+
+    public int cradleFoodPerChronon() {
+        return cradleFoodPerChronon;
+    }
+
+    public void setCradleFoodPerChronon(int value) {
+        cradleFoodPerChronon = value < MIN_CRADLE_FOOD_PER_CHRONON ? DEFAULT_CRADLE_FOOD_PER_CHRONON
+            : Math.min(MAX_CRADLE_FOOD_PER_CHRONON, value);
+    }
+
+    public boolean cradleBlast() {
+        return cradleBlast;
+    }
+
+    public void setCradleBlast(boolean value) {
+        cradleBlast = value;
+    }
+
     private static int clampTier(int tier) {
         return Math.max(0, Math.min(DEFAULT_BREAK_BLOCKS.length - 1, tier));
     }
@@ -609,6 +689,54 @@ public final class ControllerConfig {
                 return false;
             }
             setWormholeBlockedDimensions(parsed);
+            return true;
+        }
+        if ("cradleBlast".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            cradleBlast = bool.booleanValue();
+            return true;
+        }
+        if ("cradleSpeed".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_SPEED || number > MAX_CRADLE_SPEED) {
+                return false;
+            }
+            cradleSpeed = number;
+            return true;
+        }
+        if ("cradleRange".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_RANGE || number > MAX_CRADLE_RANGE) {
+                return false;
+            }
+            cradleRange = number;
+            return true;
+        }
+        if ("cradleHoleMerges".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_HOLE_MERGES || number > MAX_CRADLE_HOLE_MERGES) {
+                return false;
+            }
+            cradleHoleMerges = number;
+            return true;
+        }
+        if ("cradleHoleMergeBonus".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_HOLE_MERGE_BONUS || number > MAX_CRADLE_HOLE_MERGE_BONUS) {
+                return false;
+            }
+            cradleHoleMergeBonus = number;
+            return true;
+        }
+        if ("cradleFoodPerChronon".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_CRADLE_FOOD_PER_CHRONON || number > MAX_CRADLE_FOOD_PER_CHRONON) {
+                return false;
+            }
+            cradleFoodPerChronon = number;
             return true;
         }
         int tier = breakingTierOf(key, "breakBlocks");
@@ -932,6 +1060,24 @@ public final class ControllerConfig {
         if ("wormholeBlockedDimensions".equalsIgnoreCase(name)) {
             return "wormholeBlockedDimensions = " + showDimensions(wormholeBlockedDimensions);
         }
+        if ("cradleBlast".equalsIgnoreCase(name)) {
+            return "cradleBlast = " + (cradleBlast ? "on" : "off");
+        }
+        if ("cradleSpeed".equalsIgnoreCase(name)) {
+            return "cradleSpeed = " + cradleSpeed;
+        }
+        if ("cradleRange".equalsIgnoreCase(name)) {
+            return "cradleRange = " + cradleRange;
+        }
+        if ("cradleHoleMerges".equalsIgnoreCase(name)) {
+            return "cradleHoleMerges = " + cradleHoleMerges;
+        }
+        if ("cradleHoleMergeBonus".equalsIgnoreCase(name)) {
+            return "cradleHoleMergeBonus = " + cradleHoleMergeBonus;
+        }
+        if ("cradleFoodPerChronon".equalsIgnoreCase(name)) {
+            return "cradleFoodPerChronon = " + cradleFoodPerChronon;
+        }
         return null;
     }
 
@@ -985,6 +1131,12 @@ public final class ControllerConfig {
         properties.setProperty("wormholeRemoteShared", Boolean.toString(wormholeRemoteShared));
         properties.setProperty("wormholePreview", Boolean.toString(wormholePreview));
         properties.setProperty("wormholeBlockedDimensions", showDimensions(wormholeBlockedDimensions));
+        properties.setProperty("cradleSpeed", Integer.toString(cradleSpeed));
+        properties.setProperty("cradleRange", Integer.toString(cradleRange));
+        properties.setProperty("cradleHoleMerges", Integer.toString(cradleHoleMerges));
+        properties.setProperty("cradleHoleMergeBonus", Integer.toString(cradleHoleMergeBonus));
+        properties.setProperty("cradleFoodPerChronon", Integer.toString(cradleFoodPerChronon));
+        properties.setProperty("cradleBlast", Boolean.toString(cradleBlast));
     }
 
     public static ControllerConfig load(Properties properties) {
@@ -1004,7 +1156,8 @@ public final class ControllerConfig {
             "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
             "wormholeBase", "wormholePerBlock", "wormholeDimension", "wormholeCooldown", "wormholeLeashed",
             "wormholeRemoteCost", "wormholeRemoteCooldown", "wormholeRemoteOpen", "wormholeRemoteShared",
-            "wormholePreview", "wormholeBlockedDimensions" };
+            "wormholePreview", "wormholeBlockedDimensions", "cradleSpeed", "cradleRange", "cradleHoleMerges",
+            "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {
