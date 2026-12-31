@@ -171,8 +171,9 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         fluidStacks = factory == null ? FluidStackFactory.FORGE : factory;
     }
 
+    /** Anvil or enchanting table in front; a machine the player picked by hand always wins over it. */
     public int stationKind() {
-        if (worldObj == null) {
+        if (worldObj == null || manualPick()) {
             return TableStation.NONE;
         }
         int tx = targetX();
