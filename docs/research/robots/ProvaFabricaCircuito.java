@@ -108,7 +108,7 @@ public class ProvaFabricaCircuito {
      * step boundary; stock is raw only, so previous outputs must be produced by proven machines).
      * Stage 999 = full factory (all three circuits).
      */
-    private static final int STAGE = 2;
+    private static final int STAGE = 3;
     private static final String STAGE_REFERENCE = "Circuit_Basic";
 
     private static final int BASE_Y = 10;
