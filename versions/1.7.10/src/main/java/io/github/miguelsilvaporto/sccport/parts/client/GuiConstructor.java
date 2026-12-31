@@ -369,6 +369,8 @@ public class GuiConstructor extends SccContainerScreen<ConstructorMenu> {
                     if (entry != null) {
                         setFilterClient(slot, entry);
                     }
+                } else {
+                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(this, stack -> setFilterClient(slot, ItemFilter.entryFor(stack)));
                 }
                 return;
             }

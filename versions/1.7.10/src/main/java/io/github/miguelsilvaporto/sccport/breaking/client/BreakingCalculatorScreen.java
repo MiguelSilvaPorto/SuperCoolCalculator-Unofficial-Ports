@@ -641,9 +641,16 @@ public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingC
             return;
         }
         ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
-        if (carried == null || carried.stackSize <= 0
-            || carried.getItem() == null
-            || !BreakingFilters.isBlockItem(carried)) {
+        if (carried == null) {
+            io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(this, stack -> {
+                String chosen = BreakingFilters.entryForStack(stack);
+                if (chosen != null) {
+                    sendAction(BreakingActionMessage.SET_FILTER, slot, chosen);
+                }
+            });
+            return;
+        }
+        if (carried.stackSize <= 0 || carried.getItem() == null || !BreakingFilters.isBlockItem(carried)) {
             return;
         }
         String entry = BreakingFilters.entryForStack(carried);

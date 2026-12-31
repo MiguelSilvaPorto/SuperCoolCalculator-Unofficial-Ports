@@ -1063,7 +1063,6 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
     }
 
     private void clickFilter(int slot, int mouseButton) {
-        TransferSettings settings = settings();
         TransferSettings shown = viewSettings();
         FilterList list = page == 1 ? shown.exportList() : shown.importList();
         ItemStack existing = list.getFilter(slot);
@@ -1093,11 +1092,10 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
         }
         if (!emptyCarried) {
             sendAction(TransferActionMessage.SET_FILTER, page, slot, 0, carried.copy());
-        }
-        // Empty slot with an empty cursor: the 1.7.10 port has no item picker window here; the
-        // click changes nothing, so the ghost slot never takes or creates an item.
-        if (settings == null) {
-            return;
+        } else {
+            final int shownPage = page;
+            io.github.miguelsilvaporto.sccport.logic.client.ItemPick
+                .open(this, stack -> sendAction(TransferActionMessage.SET_FILTER, shownPage, slot, 0, stack));
         }
     }
 

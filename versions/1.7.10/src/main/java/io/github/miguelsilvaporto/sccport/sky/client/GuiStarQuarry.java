@@ -1109,13 +1109,22 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
             return;
         }
         if (held != null && held.getItem() != null) {
-            String entry = ItemFilter.itemEntry(held.getItem());
+            String entry = ItemFilter.chosenEntry(held);
             if (entry != null) {
                 quarryContainer.sendAction(ContainerStarQuarry.ACTION_FILTER + slot, 0, entry);
             }
             return;
         }
         String existing = filter.entry(slot);
+        if (existing == null || existing.isEmpty()) {
+            io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(this, stack -> {
+                String entry = ItemFilter.chosenEntry(stack);
+                if (entry != null) {
+                    quarryContainer.sendAction(ContainerStarQuarry.ACTION_FILTER + slot, 0, entry);
+                }
+            });
+            return;
+        }
         Item icon = ItemFilter.iconOf(existing);
         if (icon == null) {
             quarryContainer.sendAction(ContainerStarQuarry.ACTION_FILTER + slot, 0, "");

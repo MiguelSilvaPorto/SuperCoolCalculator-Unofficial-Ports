@@ -816,10 +816,12 @@ public class GuiConnector extends GuiContainer {
                 }
                 ItemStack carried = mc.thePlayer.inventory.getItemStack();
                 if (carried != null && carried.stackSize > 0 && carried.getItem() != null) {
-                    String entry = ItemFilter.itemEntry(carried.getItem());
+                    String entry = ItemFilter.chosenEntry(carried);
                     if (entry != null) {
                         setEntry(slot, entry);
                     }
+                } else {
+                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(this, stack -> setEntry(slot, ItemFilter.chosenEntry(stack)));
                 }
             }
             return;

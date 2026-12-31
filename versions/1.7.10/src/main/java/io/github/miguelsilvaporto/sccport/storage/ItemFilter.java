@@ -534,6 +534,15 @@ public final class ItemFilter {
         return id == null ? null : "i:" + id;
     }
 
+    /** The entry for an item somebody chose: coal and charcoal are two items although they share a name. */
+    public static String chosenEntry(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return null;
+        }
+        return stack.getItem()
+            .getHasSubtypes() ? exactEntry(stack) : itemEntry(stack.getItem());
+    }
+
     public static String exactEntry(ItemStack stack) {
         if (stack == null || stack.getItem() == null) {
             return null;

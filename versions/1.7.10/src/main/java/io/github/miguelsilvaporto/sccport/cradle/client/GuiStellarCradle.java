@@ -740,6 +740,12 @@ public class GuiStellarCradle extends SccContainerScreen<ContainerStellarCradle>
             return;
         }
         ItemStack carried = mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
+        if (mouseButton == 0 && carried == null) {
+            io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(
+                this,
+                stack -> cradle.sendAction(CradleActions.ACTION_FILTER, filter, CradleItems.id(stack.getItem())));
+            return;
+        }
         Item item = mouseButton != 1 && carried != null && carried.stackSize > 0 ? carried.getItem() : null;
         cradle.sendAction(CradleActions.ACTION_FILTER, filter, item == null ? "" : CradleItems.id(item));
     }
