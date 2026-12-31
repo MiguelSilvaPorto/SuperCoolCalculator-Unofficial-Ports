@@ -4,12 +4,14 @@ import net.minecraft.block.Block;
 import net.minecraft.world.IBlockAccess;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 import io.github.miguelsilvaporto.sccport.facade.FacadeGlass;
 
 /** The connected glass of Tinkers' Construct joins with a covered cable that shows the same glass. */
+@Pseudo
 @Mixin(targets = "tconstruct.smeltery.blocks.GlassBlockConnected", remap = false)
 public abstract class TinkersGlassMixin {
 
