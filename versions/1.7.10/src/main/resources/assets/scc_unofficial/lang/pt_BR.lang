@@ -627,6 +627,7 @@ scc.gui.jobs.strip.tip=Clique: abrir a lista de pedidos
 scc.gui.jobs.title=Pedidos
 scc.gui.jobs.summary3=%s ativos - %s travados - %s fila
 scc.gui.jobs.speed=Velocidade %s%%
+scc.gui.jobs.loading=Carregando...
 scc.gui.jobs.none=Nenhum pedido em andamento
 scc.gui.jobs.none.waiting=Nada em espera
 scc.gui.jobs.filter=Só em espera

@@ -101,6 +101,8 @@ public final class JobView {
     public String state = "start";
     public boolean paused;
     public boolean queued;
+    /** One-based place in the server queue while queued, zero otherwise. */
+    public int queuePosition;
     public String owner = "";
     public long born;
     public int stepIndex = -1;
@@ -146,6 +148,7 @@ public final class JobView {
         copy.state = state;
         copy.paused = paused;
         copy.queued = queued;
+        copy.queuePosition = queuePosition;
         copy.owner = owner;
         copy.born = born;
         copy.stepIndex = stepIndex;

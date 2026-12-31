@@ -20,6 +20,17 @@ import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 @SideOnly(Side.CLIENT)
 public final class JobDetailsClient {
 
+    interface Sink {
+
+        void send(JobDetailRequestMessage message);
+    }
+
+    private static Sink sink;
+
+    static void setSinkForTests(Sink value) {
+        sink = value;
+    }
+
     private JobDetailsClient() {}
 
     public static void requestOverview(int x, int y, int z) {
@@ -45,6 +56,10 @@ public final class JobDetailsClient {
     public static void request(byte via, int x, int y, int z, long job, JobSource source, byte op, int hash) {
         JobDetailRequestMessage message = new JobDetailRequestMessage(x, y, z, via, job, source, op, hash);
         if (!message.isValid()) {
+            return;
+        }
+        if (sink != null) {
+            sink.send(message);
             return;
         }
         OrderNetwork.sendToServer(message, ClientNetwork.player());

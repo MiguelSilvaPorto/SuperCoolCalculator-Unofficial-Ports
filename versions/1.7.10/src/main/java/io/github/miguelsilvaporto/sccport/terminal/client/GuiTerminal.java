@@ -117,7 +117,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private final OrderDialog orderDialog;
     private final JobsPanel jobsPanel = new JobsPanel();
     private final JobStrip jobStrip = new JobStrip();
-    private int jobPollTicks;
+    private final JobPolling jobPolling = new JobPolling();
     private int craftableRevision = -1;
     private List<ItemKey> machineOnly = Collections.emptyList();
     private int availableRevision = -1;
@@ -1506,10 +1506,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             rebuildView();
         }
         ticks++;
-        jobsPanel.refresh(true);
-        jobPollTicks++;
-        if (jobPollTicks >= 20) {
-            jobPollTicks = 0;
+        if (jobPolling.tick(jobsPanel)) {
             JobDetailsClient.requestOverview(terminalX, terminalY, terminalZ);
         }
         if (rowsOld && ticks % 5 == 0) {
@@ -1627,8 +1624,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             public void run() {
                 JobDetailsClient.stopAll(terminalX, terminalY, terminalZ);
             }
-        });
-        JobDetailsClient.requestOverview(terminalX, terminalY, terminalZ);
+        }, jobStrip.knownReport(), width, height);
+        jobsPanel.refresh(true);
         buildTabs();
     }
 

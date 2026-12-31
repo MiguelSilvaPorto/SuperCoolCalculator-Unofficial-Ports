@@ -93,6 +93,7 @@ public final class JobStrip {
     private final Set<ItemKey> announced = new LinkedHashSet<ItemKey>();
     private final Map<ItemKey, String> etas = new LinkedHashMap<ItemKey, String>();
     private String lastReport = " ";
+    private boolean hasReport;
     private int x;
     private int y;
 
@@ -108,6 +109,12 @@ public final class JobStrip {
         seen.clear();
         etas.clear();
         lastReport = " ";
+        hasReport = false;
+    }
+
+    /** Last overview the strip received, or null before any answer came. */
+    public String knownReport() {
+        return hasReport ? lastReport : null;
     }
 
     public int size() {
@@ -132,6 +139,7 @@ public final class JobStrip {
 
     public void update(String report) {
         String text = report == null ? "" : report;
+        hasReport = true;
         if (text.equals(lastReport)) {
             return;
         }

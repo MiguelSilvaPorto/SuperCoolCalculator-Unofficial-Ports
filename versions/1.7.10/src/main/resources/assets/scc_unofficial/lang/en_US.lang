@@ -627,6 +627,7 @@ scc.gui.jobs.strip.tip=Click: open the job list
 scc.gui.jobs.title=Running jobs
 scc.gui.jobs.summary3=%s running - %s blocked - %s queued
 scc.gui.jobs.speed=Speed %s%%
+scc.gui.jobs.loading=Loading...
 scc.gui.jobs.none=No orders running
 scc.gui.jobs.none.waiting=Nothing waiting
 scc.gui.jobs.filter=Only waiting

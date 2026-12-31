@@ -34,6 +34,7 @@ public final class JobDetails {
     public static final int MIN_GAP_TICKS = 10;
 
     private static final Map<EntityPlayerMP, long[]> LAST = new WeakHashMap<EntityPlayerMP, long[]>();
+    private static final Map<EntityPlayerMP, JobDetailRequestMessage> PENDING = new WeakHashMap<EntityPlayerMP, JobDetailRequestMessage>();
     private static final Map<NetworkView, Cached> CACHE = Collections
         .synchronizedMap(new WeakHashMap<NetworkView, Cached>());
 
@@ -44,6 +45,41 @@ public final class JobDetails {
     }
 
     private JobDetails() {}
+
+    /** Clears per-player request state when a server session starts or stops. */
+    public static void reset() {
+        LAST.clear();
+        PENDING.clear();
+        CACHE.clear();
+    }
+
+    /** Answers the single request per player that was too early, once the gap is over. */
+    public static void tickServer() {
+        if (PENDING.isEmpty()) {
+            return;
+        }
+        List<EntityPlayerMP> due = new ArrayList<EntityPlayerMP>();
+        for (Map.Entry<EntityPlayerMP, JobDetailRequestMessage> entry : PENDING.entrySet()) {
+            EntityPlayerMP player = entry.getKey();
+            JobDetailRequestMessage message = entry.getValue();
+            if (player == null || message == null || player.worldObj == null || player.worldObj.isRemote) {
+                due.add(player);
+                continue;
+            }
+            World world = player.worldObj;
+            long now = world.getTotalWorldTime();
+            long[] last = LAST.get(player);
+            if (last == null || now < last[0] || now - last[0] >= MIN_GAP_TICKS) {
+                due.add(player);
+            }
+        }
+        for (EntityPlayerMP player : due) {
+            JobDetailRequestMessage message = PENDING.remove(player);
+            if (message != null) {
+                answer(player, message);
+            }
+        }
+    }
 
     private static String clean(String value) {
         return value == null ? ""
@@ -187,6 +223,8 @@ public final class JobDetails {
                 .append(job.source == null ? 0 : job.source.code())
                 .append('|')
                 .append(clean(job.origin))
+                .append('|')
+                .append(job.queuePosition)
                 .append('\n');
             if (out.length() > JobTextCodec.MAX_OVERVIEW_BYTES) {
                 break;
@@ -405,33 +443,39 @@ public final class JobDetails {
         if (message.getOp() == JobDetailRequestMessage.OP_STOP_ALL) {
             int stopped = JobActions.stopAll(world, view, player);
             player.addChatMessage(new ChatComponentTranslation("scc.msg.craft.stopped", Integer.valueOf(stopped)));
-            sendAnswer(player, message, overview(world, view), "", 0);
+            CACHE.remove(view);
+            sendListAnswer(player, message, world, view, world.getTotalWorldTime());
             return;
         }
         if (message.getOp() == JobDetailRequestMessage.OP_EXPLAIN) {
             JobReport.explain(player, world, view);
             return;
         }
-        boolean changed = false;
-        if (message.getOp() != JobDetailRequestMessage.OP_ASK) {
-            changed = JobActions.act(world, view, message.getSource(), message.getJob(), message.getOp());
-        }
         long now = world.getTotalWorldTime();
-        long[] last = LAST.get(player);
-        boolean due = changed || last == null
-            || last[1] != message.getJob()
-            || now < last[0]
-            || now - last[0] >= MIN_GAP_TICKS;
-        if (!due) {
+        if (message.getOp() == JobDetailRequestMessage.OP_ASK) {
+            long[] last = LAST.get(player);
+            boolean due = last == null || now < last[0] || now - last[0] >= MIN_GAP_TICKS;
+            if (!due) {
+                // One waiting request per player; the gap is served from tickServer instead of dropping it.
+                PENDING.put(player, message);
+                return;
+            }
+            PENDING.remove(player);
+            sendListAnswer(player, message, world, view, now);
             return;
         }
+        JobActions.act(world, view, message.getSource(), message.getJob(), message.getOp());
+        // The action changed the list in this tick; never answer with an overview cached before it.
+        CACHE.remove(view);
+        sendListAnswer(player, message, world, view, now);
+    }
+
+    private static void sendListAnswer(EntityPlayerMP player, JobDetailRequestMessage message, World world,
+        NetworkView view, long now) {
         String overviewText = overview(world, view);
         String detailText = message.getJob() == 0L ? "" : detail(world, view, message.getSource(), message.getJob());
         int hash = overviewText.hashCode() * 31 + detailText.hashCode();
         LAST.put(player, new long[] { now, message.getJob(), hash });
-        if (message.getOp() == JobDetailRequestMessage.OP_ASK && hash == message.getHash()) {
-            return;
-        }
         sendAnswer(player, message, overviewText, detailText, hash);
     }
 
@@ -445,9 +489,6 @@ public final class JobDetails {
         }
         String overview = "";
         int hash = overview.hashCode() * 31 + detail.hashCode();
-        if (hash == message.getHash()) {
-            return;
-        }
         sendAnswer(player, message, overview, detail, hash);
     }
 

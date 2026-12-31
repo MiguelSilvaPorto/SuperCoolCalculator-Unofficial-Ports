@@ -72,6 +72,12 @@ public final class JobCatalog {
                 result.add(entry.view());
             }
         }
+        int position = 0;
+        for (JobView job : result) {
+            if (job != null && job.queued) {
+                job.queuePosition = ++position;
+            }
+        }
         return result;
     }
 

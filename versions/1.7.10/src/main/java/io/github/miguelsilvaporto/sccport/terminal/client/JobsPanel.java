@@ -40,6 +40,7 @@ public final class JobsPanel {
 
     private static final int PAUSED_COLOR = 0xFF8B96AB;
     private static final long POLL_MS = 1000L;
+    private static long testNow = Long.MIN_VALUE;
     private static JobsPanel active;
 
     private static final class Miss {
@@ -73,6 +74,7 @@ public final class JobsPanel {
         final boolean paused;
         final boolean queued;
         final int order;
+        final int queuePosition;
         final float progress;
         final String eta;
         final String hint;
@@ -85,9 +87,9 @@ public final class JobsPanel {
         final String parentName;
 
         Job(long id, JobSource source, ItemKey item, long count, String state, int step, int steps, String owner,
-            long born, boolean paused, boolean queued, int order, float progress, String eta, String hint,
-            List<Miss> missing, ItemKey stepItem, long stepDone, long stepCrafts, String machine, long parent,
-            String parentName) {
+            long born, boolean paused, boolean queued, int order, int queuePosition, float progress, String eta,
+            String hint, List<Miss> missing, ItemKey stepItem, long stepDone, long stepCrafts, String machine,
+            long parent, String parentName) {
             this.id = id;
             this.source = source == null ? JobSource.PROCESSING : source;
             this.item = item;
@@ -100,6 +102,7 @@ public final class JobsPanel {
             this.paused = paused;
             this.queued = queued;
             this.order = order;
+            this.queuePosition = queuePosition;
             this.progress = progress;
             this.eta = eta == null ? "" : eta;
             this.hint = hint == null ? "" : hint;
@@ -234,6 +237,7 @@ public final class JobsPanel {
     private int hash;
     private long askedAt;
     private boolean answered;
+    private boolean known;
     private String titleText = "";
     private int speedPercent;
     private Runnable onStop;
@@ -278,10 +282,18 @@ public final class JobsPanel {
     }
 
     public void open(int centerX, int centerY, Runnable onStop) {
+        open(centerX, centerY, onStop, null);
+    }
+
+    void open(int centerX, int centerY, Runnable onStop, String knownOverview) {
         Minecraft mc = Minecraft.getMinecraft();
         ScaledResolution resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
-        screenWidth = resolution.getScaledWidth();
-        screenHeight = resolution.getScaledHeight();
+        open(centerX, centerY, onStop, knownOverview, resolution.getScaledWidth(), resolution.getScaledHeight());
+    }
+
+    void open(int centerX, int centerY, Runnable onStop, String knownOverview, int screenWidth, int screenHeight) {
+        this.screenWidth = screenWidth;
+        this.screenHeight = screenHeight;
         w = JobsPanelLayout.panelWidth(screenWidth);
         h = JobsPanelLayout.panelHeight(screenHeight);
         x = Math.max(2, Math.min(screenWidth - w - 2, centerX - w / 2));
@@ -295,10 +307,59 @@ public final class JobsPanel {
         hash = 0;
         askedAt = 0L;
         answered = false;
+        known = false;
         archived = false;
-        titleText = I18n.format("scc.gui.jobs.title");
+        titleText = tr("scc.gui.jobs.title");
         active = this;
+        if (knownOverview != null) {
+            readOverview(knownOverview);
+            known = true;
+        }
         buildButtons();
+    }
+
+    static void setNowForTests(long millis) {
+        testNow = millis;
+    }
+
+    private static long now() {
+        return testNow == Long.MIN_VALUE ? System.currentTimeMillis() : testNow;
+    }
+
+    int shownCount() {
+        return shown.size();
+    }
+
+    int jobCount() {
+        return jobs.size();
+    }
+
+    boolean hasAnswer() {
+        return answered;
+    }
+
+    int shownIndexOf(long id) {
+        for (int i = 0; i < shown.size(); i++) {
+            if (shown.get(i).id == id) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    String emptyListKey() {
+        if (!known) {
+            return "scc.gui.jobs.loading";
+        }
+        return onlyWaiting && !jobs.isEmpty() ? "scc.gui.jobs.none.waiting" : "scc.gui.jobs.none";
+    }
+
+    List<String> shownStatuses() {
+        List<String> result = new ArrayList<String>();
+        for (Job job : shown) {
+            result.add(statusText(job));
+        }
+        return result;
     }
 
     public void close() {
@@ -407,7 +468,7 @@ public final class JobsPanel {
             jobs.clear();
             rebuildShown();
             scroll = 0;
-            askedAt = 0L;
+            askedAt = now();
         } else if ("sound".equals(id)) {
             boolean next = !TerminalClientConfig.get()
                 .isJobSound();
@@ -493,7 +554,7 @@ public final class JobsPanel {
         if (job == 0L) {
             return;
         }
-        askedAt = System.currentTimeMillis();
+        askedAt = now();
         if (via == JobDetailRequestMessage.VIA_TOAST) {
             return;
         }
@@ -501,7 +562,7 @@ public final class JobsPanel {
     }
 
     private void askCurrent() {
-        askedAt = System.currentTimeMillis();
+        askedAt = now();
         long job = detailId != 0L ? detailId : 0L;
         JobSource source = detailId != 0L ? detailSource : null;
         int requestHash = detailId != 0L ? hash : this.hash;
@@ -520,6 +581,7 @@ public final class JobsPanel {
             return;
         }
         answered = true;
+        known = true;
         hash = message.getHash();
         readOverview(overview);
         if (detailId != 0L && message.getJob() == detailId && detailText != null && !detailText.isEmpty()) {
@@ -532,7 +594,7 @@ public final class JobsPanel {
         if (!open) {
             return;
         }
-        if (System.currentTimeMillis() - askedAt >= POLL_MS) {
+        if (now() - askedAt >= POLL_MS) {
             askCurrent();
         }
     }
@@ -559,6 +621,7 @@ public final class JobsPanel {
         String stepType = "";
         List<Miss> missing = new ArrayList<Miss>();
         int order = 0;
+        int nextQueued = 1;
         if (overview != null) {
             for (String line : overview.split("\n")) {
                 String[] parts = line.split("\\|", -1);
@@ -601,6 +664,11 @@ public final class JobsPanel {
                         if (key != null) {
                             boolean paused = parts.length > 6 && "1".equals(parts[6]);
                             JobSource source = sourceAt(parts, 8);
+                            int queuePlace = parts.length > 10 ? (int) parse(parts[10]) : nextQueued;
+                            nextQueued++;
+                            if (queuePlace <= 0) {
+                                queuePlace = nextQueued - 1;
+                            }
                             jobs.add(
                                 new Job(
                                     parse(parts[3]),
@@ -615,6 +683,7 @@ public final class JobsPanel {
                                     paused,
                                     true,
                                     order++,
+                                    queuePlace,
                                     0.0F,
                                     "",
                                     "",
@@ -689,6 +758,7 @@ public final class JobsPanel {
                 paused,
                 false,
                 order,
+                0,
                 progress,
                 eta,
                 hint,
@@ -848,12 +918,12 @@ public final class JobsPanel {
         return color == SccGui.WARN ? "clock" : "play";
     }
 
-    private String statusText(Job job, int queuedPosition) {
+    private String statusText(Job job) {
         if (job.paused) {
             return tr("scc.gui.jobs.st.paused");
         }
         if (job.queued) {
-            return tr("scc.gui.jobs.st.queued", Integer.valueOf(queuedPosition));
+            return tr("scc.gui.jobs.st.queued", Integer.valueOf(job.queuePosition));
         }
         if (job.eta.startsWith("w|nopower")) {
             return tr("scc.gui.jobs.eta.nopower");
@@ -1009,19 +1079,15 @@ public final class JobsPanel {
         enableScissor(x + 2, listTop, x + w - 2, listBottom);
         try {
             int rowY = listTop - scroll;
-            int queuedPosition = 0;
             boolean inside = mouseX >= x && mouseX < x + w && mouseY >= listTop && mouseY < listBottom;
             for (Job job : shown) {
-                if (job.queued) {
-                    queuedPosition++;
-                }
                 if (rowY + JobsPanelLayout.ROW_H >= listTop && rowY <= listBottom) {
-                    renderRow(font, job, rowY, queuedPosition, mouseX, mouseY, inside);
+                    renderRow(font, job, rowY, mouseX, mouseY, inside);
                 }
                 rowY += JobsPanelLayout.ROW_H;
             }
             if (shown.isEmpty()) {
-                String text = tr(onlyWaiting && !jobs.isEmpty() ? "scc.gui.jobs.none.waiting" : "scc.gui.jobs.none");
+                String text = tr(emptyListKey());
                 StarFx.emptyState(
                     font,
                     x,
@@ -1055,8 +1121,7 @@ public final class JobsPanel {
         return x + w - 14 - (job.id == 0L ? 0 : rowOps(job).length * 14);
     }
 
-    private void renderRow(FontRenderer font, Job job, int rowY, int queuedPosition, int mouseX, int mouseY,
-        boolean inside) {
+    private void renderRow(FontRenderer font, Job job, int rowY, int mouseX, int mouseY, boolean inside) {
         int left = x + 6;
         int right = x + w - 9;
         int bottom = rowY + JobsPanelLayout.ROW_H - 3;
@@ -1085,7 +1150,7 @@ public final class JobsPanel {
         final int rowTextX = textX;
         final int rowRoom = room;
         final int rowColor = color;
-        final String status = statusText(job, queuedPosition);
+        final String status = statusText(job);
         final String owner = job.owner == null || job.owner.isEmpty() || job.parent != 0L ? "" : job.owner;
         final int ownerWidth = owner.isEmpty() ? 0 : Math.min(font.getStringWidth(owner), room / 3);
         final int barRight = buttonsX - 34;
@@ -1289,7 +1354,7 @@ public final class JobsPanel {
                         drawState(headerJob, textX, headerY + 3);
                     }
                     String stateText = current.gone ? tr("scc.gui.jobs.detail.gone")
-                        : (headerJob != null ? statusText(headerJob, 0) : tr("scc.msg.job.reason." + headerState));
+                        : (headerJob != null ? statusText(headerJob) : tr("scc.msg.job.reason." + headerState));
                     drawString(
                         font,
                         font.trimStringToWidth(stateText, right - textX - 20),
@@ -1369,7 +1434,7 @@ public final class JobsPanel {
                     String line = ClientLanguage.grouped(branch.count) + "x "
                         + displayName(branch.item)
                         + "  -  "
-                        + statusText(branch, 0);
+                        + statusText(branch);
                     int etaWidth = etaShort.isEmpty() ? 0 : font.getStringWidth(etaShort);
                     drawString(
                         font,

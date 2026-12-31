@@ -78,6 +78,8 @@ public final class OrderServer {
         OrderLimits.CHOICE_REQUESTS_PER_WINDOW,
         OrderLimits.REQUEST_WINDOW_TICKS);
     private static final OrderRequestQueue REQUESTS = new OrderRequestQueue();
+    /** Job list requests are answered first in the tick, never behind order or planner work. */
+    private static final OrderRequestQueue JOB_REQUESTS = new OrderRequestQueue();
     private static final OrderPlanTracker PLAN_TRACKER = new OrderPlanTracker();
     private static final AtomicLong EPOCH = new AtomicLong();
     private static volatile OrderWorker worker;
@@ -174,6 +176,8 @@ public final class OrderServer {
             old = worker;
             worker = null;
             REQUESTS.clear();
+            JOB_REQUESTS.clear();
+            JobDetails.reset();
             PLAN_TRACKER.clear();
             PLAN_LIMIT.clear();
             TREE_LIMIT.clear();
@@ -318,7 +322,7 @@ public final class OrderServer {
     /** Queue a job list request/action from the packet thread; the server tick runs it. */
     public static void enqueueJobRequest(final EntityPlayerMP player, final JobDetailRequestMessage message) {
         if (player != null && message != null) {
-            REQUESTS.add(new Runnable() {
+            JOB_REQUESTS.add(new Runnable() {
 
                 @Override
                 public void run() {
@@ -356,6 +360,16 @@ public final class OrderServer {
 
     /** Called every server tick after recipe preparation; drains queued requests and worker results. */
     public static void tickServer() {
+        try {
+            JOB_REQUESTS.drain();
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Job list request failed", e);
+        }
+        try {
+            JobDetails.tickServer();
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Waiting job list answer failed", e);
+        }
         try {
             tickPendingOrders();
         } catch (RuntimeException e) {

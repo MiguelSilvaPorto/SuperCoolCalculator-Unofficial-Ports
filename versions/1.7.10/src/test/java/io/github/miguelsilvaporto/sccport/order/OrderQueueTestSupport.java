@@ -59,7 +59,7 @@ import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Headless real-class world for order queue tests: terminal, chest, network and a fake recipe cache. */
-final class OrderQueueTestSupport {
+public final class OrderQueueTestSupport {
 
     private static final UUID OWNER = UUID.fromString("80000000-0000-0000-0000-000000000042");
     static final String MACHINE_TYPE = "scc_queue_test:machine";
@@ -72,9 +72,9 @@ final class OrderQueueTestSupport {
         }
     }
 
-    static final class CaptureNetwork extends SimpleNetworkWrapper {
+    public static final class CaptureNetwork extends SimpleNetworkWrapper {
 
-        List<IMessage> sent = new ArrayList<IMessage>();
+        public List<IMessage> sent = new ArrayList<IMessage>();
 
         private CaptureNetwork() {
             super("scc_queue_test");
@@ -89,14 +89,14 @@ final class OrderQueueTestSupport {
         public void sendToAll(IMessage message) {}
     }
 
-    final FakeWorld world = FakeWorld.create();
-    final TileEntityChest chest = new TileEntityChest();
-    final TileEntityCalculatorController controller = new TileEntityCalculatorController();
-    final Item log;
-    final Item planks;
-    final Item chestItem;
-    final Item table;
-    final Item stick;
+    public final FakeWorld world = FakeWorld.create();
+    public final TileEntityChest chest = new TileEntityChest();
+    public final TileEntityCalculatorController controller = new TileEntityCalculatorController();
+    public final Item log;
+    public final Item planks;
+    public final Item chestItem;
+    public final Item table;
+    public final Item stick;
     Item machineInput;
     Item machineOutput;
     int machineOutputCount;
@@ -104,9 +104,9 @@ final class OrderQueueTestSupport {
     TestProcessingCalculator machineCalculator;
     final List<int[]> crafterSites = new ArrayList<int[]>();
     final Map<ItemKey, List<CraftRecipe>> recipes = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
-    FakePlayer player;
-    ContainerTerminal container;
-    CaptureNetwork capture;
+    public FakePlayer player;
+    public ContainerTerminal container;
+    public CaptureNetwork capture;
     private RecipePreparer oldPreparer;
     private SimpleNetworkWrapper oldChannel;
     private ControllerConfig oldConfig;
@@ -114,7 +114,7 @@ final class OrderQueueTestSupport {
     private Field channelField;
     private Field workerField;
 
-    OrderQueueTestSupport() throws Exception {
+    public OrderQueueTestSupport() throws Exception {
         log = OrderTestSupport.registeredItem();
         planks = OrderTestSupport.registeredItem();
         chestItem = OrderTestSupport.registeredItem();
@@ -212,7 +212,7 @@ final class OrderQueueTestSupport {
         invalidate();
     }
 
-    OrderQueueTestSupport start() throws Exception {
+    public OrderQueueTestSupport start() throws Exception {
         oldConfig = ControllerConfig.get();
         oldConfig = oldConfig.copy();
         currentField = RecipePreparer.class.getDeclaredField("CURRENT");
@@ -271,7 +271,7 @@ final class OrderQueueTestSupport {
         return this;
     }
 
-    void close() throws Exception {
+    public void close() throws Exception {
         OrderServer.serverStopping();
         if (currentField != null) {
             @SuppressWarnings("unchecked")
@@ -289,7 +289,7 @@ final class OrderQueueTestSupport {
         JobActivity.clear();
     }
 
-    void setSlots(Item item, int count) {
+    public void setSlots(Item item, int count) {
         for (int i = 0; i < 27; i++) {
             chest.setInventorySlotContents(i, null);
         }
@@ -303,7 +303,7 @@ final class OrderQueueTestSupport {
         }
     }
 
-    NetworkView view() {
+    public NetworkView view() {
         NetworkView view = NetworkCache.view(world, 2, 64, 0);
         if (view != null) {
             view.keepFresh(player);
@@ -327,7 +327,7 @@ final class OrderQueueTestSupport {
         };
     }
 
-    long count(Item item) {
+    public long count(Item item) {
         return view().count(key(item));
     }
 
@@ -377,11 +377,11 @@ final class OrderQueueTestSupport {
         set(controller, "online", Boolean.valueOf(value));
     }
 
-    void invalidate() {
+    public void invalidate() {
         NetworkCache.invalidate(world);
     }
 
-    void requestOrder(Item item, int amount) throws Exception {
+    public void requestOrder(Item item, int amount) throws Exception {
         OrderRequestMessage message = new OrderRequestMessage(2, 64, 0, new ItemStack(item, 1), amount);
         OrderServer.handleOrderRequest(player, message);
         OrderWorker worker = (OrderWorker) workerField.get(null);
@@ -413,7 +413,7 @@ final class OrderQueueTestSupport {
         }
     }
 
-    void tickWorld(int ticks) {
+    public void tickWorld(int ticks) {
         for (int i = 0; i < ticks; i++) {
             world.time++;
             OrderQueue.tickWorld(world);
