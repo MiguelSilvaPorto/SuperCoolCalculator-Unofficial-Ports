@@ -105,6 +105,20 @@ class ItemPickerModelTest {
     }
 
     @Test
+    void filterIgnoresAccentsLikeTheTerminalSearch() {
+        Item chest = CalculatorTestSupport.item();
+        Item water = CalculatorTestSupport.item();
+        List<ItemPickerModel.Entry> all = Arrays.<ItemPickerModel.Entry>asList(
+            new Entry(chest, "Ba\u00fa", "minecraft:chest"),
+            new Entry(water, "\u00c1gua", "minecraft:water"));
+        assertEquals(1, ItemPickerModel.filter(all, "bau", false, key -> true).size());
+        assertEquals(1, ItemPickerModel.filter(all, "BA\u00da", false, key -> true).size());
+        assertEquals(1, ItemPickerModel.filter(all, "agua", false, key -> true).size());
+        assertEquals(1, ItemPickerModel.filter(all, "bau @minecraft", false, key -> true).size());
+        assertEquals(0, ItemPickerModel.filter(all, "bau @gregtech", false, key -> true).size());
+    }
+
+    @Test
     void gridGeometryMapsClicksColumnsAndScrollClamps() {
         assertEquals(21, ItemPickerModel.columns(388));
         assertEquals(1, ItemPickerModel.columns(10));

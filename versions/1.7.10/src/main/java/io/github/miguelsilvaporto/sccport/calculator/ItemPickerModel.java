@@ -15,6 +15,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalSearch;
 
 /** Pure filtering and grid geometry of the item picker window. */
 public final class ItemPickerModel {
@@ -48,7 +49,7 @@ public final class ItemPickerModel {
             if (colon > 0) {
                 mod = this.registry.substring(0, colon);
             }
-            this.search = (this.name + " " + this.registry + " @" + mod).toLowerCase(Locale.ROOT);
+            this.search = TerminalSearch.fold(this.name + " " + this.registry + " @" + mod);
         }
 
         @Override
@@ -105,9 +106,7 @@ public final class ItemPickerModel {
         if (all == null) {
             return result;
         }
-        String trimmed = query == null ? ""
-            : query.trim()
-                .toLowerCase(Locale.ROOT);
+        String trimmed = query == null ? "" : fold(query.trim());
         String[] tokens = trimmed.isEmpty() ? new String[0] : trimmed.split("\\s+");
         for (Entry entry : all) {
             if (entry == null) {
@@ -116,12 +115,13 @@ public final class ItemPickerModel {
             if (onlyCraftable && (craftable == null || !craftable.test(entry.getKey()))) {
                 continue;
             }
-            String name = entry.getName() == null ? ""
-                : entry.getName()
-                    .toLowerCase(Locale.ROOT);
-            String registry = entry.getRegistryName() == null ? ""
-                : entry.getRegistryName()
-                    .toLowerCase(Locale.ROOT);
+            String name = fold(entry.getName());
+            String registry = fold(entry.getRegistryName());
+            String modId = registry;
+            int colon = registry.indexOf(':');
+            if (colon >= 0) {
+                modId = registry.substring(0, colon);
+            }
             boolean matches = true;
             for (String token : tokens) {
                 if (token.isEmpty()) {
@@ -129,7 +129,7 @@ public final class ItemPickerModel {
                 }
                 if (token.charAt(0) == '@') {
                     String mod = token.substring(1);
-                    if (!registry.startsWith(mod + ":")) {
+                    if (!modId.contains(mod)) {
                         matches = false;
                         break;
                     }
@@ -143,6 +143,11 @@ public final class ItemPickerModel {
             }
         }
         return result;
+    }
+
+    /** Folds letters and accents like the terminal search. */
+    public static String fold(String text) {
+        return TerminalSearch.fold(text);
     }
 
     /** Columns that fit in a grid of the given pixel width, as in the original ItemPickerScreen. */

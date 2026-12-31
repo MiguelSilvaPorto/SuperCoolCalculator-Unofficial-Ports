@@ -246,13 +246,12 @@ public final class ItemPickerScreen extends GuiScreen implements ScaledWindow {
             .isEmpty()) {
             shown.addAll(filtered);
         } else {
-            String needle = query.trim()
-                .toLowerCase(Locale.ROOT);
+            String needle = ItemPickerModel.fold(query.trim());
             String[] words = needle.split("\\s+");
             List<Entry> starts = new ArrayList<Entry>();
             List<Entry> contains = new ArrayList<Entry>();
             for (Entry entry : filtered) {
-                String name = entry.name.toLowerCase(Locale.ROOT);
+                String name = ItemPickerModel.fold(entry.name);
                 boolean matches = words.length > 0 && words[0].charAt(0) != '@' && name.equals(needle);
                 if (matches) {
                     starts.add(entry);

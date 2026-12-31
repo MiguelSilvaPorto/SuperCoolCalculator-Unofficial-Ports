@@ -81,7 +81,7 @@ public final class TerminalSearch {
     }
 
     /** Small letters without accents, so that "agua" finds "\u00C1gua". */
-    static String fold(String text) {
+    public static String fold(String text) {
         return text == null ? ""
             : ACCENTS.matcher(Normalizer.normalize(text, Normalizer.Form.NFD))
                 .replaceAll("")
