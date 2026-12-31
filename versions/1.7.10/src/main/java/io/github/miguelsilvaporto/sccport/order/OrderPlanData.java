@@ -799,6 +799,18 @@ public final class OrderPlanData {
         return steps;
     }
 
+    /** Estimated duration in seconds (1 second per craft run; 1.7.10 has no common machine rate API). */
+    public long estimatedSeconds() {
+        long runs = 0L;
+        for (int i = 0; i < steps.size(); i++) {
+            runs += steps.get(i).getTimes();
+        }
+        if (runs <= 0L) {
+            return 0L;
+        }
+        return runs;
+    }
+
     public List<Tool> getTools() {
         return tools;
     }

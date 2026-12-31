@@ -104,3 +104,4 @@ scc.gui.tree.pick.fluid=%s mB por ciclo
 scc.gui.tree.pick.fluid_alts=Também aceita: %s
 scc.gui.tree.pick.viewer=Ver no %s
 scc.gui.tree.pick.viewer.tip=Abre a página de receitas deste item no %s
+scc.gui.order.preview.duration=Estimativa: %s\n
