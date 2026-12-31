@@ -6,7 +6,8 @@
 **Super Cool Calculator (SCC)** by **XxRonaldxX**, rewritten for older Minecraft versions, one version at a time.
 
 - Original mod: https://github.com/xXxRonaldxXx/SuperCoolCalculator
-- Based on SCC **1.7.3** (MIT). Nothing from SCC 2.0.0 or later is used here.
+- Based on SCC **1.7.3** (MIT). Nothing from any newer version of the original is used here, now or later, as its author
+  [asked](https://github.com/xXxRonaldxXx/SuperCoolCalculator/issues/416). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Versions
 
@@ -42,3 +43,7 @@ MIT, see [LICENSE](LICENSE). The original copyright notice is kept there.
 Ports **não oficiais** do Super Cool Calculator para versões antigas do Minecraft, feitos uma versão por vez,
 começando pela 1.7.10. O mod original é de XxRonaldxX. Problemas destes ports devem ser relatados aqui, e não ao
 autor original.
+
+Este projeto usa somente o SCC 1.7.3, que saiu com a licença MIT. Em respeito ao que o autor original
+[pediu](https://github.com/xXxRonaldxXx/SuperCoolCalculator/issues/416), nada das versões mais novas dele é usado aqui.
+As regras estão em [CONTRIBUTING.md](CONTRIBUTING.md).
