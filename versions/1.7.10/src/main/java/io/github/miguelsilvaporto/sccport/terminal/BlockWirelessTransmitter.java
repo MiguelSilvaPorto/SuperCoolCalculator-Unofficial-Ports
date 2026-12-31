@@ -29,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
@@ -142,7 +143,7 @@ public class BlockWirelessTransmitter extends SettingsBlockContainer {
             }
             WirelessLink.writeReceiver(bound, x, y, z, world.provider.dimensionId);
             PlayerItems.give(player, bound);
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.transmitter.bound", x, y, z));
+            SccNotices.actionBar(player, "scc.msg.transmitter.bound", x, y, z);
             PlayerItems.changed(player);
             if (player instanceof net.minecraft.entity.player.EntityPlayerMP
                 && ((net.minecraft.entity.player.EntityPlayerMP) player).playerNetServerHandler != null) {

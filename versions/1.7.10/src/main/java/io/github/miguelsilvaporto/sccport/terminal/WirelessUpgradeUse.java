@@ -12,6 +12,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessRange;
 
@@ -56,7 +57,7 @@ final class WirelessUpgradeUse {
             added = false;
         }
         if (!added) {
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.antenna.full"));
+            SccNotices.actionBar(player, "scc.msg.antenna.full");
             return;
         }
         if (!player.capabilities.isCreativeMode) {
@@ -107,7 +108,8 @@ final class WirelessUpgradeUse {
     }
 
     static void tellAntennaStatus(EntityPlayer player, WirelessRange range) {
-        player.addChatMessage(
+        SccNotices.actionBar(
+            player,
             new ChatComponentTranslation(
                 "scc.msg.antenna.info",
                 io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(range.rangeUpgrades()),
@@ -115,7 +117,8 @@ final class WirelessUpgradeUse {
     }
 
     static void tellTransmitterStatus(EntityPlayer player, WirelessRange range, int receivers) {
-        player.addChatMessage(
+        SccNotices.actionBar(
+            player,
             new ChatComponentTranslation(
                 "scc.msg.transmitter.info",
                 rangeText(range),

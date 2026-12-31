@@ -16,6 +16,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
@@ -253,9 +254,7 @@ public final class PartWrenchLogic {
     }
 
     private static void say(EntityPlayer player, String key, Object... args) {
-        if (player != null) {
-            player.addChatMessage(new ChatComponentTranslation(key, args));
-        }
+        SccNotices.actionBar(player, key, args);
     }
 
     public static boolean turn(World world, int x, int y, int z, EntityPlayer player) {
@@ -282,8 +281,7 @@ public final class PartWrenchLogic {
         afterTurn(world, x, y, z, block, turned);
         int facing = facingOf(block, turned);
         if (player != null) {
-            player.addChatMessage(
-                new ChatComponentTranslation("scc.msg.wrench.turned", new ChatComponentTranslation(sideName(facing))));
+            SccNotices.actionBar(player, "scc.msg.wrench.turned", new ChatComponentTranslation(sideName(facing)));
         }
         return true;
     }

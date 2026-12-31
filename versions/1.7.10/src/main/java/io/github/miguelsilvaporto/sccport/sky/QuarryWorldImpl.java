@@ -30,6 +30,7 @@ import com.mojang.authlib.GameProfile;
 
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.forge.ForgeSounds;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
@@ -347,9 +348,13 @@ public final class QuarryWorldImpl implements QuarryWorld {
         }
         EntityPlayer player = world.func_152378_a(owner);
         if (player != null) {
-            player.addChatMessage(
-                new ChatComponentTranslation(filled ? "scc.quarry.notice.filled" : "scc.quarry.notice.done", x, y, z)
-                    .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.AQUA)));
+            SccNotices.actionBar(
+                player,
+                EnumChatFormatting.AQUA,
+                filled ? "scc.quarry.notice.filled" : "scc.quarry.notice.done",
+                x,
+                y,
+                z);
         }
     }
 

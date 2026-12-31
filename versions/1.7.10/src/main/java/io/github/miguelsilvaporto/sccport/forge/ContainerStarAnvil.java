@@ -13,6 +13,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 
 /**
@@ -192,7 +193,8 @@ public class ContainerStarAnvil extends SccContainer {
                     }
                     changed = true;
                 } else {
-                    player.addChatMessage(
+                    SccNotices.actionBar(
+                        player,
                         new ChatComponentTranslation(
                             "scc.gear.anvil.resonance.need",
                             io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(cost)));

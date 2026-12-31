@@ -15,6 +15,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalMod;
@@ -31,18 +32,17 @@ public final class WirelessAccess {
         }
         WirelessLink link = WirelessLink.read(stack);
         if (link == null) {
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.unlinked"));
+            SccNotices.actionBar(player, "scc.msg.wireless.unlinked");
             return false;
         }
         TileEntityNetworkAntenna antenna = findAntenna(player.worldObj, link);
         if (antenna == null) {
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.noantenna"));
+            SccNotices.actionBar(player, "scc.msg.wireless.noantenna");
             return false;
         }
         int dim = player.worldObj.provider.dimensionId;
         if (!antenna.reaches(dim, player.posX, player.posY + 0.5D, player.posZ)) {
-            player.addChatMessage(
-                new ChatComponentTranslation("scc.msg.wireless.outofrange", Integer.valueOf(antenna.range())));
+            SccNotices.actionBar(player, "scc.msg.wireless.outofrange", Integer.valueOf(antenna.range()));
             return false;
         }
         World antennaWorld = antenna.getWorldObj();

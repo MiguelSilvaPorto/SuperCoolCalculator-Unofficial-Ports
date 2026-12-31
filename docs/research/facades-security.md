@@ -722,7 +722,7 @@ cannot be broken by non-owner/non-OP while security is on. `PlayerInteractEvent`
   a facade from the real-block side. Section 5.5 explains why and what a mixin would require.
 - No FTB Teams / WTHIT / JEI; Security Terminal shows players only; NEI pages are read-only
   page data. The security window has no team button/team rows and no FTB messages.
-- Message action bar uses chat.
+- Message action bar uses the common `SccNotices` helper (client `GuiIngame.func_110326_a`), not chat.
 - Facade item uses its 2D frame icon + the normal item name/tooltip; no custom item renderer.
 - Waterlogging is absent; security terminal/panels are dry blocks.
 - Security Terminal GUI uses own channel `scc_security` and server-pushed view; team keys and

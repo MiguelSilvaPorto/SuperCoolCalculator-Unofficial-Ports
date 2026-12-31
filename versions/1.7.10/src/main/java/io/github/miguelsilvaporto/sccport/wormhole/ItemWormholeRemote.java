@@ -20,6 +20,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
@@ -62,8 +63,7 @@ public class ItemWormholeRemote extends Item {
             ((EntityPlayerMP) player).updateHeldItem();
         }
         ServerSounds.playAt(world, x + 0.5D, y + 0.5D, z + 0.5D, SccSoundEvents.WIRELESS_LINK, 0.7F, 0.8F);
-        player
-            .addChatMessage(new net.minecraft.util.ChatComponentTranslation("scc.msg.wormhole_remote.linked", x, y, z));
+        SccNotices.actionBar(player, "scc.msg.wormhole_remote.linked", x, y, z);
         return true;
     }
 

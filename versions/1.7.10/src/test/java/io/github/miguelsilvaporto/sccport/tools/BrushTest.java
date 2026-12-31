@@ -88,9 +88,10 @@ class BrushTest {
         }
         assertEquals(12345, StellarGear.energy(drill));
         assertEquals(3, StellarGear.tier(drill));
-        assertEquals(54, player.messages.size());
+        assertEquals(54, player.actionBars.size());
+        assertTrue(player.messages.isEmpty());
         BrushPaintHandler.handle(player, 2);
-        assertEquals("scc.brush.gear_same", player.messages.get(54));
+        assertEquals("scc.brush.gear_same", player.actionBars.get(54));
         assertFalse(BrushPaintHandler.handle(player, BrushPaintMessage.ARMOR_SLOTS + 3), "a foreign tool");
         assertFalse(BrushPaintHandler.handle(player, 0), "nothing worn there");
         assertFalse(BrushPaintHandler.handle(player, 40));

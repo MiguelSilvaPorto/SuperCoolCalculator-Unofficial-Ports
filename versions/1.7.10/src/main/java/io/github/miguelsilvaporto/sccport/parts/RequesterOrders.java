@@ -29,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.order.OrderChoices;
 import io.github.miguelsilvaporto.sccport.order.OrderMaxPlanner;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
@@ -489,7 +490,8 @@ public final class RequesterOrders {
             .getDisplayName();
         String messageKey = success ? "scc.msg.requester.ordered" : "scc.msg.requester.failed";
         if (success) {
-            owner.addChatMessage(
+            SccNotices.actionBar(
+                owner,
                 new ChatComponentTranslation(
                     messageKey,
                     io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(amount),

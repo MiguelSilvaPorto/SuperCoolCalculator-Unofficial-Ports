@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -282,8 +283,7 @@ public final class VaultDrain {
 
     private static void tell(EntityPlayer player, String key, Object... args) {
         if (player != null) {
-            player.addChatMessage(
-                new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
+            SccNotices.actionBar(player, key, args);
         }
     }
 }

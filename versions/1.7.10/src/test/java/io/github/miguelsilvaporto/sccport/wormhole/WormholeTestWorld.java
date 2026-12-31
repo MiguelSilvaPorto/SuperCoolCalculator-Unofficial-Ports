@@ -534,8 +534,8 @@ final class WormholeTestWorld extends World {
         public void readEntityFromNBT(NBTTagCompound tag) {}
     }
 
-    /** A fake server player that records chat messages and open GUI requests. */
-    static final class PlayerMP extends EntityPlayerMP {
+    /** A fake server player that records chat/action-bar messages and open GUI requests. */
+    static final class PlayerMP extends EntityPlayerMP implements io.github.miguelsilvaporto.sccport.notice.ActionBarReceiver {
 
         String name;
         UUID id;
@@ -546,6 +546,7 @@ final class WormholeTestWorld extends World {
         int openedY;
         int openedZ;
         List<IChatComponent> messages;
+        List<IChatComponent> actionBars;
 
         private PlayerMP() {
             super(null, null, null, null);
@@ -603,6 +604,13 @@ final class WormholeTestWorld extends World {
         }
 
         @Override
+        public void showActionBar(IChatComponent component) {
+            if (component != null) {
+                actionBars.add(component);
+            }
+        }
+
+        @Override
         public boolean canCommandSenderUseCommand(int level, String command) {
             return false;
         }
@@ -647,6 +655,16 @@ final class WormholeTestWorld extends World {
             return null;
         }
 
+        String lastActionBarKey() {
+            for (int i = actionBars.size() - 1; i >= 0; i--) {
+                String key = firstTranslationKey(actionBars.get(i));
+                if (key != null) {
+                    return key;
+                }
+            }
+            return null;
+        }
+
         private static String firstTranslationKey(IChatComponent component) {
             if (component instanceof net.minecraft.util.ChatComponentTranslation) {
                 return ((net.minecraft.util.ChatComponentTranslation) component).getKey();
@@ -682,6 +700,7 @@ final class WormholeTestWorld extends World {
             player.alive = true;
             player.openedGui = -1;
             player.messages = new ArrayList<IChatComponent>();
+            player.actionBars = new ArrayList<IChatComponent>();
             player.capabilities = new PlayerCapabilities();
             player.inventory = new InventoryPlayer(player);
             player.setPosition(x, y, z);

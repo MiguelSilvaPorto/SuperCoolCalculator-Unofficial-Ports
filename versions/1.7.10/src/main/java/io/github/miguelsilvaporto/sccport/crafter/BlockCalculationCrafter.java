@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
@@ -133,7 +134,8 @@ public class BlockCalculationCrafter extends SettingsBlockContainer implements U
         int cap = tile.capacity();
         int free = tile.freeSlots();
         int speed = tile.speed();
-        player.addChatMessage(
+        SccNotices.actionBar(
+            player,
             new ChatComponentTranslation(
                 "scc.msg.crafter.info",
                 io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
@@ -150,7 +152,8 @@ public class BlockCalculationCrafter extends SettingsBlockContainer implements U
             String status = "scc.job.status." + view.statusKeySuffix();
             net.minecraft.util.IChatComponent jobName = new net.minecraft.util.ChatComponentText(name + " x")
                 .appendSibling(io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(view.amount()));
-            player.addChatMessage(
+            SccNotices.actionBar(
+                player,
                 new ChatComponentTranslation(
                     "scc.msg.crafter.job",
                     io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(

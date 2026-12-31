@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
@@ -135,7 +136,7 @@ public class BlockNetworkAntenna extends SettingsBlockContainer {
                 y + 0.5D,
                 z + 0.5D,
                 io.github.miguelsilvaporto.sccport.sound.SoundCues.WIRELESS_LINK);
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.linked", x, y, z));
+            SccNotices.actionBar(player, "scc.msg.wireless.linked", x, y, z);
             return true;
         }
         if (upgrade >= 0) {

@@ -18,6 +18,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 
 /**
@@ -200,8 +201,7 @@ public final class TierUpgrades {
     }
 
     private static void send(EntityPlayer player, String key, Object... args) {
-        player.addChatMessage(
-            new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
+        SccNotices.actionBar(player, key, args);
     }
 
     /**

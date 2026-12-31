@@ -456,10 +456,10 @@ class WrenchAllBlocksTest {
                     block,
                     scenario.world.getBlock(WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z),
                     "unturnable block must stay in place: " + label);
-                assertFalse(scenario.player.messages.isEmpty(), "unturnable block must explain itself: " + label);
+                assertFalse(scenario.player.actionBars.isEmpty(), "unturnable block must explain itself: " + label);
                 assertEquals(
                     "scc.msg.wrench.noturn",
-                    WrenchTestSupport.messageKey(scenario.player.messages.get(scenario.player.messages.size() - 1)),
+                    WrenchTestSupport.messageKey(scenario.player.actionBars.get(scenario.player.actionBars.size() - 1)),
                     "wrong message for " + label);
                 continue;
             }
@@ -497,10 +497,10 @@ class WrenchAllBlocksTest {
                     scenario.world.getBlock(WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z),
                     "turning must not remove " + label);
                 current = next;
-                assertFalse(scenario.player.messages.isEmpty());
+                assertFalse(scenario.player.actionBars.isEmpty());
                 assertEquals(
                     "scc.msg.wrench.turned",
-                    WrenchTestSupport.messageKey(scenario.player.messages.get(scenario.player.messages.size() - 1)),
+                    WrenchTestSupport.messageKey(scenario.player.actionBars.get(scenario.player.actionBars.size() - 1)),
                     "wrong turn message for " + label);
                 if (block instanceof BlockStorageConnector && tile instanceof TileEntityStorageConnector) {
                     assertEquals(

@@ -85,6 +85,7 @@ import io.github.miguelsilvaporto.sccport.deco.DecoBlocks;
 import io.github.miguelsilvaporto.sccport.deco.Starlight;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorBlocks;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
+import io.github.miguelsilvaporto.sccport.notice.ActionBarReceiver;
 import io.github.miguelsilvaporto.sccport.fluid.FluidKey;
 import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.forge.BlockFocusPylon;
@@ -1235,9 +1236,10 @@ final class WrenchTestSupport {
         return component == null ? "" : String.valueOf(component);
     }
 
-    static final class TestPlayer extends EntityPlayer {
+    static final class TestPlayer extends EntityPlayer implements ActionBarReceiver {
 
         List<IChatComponent> messages;
+        List<IChatComponent> actionBars;
         List<ItemStack> dropped;
         private boolean sneaking;
 
@@ -1252,6 +1254,7 @@ final class WrenchTestSupport {
                 player.inventory = new InventoryPlayer(player);
                 player.capabilities = new PlayerCapabilities();
                 player.messages = new ArrayList<IChatComponent>();
+                player.actionBars = new ArrayList<IChatComponent>();
                 player.dropped = new ArrayList<ItemStack>();
                 player.sneaking = false;
                 player.posX = X + 0.5D;
@@ -1286,6 +1289,11 @@ final class WrenchTestSupport {
         @Override
         public void addChatMessage(IChatComponent component) {
             messages.add(component);
+        }
+
+        @Override
+        public void showActionBar(IChatComponent component) {
+            actionBars.add(component);
         }
 
         @Override

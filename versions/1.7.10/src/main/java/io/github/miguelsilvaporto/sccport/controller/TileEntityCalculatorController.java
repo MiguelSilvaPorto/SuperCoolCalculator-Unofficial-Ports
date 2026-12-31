@@ -29,6 +29,8 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
+
 import cofh.api.energy.IEnergyReceiver;
 import cpw.mods.fml.common.Optional;
 import io.github.miguelsilvaporto.sccport.SccPort;
@@ -946,7 +948,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if ("stop".equals(action)) {
             if (run != null && run.stop()) {
                 onRunFinished();
-                notify(player, new ChatComponentTranslation("scc.msg.upgrade.net.stopped"));
+                notifyBar(player, new ChatComponentTranslation("scc.msg.upgrade.net.stopped"));
                 markDirty();
                 syncNow();
             }
@@ -984,7 +986,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             }
             if (plan.chosenBlocks() <= 0) {
                 clearPreview();
-                notify(player, new ChatComponentTranslation("scc.msg.upgrade.net.nostones"));
+                notifyBar(player, new ChatComponentTranslation("scc.msg.upgrade.net.nostones"));
                 syncNow();
                 return true;
             }
@@ -1000,14 +1002,14 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             clearPreview();
             IChatComponent tierName = new ChatComponentTranslation("scc.tier." + target.id());
             if (plan.chosenBlocks() >= plan.totalBlocks()) {
-                notify(
+                notifyBar(
                     player,
                     new ChatComponentTranslation(
                         "scc.msg.upgrade.net.started",
                         io.github.miguelsilvaporto.sccport.lang.ChatNumbers
                             .args(tierName, Integer.valueOf(plan.chosenBlocks()), Long.valueOf(plan.totalStones()))));
             } else {
-                notify(
+                notifyBar(
                     player,
                     new ChatComponentTranslation(
                         "scc.msg.upgrade.net.started.part",
@@ -1218,14 +1220,14 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             String kind = run.resultKind();
             if ("done".equals(kind)) {
                 if (run.reached() >= run.blocks()) {
-                    notify(
+                    notifyBar(
                         starter,
                         new ChatComponentTranslation(
                             "scc.msg.upgrade.net.done",
                             io.github.miguelsilvaporto.sccport.lang.ChatNumbers
                                 .args(Integer.valueOf(run.reached()), tierName)));
                 } else {
-                    notify(
+                    notifyBar(
                         starter,
                         new ChatComponentTranslation(
                             "scc.msg.upgrade.net.done.rest",
@@ -1273,7 +1275,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                                 "scc.msg.upgrade.net.halt.missing",
                                 missing == null ? new ChatComponentText("") : missing)));
                 }
-                notify(starter, message);
+                notifyBar(starter, message);
             }
         }
     }
@@ -1281,6 +1283,12 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     private static void notify(EntityPlayer player, IChatComponent message) {
         if (player != null && message != null) {
             player.addChatMessage(message);
+        }
+    }
+
+    private static void notifyBar(EntityPlayer player, IChatComponent message) {
+        if (player != null && message != null) {
+            SccNotices.actionBar(player, message);
         }
     }
 

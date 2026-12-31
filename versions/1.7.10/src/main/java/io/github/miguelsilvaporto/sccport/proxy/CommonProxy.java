@@ -76,6 +76,11 @@ public class CommonProxy {
 
     public void handleUpgradeFxMessage(UpgradeFxMessage message) {}
 
+    /** Client side action-bar line; the server proxy ignores it. */
+    public void handleNotice(String json) {}
+
+    public void showActionBar(net.minecraft.util.IChatComponent component) {}
+
     /** All blocks and items of the mod exist now. */
     public void postInit() {}
 

@@ -27,6 +27,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.oredict.OreDictionary;
 
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 
 /** Pure-data pocket rules (NBT contents, fits, take/putAway/best tool) and server actions. */
@@ -536,14 +537,16 @@ public final class StellarPocket {
         return pocket.stackTagCompound;
     }
 
-    /** The original shows these above the hotbar, which 1.7.10 cannot do for a server. */
     public static void message(EntityPlayer player, EnumChatFormatting color, String key, Object... args) {
+        if (player == null) {
+            return;
+        }
         ChatComponentTranslation line = new ChatComponentTranslation(
             key,
             io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args));
         line.getChatStyle()
             .setColor(color);
-        player.addChatMessage(line);
+        SccNotices.actionBar(player, line);
     }
 
     private static void playSound(EntityPlayer player, float pitch) {

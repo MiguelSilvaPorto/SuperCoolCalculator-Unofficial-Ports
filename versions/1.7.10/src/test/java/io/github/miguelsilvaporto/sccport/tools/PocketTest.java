@@ -163,7 +163,8 @@ class PocketTest {
         player.inventory.mainInventory = Arrays.copyOf(player.inventory.mainInventory, 37);
         Map<String, Integer> before = owned(player);
         assertFalse(StellarPocket.take(player, pocket, 0));
-        assertEquals(Arrays.asList("scc.pocket.invfull"), player.messages);
+        assertEquals(Arrays.asList("scc.pocket.invfull"), player.actionBars);
+        assertTrue(player.messages.isEmpty());
         assertEquals(before, owned(player));
         assertNull(player.inventory.mainInventory[36]);
     }
@@ -182,7 +183,8 @@ class PocketTest {
         assertNotNull(player.inventory.mainInventory[0]);
         player.inventory.mainInventory[0] = ToolsTestSupport.pocket(9);
         assertFalse(StellarPocket.putAway(player, pocket));
-        assertEquals(Arrays.asList("scc.pocket.full", "scc.pocket.nofit"), player.messages);
+        assertEquals(Arrays.asList("scc.pocket.full", "scc.pocket.nofit"), player.actionBars);
+        assertTrue(player.messages.isEmpty());
         player.inventory.currentItem = 8;
         assertFalse(StellarPocket.putAway(player, pocket), "a pocket does not go into itself");
     }
@@ -209,7 +211,8 @@ class PocketTest {
         assertEquals(1, StellarPocket.used(other));
         player.inventory.mainInventory[20] = null;
         StellarPocket.handle(player, StellarPocket.PUT_AWAY, 0);
-        assertEquals(Arrays.asList("scc.pocket.none"), player.messages);
+        assertEquals(Arrays.asList("scc.pocket.none"), player.actionBars);
+        assertTrue(player.messages.isEmpty());
     }
 
     @Test
@@ -525,7 +528,8 @@ class PocketTest {
         player.inventory.currentItem = 5;
         StellarPocket.setContents(pocket, new ItemStack[0]);
         assertEquals(-1, StellarPocket.bestToolFor(player, pocket, 0, 0, 0));
-        assertEquals(Arrays.asList("scc.pocket.best", "scc.pocket.nobetter"), player.messages);
+        assertEquals(Arrays.asList("scc.pocket.best", "scc.pocket.nobetter"), player.actionBars);
+        assertTrue(player.messages.isEmpty());
     }
 
     @Test
