@@ -110,7 +110,7 @@ public class ProvaFabricaCircuito {
     private static final int START_X = 14;
     private static final long RECIPE_WAIT_NANOS = 6L * 60L * 1_000_000_000L;
     private static final long PLAN_TIMEOUT_NANOS = 300L * 1_000_000_000L;
-    private static final long HARD_LIMIT_NANOS = 20L * 60L * 1_000_000_000L;
+    private static final long HARD_LIMIT_NANOS = 28L * 60L * 1_000_000_000L;
     private static final long STALL_TICKS = 20L * 60L;
     private static final long CANCEL_WAIT_TICKS = 20L * 30L;
     private static final long THIRD_ORDER_RESERVE_NANOS = 90L * 1_000_000_000L;
@@ -205,6 +205,7 @@ public class ProvaFabricaCircuito {
     private static final List<int[]> powerTargets = new ArrayList<int[]>();
     private static final List<PendingStructure> pendingStructures = new ArrayList<PendingStructure>();
     private static boolean generatorLogged;
+    private static boolean powerDebugLogged;
 
     private static RecipePreparer preparer;
     private static Map<ItemKey, Long> rawStock;
@@ -676,18 +677,18 @@ public class ProvaFabricaCircuito {
             return null;
         }
         try {
-            ((ItemBlock) item).placeBlockAt(
-                stack.copy(),
-                fakePlayer,
-                world,
-                x,
-                y,
-                z,
-                1,
-                0.5F,
-                0.5F,
-                0.5F,
-                0);
+                ((ItemBlock) item).placeBlockAt(
+                    stack.copy(),
+                    fakePlayer,
+                    world,
+                    x,
+                    y,
+                    z,
+                    1,
+                    0.5F,
+                    0.5F,
+                    0.5F,
+                    stack.getItemDamage());
         } catch (Throwable error) {
             callFail("placeBlockAt " + Item.itemRegistry.getNameForObject(item), error);
             return null;
@@ -739,7 +740,9 @@ public class ProvaFabricaCircuito {
             falhar("gerador sem meta tile entity em " + x + "," + y + "," + z);
             return false;
         }
+        int voltageTier = voltage <= 8 ? 0 : voltage <= 32 ? 1 : voltage <= 128 ? 2 : voltage <= 512 ? 3 : 4;
         boolean ok = setField("gerador voltage", meta, "voltage", Integer.valueOf(voltage));
+        ok &= setField("gerador voltageTier", meta, "voltageTier", Integer.valueOf(voltageTier));
         ok &= setField("gerador amperage", meta, "amperage", Integer.valueOf(64));
         ok &= setField("gerador isProducing", meta, "isProducing", Boolean.TRUE);
         Object front = callNamed("frente gerador", tile, "setFrontFacing", ForgeDirection.DOWN);
@@ -2085,6 +2088,13 @@ public class ProvaFabricaCircuito {
                         }
                     }
                 }
+                if (!powerDebugLogged) {
+                    powerDebugLogged = true;
+                    diz(
+                        "POWER_DEBUG pos=" + position[0] + "," + position[1] + "," + position[2] + " V=" + voltage
+                            + " A=" + amperage + " taken=" + taken + " valid="
+                            + EuMachine.Reflective.matches(tile));
+                }
             } catch (Throwable error) {
                 if (!activityWarned) {
                     activityWarned = true;
@@ -2604,6 +2614,9 @@ public class ProvaFabricaCircuito {
             if (machineProgressMoved(task, job)) {
                 task.lastMoveTick = tick;
             }
+            if ((tick % 200) == 0) {
+                debugTick(task, job);
+            }
             String jobState = job.state()
                 .name();
             if (!jobState.equals(task.lastJobState)) {
@@ -2674,6 +2687,79 @@ public class ProvaFabricaCircuito {
             task.finished = true;
             currentTask = null;
             nextOrder();
+        }
+    }
+
+    private static void debugTick(PlanTask task, ProcessingOrderJob job) {
+        try {
+            StringBuilder builder = new StringBuilder();
+            builder.append("DEBUG tick=")
+                .append(tick)
+                .append(" lastMove=")
+                .append(tick - task.lastMoveTick)
+                .append(" step=")
+                .append(job.stepIndex() + 1)
+                .append(" del=")
+                .append(job.delivered())
+                .append('/')
+                .append(job.currentTarget())
+                .append(" state=")
+                .append(job.state())
+                .append(" msg=")
+                .append(job.message());
+            for (ProcessingOrderJob.MachineUseView use : job.machineUses()) {
+                builder.append(" | ")
+                    .append(use.machineName)
+                    .append(" ")
+                    .append(use.runsDone)
+                    .append('/')
+                    .append(use.runsPlanned)
+                    .append(' ')
+                    .append(use.status)
+                    .append(' ')
+                    .append(use.place);
+            }
+            diz(builder.toString());
+            for (ProcessingOrderJob.MachineUseView use : job.machineUses()) {
+                if (use.calculatorX == Integer.MIN_VALUE) {
+                    continue;
+                }
+                TileEntity calcTile = world.getTileEntity(use.calculatorX, use.calculatorY, use.calculatorZ);
+                if (!(calcTile instanceof TileEntityProcessingCalculator)) {
+                    continue;
+                }
+                MachineTarget target = ((TileEntityProcessingCalculator) calcTile).machineInFront();
+                if (target == null) {
+                    continue;
+                }
+                TileEntity machineTile = world.getTileEntity(
+                    use.calculatorX,
+                    use.calculatorY,
+                    use.calculatorZ - 1);
+                TileEntity generatorTile = world.getTileEntity(
+                    use.calculatorX,
+                    use.calculatorY - 1,
+                    use.calculatorZ - 1);
+                Object generatorMeta = generatorTile == null ? null : quietCall(generatorTile, "getMetaTileEntity");
+                diz(
+                    "  DEBUG_MAQ tipo=" + target.machineType() + " prog=" + target.progress() + "/" + target.maxProgress()
+                        + " busy=" + target.busy() + " running=" + target.running() + " stall="
+                        + Localized.translate(String.valueOf(target.stallReason(null))) + " EU="
+                        + (machineTile == null ? "?" : quietCall(machineTile, "getStoredEU")) + "/"
+                        + (machineTile == null ? "?" : quietCall(machineTile, "getEUCapacity")) + " V="
+                        + (machineTile == null ? "?" : quietCall(machineTile, "getInputVoltage")) + " A="
+                        + (machineTile == null ? "?" : quietCall(machineTile, "getInputAmperage")) + " gerV="
+                        + (generatorMeta == null ? "?" : quietField(generatorMeta, "voltage")) + " gerTier="
+                        + (generatorMeta == null ? "?" : quietField(generatorMeta, "voltageTier")) + " gerA="
+                        + (generatorMeta == null ? "?" : quietField(generatorMeta, "amperage")) + " gerOut="
+                        + (generatorTile == null ? "?" : quietCall(generatorTile, "getOutputVoltage")) + "/"
+                        + (generatorTile == null ? "?" : quietCall(generatorTile, "getOutputAmperage")));
+            }
+        } catch (Throwable error) {
+            if (!activityWarned) {
+                activityWarned = true;
+                callFail("depuracao periodica", error);
+            }
         }
     }
 
@@ -3596,6 +3682,7 @@ public class ProvaFabricaCircuito {
         powerTargets.clear();
         pendingStructures.clear();
         generatorLogged = false;
+        powerDebugLogged = false;
         currentTask = null;
         planningDone = false;
         planningCancel = false;
