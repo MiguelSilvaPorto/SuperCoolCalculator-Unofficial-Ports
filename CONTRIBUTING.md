@@ -1,6 +1,7 @@
 # Rules for this port
 
-These follow the conditions the original author gave for unofficial ports on 2026-12-24
+The right to make this port comes from the MIT license of SCC 1.7.3. The rules below also follow what the original author
+asked for unofficial ports when answering a request for the 1.20.1 port of another person, on 2026-12-24
 (https://github.com/xXxRonaldxXx/SuperCoolCalculator/issues/416):
 
 1. Only SCC **1.7.3 or older** may be used as a base.
@@ -25,7 +26,8 @@ This changes only if the original author agrees in writing.
 ## Em português
 
 O autor original avisou que a versão 2.0.0 terá uma licença nova e que, a partir dela, ports e forks não são permitidos
-(https://github.com/xXxRonaldxXx/SuperCoolCalculator/issues/416). Este projeto respeita isso:
+(resposta a um pedido de outra pessoa, para a 1.20.1: https://github.com/xXxRonaldxXx/SuperCoolCalculator/issues/416). Este
+projeto respeita isso:
 
 - A base é somente o SCC **1.7.3 ou mais antigo**, que saiu com a licença MIT.
 - **Nada** de versões mais novas que a 1.7.3 entra aqui: nem código, texturas, modelos, sons ou textos.
