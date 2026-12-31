@@ -397,7 +397,6 @@ def report(result_commit, left_commit, right_commit):
     right, _, _ = inventory(right_commit)
 
     categories = [
-        "files",
         "classes",
         "test_methods",
         "blocks",
