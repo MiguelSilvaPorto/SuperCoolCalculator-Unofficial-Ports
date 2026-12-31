@@ -43,6 +43,13 @@ public class CommonProxy {
 
     public void handleTerminalLayout(TerminalLayoutSyncMessage message) {}
 
+    public void handleNetCheck(io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyMessage message) {}
+
+    public void handleMachineOverview(
+        io.github.miguelsilvaporto.sccport.terminal.network.MachineOverviewReplyMessage message) {}
+
+    public void handleHoleInfo(io.github.miguelsilvaporto.sccport.terminal.network.HoleInfoMessage message) {}
+
     public void handleOrderPlan(OrderPlanMessage message) {}
 
     public void handleOrderResult(OrderResultMessage message) {}

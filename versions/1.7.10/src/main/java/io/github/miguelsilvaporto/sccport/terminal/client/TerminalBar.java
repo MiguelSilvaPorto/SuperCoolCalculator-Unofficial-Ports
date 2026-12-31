@@ -28,6 +28,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 public final class TerminalBar {
 
     public static final String MORE = "more";
+    public static final String RADIO = "radio";
 
     private static final int TAB_SIZE = 14;
     private static final int STEP = 15;
@@ -54,6 +55,7 @@ public final class TerminalBar {
         private boolean selected;
         private boolean active = true;
         private boolean keepOpen;
+        private boolean radio;
 
         private Entry(String id, String glyph, String title, Runnable action, boolean reserved) {
             this.id = id;
@@ -87,6 +89,12 @@ public final class TerminalBar {
             this.keepOpen = true;
             return this;
         }
+
+        /** Entries of the wireless terminal sit in their own radio group, as in the original. */
+        public Entry radio() {
+            this.radio = true;
+            return this;
+        }
     }
 
     private static final class Button {
@@ -115,6 +123,7 @@ public final class TerminalBar {
     private final Map<Button, String> groupOf = new IdentityHashMap<Button, String>();
     private final Map<String, Button> buttonOf = new HashMap<String, Button>();
     private final List<Entry> moreMenu = new ArrayList<Entry>();
+    private final List<Entry> radioMenu = new ArrayList<Entry>();
     private final Set<String> overflow = new HashSet<String>();
     private String open;
     private Runnable rebuild = new Runnable() {
@@ -155,6 +164,7 @@ public final class TerminalBar {
         groupOf.clear();
         buttonOf.clear();
         moreMenu.clear();
+        radioMenu.clear();
         overflow.clear();
 
         LinkedHashMap<String, Entry> byId = new LinkedHashMap<String, Entry>();
@@ -175,16 +185,21 @@ public final class TerminalBar {
         }
         for (Entry entry : byId.values()) {
             if (!pinned.contains(entry) && !entry.reserved) {
-                moreMenu.add(entry);
+                (entry.radio ? radioMenu : moreMenu).add(entry);
             }
         }
 
-        int maxButtons = Math.max(1, (bottomY - startY + STEP - 1) / STEP);
-        while (pinned.size() > maxButtons) {
+        while (true) {
+            int totalSlots = Math.max(1, (bottomY - startY + STEP - 1) / STEP);
+            int groups = (radioMenu.isEmpty() ? 0 : 1) + (moreMenu.isEmpty() ? 0 : 1);
+            int capacity = Math.max(1, totalSlots - groups);
+            if (pinned.size() <= capacity) {
+                break;
+            }
             Entry overflowed = pinned.remove(pinned.size() - 1);
             if (!overflowed.reserved) {
                 overflow.add(overflowed.id);
-                moreMenu.add(0, overflowed);
+                (overflowed.radio ? radioMenu : moreMenu).add(0, overflowed);
             }
         }
 
@@ -198,6 +213,13 @@ public final class TerminalBar {
             buttons.add(button);
             entryOf.put(button, entry);
             buttonOf.put(entry.id, button);
+            y += STEP;
+        }
+        if (!radioMenu.isEmpty()) {
+            Button radio = new Button(RADIO, railX, y, TAB_SIZE, TAB_SIZE);
+            buttons.add(radio);
+            groupOf.put(radio, RADIO);
+            buttonOf.put(RADIO, radio);
             y += STEP;
         }
         if (!moreMenu.isEmpty()) {
@@ -247,8 +269,8 @@ public final class TerminalBar {
             boolean active = true;
             String glyph;
             if (group != null) {
-                selected = group.equals(open);
-                glyph = "more";
+                selected = group.equals(open) || (RADIO.equals(group) && radioSelected());
+                glyph = RADIO.equals(group) ? "flow_both" : "more";
             } else {
                 Entry entry = entryOf.get(button);
                 if (entry == null) {
@@ -270,8 +292,20 @@ public final class TerminalBar {
         }
     }
 
+    private boolean radioSelected() {
+        for (Entry entry : radioMenu) {
+            if (entry.selected) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private List<Entry> menuList() {
-        return MORE.equals(open) ? moreMenu : java.util.Collections.<Entry>emptyList();
+        if (MORE.equals(open)) {
+            return moreMenu;
+        }
+        return RADIO.equals(open) ? radioMenu : java.util.Collections.<Entry>emptyList();
     }
 
     private boolean measure() {
@@ -392,8 +426,13 @@ public final class TerminalBar {
         String group = groupOf.get(button);
         if (group != null) {
             List<String> lines = new ArrayList<String>(2);
-            lines.add(EnumChatFormatting.WHITE + I18n.format("scc.gui.terminal.bar.more"));
-            lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.terminal.bar.more.tip"));
+            if (RADIO.equals(group)) {
+                lines.add(EnumChatFormatting.WHITE + I18n.format("scc.gui.terminal.bar.radio"));
+                lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.terminal.bar.radio.tip"));
+            } else {
+                lines.add(EnumChatFormatting.WHITE + I18n.format("scc.gui.terminal.bar.more"));
+                lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.terminal.bar.more.tip"));
+            }
             return lines;
         }
         Entry entry = entryOf.get(button);

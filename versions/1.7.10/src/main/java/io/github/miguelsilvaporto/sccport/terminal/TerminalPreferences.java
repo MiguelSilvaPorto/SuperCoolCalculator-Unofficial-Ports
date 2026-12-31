@@ -49,6 +49,16 @@ public final class TerminalPreferences {
     private static final String KEY_MODULE_HUD = "moduleHud";
     private static final String KEY_MODULE_HUD_POS = "moduleHudPos";
     private static final String KEY_MODULE_FX = "moduleFx";
+    private static final String KEY_RECENT_ROW = "terminalRecentRow";
+    private static final String KEY_HIDDEN_CRAFTABLES = "hiddenCraftables";
+    private static final String KEY_CRAFTING_ROWS = "craftingRows";
+    private static final String KEY_WIRELESS_PICK = "wirelessPick";
+    private static final String KEY_WIRELESS_PICK_ORDER = "wirelessPickOrder";
+    private static final String KEY_PICK_KEEP_TOOLS = "pickKeepTools";
+
+    /** Row counts the crafting terminal layout button cycles through, as in the original. */
+    public static final int[] CRAFTING_ROWS = { 2, 3, 4, 5, 6, 8, 10, 12, 14, 16 };
+    public static final int MAX_HIDDEN_CRAFTABLES = 4096;
 
     /** Original default jobSoundVolume (JobSounds clamps it to 0..1). */
     public static final float DEFAULT_JOB_SOUND_VOLUME = 0.6F;
@@ -80,6 +90,13 @@ public final class TerminalPreferences {
     private boolean moduleHud = true;
     private String moduleHudPos = "bottom_right";
     private boolean moduleFx = true;
+    private boolean recentRow = true;
+    private List<String> hiddenCraftables = new ArrayList<String>();
+    private int hiddenRevision;
+    private int craftingRows = 3;
+    private boolean wirelessPick = true;
+    private boolean wirelessPickOrder = true;
+    private boolean pickKeepTools = true;
 
     /** Default bar of the original 1.7.3 terminal. */
     public static List<String> defaultPinnedBar() {
@@ -287,6 +304,133 @@ public final class TerminalPreferences {
         this.moduleFx = moduleFx;
     }
 
+    /** Original SccConfig.terminalRecentRow: show the last orders row above the pinned items. */
+    public boolean isRecentRow() {
+        return recentRow;
+    }
+
+    public void setRecentRow(boolean recentRow) {
+        this.recentRow = recentRow;
+    }
+
+    /** Item registry names completely hidden from the craftable extras of the terminal. */
+    public List<String> getHiddenCraftables() {
+        return new ArrayList<String>(hiddenCraftables);
+    }
+
+    public boolean isHiddenCraftable(String itemId) {
+        return itemId != null && hiddenCraftables.contains(itemId);
+    }
+
+    public int hiddenCraftableCount() {
+        return hiddenCraftables.size();
+    }
+
+    /** Bumped whenever the hidden list changes, so open terminals reload their craftables. */
+    public int hiddenRevision() {
+        return hiddenRevision;
+    }
+
+    public void toggleHiddenCraftable(String itemId) {
+        String cleaned = cleanItemId(itemId);
+        if (cleaned == null) {
+            return;
+        }
+        if (!hiddenCraftables.remove(cleaned) && hiddenCraftables.size() < MAX_HIDDEN_CRAFTABLES) {
+            hiddenCraftables.add(cleaned);
+        }
+        hiddenRevision++;
+    }
+
+    public void unhideCraftable(String itemId) {
+        String cleaned = cleanItemId(itemId);
+        if (cleaned != null && hiddenCraftables.remove(cleaned)) {
+            hiddenRevision++;
+        }
+    }
+
+    public void clearHiddenCraftables() {
+        if (!hiddenCraftables.isEmpty()) {
+            hiddenCraftables.clear();
+            hiddenRevision++;
+        }
+    }
+
+    private static String cleanItemId(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 128) {
+            return null;
+        }
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+                || c >= '0' && c <= '9'
+                || c == '_'
+                || c == '-'
+                || c == '.'
+                || c == ':')) {
+                return null;
+            }
+        }
+        return trimmed;
+    }
+
+    /** Rows of the crafting terminal, one of {@link #CRAFTING_ROWS}. */
+    public int getCraftingRows() {
+        return craftingRows;
+    }
+
+    public void setCraftingRows(int rows) {
+        for (int allowed : CRAFTING_ROWS) {
+            if (allowed == rows) {
+                craftingRows = rows;
+                return;
+            }
+        }
+    }
+
+    /** Original SccConfig.wirelessPick: middle click pulls the block from the linked network. */
+    public boolean isWirelessPick() {
+        return wirelessPick;
+    }
+
+    public void setWirelessPick(boolean wirelessPick) {
+        this.wirelessPick = wirelessPick;
+    }
+
+    /** Original SccConfig.wirelessPickOrder: also order the block when the network has none. */
+    public boolean isWirelessPickOrder() {
+        return wirelessPickOrder;
+    }
+
+    public void setWirelessPickOrder(boolean wirelessPickOrder) {
+        this.wirelessPickOrder = wirelessPickOrder;
+    }
+
+    /** Original SccConfig.pickKeepTools: a held tool stays in the hand when picking a block. */
+    public boolean isPickKeepTools() {
+        return pickKeepTools;
+    }
+
+    public void setPickKeepTools(boolean pickKeepTools) {
+        this.pickKeepTools = pickKeepTools;
+    }
+
+    /** Next row count for the crafting terminal layout button; falls back to the smallest when it would not fit. */
+    public static int nextCraftingRows(int current, int maxRows) {
+        int next = CRAFTING_ROWS[0];
+        for (int i = 0; i < CRAFTING_ROWS.length; i++) {
+            if (CRAFTING_ROWS[i] == current) {
+                next = CRAFTING_ROWS[(i + 1) % CRAFTING_ROWS.length];
+                break;
+            }
+        }
+        return next > maxRows ? CRAFTING_ROWS[0] : next;
+    }
+
     public static String sanitizeCorner(String value) {
         if ("top_left".equals(value) || "top_right".equals(value)
             || "bottom_left".equals(value)
@@ -451,6 +595,33 @@ public final class TerminalPreferences {
         moduleHud = readBoolean(properties, KEY_MODULE_HUD, true);
         moduleHudPos = sanitizeCorner(properties.getProperty(KEY_MODULE_HUD_POS));
         moduleFx = readBoolean(properties, KEY_MODULE_FX, true);
+        recentRow = readBoolean(properties, KEY_RECENT_ROW, true);
+        hiddenCraftables = new ArrayList<String>();
+        for (String id : splitComma(properties.getProperty(KEY_HIDDEN_CRAFTABLES))) {
+            String cleaned = cleanItemId(id);
+            if (cleaned != null && !hiddenCraftables.contains(cleaned)
+                && hiddenCraftables.size() < MAX_HIDDEN_CRAFTABLES) {
+                hiddenCraftables.add(cleaned);
+            }
+        }
+        hiddenRevision++;
+        craftingRows = 3;
+        String rowsText = properties.getProperty(KEY_CRAFTING_ROWS);
+        if (rowsText != null) {
+            try {
+                int parsed = Integer.parseInt(rowsText.trim());
+                for (int allowed : CRAFTING_ROWS) {
+                    if (allowed == parsed) {
+                        craftingRows = parsed;
+                    }
+                }
+            } catch (NumberFormatException ignored) {
+                // keep the default
+            }
+        }
+        wirelessPick = readBoolean(properties, KEY_WIRELESS_PICK, true);
+        wirelessPickOrder = readBoolean(properties, KEY_WIRELESS_PICK_ORDER, true);
+        pickKeepTools = readBoolean(properties, KEY_PICK_KEEP_TOOLS, true);
         mutedSounds = new ArrayList<String>();
         for (String sound : splitComma(properties.getProperty(KEY_MUTED_SOUNDS))) {
             setMuted(sound, true);
@@ -502,6 +673,12 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_MODULE_HUD, Boolean.toString(moduleHud));
         properties.setProperty(KEY_MODULE_HUD_POS, moduleHudPos);
         properties.setProperty(KEY_MODULE_FX, Boolean.toString(moduleFx));
+        properties.setProperty(KEY_RECENT_ROW, Boolean.toString(recentRow));
+        properties.setProperty(KEY_HIDDEN_CRAFTABLES, joinList(hiddenCraftables));
+        properties.setProperty(KEY_CRAFTING_ROWS, Integer.toString(craftingRows));
+        properties.setProperty(KEY_WIRELESS_PICK, Boolean.toString(wirelessPick));
+        properties.setProperty(KEY_WIRELESS_PICK_ORDER, Boolean.toString(wirelessPickOrder));
+        properties.setProperty(KEY_PICK_KEEP_TOOLS, Boolean.toString(pickKeepTools));
         properties.setProperty(KEY_SEARCH_HISTORY, encodeSearchHistory());
         properties.setProperty(KEY_PINNED_ITEMS, joinList(pinnedItems));
         properties.setProperty(KEY_WINDOW_POS, encodeWindowPos());
@@ -569,6 +746,13 @@ public final class TerminalPreferences {
         moduleHud = true;
         moduleHudPos = "bottom_right";
         moduleFx = true;
+        recentRow = true;
+        hiddenCraftables = new ArrayList<String>();
+        hiddenRevision++;
+        craftingRows = 3;
+        wirelessPick = true;
+        wirelessPickOrder = true;
+        pickKeepTools = true;
         mutedSounds = new ArrayList<String>();
         searchHistory = new ArrayList<String>();
         pinnedItems = new ArrayList<String>();

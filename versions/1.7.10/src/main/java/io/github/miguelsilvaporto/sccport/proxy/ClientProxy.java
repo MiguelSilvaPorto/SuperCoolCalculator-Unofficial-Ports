@@ -84,6 +84,9 @@ import io.github.miguelsilvaporto.sccport.sound.client.JobSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkMessage;
 import io.github.miguelsilvaporto.sccport.sparks.UpgradeFxMessage;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.client.HoleKey;
+import io.github.miguelsilvaporto.sccport.terminal.client.MachineOverviewScreen;
+import io.github.miguelsilvaporto.sccport.terminal.client.NetCheckScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.NetworkHum;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
@@ -91,6 +94,9 @@ import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidClientState;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidIcons;
+import io.github.miguelsilvaporto.sccport.terminal.network.HoleInfoMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.MachineOverviewReplyMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
@@ -174,6 +180,7 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarForge.class, new StarForgeRenderer());
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();
+        ClientRegistry.registerKeyBinding(HoleKey.HOLE);
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());
         MinecraftForge.EVENT_BUS.register(new StructureHintHud());
         MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.client.MultiblockNumberHud());
@@ -403,6 +410,42 @@ public class ClientProxy extends CommonProxy {
                 GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
                 if (gui != null) {
                     gui.handleLayoutMessage(message);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void handleNetCheck(final NetCheckReplyMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                NetCheckScreen.receive(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleMachineOverview(final MachineOverviewReplyMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                MachineOverviewScreen.receive(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleHoleInfo(final HoleInfoMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                Minecraft mc = Minecraft.getMinecraft();
+                if (mc != null && mc.currentScreen instanceof GuiTerminal) {
+                    ((GuiTerminal) mc.currentScreen).handleHoleInfo(message);
                 }
             }
         });

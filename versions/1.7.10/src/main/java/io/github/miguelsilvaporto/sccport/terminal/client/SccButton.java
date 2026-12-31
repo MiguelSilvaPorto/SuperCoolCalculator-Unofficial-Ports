@@ -23,7 +23,7 @@ import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 @SideOnly(Side.CLIENT)
 public final class SccButton {
 
-    private final String label;
+    private String label;
     private final Runnable action;
     private int x;
     private int y;
@@ -47,6 +47,12 @@ public final class SccButton {
             @Override
             public void run() {}
         } : action;
+    }
+
+    /** Changes the label of a long-lived button, for example a confirm button with a count. */
+    public SccButton label(String label) {
+        this.label = label == null ? "" : label;
+        return this;
     }
 
     public SccButton bounds(int x, int y, int width, int height) {
