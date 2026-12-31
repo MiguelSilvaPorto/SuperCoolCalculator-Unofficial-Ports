@@ -12,7 +12,7 @@ Selecao: constante `STAGE` em `docs/research/robots/ProvaFabricaCircuito.java`.
 
 | Estagio | Maquinas (cumulativo) | Alvo (ultimo passo) | Querido | Feito | Ticks | Resultado / motivo |
 |---:|---|---|---:|---:|---:|---|
-| 1 | EBF (multibloco) | checagem de estrutura | formada | - | - | pendente |
+| 1 | EBF (multibloco) | checagem de estrutura | formada | formada | 922 | PASSOU (alto-forno formado em 14,10,0; fix: camadas invertidas -> bobinas no meio, casings no topo) |
 | 2 | Freezer (multibloco) | checagem de estrutura | formada | - | - | pendente |
 | 3 | arc furnace | 7x Copper Ingot (`gregtech:gt.recipe.arcfurnace`) | 7 | - | - | pendente |
 | 4+ | descoberto do plano de referencia (`Circuit_Basic`) em runtime; cada fronteira = primeiro passo de um tipo de maquina novo | saida desse passo | passo.times * saida | - | - | pendente (tabela real impressa pelo robo) |
