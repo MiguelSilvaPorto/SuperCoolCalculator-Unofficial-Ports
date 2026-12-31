@@ -223,15 +223,15 @@ public final class CosmosNetwork {
 
         @Override
         public void fromBytes(ByteBuf buf) {
-            log = readString(buf, 16384);
-            stats = readString(buf, 16384);
+            log = readOptionalString(buf, 16384);
+            stats = readOptionalString(buf, 16384);
             fresh = readString(buf, 128);
         }
 
         @Override
         public void toBytes(ByteBuf buf) {
-            writeString(buf, log);
-            writeString(buf, stats);
+            writeOptionalString(buf, log);
+            writeOptionalString(buf, stats);
             writeString(buf, fresh);
         }
 
@@ -297,6 +297,20 @@ public final class CosmosNetwork {
                 }
                 return null;
             }
+        }
+    }
+
+    static String readOptionalString(ByteBuf buf, int max) {
+        if (buf == null || buf.readableBytes() < 1) {
+            return null;
+        }
+        return buf.readBoolean() ? readString(buf, max) : null;
+    }
+
+    static void writeOptionalString(ByteBuf buf, String text) {
+        buf.writeBoolean(text != null);
+        if (text != null) {
+            writeString(buf, text);
         }
     }
 
