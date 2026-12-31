@@ -795,7 +795,8 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                     budget += carryBlocks;
                     carryBlocks = 0;
                     NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-                    if (!CrafterPower.powered(worldObj, view)) {
+                    if (!CrafterPower
+                        .powered(worldObj, view, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES)) {
                         setStatus("shed");
                     } else {
                         work(view, budget);
@@ -815,7 +816,8 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                     int budget = (run ? blocksPerOperation() : 0) + carryBlocks;
                     carryBlocks = 0;
                     NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-                    if (!CrafterPower.powered(worldObj, view)) {
+                    if (!CrafterPower
+                        .powered(worldObj, view, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES)) {
                         setStatus("shed");
                     } else {
                         work(view, budget);

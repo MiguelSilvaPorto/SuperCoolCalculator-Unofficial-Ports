@@ -43,8 +43,8 @@ import io.github.miguelsilvaporto.sccport.controller.EnergyEndpoint;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
-import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorEndpointFactory;
+import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.order.NetworkBuilder;
 import io.github.miguelsilvaporto.sccport.order.OrderReservations;
@@ -2425,6 +2425,12 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         }
     }
 
+    private boolean isShedByNetwork() {
+        io.github.miguelsilvaporto.sccport.storage.NetworkView view = io.github.miguelsilvaporto.sccport.storage.NetworkCache
+            .peek(worldObj, xCoord, yCoord, zCoord);
+        return view != null && view.isShed(io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
+    }
+
     @Override
     public void updateEntity() {
         if (worldObj == null || worldObj.isRemote) {
@@ -2432,10 +2438,13 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         }
         tickStation();
         tickSupply();
+        boolean shed = isShedByNetwork();
         boolean engineActive = engine.isActive();
         if (!engineActive && !externalActive) {
             chrononStarved = false;
-            tickIdle();
+            if (!shed) {
+                tickIdle();
+            }
             return;
         }
         Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
@@ -2447,6 +2456,9 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             setTier(blockTier);
         }
         tickDilation();
+        if (shed) {
+            return;
+        }
         if (!engineActive) {
             if (!externalWorking) {
                 // The order may be waiting because of what lies in the machine.

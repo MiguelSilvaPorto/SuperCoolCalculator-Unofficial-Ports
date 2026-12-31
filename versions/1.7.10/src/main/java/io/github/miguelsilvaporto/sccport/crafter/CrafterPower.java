@@ -18,7 +18,14 @@ public final class CrafterPower {
     private CrafterPower() {}
 
     public static boolean powered(World world, NetworkView view) {
+        return powered(world, view, io.github.miguelsilvaporto.sccport.controller.PowerGroups.CRAFTERS);
+    }
+
+    public static boolean powered(World world, NetworkView view, String group) {
         ControllerConfig config = ControllerConfig.get();
+        if (view != null && group != null && view.isShed(group)) {
+            return false;
+        }
         if (!config.power()) {
             return true;
         }

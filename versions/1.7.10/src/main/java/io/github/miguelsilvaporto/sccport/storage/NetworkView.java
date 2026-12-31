@@ -24,6 +24,25 @@ import net.minecraft.item.ItemStack;
  */
 public final class NetworkView implements ItemStore {
 
+    private volatile Set<String> shedGroups = Collections.<String>emptySet();
+
+    public void setShedGroups(Set<String> groups) {
+        if (groups == null || groups.isEmpty()) {
+            this.shedGroups = Collections.<String>emptySet();
+        } else {
+            this.shedGroups = Collections.unmodifiableSet(new LinkedHashSet<String>(groups));
+        }
+    }
+
+    public boolean isShed(String group) {
+        Set<String> shed = this.shedGroups;
+        return shed != null && !shed.isEmpty() && shed.contains(group);
+    }
+
+    public Set<String> shedGroups() {
+        return shedGroups;
+    }
+
     public static final class Site {
 
         private final Object worldKey;
