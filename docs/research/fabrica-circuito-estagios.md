@@ -14,7 +14,7 @@ Selecao: constante `STAGE` em `docs/research/robots/ProvaFabricaCircuito.java`.
 |---:|---|---|---:|---:|---:|---|
 | 1 | EBF (multibloco) | checagem de estrutura | formada | formada | 922 | PASSOU (alto-forno formado em 14,10,0; fix: camadas invertidas -> bobinas no meio, casings no topo) |
 | 2 | Freezer (multibloco) | checagem de estrutura | formada | formada | 705 | PASSOU (freezer formado em 14,10,0) |
-| 3 | arc furnace | 7x Copper Ingot (`gregtech:gt.recipe.arcfurnace`) | 7 | - | - | pendente |
+| 3 | arc furnace | 7x Copper Ingot (`gregtech:gt.recipe.arcfurnace`) | 7 | 2 entregue / 0 runs concluidos (progresso 37/78 no 1o run) | 8881 | FALHOU (sem movimento efetivo 60s; `WAITING_POWER/WAITING_OUTPUT`, maquina progredia 1 tick/200 game ticks; gerador embaixo voltado DOWN nao alimentava; injecao direta 1A taken=0 no 1o log) |
 | 4+ | descoberto do plano de referencia (`Circuit_Basic`) em runtime; cada fronteira = primeiro passo de um tipo de maquina novo | saida desse passo | passo.times * saida | - | - | pendente (tabela real impressa pelo robo) |
 | 999 | fabrica completa (planos reais) | Vacuum Tube + Electronic Circuit + Good Electronic Circuit | 1+1+1 | - | - | pendente |
 

@@ -822,7 +822,7 @@ public class ProvaFabricaCircuito {
         ok &= setField("gerador voltageTier", meta, "voltageTier", Byte.valueOf((byte) voltageTier));
         ok &= setField("gerador amperage", meta, "amperage", Integer.valueOf(64));
         ok &= setField("gerador isProducing", meta, "isProducing", Boolean.TRUE);
-        Object front = callNamed("frente gerador", tile, "setFrontFacing", ForgeDirection.DOWN);
+        Object front = callNamed("frente gerador", tile, "setFrontFacing", ForgeDirection.UP);
         if (front == FAILED) {
             ok = false;
         }
