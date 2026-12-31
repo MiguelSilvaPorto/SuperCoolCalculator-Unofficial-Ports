@@ -216,8 +216,7 @@ public final class GuiConstellationPedestal extends SccContainerScreen<Container
             }
             any = true;
             lines.add(
-                OrbitText.chatColor(role.color) + "\u25cf " + EnumChatFormatting.RESET
-                    + OrbitRole.detail(ring, role));
+                OrbitText.chatColor(role.color) + "\u25cf " + EnumChatFormatting.RESET + OrbitRole.detail(ring, role));
         }
         if (!any) {
             lines.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.pedestal.nosat"));

@@ -7,11 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -32,7 +30,8 @@ import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 /** Planetarium owner, redstone, hidden slots, entries, actions and Little Star controls. */
 class CosmosPlanetariumTest {
 
-    private static final class TestGadget extends Item implements PoweredGadget {}
+    private static final class TestGadget extends Item implements PoweredGadget {
+    }
 
     private static final class TestStar extends LittleStarEntity {
 
@@ -99,8 +98,7 @@ class CosmosPlanetariumTest {
         assertTrue(tile.mayUse(op), "OP permission 2 may use another player's planetarium");
 
         // Non-owner right click: message, no projection toggle.
-        assertTrue(
-            CosmosContent.PLANETARIUM.onBlockActivated(world, 0, 64, 0, other, 1, 0.5F, 0.5F, 0.5F));
+        assertTrue(CosmosContent.PLANETARIUM.onBlockActivated(world, 0, 64, 0, other, 1, 0.5F, 0.5F, 0.5F));
         assertTrue(hasKey(other, "scc.planetarium.notyours"));
         ChatComponentTranslation notYours = lastTranslation(other);
         assertEquals("scc.planetarium.notyours", notYours.getKey());
@@ -159,8 +157,9 @@ class CosmosPlanetariumTest {
         assertTrue(applied.projection());
         applied.applySettings(settings);
         assertFalse(applied.projection());
-        assertTrue(new TileEntityPlanetarium().captureSettings()
-            .hasNoTags());
+        assertTrue(
+            new TileEntityPlanetarium().captureSettings()
+                .hasNoTags());
         NBTTagCompound malformed = new NBTTagCompound();
         malformed.setString("PlanetOwner", "not-a-uuid");
         loaded.readFromNBT(malformed);
@@ -285,29 +284,41 @@ class CosmosPlanetariumTest {
         CosmosTestWorld.TestPlayerMP owner = world.playerMP("StarOwner", 0.5D, 65.0D, 0.5D);
         CosmosTestWorld.TestPlayerMP other = world.playerMP("StarOther", 0.5D, 65.0D, 0.5D);
         ContainerPlanetarium menu = new ContainerPlanetarium(owner.inventory, world, 0, 64, 0);
-        assertTrue(ContainerPlanetarium.stars(owner).isEmpty());
+        assertTrue(
+            ContainerPlanetarium.stars(owner)
+                .isEmpty());
         assertTrue(menu.handleAction(owner, ContainerPlanetarium.STAR_SIT));
         assertTrue(hasKey(owner, "scc.planetarium.nostar"));
 
-        TestStar a = new TestStar(world, owner.getUniqueID()
-            .toString());
+        TestStar a = new TestStar(
+            world,
+            owner.getUniqueID()
+                .toString());
         a.setPosition(5.0D, 65.0D, 5.0D);
         world.addEntity(a);
-        TestStar b = new TestStar(world, owner.getUniqueID()
-            .toString());
+        TestStar b = new TestStar(
+            world,
+            owner.getUniqueID()
+                .toString());
         b.setPosition(-5.0D, 65.0D, 5.0D);
         world.addEntity(b);
-        TestStar foreign = new TestStar(world, other.getUniqueID()
-            .toString());
+        TestStar foreign = new TestStar(
+            world,
+            other.getUniqueID()
+                .toString());
         foreign.setPosition(1.0D, 65.0D, 1.0D);
         world.addEntity(foreign);
-        TestStar dead = new TestStar(world, owner.getUniqueID()
-            .toString());
+        TestStar dead = new TestStar(
+            world,
+            owner.getUniqueID()
+                .toString());
         dead.setPosition(1.0D, 65.0D, 1.0D);
         dead.setDead();
         world.addEntity(dead);
-        TestStar far = new TestStar(world, owner.getUniqueID()
-            .toString());
+        TestStar far = new TestStar(
+            world,
+            owner.getUniqueID()
+                .toString());
         far.setPosition(200.0D, 65.0D, 200.0D);
         world.addEntity(far);
 

@@ -143,14 +143,17 @@ class CosmosChronoDialTest {
         for (int i = 0; i < 19; i++) {
             dial.updateEntity();
         }
-        assertFalse(world.getWorldInfo()
-            .isRaining());
+        assertFalse(
+            world.getWorldInfo()
+                .isRaining());
         assertEquals(2, chestCount(chest));
         dial.updateEntity();
-        assertTrue(world.getWorldInfo()
-            .isRaining());
-        assertFalse(world.getWorldInfo()
-            .isThundering());
+        assertTrue(
+            world.getWorldInfo()
+                .isRaining());
+        assertFalse(
+            world.getWorldInfo()
+                .isThundering());
         assertEquals(1, dial.weatherChanges());
         assertEquals(1, chestCount(chest));
         assertEquals(1, dial.chrononUsed());
@@ -160,10 +163,12 @@ class CosmosChronoDialTest {
         for (int i = 0; i < 20; i++) {
             dial.updateEntity();
         }
-        assertTrue(world.getWorldInfo()
-            .isRaining());
-        assertTrue(world.getWorldInfo()
-            .isThundering());
+        assertTrue(
+            world.getWorldInfo()
+                .isRaining());
+        assertTrue(
+            world.getWorldInfo()
+                .isThundering());
         assertEquals(2, dial.weatherChanges());
         assertEquals(0, chestCount(chest));
         assertEquals(2, dial.chrononUsed());
@@ -174,8 +179,9 @@ class CosmosChronoDialTest {
             dial.updateEntity();
         }
         assertEquals(TileEntityChronoDial.ST_NO_CHRONON, dial.status());
-        assertTrue(world.getWorldInfo()
-            .isRaining());
+        assertTrue(
+            world.getWorldInfo()
+                .isRaining());
         assertEquals(0, chestCount(chest));
         assertEquals(2, dial.chrononUsed());
 
@@ -306,8 +312,9 @@ class CosmosChronoDialTest {
         assertEquals(dial.timeMode(), applied.timeMode());
         assertEquals(dial.weatherMode(), applied.weatherMode());
         assertEquals(dial.hour(), applied.hour());
-        assertTrue(new TileEntityChronoDial().captureSettings()
-            .hasNoTags());
+        assertTrue(
+            new TileEntityChronoDial().captureSettings()
+                .hasNoTags());
         assertEquals(0, TileEntityChronoDial.ticksOfHour(6));
         assertEquals(6000, TileEntityChronoDial.ticksOfHour(12));
         assertEquals(0.5D, TileEntityChronoDial.smoothstep(0.5D), 1.0E-9D);

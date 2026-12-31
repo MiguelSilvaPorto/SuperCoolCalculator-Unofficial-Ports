@@ -257,8 +257,7 @@ public enum OrbitRole {
         String value = OrbitText.fmt(strength);
         switch (role) {
             case COLLECT:
-                return OrbitText
-                    .tr("scc.orbit.detail.collect", value, OrbitText.fmt((float) collectRadius(strength)));
+                return OrbitText.tr("scc.orbit.detail.collect", value, OrbitText.fmt((float) collectRadius(strength)));
             case SHOOT:
                 return OrbitText.tr(
                     "scc.orbit.detail.shoot",

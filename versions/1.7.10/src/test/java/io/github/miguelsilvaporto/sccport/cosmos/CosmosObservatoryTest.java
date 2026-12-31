@@ -5,17 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
-import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.tileentity.TileEntityChest;
-import net.minecraft.world.World;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -29,10 +24,10 @@ import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.forge.ForgeMaterials;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkScanner;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
-import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
@@ -91,7 +86,10 @@ class CosmosObservatoryTest {
         CosmosTestWorld world = networkWorld();
         NetworkView view = NetworkScanner.scan(world, 0, 64, 0);
         assertEquals(5, view.nodeCount());
-        assertEquals(1, view.storages().size());
+        assertEquals(
+            1,
+            view.storages()
+                .size());
 
         ObservatoryReport.Scan scan = ObservatoryReport.scan(world, view);
         assertEquals(5, scan.nodes);
@@ -110,8 +108,16 @@ class CosmosObservatoryTest {
         assertEquals(0, scan.blocked);
         assertEquals(3, scan.machines.size());
         assertEquals(1, scan.groups.size());
-        assertEquals(3, scan.groups.values().iterator().next()[0]);
-        assertEquals(1, scan.groups.values().iterator().next()[1]);
+        assertEquals(
+            3,
+            scan.groups.values()
+                .iterator()
+                .next()[0]);
+        assertEquals(
+            1,
+            scan.groups.values()
+                .iterator()
+                .next()[1]);
         assertEquals(5, scan.mapSites.size());
 
         TileEntityObservatory tile = new TileEntityObservatory();
@@ -131,9 +137,18 @@ class CosmosObservatoryTest {
         assertEquals(7L, report.getLong("batteryStored"));
         assertEquals(9L, report.getLong("batteryCapacity"));
         assertEquals(61, report.getInteger("fill"));
-        assertEquals(3, report.getTagList("m", 10).tagCount());
-        assertEquals(1, report.getTagList("g", 10).tagCount());
-        assertEquals(5, report.getTagList("map", 10).tagCount());
+        assertEquals(
+            3,
+            report.getTagList("m", 10)
+                .tagCount());
+        assertEquals(
+            1,
+            report.getTagList("g", 10)
+                .tagCount());
+        assertEquals(
+            5,
+            report.getTagList("map", 10)
+                .tagCount());
         assertEquals(24, report.getIntArray("hu").length);
 
         NBTTagCompound summary = ObservatoryReport.summary(world, view, tile);
@@ -164,8 +179,10 @@ class CosmosObservatoryTest {
         observatory.updateEntity();
         assertTrue(observatory.active());
         assertEquals(offset, observatory.since());
-        assertEquals(1, observatory.summary()
-            .getInteger("on"));
+        assertEquals(
+            1,
+            observatory.summary()
+                .getInteger("on"));
         assertEquals(1, observatory.coveredSamples(0));
         int[] util = observatory.history(0, 0);
         assertEquals(333, util[util.length - 1]);
@@ -187,8 +204,10 @@ class CosmosObservatoryTest {
         loaded.readFromNBT(saved);
         assertTrue(loaded.active());
         assertEquals(offset, loaded.since());
-        assertEquals(1, loaded.summary()
-            .getInteger("on"));
+        assertEquals(
+            1,
+            loaded.summary()
+                .getInteger("on"));
         assertEquals(333, loaded.history(0, 0)[11]);
         assertEquals(333, loaded.history(1, 0)[23]);
         assertEquals(333, loaded.history(2, 0)[29]);
@@ -198,8 +217,10 @@ class CosmosObservatoryTest {
         applied.applySettings(settings);
         assertTrue(applied.active());
         assertEquals(offset, applied.since());
-        assertEquals(1, applied.summary()
-            .getInteger("on"));
+        assertEquals(
+            1,
+            applied.summary()
+                .getInteger("on"));
         assertEquals(333, applied.history(0, 0)[11]);
 
         // History is not sampled when factoryLog is off.
@@ -235,7 +256,10 @@ class CosmosObservatoryTest {
         NetworkCache.invalidate(world);
         NetworkView view = NetworkScanner.scan(world, 0, 64, 0);
         assertEquals(2001, view.nodeCount());
-        assertEquals(2000, view.storages().size());
+        assertEquals(
+            2000,
+            view.storages()
+                .size());
 
         // Warm up the cache and classes.
         ObservatoryReport.Scan scan = ObservatoryReport.scan(world, view);
@@ -249,8 +273,8 @@ class CosmosObservatoryTest {
         long elapsed = System.nanoTime() - start;
         double perRefreshMs = elapsed / 1_000_000.0D / refreshes;
         double perTickMs = perRefreshMs / 100.0D;
-        System.out.println(
-            "observatory 2000 storages: refresh=" + perRefreshMs + "ms perTick(1/100)=" + perTickMs + "ms");
+        System.out
+            .println("observatory 2000 storages: refresh=" + perRefreshMs + "ms perTick(1/100)=" + perTickMs + "ms");
         assertTrue(scan.nodes == 2001);
         assertTrue(perTickMs < 5.0D, "per-tick cost with 2000 storages was " + perTickMs + "ms");
     }
@@ -275,8 +299,9 @@ class CosmosObservatoryTest {
         assertTrue(summary.hasKey("h"));
         assertTrue(summary.hasKey("u"));
         assertEquals(12, summary.getIntArray("h").length);
-        assertFalse(ObservatoryReport.build(null, null, tile, 2)
-            .hasKey("missing"));
+        assertFalse(
+            ObservatoryReport.build(null, null, tile, 2)
+                .hasKey("missing"));
         assertEquals(30, tile.history(2, 0).length);
         assertEquals(24, tile.history(1, 0).length);
         assertEquals(12, tile.history(0, 0).length);
@@ -352,8 +377,13 @@ class CosmosObservatoryTest {
         ChainStorageWorld storage = new ChainStorageWorld(2000);
         NetworkView view = NetworkScanner.scan(storage, 0, 0, 0);
         assertEquals(2000, view.nodeCount());
-        assertEquals(2000, view.storages().size());
-        assertTrue(view.asleep().size() >= 0);
+        assertEquals(
+            2000,
+            view.storages()
+                .size());
+        assertTrue(
+            view.asleep()
+                .size() >= 0);
         assertFalse(view.truncated());
     }
 }

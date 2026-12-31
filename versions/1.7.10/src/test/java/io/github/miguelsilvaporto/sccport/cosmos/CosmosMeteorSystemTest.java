@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Random;
 
 import net.minecraft.block.Block;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
@@ -25,7 +26,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemPickaxe;
 import net.minecraft.item.ItemStack;
-import net.minecraft.enchantment.Enchantment;
 import net.minecraft.util.DamageSource;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.BlockEvent;
@@ -118,7 +118,10 @@ class CosmosMeteorSystemTest {
         METEORITE.harvestBlock(silkWorld, silkPlayer, 0, 64, 0, 1);
         List<ItemStack> silkDrops = droppedStacks(silkWorld);
         assertEquals(1, silkDrops.size());
-        assertSame(METEORITE_ITEM, silkDrops.get(0).getItem());
+        assertSame(
+            METEORITE_ITEM,
+            silkDrops.get(0)
+                .getItem());
         assertEquals(1, silkDrops.get(0).stackSize);
 
         CosmosTestWorld normalWorld = CosmosTestWorld.create();
@@ -279,9 +282,15 @@ class CosmosMeteorSystemTest {
             }
         }
         assertTrue(hits > 3200 && hits < 3800, "bonus hits " + hits);
-        assertTrue(MeteorLoot.bonus(null, candidates).isEmpty());
-        assertTrue(MeteorLoot.bonus(new Random(1L), null).isEmpty());
-        assertTrue(MeteorLoot.bonus(new Random(1L), new ArrayList<ItemStack>()).isEmpty());
+        assertTrue(
+            MeteorLoot.bonus(null, candidates)
+                .isEmpty());
+        assertTrue(
+            MeteorLoot.bonus(new Random(1L), null)
+                .isEmpty());
+        assertTrue(
+            MeteorLoot.bonus(new Random(1L), new ArrayList<ItemStack>())
+                .isEmpty());
 
         // allowed: common allowed; rare/excluded/scc namespace/fire items denied.
         Item common = CosmosTestWorld.item(new Item(), "other:common");
@@ -300,17 +309,26 @@ class CosmosMeteorSystemTest {
         assertFalse(MeteorLoot.allowed(new ItemStack(excluded, 1)));
         assertFalse(MeteorLoot.allowed(new ItemStack(Items.blaze_rod, 1)));
         assertFalse(MeteorLoot.allowed(null));
-        assertTrue(MeteorLoot.excludedWords().contains("ancient_debris"));
-        assertTrue(MeteorLoot.excludedWords().contains("netherite"));
+        assertTrue(
+            MeteorLoot.excludedWords()
+                .contains("ancient_debris"));
+        assertTrue(
+            MeteorLoot.excludedWords()
+                .contains("netherite"));
     }
 
     @Test
     void meteoriteDropsAndConservationNeverLoseOrDouble() {
         List<ItemStack> silk = MeteorLoot.meteoriteDrops(null, true, new Random(1L), METEORITE_ITEM);
         assertEquals(1, silk.size());
-        assertSame(METEORITE_ITEM, silk.get(0).getItem());
+        assertSame(
+            METEORITE_ITEM,
+            silk.get(0)
+                .getItem());
         assertEquals(1, silk.get(0).stackSize);
-        assertTrue(MeteorLoot.meteoriteDrops(null, true, new Random(1L), null).isEmpty());
+        assertTrue(
+            MeteorLoot.meteoriteDrops(null, true, new Random(1L), null)
+                .isEmpty());
 
         for (int seed = 0; seed < 200; seed++) {
             Random random = new Random(seed);
@@ -357,7 +375,11 @@ class CosmosMeteorSystemTest {
             for (Integer value : requested.values()) {
                 expected += value.intValue();
             }
-            assertEquals(expected, delivered.get("total").intValue(), "counts must conserve");
+            assertEquals(
+                expected,
+                delivered.get("total")
+                    .intValue(),
+                "counts must conserve");
         }
 
         // addMatter: basic gets 2..4 star shards; tiered gets 1..3 matter.
@@ -365,14 +387,20 @@ class CosmosMeteorSystemTest {
             List<ItemStack> basic = new ArrayList<ItemStack>();
             MeteorLoot.addMatter(basic, SccTier.BASIC, new Random(seed), ForgeMaterials.STAR_SHARD, null);
             assertEquals(1, basic.size());
-            assertSame(ForgeMaterials.STAR_SHARD, basic.get(0).getItem());
+            assertSame(
+                ForgeMaterials.STAR_SHARD,
+                basic.get(0)
+                    .getItem());
             assertTrue(basic.get(0).stackSize >= 2 && basic.get(0).stackSize <= 4);
             Item[] matter = { new Item(), new Item(), new Item(), new Item(), new Item() };
             List<ItemStack> tiered = new ArrayList<ItemStack>();
             MeteorLoot.addMatter(tiered, SccTier.YELLOW_STAR, new Random(seed), ForgeMaterials.STAR_SHARD, matter);
             assertEquals(1, tiered.size());
             assertTrue(tiered.get(0).stackSize >= 1 && tiered.get(0).stackSize <= 3);
-            assertSame(matter[SccTier.YELLOW_STAR.ordinal() - 1], tiered.get(0).getItem());
+            assertSame(
+                matter[SccTier.YELLOW_STAR.ordinal() - 1],
+                tiered.get(0)
+                    .getItem());
             List<ItemStack> nullMatter = new ArrayList<ItemStack>();
             MeteorLoot.addMatter(nullMatter, SccTier.RED_DWARF, new Random(seed), ForgeMaterials.STAR_SHARD, null);
             assertEquals(1, nullMatter.size());
@@ -386,8 +414,16 @@ class CosmosMeteorSystemTest {
         flatGround(world, 12);
         assertNotNull(world.getChunkProvider(), "chunk provider");
         assertTrue(Crater.chunkLoaded(world, 0, 0), "chunk loaded, block=" + world.getBlock(0, 64, 0));
-        assertEquals(65, world.getHeightValue(0, 0), "block64=" + world.getBlock(0, 64, 0) + " block63="
-            + world.getBlock(0, 63, 0) + " stone=" + Blocks.stone + " air=" + Blocks.air);
+        assertEquals(
+            65,
+            world.getHeightValue(0, 0),
+            "block64=" + world.getBlock(0, 64, 0)
+                + " block63="
+                + world.getBlock(0, 63, 0)
+                + " stone="
+                + Blocks.stone
+                + " air="
+                + Blocks.air);
         int[] ground = Meteors.groundAt(world, 0, 0);
         assertNotNull(ground, "groundAt reason=" + Crater.lastReason + " block63=" + world.getBlock(0, 63, 0));
         assertEquals(64, ground[1]);
@@ -460,8 +496,7 @@ class CosmosMeteorSystemTest {
         assertSame(METEORITE, world.getBlock(0, center[1], 0));
         assertEquals(BlockMeteorite.META_HOT, world.getBlockMetadata(0, center[1], 0));
         assertTrue(
-            world.getBlock(0, 64 - depth, 0) == Blocks.netherrack
-                || world.getBlock(0, 64 - depth, 0) == Blocks.obsidian
+            world.getBlock(0, 64 - depth, 0) == Blocks.netherrack || world.getBlock(0, 64 - depth, 0) == Blocks.obsidian
                 || world.getBlock(0, 64 - depth, 0) == Blocks.stone,
             "center magma fallback");
         // Bowl is air above the lining near the center.

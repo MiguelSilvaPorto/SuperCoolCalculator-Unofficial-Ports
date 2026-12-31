@@ -13,7 +13,6 @@ import java.util.Random;
 import java.util.UUID;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
 import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -29,16 +28,13 @@ import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.inventory.Container;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.profiler.Profiler;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.stats.StatBase;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.DamageSource;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.ChunkPosition;
@@ -64,7 +60,8 @@ import sun.misc.Unsafe;
 /** In-memory WorldServer for cosmos tile, meteor, sky and logbook tests. */
 final class CosmosTestWorld extends WorldServer {
 
-    private static final java.util.concurrent.atomic.AtomicInteger IDS = new java.util.concurrent.atomic.AtomicInteger(4000);
+    private static final java.util.concurrent.atomic.AtomicInteger IDS = new java.util.concurrent.atomic.AtomicInteger(
+        4000);
 
     private static final Unsafe UNSAFE;
     private static final long PROVIDER_OFFSET;
@@ -80,8 +77,7 @@ final class CosmosTestWorld extends WorldServer {
             PROVIDER_OFFSET = UNSAFE.objectFieldOffset(net.minecraft.world.World.class.getDeclaredField("provider"));
             STORAGE_OFFSET = UNSAFE
                 .objectFieldOffset(net.minecraft.world.World.class.getDeclaredField("perWorldStorage"));
-            WORLD_INFO_OFFSET = UNSAFE
-                .objectFieldOffset(net.minecraft.world.World.class.getDeclaredField("worldInfo"));
+            WORLD_INFO_OFFSET = UNSAFE.objectFieldOffset(net.minecraft.world.World.class.getDeclaredField("worldInfo"));
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
         }
@@ -98,8 +94,7 @@ final class CosmosTestWorld extends WorldServer {
             // another test fixture mapped it first
         }
         try {
-            net.minecraft.tileentity.TileEntity
-                .addMapping(TileEntitySkySensor.class, CosmosMod.MODID + ":sky_sensor");
+            net.minecraft.tileentity.TileEntity.addMapping(TileEntitySkySensor.class, CosmosMod.MODID + ":sky_sensor");
         } catch (IllegalArgumentException alreadyMapped) {
             // another test fixture mapped it first
         }
@@ -624,17 +619,19 @@ final class CosmosTestWorld extends WorldServer {
     }
 
     @SuppressWarnings("unchecked")
-    private static synchronized void register(net.minecraft.util.RegistryNamespaced registry, Class<?> type, Object object,
-        String name, int id) {
+    private static synchronized void register(net.minecraft.util.RegistryNamespaced registry, Class<?> type,
+        Object object, String name, int id) {
         try {
-            java.lang.reflect.Field objects = net.minecraft.util.RegistrySimple.class.getDeclaredField("registryObjects");
+            java.lang.reflect.Field objects = net.minecraft.util.RegistrySimple.class
+                .getDeclaredField("registryObjects");
             objects.setAccessible(true);
             ((Map<String, Object>) objects.get(registry)).put(name, object);
             java.lang.reflect.Field underlying = net.minecraft.util.RegistryNamespaced.class
                 .getDeclaredField("underlyingIntegerMap");
             underlying.setAccessible(true);
             ((net.minecraft.util.ObjectIntIdentityMap) underlying.get(registry)).func_148746_a(object, id);
-            java.lang.reflect.Field names = net.minecraft.util.RegistryNamespaced.class.getDeclaredField("field_148758_b");
+            java.lang.reflect.Field names = net.minecraft.util.RegistryNamespaced.class
+                .getDeclaredField("field_148758_b");
             names.setAccessible(true);
             ((Map<Object, String>) names.get(registry)).put(object, name);
             Object delegate = type.getField("delegate")
@@ -869,7 +866,8 @@ final class CosmosTestWorld extends WorldServer {
     public <T> List<T> getEntitiesWithinAABB(Class<T> type, AxisAlignedBB box) {
         List<T> found = new ArrayList<T>();
         for (Entity entity : loadedEntityList) {
-            if (entity != null && !entity.isDead && type.isInstance(entity)
+            if (entity != null && !entity.isDead
+                && type.isInstance(entity)
                 && entity.boundingBox != null
                 && entity.boundingBox.intersectsWith(box)) {
                 found.add(type.cast(entity));
@@ -883,7 +881,8 @@ final class CosmosTestWorld extends WorldServer {
     public List getEntitiesWithinAABBExcludingEntity(Entity except, AxisAlignedBB box) {
         List<Entity> found = new ArrayList<Entity>();
         for (Entity entity : loadedEntityList) {
-            if (entity != null && entity != except && !entity.isDead
+            if (entity != null && entity != except
+                && !entity.isDead
                 && entity.boundingBox != null
                 && entity.boundingBox.intersectsWith(box)) {
                 found.add(entity);

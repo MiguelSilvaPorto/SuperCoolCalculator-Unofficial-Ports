@@ -6,9 +6,7 @@
  */
 package io.github.miguelsilvaporto.sccport.cosmos;
 
-import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
-import net.minecraft.item.Item;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 

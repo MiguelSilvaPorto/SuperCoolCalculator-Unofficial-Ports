@@ -108,11 +108,7 @@ public class BlockPlanetarium extends SettingsBlockContainer implements CosmosTo
             return true;
         }
         if (!planetarium.mayUse(player)) {
-            player.addChatMessage(
-                chat(
-                    "scc.planetarium.notyours",
-                    EnumChatFormatting.GRAY,
-                    planetarium.ownerText()));
+            player.addChatMessage(chat("scc.planetarium.notyours", EnumChatFormatting.GRAY, planetarium.ownerText()));
             return true;
         }
         if (player.isSneaking()) {

@@ -8,8 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Random;
 
-import net.minecraft.block.Block;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
@@ -96,7 +94,8 @@ class CosmosChatAndOrbitLightContractTest {
         CosmosTestWorld.TestPlayerMP placer = dialWorld.playerMP("Placer", 10.5D, 65.0D, 10.5D);
         TileEntityChronoDial second = dialWorld.placeChronoDial(10, 64, 0);
         second.setOwner(placer.getUniqueID(), "Placer");
-        CosmosContent.CHRONO_DIAL.onBlockPlacedBy(dialWorld, 10, 64, 0, placer, new ItemStack(CosmosContent.CHRONO_DIAL));
+        CosmosContent.CHRONO_DIAL
+            .onBlockPlacedBy(dialWorld, 10, 64, 0, placer, new ItemStack(CosmosContent.CHRONO_DIAL));
         ChatComponentTranslation other = findTranslation(placer, "scc.chrono.other.placed");
         assertNotNull(other);
         Object[] args = other.getFormatArgs();

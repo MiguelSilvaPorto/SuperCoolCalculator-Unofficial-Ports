@@ -113,7 +113,9 @@ class CosmosSkySensorTest {
         boolean oldEnabled = SkyConfig.conjunctions();
         try {
             SkyConfig.setConjunctions(true);
-            long conjunctionTime = findTimeWhere(time -> !Conjunctions.active(time).isEmpty());
+            long conjunctionTime = findTimeWhere(
+                time -> !Conjunctions.active(time)
+                    .isEmpty());
             world.setWorldTime(conjunctionTime);
             sensor.setMode(SkySensorMode.CONJUNCTION);
             sensor.update(world, 0, 64, 0);

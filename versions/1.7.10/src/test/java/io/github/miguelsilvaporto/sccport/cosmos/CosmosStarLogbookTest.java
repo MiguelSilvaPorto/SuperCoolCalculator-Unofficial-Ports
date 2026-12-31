@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import java.util.UUID;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -24,7 +23,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
-import io.github.miguelsilvaporto.sccport.forge.ForgeMaterials;
 import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
 import io.github.miguelsilvaporto.sccport.gear.StellarDrillItem;
@@ -94,8 +92,9 @@ class CosmosStarLogbookTest {
         for (StarLog.Milestone milestone : StarLog.ALL) {
             assertTrue(ids.add(milestone.id()), "duplicate id " + milestone.id());
             assertNotNull(milestone.icon());
-            assertFalse(milestone.icon()
-                .isEmpty());
+            assertFalse(
+                milestone.icon()
+                    .isEmpty());
             assertNotNull(milestone.kind());
             assertNotNull(milestone.arg());
         }
@@ -141,7 +140,8 @@ class CosmosStarLogbookTest {
         assertMilestone("wormhole", "scc_unofficial:wormhole_gate", StarLog.Kind.ADV, "wormhole");
         for (int tier = 0; tier <= 5; tier++) {
             String id = tier == 0 ? "gear" : "gear_" + StellarGear.TIER_IDS[tier];
-            String icon = tier == 0 ? "scc_unofficial:stellar_drill" : "scc_unofficial:star_core_" + StellarGear.TIER_IDS[tier];
+            String icon = tier == 0 ? "scc_unofficial:stellar_drill"
+                : "scc_unofficial:star_core_" + StellarGear.TIER_IDS[tier];
             assertMilestone(id, icon, StarLog.Kind.GEAR, String.valueOf(tier));
         }
         assertMilestone("little_star", "scc_gravity:little_star", StarLog.Kind.ITEM, "scc_gravity:little_star");
@@ -152,8 +152,9 @@ class CosmosStarLogbookTest {
         assertEquals(null, StarLog.find(null));
         assertNotNull(StarLog.iconStack("scc_unofficial:lens_basic"));
         assertNotNull(StarLog.iconStack("missing:icon"));
-        assertNotNull(StarLog.find("meteor")
-            .iconStack());
+        assertNotNull(
+            StarLog.find("meteor")
+                .iconStack());
     }
 
     private static void assertMilestone(String id, String icon, StarLog.Kind kind, String arg) {
@@ -186,20 +187,28 @@ class CosmosStarLogbookTest {
         assertFalse(StarLog.record(a, "nope", 13));
         assertFalse(StarLog.record(null, "meteor", 13));
         assertTrue(StarLog.has(a, "meteor"));
-        assertEquals(Integer.valueOf(12), StarLog.log(a)
-            .get("meteor"));
+        assertEquals(
+            Integer.valueOf(12),
+            StarLog.log(a)
+                .get("meteor"));
         assertFalse(StarLog.has(b, "meteor"));
-        assertEquals(12, store.log(a.getUniqueID())
-            .get("meteor")
-            .intValue());
+        assertEquals(
+            12,
+            store.log(a.getUniqueID())
+                .get("meteor")
+                .intValue());
 
         // award uses the world day and sends only once.
         StarLog.award(a, "sky_sensor");
-        assertEquals(Integer.valueOf(3), StarLog.log(a)
-            .get("sky_sensor"));
+        assertEquals(
+            Integer.valueOf(3),
+            StarLog.log(a)
+                .get("sky_sensor"));
         StarLog.award(a, "sky_sensor");
-        assertEquals(Integer.valueOf(3), StarLog.log(a)
-            .get("sky_sensor"));
+        assertEquals(
+            Integer.valueOf(3),
+            StarLog.log(a)
+                .get("sky_sensor"));
 
         // awardNear only players in radius.
         StarLog.awardNear(world, 0, 64, 0, 10.0D, "quarry");
@@ -217,12 +226,17 @@ class CosmosStarLogbookTest {
         other.writeToNBT(saved);
         StarLogStore loaded = new StarLogStore(StarLogStore.DATA_NAME);
         loaded.readFromNBT(saved);
-        assertEquals(Integer.valueOf(5), loaded.log(b.getUniqueID())
-            .get("pocket"));
-        assertEquals(Long.valueOf(7L), loaded.stats(b.getUniqueID())
-            .get(StarStats.QUARRY));
-        assertTrue(loaded.log(a.getUniqueID())
-            .isEmpty());
+        assertEquals(
+            Integer.valueOf(5),
+            loaded.log(b.getUniqueID())
+                .get("pocket"));
+        assertEquals(
+            Long.valueOf(7L),
+            loaded.stats(b.getUniqueID())
+                .get(StarStats.QUARRY));
+        assertTrue(
+            loaded.log(a.getUniqueID())
+                .isEmpty());
         assertFalse(loaded.record(null, "meteor", 1));
         assertFalse(loaded.record(a.getUniqueID(), null, 1));
         assertFalse(loaded.record(a.getUniqueID(), "not_a_milestone", 1));
@@ -231,12 +245,18 @@ class CosmosStarLogbookTest {
         assertEquals("pocket", StarLogStore.parseLogLine("pocket:5"));
         assertEquals(null, StarLogStore.parseLogLine("pocket"));
         assertEquals(null, StarLogStore.parseLogLine("pocket:abc"));
-        assertTrue(StarLogStore.parseLog("bad,x:1").containsKey("x"));
-        assertTrue(StarLogStore.parseStats("bad,x:2").containsKey("x"));
-        assertTrue(StarLogStore.parseLog(null)
-            .isEmpty());
-        assertTrue(StarLogStore.parseStats(null)
-            .isEmpty());
+        assertTrue(
+            StarLogStore.parseLog("bad,x:1")
+                .containsKey("x"));
+        assertTrue(
+            StarLogStore.parseStats("bad,x:2")
+                .containsKey("x"));
+        assertTrue(
+            StarLogStore.parseLog(null)
+                .isEmpty());
+        assertTrue(
+            StarLogStore.parseStats(null)
+                .isEmpty());
     }
 
     @Test
@@ -329,8 +349,9 @@ class CosmosStarLogbookTest {
         StarLog.scan(null);
         CosmosTestWorld.TestPlayerMP empty = world.playerMP("Empty", 500.5D, 65.0D, 500.5D);
         StarLog.scan(empty);
-        assertTrue(StarLog.log(empty)
-            .isEmpty());
+        assertTrue(
+            StarLog.log(empty)
+                .isEmpty());
         StarLog.tickPlayer(empty);
         StarLog.tickPlayer(null);
     }
@@ -352,14 +373,22 @@ class CosmosStarLogbookTest {
         assertEquals(Long.valueOf(2L), stats.get(StarStats.QUARRY));
         assertEquals(Long.valueOf(1L), stats.get(StarStats.WORMHOLE));
         assertEquals(3, stats.size(), "stored/quarry/wormhole only; cradle/chronon are milestones");
-        assertEquals(Integer.valueOf(2), StarLog.log(player)
-            .get("quarry"));
-        assertEquals(Integer.valueOf(2), StarLog.log(player)
-            .get("wormhole"));
-        assertEquals(Integer.valueOf(2), StarLog.log(player)
-            .get("cradle"));
-        assertEquals(Integer.valueOf(2), StarLog.log(player)
-            .get("chronon"));
+        assertEquals(
+            Integer.valueOf(2),
+            StarLog.log(player)
+                .get("quarry"));
+        assertEquals(
+            Integer.valueOf(2),
+            StarLog.log(player)
+                .get("wormhole"));
+        assertEquals(
+            Integer.valueOf(2),
+            StarLog.log(player)
+                .get("cradle"));
+        assertEquals(
+            Integer.valueOf(2),
+            StarLog.log(player)
+                .get("chronon"));
 
         // Repeated calls add stats but keep the first milestone day once.
         world.setWorldTime(4L * 24000L + 5L);
@@ -369,20 +398,34 @@ class CosmosStarLogbookTest {
         StarStats.wormhole(player, 4L);
         StarStats.cradle(player);
         StarStats.chronon(player);
-        assertEquals(Long.valueOf(15L), StarStats.of(player)
-            .get(StarStats.STORED));
-        assertEquals(Long.valueOf(5L), StarStats.of(player)
-            .get(StarStats.QUARRY));
-        assertEquals(Long.valueOf(5L), StarStats.of(player)
-            .get(StarStats.WORMHOLE));
-        assertEquals(Integer.valueOf(2), StarLog.log(player)
-            .get("quarry"));
-        assertEquals(Integer.valueOf(2), StarLog.log(player)
-            .get("wormhole"));
-        assertEquals(Integer.valueOf(2), StarLog.log(player)
-            .get("cradle"));
-        assertEquals(Integer.valueOf(2), StarLog.log(player)
-            .get("chronon"));
+        assertEquals(
+            Long.valueOf(15L),
+            StarStats.of(player)
+                .get(StarStats.STORED));
+        assertEquals(
+            Long.valueOf(5L),
+            StarStats.of(player)
+                .get(StarStats.QUARRY));
+        assertEquals(
+            Long.valueOf(5L),
+            StarStats.of(player)
+                .get(StarStats.WORMHOLE));
+        assertEquals(
+            Integer.valueOf(2),
+            StarLog.log(player)
+                .get("quarry"));
+        assertEquals(
+            Integer.valueOf(2),
+            StarLog.log(player)
+                .get("wormhole"));
+        assertEquals(
+            Integer.valueOf(2),
+            StarLog.log(player)
+                .get("cradle"));
+        assertEquals(
+            Integer.valueOf(2),
+            StarLog.log(player)
+                .get("chronon"));
         StarStats.stored(null, 5L);
         StarStats.cradle(null);
         StarStats.chronon(null);
@@ -390,9 +433,11 @@ class CosmosStarLogbookTest {
         // Overflow saturates instead of wrapping negative; random increments conserve totals.
         StarStats.stored(player, Long.MAX_VALUE);
         StarStats.stored(player, 100L);
-        assertEquals(Long.MAX_VALUE, StarStats.of(player)
-            .get(StarStats.STORED)
-            .longValue());
+        assertEquals(
+            Long.MAX_VALUE,
+            StarStats.of(player)
+                .get(StarStats.STORED)
+                .longValue());
 
         CosmosTestWorld randomWorld = CosmosTestWorld.create();
         CosmosTestWorld.TestPlayerMP p = randomWorld.playerMP("Random", 0.5D, 65.0D, 0.5D);
@@ -423,24 +468,36 @@ class CosmosStarLogbookTest {
         assertEquals(Long.valueOf(quarry), actual.get(StarStats.QUARRY));
         assertEquals(Long.valueOf(wormhole), actual.get(StarStats.WORMHOLE));
         assertEquals(3, actual.size());
-        assertEquals(Integer.valueOf(1), StarLog.log(p)
-            .get("cradle"));
-        assertEquals(Integer.valueOf(1), StarLog.log(p)
-            .get("chronon"));
-        assertEquals(Integer.valueOf(1), StarLog.log(p)
-            .get("quarry"));
-        assertEquals(Integer.valueOf(1), StarLog.log(p)
-            .get("wormhole"));
+        assertEquals(
+            Integer.valueOf(1),
+            StarLog.log(p)
+                .get("cradle"));
+        assertEquals(
+            Integer.valueOf(1),
+            StarLog.log(p)
+                .get("chronon"));
+        assertEquals(
+            Integer.valueOf(1),
+            StarLog.log(p)
+                .get("quarry"));
+        assertEquals(
+            Integer.valueOf(1),
+            StarLog.log(p)
+                .get("wormhole"));
         assertEquals(8, StarStats.ALL.size());
-        assertNotNull(StarStats.ALL.get(0)
-            .icon());
+        assertNotNull(
+            StarStats.ALL.get(0)
+                .icon());
         StarStats.request(player);
         StarStats.send(player);
         StarStats.addNear(randomWorld, 0, 64, 0, 5.0D, StarStats.METEORS, 2L);
-        assertEquals(Long.valueOf(2L), StarStats.of(p)
-            .get(StarStats.METEORS));
-        assertTrue(StarStats.of(null)
-            .isEmpty());
+        assertEquals(
+            Long.valueOf(2L),
+            StarStats.of(p)
+                .get(StarStats.METEORS));
+        assertTrue(
+            StarStats.of(null)
+                .isEmpty());
     }
 
     @Test

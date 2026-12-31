@@ -202,8 +202,7 @@ public class ContainerPlanetarium extends SccContainer {
             for (LittleStarEntity star : stars) {
                 star.setSitting(anyFollowing);
             }
-            player.addChatMessage(
-                chat(anyFollowing ? "scc.star.sit" : "scc.star.follow", EnumChatFormatting.GOLD));
+            player.addChatMessage(chat(anyFollowing ? "scc.star.sit" : "scc.star.follow", EnumChatFormatting.GOLD));
             return true;
         }
         if (encoded < 0) {
@@ -226,8 +225,7 @@ public class ContainerPlanetarium extends SccContainer {
         if (stack.getItem() instanceof OrbitFormationItem) {
             if (sub == ACT_FORMATION) {
                 OrbitFormationItem.toggle(stack);
-                ServerSounds
-                    .playAt(world, x + 0.5D, y + 0.5D, z + 0.5D, SccSoundEvents.UI_CLICK, 0.4F, 1.6F);
+                ServerSounds.playAt(world, x + 0.5D, y + 0.5D, z + 0.5D, SccSoundEvents.UI_CLICK, 0.4F, 1.6F);
                 changed = true;
             }
         } else if (StellarGear.isGear(stack)) {
