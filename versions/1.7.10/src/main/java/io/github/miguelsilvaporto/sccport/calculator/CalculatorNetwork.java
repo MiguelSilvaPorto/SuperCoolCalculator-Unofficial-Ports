@@ -1,6 +1,6 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Own network channel of the cost calculator ({@code scc_unofficial_calculator}), so it works
+ * Own network channel of the cost calculator ({@code scc_calc}), so it works
  * without any storage terminal or controller. Every packet is validated on both sides.
  * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
@@ -20,7 +20,7 @@ import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 /** Network registration and sends of the cost calculator. */
 public final class CalculatorNetwork {
 
-    public static final String CHANNEL = "scc_unofficial_calculator";
+    public static final String CHANNEL = "scc_calc";
     private static SimpleNetworkWrapper channel;
 
     private CalculatorNetwork() {}
