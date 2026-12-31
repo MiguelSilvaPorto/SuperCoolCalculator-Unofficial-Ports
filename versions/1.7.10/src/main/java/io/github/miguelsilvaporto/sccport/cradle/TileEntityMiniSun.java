@@ -181,7 +181,8 @@ public class TileEntityMiniSun extends TileEntity implements IEnergyReceiver {
                 && worldObj.getBlockLightValue(lx, ly, lz) < 14
                 && SccSecurity.checkNear(player, worldObj, lx, ly, lz, SccSecurity.Right.BUILD)
                 && PartProtection.canPlace(worldObj, lx, ly, lz, worldObj.getBlock(lx, ly - 1, lz), player, null)) {
-                    worldObj.setBlock(lx, ly, lz, io.github.miguelsilvaporto.sccport.orbit.OrbitContent.ORBIT_LIGHT, 15, 3);
+                    worldObj
+                        .setBlock(lx, ly, lz, io.github.miguelsilvaporto.sccport.orbit.OrbitContent.ORBIT_LIGHT, 15, 3);
                     FacadeLight.refresh(worldObj, lx, ly, lz);
                 }
         }

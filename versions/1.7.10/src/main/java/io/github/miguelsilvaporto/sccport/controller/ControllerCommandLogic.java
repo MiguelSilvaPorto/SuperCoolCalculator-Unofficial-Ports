@@ -76,18 +76,18 @@ public final class ControllerCommandLogic {
         "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "factoryLog",
         "meteors", "meteorChance", "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors",
         "littleStarLightBlocks", "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost", "orbitMagicResistPerStrength",
-        "orbitMagicResistCap", "orbitVisualsEnabled", "wormholeBase",
-        "wormholePerBlock", "wormholeDimension", "wormholeCooldown", "wormholeLeashed", "wormholeRemoteCost",
-        "wormholeRemoteCooldown", "wormholeRemoteOpen", "wormholeRemoteShared", "wormholePreview",
-        "wormholeBlockedDimensions", "calcTicksPerOperationBasic", "calcTicksPerOperationRedDwarf",
-        "calcTicksPerOperationYellowStar", "calcTicksPerOperationBlueGiant", "calcTicksPerOperationNeutronStar",
-        "calcTicksPerOperationSingularity", "calcParallelJobsBasic", "calcParallelJobsRedDwarf",
-        "calcParallelJobsYellowStar", "calcParallelJobsBlueGiant", "calcParallelJobsNeutronStar",
-        "calcParallelJobsSingularity", "calcEnergyPerTickBasic", "calcEnergyPerTickRedDwarf",
-        "calcEnergyPerTickYellowStar", "calcEnergyPerTickBlueGiant", "calcEnergyPerTickNeutronStar",
-        "calcEnergyPerTickSingularity", "calcRangeBonusBasic", "calcRangeBonusRedDwarf", "calcRangeBonusYellowStar",
-        "calcRangeBonusBlueGiant", "calcRangeBonusNeutronStar", "calcRangeBonusSingularity", "cradleSpeed",
-        "cradleRange", "cradleHoleMerges", "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast" };
+        "orbitMagicResistCap", "orbitVisualsEnabled", "wormholeBase", "wormholePerBlock", "wormholeDimension",
+        "wormholeCooldown", "wormholeLeashed", "wormholeRemoteCost", "wormholeRemoteCooldown", "wormholeRemoteOpen",
+        "wormholeRemoteShared", "wormholePreview", "wormholeBlockedDimensions", "calcTicksPerOperationBasic",
+        "calcTicksPerOperationRedDwarf", "calcTicksPerOperationYellowStar", "calcTicksPerOperationBlueGiant",
+        "calcTicksPerOperationNeutronStar", "calcTicksPerOperationSingularity", "calcParallelJobsBasic",
+        "calcParallelJobsRedDwarf", "calcParallelJobsYellowStar", "calcParallelJobsBlueGiant",
+        "calcParallelJobsNeutronStar", "calcParallelJobsSingularity", "calcEnergyPerTickBasic",
+        "calcEnergyPerTickRedDwarf", "calcEnergyPerTickYellowStar", "calcEnergyPerTickBlueGiant",
+        "calcEnergyPerTickNeutronStar", "calcEnergyPerTickSingularity", "calcRangeBonusBasic", "calcRangeBonusRedDwarf",
+        "calcRangeBonusYellowStar", "calcRangeBonusBlueGiant", "calcRangeBonusNeutronStar", "calcRangeBonusSingularity",
+        "cradleSpeed", "cradleRange", "cradleHoleMerges", "cradleHoleMergeBonus", "cradleFoodPerChronon",
+        "cradleBlast" };
 
     private ControllerCommandLogic() {}
 

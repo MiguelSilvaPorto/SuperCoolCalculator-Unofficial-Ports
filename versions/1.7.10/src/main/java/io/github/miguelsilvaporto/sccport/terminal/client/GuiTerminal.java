@@ -289,11 +289,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
 
     @Override
     protected boolean modalOpen() {
-        return holeDialog.isOpen() || orderDialog.isOpen()
-            || categoryMenu.isOpen()
-            || filterWindow.isOpen()
-            || bar.isOpen()
-            || jobsPanel.isOpen();
+        return holeDialog.isOpen() || orderDialog
+            .isOpen() || categoryMenu.isOpen() || filterWindow.isOpen() || bar.isOpen() || jobsPanel.isOpen();
     }
 
     @Override
