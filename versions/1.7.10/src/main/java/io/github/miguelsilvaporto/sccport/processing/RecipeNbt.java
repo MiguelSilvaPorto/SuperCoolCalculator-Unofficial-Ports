@@ -16,6 +16,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.Fluid;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.ToolKind;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** NBT codecs shared by processing jobs and engines; no world or client classes. */
@@ -116,6 +117,74 @@ public final class RecipeNbt {
             if (key != null && count > 0L) {
                 Long current = map.get(key);
                 map.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + count));
+            }
+        }
+        return map;
+    }
+
+    public static NBTTagCompound writeToolUses(Map<ToolKind, Long> map) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (map == null) {
+            return tag;
+        }
+        NBTTagList list = new NBTTagList();
+        for (Map.Entry<ToolKind, Long> entry : map.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null
+                || entry.getValue()
+                    .longValue() <= 0L) {
+                continue;
+            }
+            ItemStack template = entry.getKey()
+                .getTemplate();
+            ItemKey templateKey = ItemKey.of(template);
+            if (templateKey == null) {
+                continue;
+            }
+            NBTTagCompound one = new NBTTagCompound();
+            one.setTag("template", writeKey(templateKey));
+            one.setString(
+                "mode",
+                entry.getKey()
+                    .getMode()
+                    .name());
+            one.setInteger(
+                "typeDamage",
+                entry.getKey()
+                    .getTypeDamage());
+            one.setLong(
+                "uses",
+                entry.getValue()
+                    .longValue());
+            list.appendTag(one);
+        }
+        tag.setTag("list", list);
+        return tag;
+    }
+
+    public static Map<ToolKind, Long> readToolUses(NBTTagCompound tag) {
+        Map<ToolKind, Long> map = new LinkedHashMap<ToolKind, Long>();
+        if (tag == null) {
+            return map;
+        }
+        NBTTagList list = tag.getTagList("list", 10);
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound one = list.getCompoundTagAt(i);
+            if (one == null) {
+                continue;
+            }
+            ItemKey templateKey = readKey(one.getCompoundTag("template"));
+            ToolKind.WearMode mode;
+            try {
+                mode = ToolKind.WearMode.valueOf(one.getString("mode"));
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            ToolKind kind = ToolKind
+                .fromStored(templateKey == null ? null : templateKey.toStack(1), mode, one.getInteger("typeDamage"));
+            long uses = one.getLong("uses");
+            if (kind != null && uses > 0L) {
+                Long current = map.get(kind);
+                map.put(kind, Long.valueOf((current == null ? 0L : current.longValue()) + uses));
             }
         }
         return map;
