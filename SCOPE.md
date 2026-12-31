@@ -21,21 +21,23 @@ official release later.
 
 Every version follows the same steps. A step is done when it works in single player and on a server.
 
-1. **Storage network:** joins connected chests into one storage, up to 4096 blocks like the original.
-2. **Terminal:** search, store and take items.
-3. **Wireless link:** a transmitter and a receiver join networks that are far apart or in another dimension.
-4. **Autocrafting:** crafting table recipes, using the items in the network.
-5. **Calculator:** shows the base materials an item costs.
+The 1.7.10 port contains code and tests for the steps below; the version stays **In progress** until they are also checked in single player and on a server.
+
+1. **Storage network:** cables, connectors and item, fluid and energy vaults, with the original 4096-node network limit.
+2. **Terminal:** storage, crafting, wall and wireless terminals with search, storing, taking and fluid ordering, plus terminal panels and monitors.
+3. **Wireless link:** network antenna, wireless transmitters/receivers and the wireless link between networks far apart or in another dimension.
+4. **Autocrafting:** crafting-table and machine recipe plans, fluids, orders, queue, standing orders and requester orders.
+5. **Calculator:** transfer, processing, breaking and logic calculators, the controller, tiers and server settings.
 
 The goal is to play like the original mod 1.7.3, also in its look and values. Where an old Minecraft version makes that
 impossible, the difference is written down.
 
-6. **Energy:** networks and machines need energy as in the original, with a server setting and a command to switch it off or
-   change the cost. On 1.7.10 this is RF, one to one with the FE of the original. Known bugs of the original are not copied.
-7. **Sky and stars:** the five sky objects, then harvesting them, the Star Forge and what follows. See `docs/research`.
-8. **Commands:** the ones for finding problems first (doctor, list, reloadconfig, profile), then the others.
+6. **Energy:** networks and machines use RF, one to one with the FE of the original, with a server setting and a command to switch power off or change the cost. Known bugs of the original are not copied.
+7. **Sky and stars:** the five sky objects, Sky Harvester, Star Quarry, Star Forge, Star Anvil, gravity tools, Stellar Cradle, Mini Sun and black hole. See `docs/research`.
+8. **Commands and diagnostics:** `/scc` help, guide, network, status, report, security rights and controller settings, plus the failure log, story and report.
+9. **Facades and security:** cable/facade covers, Security Terminal, rights and trusted players.
 
-Later: fluids from real tanks, wireless terminals, machine recipes.
+Not ported in 1.7.10: meteorites and meteor showers.
 
 **Not planned:** integrations with mods that only exist in newer Minecraft versions.
 
