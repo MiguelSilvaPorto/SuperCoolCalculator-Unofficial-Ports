@@ -20,23 +20,20 @@ import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 /** Network Antenna: wireless terminal range and upgrade state. */
 public class TileEntityNetworkAntenna extends TileEntity {
 
-    private static Class<? extends TileEntityNetworkAntenna> kind;
+    private static Class<? extends TileEntityNetworkAntenna> kind = TileEntityNetworkAntenna.class;
 
     private final WirelessRange range = new WirelessRange();
     private UUID placer;
     private String placerName = "";
 
-    /** The antenna of this game: with AE2 it can also join an ME network. */
-    static Class<? extends TileEntityNetworkAntenna> kind() {
-        if (kind == null) {
-            kind = TileEntityNetworkAntenna.class;
-            if (Loader.isModLoaded("appliedenergistics2")) {
-                try {
-                    kind = Class.forName("io.github.miguelsilvaporto.sccport.terminal.Ae2AntennaTile")
-                        .asSubclass(TileEntityNetworkAntenna.class);
-                } catch (ClassNotFoundException | LinkageError e) {
-                    SccLog.warning(SccLog.Part.COMPAT, "The Network Antenna cannot join ME networks of this AE2", e);
-                }
+    /** The antenna of this game, chosen once while the mod loads: with AE2 it can also join an ME network. */
+    static Class<? extends TileEntityNetworkAntenna> chooseKind() {
+        if (Loader.isModLoaded("appliedenergistics2")) {
+            try {
+                kind = Class.forName("io.github.miguelsilvaporto.sccport.terminal.Ae2AntennaTile")
+                    .asSubclass(TileEntityNetworkAntenna.class);
+            } catch (ClassNotFoundException | LinkageError e) {
+                SccLog.warning(SccLog.Part.COMPAT, "The Network Antenna cannot join ME networks of this AE2", e);
             }
         }
         return kind;
@@ -44,7 +41,7 @@ public class TileEntityNetworkAntenna extends TileEntity {
 
     static TileEntityNetworkAntenna create() {
         try {
-            return kind().newInstance();
+            return kind.newInstance();
         } catch (InstantiationException | IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
