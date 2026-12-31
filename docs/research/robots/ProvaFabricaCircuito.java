@@ -677,18 +677,22 @@ public class ProvaFabricaCircuito {
             return null;
         }
         try {
-                ((ItemBlock) item).placeBlockAt(
-                    stack.copy(),
-                    fakePlayer,
-                    world,
-                    x,
-                    y,
-                    z,
-                    1,
-                    0.5F,
-                    0.5F,
-                    0.5F,
-                    stack.getItemDamage());
+            Block placedBlock = Block.getBlockFromItem(item);
+            String registryName = placedBlock == null ? ""
+                : String.valueOf(Block.blockRegistry.getNameForObject(placedBlock));
+            int metadata = registryName.contains("blockmachines") ? 0 : stack.getItemDamage();
+            ((ItemBlock) item).placeBlockAt(
+                stack.copy(),
+                fakePlayer,
+                world,
+                x,
+                y,
+                z,
+                1,
+                0.5F,
+                0.5F,
+                0.5F,
+                metadata);
         } catch (Throwable error) {
             callFail("placeBlockAt " + Item.itemRegistry.getNameForObject(item), error);
             return null;
