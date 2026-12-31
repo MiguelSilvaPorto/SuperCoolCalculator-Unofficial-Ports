@@ -288,6 +288,11 @@ public final class NetworkMachines {
                 // foreign tile must never break the scan
             }
         }
+        List<TaughtRecipe> outside = OutsideCrafters.recipes(OutsideCrafters.of(world, view));
+        if (!outside.isEmpty()) {
+            info.taught.addAll(outside);
+            info.addMachineUnit(OutsideCrafter.AE2, 32L, true);
+        }
         return info;
     }
 }

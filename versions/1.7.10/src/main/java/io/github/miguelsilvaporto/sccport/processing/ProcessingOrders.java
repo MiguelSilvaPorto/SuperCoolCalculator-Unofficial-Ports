@@ -340,6 +340,7 @@ public final class ProcessingOrders {
     public static void serverStopping() {
         TURNS.clear();
         BROKEN.clear();
+        OutsideCrafters.clear();
         gateChecked = false;
         hasWork = false;
         MachineRecipeCatalog.clear();

@@ -165,7 +165,7 @@ public final class TaughtRecipe {
                 fluidCopy.add(fluid);
             }
         }
-        if (copy.isEmpty() && fluidCopy.isEmpty()) {
+        if (copy.isEmpty() && fluidCopy.isEmpty() && !OutsideCrafter.AE2.equals(machineType)) {
             throw new IllegalArgumentException("recipe needs at least one ingredient");
         }
         List<RecipeFluid> fluidOutputCopy = new ArrayList<RecipeFluid>();

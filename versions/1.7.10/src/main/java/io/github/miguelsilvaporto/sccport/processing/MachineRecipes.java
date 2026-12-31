@@ -54,7 +54,7 @@ public final class MachineRecipes {
             Long current = fluids.get(fluid.fluid());
             fluids.put(fluid.fluid(), Long.valueOf((current == null ? 0L : current.longValue()) + fluid.amount()));
         }
-        if (ingredients.isEmpty() && fluids.isEmpty()) {
+        if (ingredients.isEmpty() && fluids.isEmpty() && !OutsideCrafter.AE2.equals(recipe.machineType())) {
             return null;
         }
         java.util.Map<FluidKey, Long> fluidOutputs = new LinkedHashMap<FluidKey, Long>();
@@ -166,7 +166,7 @@ public final class MachineRecipes {
                 amount -= chunk;
             }
         }
-        if (list.isEmpty() && fluids.isEmpty()) {
+        if (list.isEmpty() && fluids.isEmpty() && !OutsideCrafter.AE2.equals(recipe.getMachineType())) {
             return null;
         }
         List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
