@@ -746,7 +746,7 @@ public class ProvaFabricaCircuito {
         }
         int voltageTier = voltage <= 8 ? 0 : voltage <= 32 ? 1 : voltage <= 128 ? 2 : voltage <= 512 ? 3 : 4;
         boolean ok = setField("gerador voltage", meta, "voltage", Integer.valueOf(voltage));
-        ok &= setField("gerador voltageTier", meta, "voltageTier", Integer.valueOf(voltageTier));
+        ok &= setField("gerador voltageTier", meta, "voltageTier", Byte.valueOf((byte) voltageTier));
         ok &= setField("gerador amperage", meta, "amperage", Integer.valueOf(64));
         ok &= setField("gerador isProducing", meta, "isProducing", Boolean.TRUE);
         Object front = callNamed("frente gerador", tile, "setFrontFacing", ForgeDirection.DOWN);
