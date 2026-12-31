@@ -28,6 +28,7 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.ToolMaterials;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
@@ -1455,6 +1456,9 @@ public final class OrderTreePanel {
     private static String machineName(String machineType) {
         if (machineType == null || machineType.isEmpty()) {
             return I18n.format("tile.calculation_crafter.name");
+        }
+        if (CraftRecipe.AE2_TYPE.equals(machineType)) {
+            return I18n.format("scc_processing.machine.ae2");
         }
         try {
             Object block = Block.blockRegistry.getObject(machineType);

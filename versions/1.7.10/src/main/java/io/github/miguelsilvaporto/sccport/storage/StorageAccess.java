@@ -18,6 +18,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 
+import io.github.miguelsilvaporto.sccport.fluid.FluidSide;
+
 /**
  * The one place that decides which storage stands at a position and side: what a Storage Connector
  * touches. It reads exactly one block, joins both halves of a double chest, follows the rules of an
@@ -105,6 +107,16 @@ public final class StorageAccess {
         public TargetStatus status() {
             return status;
         }
+    }
+
+    /** The fluids of the ME network behind a block, or null when it belongs to none. */
+    public static FluidSide meFluids(TileEntity tile, int side) {
+        return StorageAdapters.meFluids(tile, side);
+    }
+
+    /** Whether Applied Energistics 2 is installed. */
+    public static boolean hasMeNetworks() {
+        return StorageAdapters.HAS_AE2;
     }
 
     public static Storage at(StorageWorld world, int x, int y, int z, int side) {
@@ -213,6 +225,8 @@ public final class StorageAccess {
         } else if (StorageAdapters.isKnownStorage(tile)) {
             // Creative, or every drawer of it was seen already.
             return new Target(null, TargetStatus.REFUSED);
+        } else if ((bulk = StorageAdapters.meNetwork(tile, side)) != null) {
+            keySide = NO_SIDE;
         } else if (!(tile instanceof IInventory)) {
             return new Target(null, TargetStatus.NO_CONTAINER);
         } else if (tile instanceof ISidedInventory) {

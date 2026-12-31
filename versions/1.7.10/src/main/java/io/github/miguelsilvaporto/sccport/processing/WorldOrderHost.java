@@ -181,6 +181,11 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     }
 
     @Override
+    public OutsideCrafter outside() {
+        return OutsideCrafters.of(world, view());
+    }
+
+    @Override
     public List<MachineSlot> machines() {
         NetworkView current = view();
         if (current == null) {

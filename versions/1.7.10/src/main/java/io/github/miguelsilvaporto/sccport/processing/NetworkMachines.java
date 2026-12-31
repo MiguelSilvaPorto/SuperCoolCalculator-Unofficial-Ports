@@ -227,6 +227,17 @@ public final class NetworkMachines {
     }
 
     public static Info scan(World world, NetworkView view) {
+        Info info = scanOwn(world, view);
+        List<TaughtRecipe> outside = OutsideCrafters.recipes(OutsideCrafters.of(world, view));
+        if (!outside.isEmpty()) {
+            info.taught.addAll(outside);
+            info.addMachineUnit(OutsideCrafter.AE2, 32L, true);
+        }
+        return info;
+    }
+
+    /** The machines of this network alone, without what an ME network would build for it. */
+    public static Info scanOwn(World world, NetworkView view) {
         Info info = new Info();
         if (world == null || view == null) {
             return info;

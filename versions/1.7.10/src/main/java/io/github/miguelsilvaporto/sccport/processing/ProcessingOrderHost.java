@@ -113,6 +113,11 @@ public interface ProcessingOrderHost {
         return FluidStore.empty();
     }
 
+    /** ME networks that build items for this network, or null when there are none. */
+    default OutsideCrafter outside() {
+        return null;
+    }
+
     /** Calculators with a machine in front, refreshed on each tick. */
     List<MachineSlot> machines();
 

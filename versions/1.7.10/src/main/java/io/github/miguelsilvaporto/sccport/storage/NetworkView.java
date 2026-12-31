@@ -2112,6 +2112,22 @@ public final class NetworkView implements ItemStore {
             Integer count = id == null ? null : counts.get(id);
             source.shared = count != null && count.intValue() > 1;
         }
+        tellWhatIsReadDirectly(counts.keySet());
+    }
+
+    /** An ME network may reach one of our own storages through a storage bus; that counts once. */
+    private void tellWhatIsReadDirectly(Set<Object> identities) {
+        Set<Object> others = null;
+        for (Source source : sources) {
+            if (!source.keyed || source.bulk == null || !StorageAdapters.isMeNetwork(source.bulk)) {
+                continue;
+            }
+            if (others == null) {
+                others = java.util.Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+                others.addAll(identities);
+            }
+            StorageAdapters.readDirectly(source.bulk, others);
+        }
     }
 
     /** What stands in front of a connector now; one with keys also when the network may not read it. */

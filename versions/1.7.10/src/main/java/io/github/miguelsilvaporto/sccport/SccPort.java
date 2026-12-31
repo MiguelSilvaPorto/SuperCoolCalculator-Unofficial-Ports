@@ -386,6 +386,7 @@ public class SccPort {
         OrderServer.serverStopping();
         OrderBookServer.serverStopping();
         TransferOrders.shutdownShared();
+        io.github.miguelsilvaporto.sccport.order.NetworkBuilder.shutdown();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
         io.github.miguelsilvaporto.sccport.jobs.JobActivity.clear();
@@ -403,6 +404,7 @@ public class SccPort {
         OrderServer.serverStopping();
         OrderBookServer.serverStopping();
         TransferOrders.shutdownShared();
+        io.github.miguelsilvaporto.sccport.order.NetworkBuilder.shutdown();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
         io.github.miguelsilvaporto.sccport.jobs.JobActivity.clear();

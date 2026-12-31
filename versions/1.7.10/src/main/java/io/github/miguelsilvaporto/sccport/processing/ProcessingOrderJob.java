@@ -581,6 +581,8 @@ public final class ProcessingOrderJob {
     private long lastDelivered;
     private long lastTarget;
     private long born;
+    /** Steps that an ME network builds. */
+    private final OutsideSteps outside = new OutsideSteps();
     private int patienceTicks;
     private int idleTicks;
     private int lastSeenStep = -1;
@@ -937,7 +939,7 @@ public final class ProcessingOrderJob {
                 return text;
             }
         }
-        return "";
+        return outside.message();
     }
 
     void setShareKey(String key) {
@@ -989,6 +991,9 @@ public final class ProcessingOrderJob {
 
     public boolean isWaitingForMachine() {
         if (state != State.RUNNING || cancelRequested || aborting || !hasIncompleteMachineStep()) {
+            return false;
+        }
+        if (outside.working()) {
             return false;
         }
         if (uses.isEmpty()) {
@@ -1519,6 +1524,7 @@ public final class ProcessingOrderJob {
             return;
         }
         runTableSteps(host);
+        runOutsideSteps(host, now);
         scheduleMachines(host, slots, slotsById, now);
         if (!ledger.isEmpty() || !stock.isEmpty() && !toolKeys().isEmpty()) {
             shareIdleTools(host, slots, now);
@@ -1556,6 +1562,7 @@ public final class ProcessingOrderJob {
     }
 
     private void cancelAllEngines() {
+        outside.cancelAll();
         for (MachineUse use : uses) {
             try {
                 if (use.engine.isActive()) {
@@ -1787,6 +1794,41 @@ public final class ProcessingOrderJob {
     // ---------------------------------------------------------------------------------------------
     // Table steps
     // ---------------------------------------------------------------------------------------------
+
+    /** Lets the ME networks build their steps and takes what they finished. */
+    private void runOutsideSteps(final ProcessingOrderHost host, long now) {
+        OutsideCrafter crafter = null;
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            if (!OutsideSteps.isOutside(step.machineType)) {
+                continue;
+            }
+            if (stepRunsDone[i] >= step.times) {
+                outside.finished(i);
+                continue;
+            }
+            if (crafter == null) {
+                crafter = host.outside();
+            }
+            long arrived = outside
+                .tick(i, step.output, step.times - stepRunsDone[i], crafter, new OutsideSteps.Collector() {
+
+                    @Override
+                    public long collect(ItemKey key, long amount) {
+                        ItemStore storage = host.storage();
+                        long got = storage == null ? 0L : extractFrom(storage, key, amount);
+                        if (got > 0L) {
+                            stock.add(key, got);
+                        }
+                        return got;
+                    }
+                }, now);
+            if (arrived > 0L) {
+                stepRunsDone[i] += arrived;
+                recordStory(false);
+            }
+        }
+    }
 
     private void runTableSteps(ProcessingOrderHost host) {
         boolean changed = true;
@@ -2910,6 +2952,10 @@ public final class ProcessingOrderJob {
             if (status.isEmpty()) {
                 status = ProcessingEngine.Status.PREPARING.name();
             }
+        } else if (outside.working()) {
+            working = true;
+            status = ProcessingEngine.Status.WAITING_OUTPUT.name();
+            text = outside.message();
         } else if (hasIncompleteMachineStep()) {
             status = ProcessingEngine.Status.WAITING_MACHINE.name();
             text = Localized.key("scc_processing.msg.waiting_machine");
@@ -3327,6 +3373,7 @@ public final class ProcessingOrderJob {
     }
 
     private void startReturn(ProcessingOrderHost host, State finalState) {
+        outside.cancelAll();
         if (host == null) {
             state = finalState;
             recordStory(true);

@@ -825,6 +825,7 @@ scc.cmd.report.usage=Usage: /scc report (also /scc relatorio)
 scc.help.cmd.report=Writes a diagnostics report of the whole mod for a developer.
 scc.help.cmd.report.more=Creates logs/scc/scc-report-<date>.txt with versions, settings, tick times, networks, orders, last events and the last 50 different faults with their counts. Members of the server only need /scc report; /scc relatorio is the same command. A connected client also writes its own faults to a file in its logs/scc folder.
 scc.diag.fault.chat=Something in SCC failed. Run /scc report to see what happened.
+scc.help.setting.ae2Provider=Does the Network Antenna offer what SCC can build to an AE2 network it touches, so AE2 jobs can use it?
 scc.help.setting.factoryLog=Stellar Observatory: do networks record how busy their machines are (a few machines per second, kept for 30 days)?
 scc.help.setting.meteors=Do meteors fall at night (craters, or caught by a Sky Harvester)?
 scc.help.setting.meteorChance=Chance per player and night that a meteor falls nearby, in percent.

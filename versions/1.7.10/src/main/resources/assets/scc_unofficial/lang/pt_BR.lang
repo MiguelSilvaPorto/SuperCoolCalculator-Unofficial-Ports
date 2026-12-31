@@ -825,6 +825,7 @@ scc.cmd.report.usage=Uso: /scc report (também /scc relatorio)
 scc.help.cmd.report=Escreve um relatório de diagnóstico do mod inteiro para um desenvolvedor.
 scc.help.cmd.report.more=Cria logs/scc/scc-report-<data>.txt com versões, configurações, tempos de tick, redes, pedidos, últimos eventos e as últimas 50 falhas diferentes com suas contagens. Operadores usam /scc report; /scc relatorio é o mesmo comando. Um cliente conectado também grava suas próprias falhas num arquivo em sua pasta logs/scc.
 scc.diag.fault.chat=Algo no SCC falhou. Use /scc report para ver o que aconteceu.
+scc.help.setting.ae2Provider=A Antena de Rede oferece a uma rede AE2 encostada nela o que o SCC consegue fabricar, para os pedidos do AE2 usarem?
 scc.help.setting.factoryLog=Observatório Estelar: as redes registram a ocupação das máquinas (algumas máquinas por segundo, guardado por 30 dias)?
 scc.help.setting.meteors=Caem meteoros à noite (crateras, ou pegos por uma Colheitadeira Celeste)?
 scc.help.setting.meteorChance=Chance por jogador e por noite de cair um meteoro perto, em porcentagem.

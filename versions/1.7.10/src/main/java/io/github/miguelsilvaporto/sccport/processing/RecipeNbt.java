@@ -359,7 +359,7 @@ public final class RecipeNbt {
                 byproducts.add(new RecipeByproduct(key, count, chance));
             }
         }
-        if (ingredients.isEmpty() && fluids.isEmpty()) {
+        if (ingredients.isEmpty() && fluids.isEmpty() && !OutsideCrafter.AE2.equals(tag.getString("machine"))) {
             return null;
         }
         ItemKey circuit = tag.hasKey("circuit", 10) ? readKey(tag.getCompoundTag("circuit")) : null;
