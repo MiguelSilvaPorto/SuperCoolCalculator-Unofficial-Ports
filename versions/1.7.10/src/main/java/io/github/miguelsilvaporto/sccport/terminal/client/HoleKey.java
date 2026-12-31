@@ -6,13 +6,13 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 
 import org.lwjgl.input.Keyboard;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.KeyNames;
 
 /** Key binding of the black hole dialog (right bracket by default, rebindable under Controls). */
 @SideOnly(Side.CLIENT)
@@ -27,25 +27,6 @@ public final class HoleKey {
     }
 
     public static String keyName() {
-        try {
-            Minecraft mc = Minecraft.getMinecraft();
-            if (mc != null && mc.gameSettings != null) {
-                String name = mc.gameSettings.getKeyDisplayString(HOLE.getKeyCode());
-                if (name != null && !name.isEmpty()) {
-                    return name;
-                }
-            }
-        } catch (Throwable ignored) {
-            // fall back to LWJGL's key name
-        }
-        try {
-            String name = Keyboard.getKeyName(HOLE.getKeyCode());
-            if (name != null && !name.isEmpty()) {
-                return name;
-            }
-        } catch (Throwable ignored) {
-            // no keyboard
-        }
-        return "]";
+        return KeyNames.keyName(HOLE.getKeyCode(), "]");
     }
 }

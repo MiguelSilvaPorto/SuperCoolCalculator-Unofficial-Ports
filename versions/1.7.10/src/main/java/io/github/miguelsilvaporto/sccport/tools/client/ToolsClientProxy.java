@@ -5,19 +5,17 @@
 package io.github.miguelsilvaporto.sccport.tools.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-
-import org.lwjgl.input.Keyboard;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.KeyNames;
 import io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient;
 import io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket;
 import io.github.miguelsilvaporto.sccport.tools.ContainerEnergizingSocket;
@@ -63,8 +61,9 @@ public final class ToolsClientProxy extends ToolsCommonProxy {
 
             @Override
             public String get() {
-                KeyBinding key = ToolsClientKeys.POCKET;
-                return key == null ? "G" : Keyboard.getKeyName(key.getKeyCode());
+                return KeyNames.keyName(
+                    ToolsClientKeys.POCKET == null ? 0 : ToolsClientKeys.POCKET.getKeyCode(),
+                    "G");
             }
         };
         int socketRenderId = RenderingRegistry.getNextAvailableRenderId();

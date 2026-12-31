@@ -5,13 +5,13 @@
  */
 package io.github.miguelsilvaporto.sccport.guide.client;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 
 import org.lwjgl.input.Keyboard;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.KeyNames;
 
 /** Key binding that opens the manual page of the item under the mouse (G by default). */
 @SideOnly(Side.CLIENT)
@@ -26,22 +26,6 @@ public final class GuideKeys {
     }
 
     public static String keyName() {
-        try {
-            Minecraft mc = Minecraft.getMinecraft();
-            if (mc != null && mc.gameSettings != null) {
-                return mc.gameSettings.getKeyDisplayString(OPEN.getKeyCode());
-            }
-        } catch (Throwable ignored) {
-            // fall back to LWJGL's key name
-        }
-        try {
-            String name = Keyboard.getKeyName(OPEN.getKeyCode());
-            if (name != null && !name.isEmpty()) {
-                return name;
-            }
-        } catch (Throwable ignored) {
-            // no keyboard
-        }
-        return "G";
+        return KeyNames.keyName(OPEN.getKeyCode(), "G");
     }
 }
