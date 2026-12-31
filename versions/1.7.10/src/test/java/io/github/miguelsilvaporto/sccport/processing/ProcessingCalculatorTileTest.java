@@ -360,10 +360,19 @@ class ProcessingCalculatorTileTest {
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_BATCH, 0, 0, 1000).applyTo(tile));
         assertEquals(
-            2,
+            1001,
             tile.settings()
                 .batchMultiplier(),
-            "step is clamped to one");
+            "a typed number arrives as one step");
+        for (int step : new int[] { Integer.MAX_VALUE, Integer.MIN_VALUE }) {
+            assertTrue(
+                new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_BATCH, 0, 0, step).applyTo(tile));
+            assertEquals(
+                step > 0 ? ProcessingSettings.BATCH_MAX : ProcessingSettings.BATCH_MIN,
+                tile.settings()
+                    .batchMultiplier(),
+                "a forged packet cannot leave the limits");
+        }
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_PRIORITY, 0, 0, -1).applyTo(tile));
         assertEquals(
