@@ -361,9 +361,16 @@ def extract_inventory(commit):
 
 
 def report(result_commit, left_commit, right_commit):
-    result, packet_calls, literal_registry = extract_inventory(result_commit)
-    left, _, _ = extract_inventory(left_commit)
-    right, _, _ = extract_inventory(right_commit)
+    cache = {}
+
+    def inventory(commit):
+        if commit not in cache:
+            cache[commit] = extract_inventory(commit)
+        return cache[commit]
+
+    result, packet_calls, literal_registry = inventory(result_commit)
+    left, _, _ = inventory(left_commit)
+    right, _, _ = inventory(right_commit)
 
     categories = [
         "files",
