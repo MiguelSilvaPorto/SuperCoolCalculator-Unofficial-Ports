@@ -549,6 +549,7 @@ public final class ProcessingOrderJob {
     private transient long etaAt = -1L;
     private transient int lastStoryStep = -1;
     private transient String lastStoryStatus = "";
+    private transient String lastRecordedStuck = "";
     private transient State lastStoryState;
 
     private ProcessingOrderJob(long id, int anchorX, int anchorY, int anchorZ, String playerName, ItemKey target,
@@ -698,6 +699,7 @@ public final class ProcessingOrderJob {
             networkKey = anchorX + "," + anchorY + "," + anchorZ;
         }
         OrderShare.start(this);
+        recordStory(true);
         return true;
     }
 
@@ -1078,15 +1080,16 @@ public final class ProcessingOrderJob {
         if (!prepareNetwork(host.storage(), this)) {
             return;
         }
+        if (lastStoryState == null) {
+            recordStory(true);
+        }
         if (state == State.RETURNING) {
             List<ProcessingOrderHost.MachineSlot> slots = host.machines();
             recoverLedger(host, slots == null ? Collections.<ProcessingOrderHost.MachineSlot>emptyList() : slots);
             flush(host);
-            recordStory();
             return;
         }
         if (state != State.RUNNING) {
-            recordStory();
             return;
         }
         if (patienceTicks > 0 && !OrderTimeouts.never(patienceTicks)) {
@@ -1157,13 +1160,13 @@ public final class ProcessingOrderJob {
             readyKinds.clear();
             readyKinds.addAll(nextReadyKinds);
             hasTicked = true;
-            recordStory();
         }
     }
 
     /** Records only changes of step, status or state, never one event per tick or per item. */
-    private void recordStory() {
+    private void recordStory(boolean checkStatus) {
         try {
+            boolean changed = false;
             String key = effectiveNetworkKey();
             int step = stepIndex();
             if (step != lastStoryStep) {
@@ -1181,6 +1184,8 @@ public final class ProcessingOrderJob {
                         next.times);
                 }
                 lastStoryStep = step;
+                lastRecordedStuck = "";
+                changed = true;
             }
             if (state != lastStoryState) {
                 if (state == State.DONE) {
@@ -1191,18 +1196,25 @@ public final class ProcessingOrderJob {
                     SccStory.record(key, SccStory.Kind.ORDER_STUCK, id, "FAILED", message);
                 }
                 lastStoryState = state;
+                changed = true;
             }
-            String status = storyStatus();
-            if (!status.equals(lastStoryStatus)) {
-                if (status.startsWith("WAITING") || status.startsWith("FAILED") || status.startsWith("MACHINE")) {
-                    SccStory.record(
-                        key,
-                        SccStory.Kind.ORDER_STUCK,
-                        id,
-                        status,
-                        message == null || message.isEmpty() ? status : message);
+            // A running order's status is checked only at events and rare polls: new slot objects
+            // every tick must not turn a status check into a per-tick scan of every machine.
+            if (checkStatus && state == State.RUNNING) {
+                String status = storyStatus();
+                if (!status.equals(lastStoryStatus)) {
+                    if ((status.startsWith("WAITING") || status.startsWith("FAILED") || status.startsWith("MACHINE"))
+                        && !status.equals(lastRecordedStuck)) {
+                        SccStory.record(
+                            key,
+                            SccStory.Kind.ORDER_STUCK,
+                            id,
+                            status,
+                            message == null || message.isEmpty() ? status : message);
+                        lastRecordedStuck = status;
+                    }
+                    lastStoryStatus = status;
                 }
-                lastStoryStatus = status;
             }
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "Processing order call failed", ignored);
@@ -1215,21 +1227,25 @@ public final class ProcessingOrderJob {
             return state.name();
         }
         if (!uses.isEmpty()) {
+            ProcessingEngine.Status first = null;
+            ProcessingEngine.Status firstWaiting = null;
             for (MachineUse use : uses) {
                 ProcessingEngine.Status status = use.engine.status();
+                if (first == null) {
+                    first = status;
+                }
                 if (ProcessingEngine.isFailure(status) || status == ProcessingEngine.Status.FAILED_MACHINE_GONE) {
                     return status.name();
                 }
-            }
-            for (MachineUse use : uses) {
-                ProcessingEngine.Status status = use.engine.status();
-                if (status.name()
+                if (firstWaiting == null && status.name()
                     .startsWith("WAITING")) {
-                    return status.name();
+                    firstWaiting = status;
                 }
             }
-            return uses.get(0).engine.status()
-                .name();
+            if (firstWaiting != null) {
+                return firstWaiting.name();
+            }
+            return first == null ? ProcessingEngine.Status.IDLE.name() : first.name();
         }
         if (!message.isEmpty()) {
             return message;
@@ -1488,8 +1504,12 @@ public final class ProcessingOrderJob {
             long add = done - use.observedRuns;
             long have = stepRunsDone[use.stepIndex];
             long max = steps.get(use.stepIndex).times;
-            stepRunsDone[use.stepIndex] = Math.min(max, have + add);
+            long updated = Math.min(max, have + add);
+            stepRunsDone[use.stepIndex] = updated;
             use.observedRuns = done;
+            if (updated >= max) {
+                recordStory(false);
+            }
         }
         if (engine.isActive()) {
             use.toolsReady = true;
@@ -1587,6 +1607,7 @@ public final class ProcessingOrderJob {
             abortState = finalState;
             abortMessage = text == null ? "" : text;
             abortStatus = status == null ? "" : status;
+            recordStory(true);
         }
         cancelAllEngines();
     }
@@ -1661,6 +1682,7 @@ public final class ProcessingOrderJob {
                 }
             }
             stepRunsDone[index] += runs;
+            recordStory(false);
             return true;
         }
         if (stepRunsDone[index] > 0L) {
@@ -1691,6 +1713,7 @@ public final class ProcessingOrderJob {
             }
         }
         stepRunsDone[index] = step.times;
+        recordStory(false);
         return true;
     }
 
@@ -3106,6 +3129,7 @@ public final class ProcessingOrderJob {
     private void startReturn(ProcessingOrderHost host, State finalState) {
         if (host == null) {
             state = finalState;
+            recordStory(true);
             return;
         }
         if (finalState == State.DONE && cancelRequested) {
@@ -3128,6 +3152,7 @@ public final class ProcessingOrderJob {
             if (state == State.CANCELLED) {
                 message = Localized.key("scc_processing.msg.cancelled");
             }
+            recordStory(true);
             return;
         }
         if (!stock.isEmpty()) {
@@ -3170,6 +3195,7 @@ public final class ProcessingOrderJob {
                 message = Localized.key("scc_processing.msg.cancelled");
             }
             checkFinishedCount();
+            recordStory(true);
         }
     }
 
