@@ -471,14 +471,13 @@ public final class TransmitterScreen extends GuiScreen {
     private List<String> renderList(int mouseX, int mouseY) {
         int listY = listTop();
         List<TransmitterViewMessage.Row> rows = data.rows();
-        SccGui.section(left + 8, listY, left + panelW - 8, rgb());
-        SccGui.clippedText(
+        SccGui.section(
             fontRendererObj,
             trf("scc.gui.tx.list", SccGui.num(rows.size())),
             left + 8,
             listY,
-            panelW - 16,
-            SccGui.MUTED);
+            left + panelW - 8,
+            rgb());
         int rowY = listY + 12;
         if (data.unknown() > 0) {
             drawWrapped(
@@ -554,8 +553,13 @@ public final class TransmitterScreen extends GuiScreen {
     private List<String> renderResult(int mouseX, int mouseY) {
         int listY = listTop();
         List<TransmitterViewMessage.Row> rows = data.result();
-        SccGui.section(left + 8, listY, left + panelW - 8, 15909198);
-        SccGui.clippedText(fontRendererObj, tr("scc.gui.tx.result.title"), left + 8, listY, panelW - 16, SccGui.MUTED);
+        SccGui.section(
+            fontRendererObj,
+            tr("scc.gui.tx.result.title"),
+            left + 8,
+            listY,
+            left + panelW - 8,
+            15909198);
         int moved = 0;
         int later = 0;
         int skipped = 0;

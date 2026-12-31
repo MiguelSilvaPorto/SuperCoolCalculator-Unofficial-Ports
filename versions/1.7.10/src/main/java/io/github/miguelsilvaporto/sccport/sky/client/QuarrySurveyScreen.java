@@ -248,10 +248,8 @@ public final class QuarrySurveyScreen extends GuiScreen {
             top + 4,
             Math.max(0, panelW - 24 - fontRendererObj.getStringWidth(tierName)),
             SccGui.ACCENT);
-        SccGui.section(left + 8, top + 20, left + 186, color);
-        SccGui.clippedText(fontRendererObj, tr("scc.gui.survey.offset"), left + 8, top + 20, 120, SccGui.MUTED);
-        SccGui.section(left + 8, top + 79, left + 186, color);
-        SccGui.clippedText(fontRendererObj, tr("scc.gui.survey.size"), left + 8, top + 79, 120, SccGui.MUTED);
+        SccGui.section(fontRendererObj, tr("scc.gui.survey.offset"), left + 8, top + 20, left + 186, color);
+        SccGui.section(fontRendererObj, tr("scc.gui.survey.size"), left + 8, top + 79, left + 186, color);
         int hoverRow = -1;
         for (int row = 0; row < ROWS.length; row++) {
             int field = ROWS[row];
