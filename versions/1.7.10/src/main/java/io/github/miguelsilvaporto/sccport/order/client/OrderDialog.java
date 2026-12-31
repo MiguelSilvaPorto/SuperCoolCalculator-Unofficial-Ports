@@ -657,6 +657,7 @@ public final class OrderDialog {
                     lines.add(
                         EnumChatFormatting.RED
                             + I18n.format("scc.gui.order.cost.missing", ClientLanguage.grouped(material.getMissing())));
+                    lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.order.missing.others"));
                 }
                 SccGui.tooltip(font, lines, mouseX, mouseY, screenWidth, screenHeight);
                 return;

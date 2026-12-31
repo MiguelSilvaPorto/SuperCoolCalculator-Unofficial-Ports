@@ -305,3 +305,4 @@ scc.msg.watch.low=%s abaixo de %s (restam %s)
 scc.msg.watch.prefix=[Vigia de Farms]
 scc.msg.watch.resumed=Farm de %s funcionando de novo
 scc.msg.watch.stopped=Farm de %1$s parada: nenhum %1$s novo há %2$s min
+scc.gui.order.missing.others=Clique: mostra na árvore e deixa escolher outro item que sirva

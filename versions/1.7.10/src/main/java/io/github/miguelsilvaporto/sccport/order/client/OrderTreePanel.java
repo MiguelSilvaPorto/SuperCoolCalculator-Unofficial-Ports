@@ -76,6 +76,8 @@ public final class OrderTreePanel {
     private int pendingTreeNonce;
     private int pendingOptionsNonce;
     private boolean choicePending;
+    /** Opened from a missing item: the other items that fit are shown at once. */
+    private boolean offerOthers;
     private Runnable onChanged;
     private List<String> tooltipLines = Collections.emptyList();
     private final List<Runnable> itemOverlays = new ArrayList<Runnable>();
@@ -99,6 +101,14 @@ public final class OrderTreePanel {
                 }
                 if (wasChoice && onChanged != null) {
                     onChanged.run();
+                }
+                if (offerOthers) {
+                    offerOthers = false;
+                    OrderTreeModel.Row row = model.choiceRow();
+                    if (row != null
+                        && model.openOptions(row, model.left() + OrderTreeModel.WIDTH / 3, model.rowY(row) + 18)) {
+                        requestOptions();
+                    }
                 }
             }
 
@@ -147,6 +157,7 @@ public final class OrderTreePanel {
         top = Math.max(0, Math.min(top, Math.max(0, screenHeight - OrderTreeModel.HEIGHT)));
         picker.close();
         model.openLoading(target, Math.max(1, amount), left, top, focus);
+        offerOthers = focus != null;
         pendingOptionsNonce = 0;
         choicePending = false;
         tooltipLines = Collections.emptyList();
