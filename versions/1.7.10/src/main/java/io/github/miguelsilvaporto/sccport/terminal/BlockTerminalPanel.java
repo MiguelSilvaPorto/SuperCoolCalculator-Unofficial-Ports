@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.CableBoxes;
+import io.github.miguelsilvaporto.sccport.block.CableWires;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -297,8 +298,9 @@ public class BlockTerminalPanel extends SettingsBlockContainer implements PanelM
     }
 
     private List<double[]> boxes(IBlockAccess world, int x, int y, int z) {
-        int facing = facingOf(world.getBlockMetadata(x, y, z));
-        return CableBoxes.panelBlockBoxes(facing, false, true);
+        int meta = world == null ? 0 : world.getBlockMetadata(x, y, z);
+        int facing = facingOf(meta);
+        return CableWires.withPlan(CableBoxes.panelBlockBoxes(facing, false, true), this, meta, world, x, y, z);
     }
 
     @Override

@@ -26,6 +26,8 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraftforge.oredict.OreDictionary;
 
+import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
+import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
@@ -1716,8 +1718,32 @@ public final class ProcessingOrderJob {
     private static final long CANDIDATE_REFRESH_TICKS = 10L;
     private static final long MAX_CHUNK_RUNS = 16L;
 
+    private int stepLimit(ProcessingOrderHost host) {
+        int configured = ControllerConfig.DEFAULT_PARALLEL_STEPS;
+        try {
+            configured = ControllerConfig.get()
+                .parallelSteps();
+        } catch (Throwable ignored) {
+            // keep the original default
+        }
+        int accelerators = 0;
+        try {
+            accelerators = host.accelerators();
+        } catch (Throwable ignored) {
+            // world-free host or broken network: no bonus steps
+        }
+        return JobAccelerators.parallelSteps(configured, accelerators);
+    }
+
     private void scheduleMachines(ProcessingOrderHost host, List<ProcessingOrderHost.MachineSlot> slots,
         Map<String, ProcessingOrderHost.MachineSlot> slotsById, long now) {
+        int stepLimit = stepLimit(host);
+        Set<Integer> activeSteps = new HashSet<Integer>();
+        for (MachineUse use : uses) {
+            if (use != null && use.stepIndex >= 0) {
+                activeSteps.add(Integer.valueOf(use.stepIndex));
+            }
+        }
         List<SlotInfo> allSlots = null;
         Map<String, List<SlotInfo>> byType = null;
         Map<String, Integer> quotaCache = new HashMap<String, Integer>();
@@ -1732,6 +1758,9 @@ public final class ProcessingOrderJob {
                 }
                 Step step = steps.get(i);
                 if (!step.machine || stepRunsDone[i] >= step.times) {
+                    continue;
+                }
+                if (!activeSteps.contains(Integer.valueOf(i)) && activeSteps.size() >= stepLimit) {
                     continue;
                 }
                 StepCandidates earlyCandidates = candidateCache.get(Integer.valueOf(i));
@@ -1918,6 +1947,7 @@ public final class ProcessingOrderJob {
                             usedIdentities.add(info.identity);
                             usedIdentities.add(info.id);
                         }
+                        activeSteps.add(Integer.valueOf(i));
                         progress = true;
                         break;
                     }

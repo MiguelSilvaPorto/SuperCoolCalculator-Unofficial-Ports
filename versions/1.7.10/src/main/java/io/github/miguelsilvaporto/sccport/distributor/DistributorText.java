@@ -75,7 +75,9 @@ public final class DistributorText {
             return;
         }
         try {
-            ChatComponentTranslation message = new ChatComponentTranslation(key, args);
+            ChatComponentTranslation message = new ChatComponentTranslation(
+                key,
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args));
             message.setChatStyle(new ChatStyle().setColor(color == null ? EnumChatFormatting.GOLD : color));
             player.addChatMessage(message);
         } catch (Throwable ignored) {

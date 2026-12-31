@@ -20,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.client.ChatNumberClient;
 import io.github.miguelsilvaporto.sccport.client.FacadeXray;
 import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
@@ -172,6 +173,10 @@ public class ClientProxy extends CommonProxy {
         int transferId = RenderingRegistry.getNextAvailableRenderId();
         BlockTransferCalculator.renderId = transferId;
         RenderingRegistry.registerBlockHandler(new TransferCalculatorRenderer(transferId));
+        int wallProcessingId = RenderingRegistry.getNextAvailableRenderId();
+        io.github.miguelsilvaporto.sccport.processing.BlockWallProcessingCalculator.renderId = wallProcessingId;
+        RenderingRegistry.registerBlockHandler(
+            new io.github.miguelsilvaporto.sccport.processing.client.WallProcessingRenderer(wallProcessingId));
         int forgeId = RenderingRegistry.getNextAvailableRenderId();
         ForgeRendererIds.RENDER = forgeId;
         RenderingRegistry.registerBlockHandler(forgeId, new ForgeRenderer(forgeId));
@@ -190,6 +195,7 @@ public class ClientProxy extends CommonProxy {
             .register(jobToast);
         MinecraftForge.EVENT_BUS.register(jobToast);
         MinecraftForge.EVENT_BUS.register(new JobLocate());
+        MinecraftForge.EVENT_BUS.register(new ChatNumberClient());
     }
 
     @Override

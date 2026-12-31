@@ -86,11 +86,12 @@ public abstract class BlockCrafterPart extends Block {
                 player.addChatMessage(
                     new net.minecraft.util.ChatComponentTranslation(
                         "scc.msg.crafter.info",
-                        net.minecraft.util.EnumChatFormatting.AQUA + core.tier()
-                            .id() + net.minecraft.util.EnumChatFormatting.RESET,
-                        Integer.valueOf(core.capacity()),
-                        Integer.valueOf(core.busySlots()),
-                        Integer.valueOf(core.speed())));
+                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                            net.minecraft.util.EnumChatFormatting.AQUA + core.tier()
+                                .id() + net.minecraft.util.EnumChatFormatting.RESET,
+                            Integer.valueOf(core.capacity()),
+                            Integer.valueOf(core.busySlots()),
+                            Integer.valueOf(core.speed()))));
             }
             return true;
         }

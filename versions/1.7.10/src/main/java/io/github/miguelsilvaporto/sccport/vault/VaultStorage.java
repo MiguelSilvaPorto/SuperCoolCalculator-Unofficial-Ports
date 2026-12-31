@@ -118,24 +118,28 @@ public final class VaultStorage {
         long[] files = VaultContentCleaner.count(directory);
         IChatComponent status = new ChatComponentTranslation(
             "scc.vault.status",
-            Long.valueOf(files[0]),
-            Long.valueOf(files[1]),
-            Integer.valueOf(VaultContentWriter.size()),
-            Long.valueOf(VaultContentWriter.failures()),
-            Long.valueOf(files[2]),
-            Long.valueOf(files[3]));
+            io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                Long.valueOf(files[0]),
+                Long.valueOf(files[1]),
+                Integer.valueOf(VaultContentWriter.size()),
+                Long.valueOf(VaultContentWriter.failures()),
+                Long.valueOf(files[2]),
+                Long.valueOf(files[3])));
         List<VaultContentCleaner.Kept> kept = VaultContentCleaner.kept(directory);
         if (!kept.isEmpty()) {
             status.appendSibling(new ChatComponentText("\n"));
-            status.appendSibling(new ChatComponentTranslation("scc.vault.kept.header", Integer.valueOf(kept.size())));
+            status.appendSibling(
+                new ChatComponentTranslation(
+                    "scc.vault.kept.header",
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(kept.size())));
             for (VaultContentCleaner.Kept file : kept) {
                 status.appendSibling(new ChatComponentText("\n"));
                 status.appendSibling(
                     new ChatComponentTranslation(
                         "scc.vault.kept.file",
                         file.name,
-                        Long.valueOf(file.ageDays),
-                        Long.valueOf(file.sizeKb)));
+                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(file.ageDays),
+                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(file.sizeKb)));
             }
         }
         return status;

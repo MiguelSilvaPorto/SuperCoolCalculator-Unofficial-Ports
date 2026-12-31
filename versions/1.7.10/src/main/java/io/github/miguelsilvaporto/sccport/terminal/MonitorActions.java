@@ -377,7 +377,18 @@ public final class MonitorActions {
             tell(player, "scc.craftmon.none");
         } else {
             for (CrafterJobView job : jobs) {
-                player.addChatMessage(new net.minecraft.util.ChatComponentText(MonitorLines.line(job)));
+                String name = job.result() == null ? "?"
+                    : job.result()
+                        .getDisplayName();
+                player.addChatMessage(
+                    new ChatComponentTranslation(
+                        "scc.craftmon.line",
+                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
+                            Integer.valueOf(job.amount()),
+                            name,
+                            Integer.valueOf(job.step()),
+                            Integer.valueOf(job.stepCount()),
+                            new ChatComponentTranslation("scc.job.status." + job.statusKeySuffix()))));
             }
         }
         return true;
@@ -399,6 +410,7 @@ public final class MonitorActions {
         if (key == null) {
             return;
         }
-        player.addChatMessage(new ChatComponentTranslation(key, args));
+        player.addChatMessage(
+            new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
     }
 }

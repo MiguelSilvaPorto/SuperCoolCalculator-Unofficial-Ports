@@ -25,6 +25,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
@@ -342,6 +343,31 @@ public final class PartWrenchLogic {
         }
         int metadata = world.getBlockMetadata(x, y, z);
         ItemStack tool = player.getCurrentEquippedItem();
+        if (!(block instanceof BlockCable)) {
+            TileEntity hostTile = null;
+            try {
+                if (world.blockExists(x, y, z)) {
+                    hostTile = world.getTileEntity(x, y, z);
+                }
+            } catch (Throwable ignored) {
+                hostTile = null;
+            }
+            if (hostTile instanceof FacadeHost && ((FacadeHost) hostTile).hasFacade()) {
+                if (!PartProtection.canBreak(world, x, y, z, block, metadata, player, tool)) {
+                    return false;
+                }
+                FacadeHost host = (FacadeHost) hostTile;
+                Block facadeBlock = host.facadeBlock();
+                int facadeMeta = host.facadeMeta();
+                host.clearFacade();
+                if (facadeBlock != null) {
+                    PlayerItems.give(player, FacadeItem.of(facadeBlock, facadeMeta));
+                }
+                world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.click", 0.8F, 1.0F);
+                say(player, "scc.msg.wrench.facade");
+                return true;
+            }
+        }
         if (block instanceof BlockCable) {
             TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
             if (cable != null && cable.hasFacade()) {

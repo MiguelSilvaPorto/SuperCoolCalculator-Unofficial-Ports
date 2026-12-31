@@ -622,10 +622,12 @@ The original `CraftJob.branchLimit(NetworkView)` is `min(32, parallelSteps + 2 *
 with `parallelSteps` default **8**; `branchCandidate` may start independent steps as separate
 `CraftJob` branches when they do not need an earlier pending output. The 20-chest plan is a
 dependency chain (chests need the planks), so no branch can run in parallel and the 60 crafts
-remain sequential. The port has no independent-branch splitter in `CrafterJob` and no `jobSpeed`
-accelerator factor yet; its comparison number above therefore matches only the healthy sequential
-case, while orders with independent steps can be slower than the original. This is listed as open
-rather than hidden.
+remain sequential. The merged main line now also provides `JobAccelerators`: `TileEntityCalculationCrafter.tickJobs`
+multiplies the pace by `JobAccelerators.jobSpeed(view)` (1.0 to 3.0 with eight accelerators) and
+`ProcessingOrderJob` uses `JobAccelerators.parallelSteps`. The crafter's `CrafterJob` still walks
+its own linear step list and has no `CraftJob.branchCandidate` splitter for independent table
+steps; the comparison number above therefore matches the healthy sequential case, while orders
+with independent steps may differ from the original. This is listed as open rather than hidden.
 
 `CrafterJob` still records every step's output, output count, craft count, done count, type and
 per-run inputs for the job list detail, and supports pause/resume and NBT save/load. The crafter

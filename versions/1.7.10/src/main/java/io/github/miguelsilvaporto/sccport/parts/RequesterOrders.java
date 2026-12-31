@@ -599,7 +599,11 @@ public final class RequesterOrders {
             .getDisplayName();
         String messageKey = success ? "scc.msg.requester.ordered" : "scc.msg.requester.failed";
         if (success) {
-            owner.addChatMessage(new ChatComponentTranslation(messageKey, Integer.valueOf(amount), name));
+            owner.addChatMessage(
+                new ChatComponentTranslation(
+                    messageKey,
+                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(amount),
+                    name));
         } else {
             owner.addChatMessage(
                 new ChatComponentTranslation(

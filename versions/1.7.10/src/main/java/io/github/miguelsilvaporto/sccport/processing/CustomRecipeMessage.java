@@ -149,7 +149,7 @@ public final class CustomRecipeMessage implements IMessage {
                 player.addChatMessage(
                     new ChatComponentTranslation(
                         delete ? "scc_processing.msg.custom.deleted" : "scc_processing.msg.custom.saved",
-                        Integer.valueOf(message.slot + 1)));
+                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(message.slot + 1)));
             } catch (Throwable ignored) {
                 // forged or broken payloads must never disconnect or crash the player
             }

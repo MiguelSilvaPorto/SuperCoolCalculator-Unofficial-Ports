@@ -26,6 +26,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
@@ -722,7 +723,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             return 1;
         }
         int ticks = tier.ticksPerOperation();
-        return Math.max(1, (ticks + 5) / 10);
+        double jobSpeed = JobAccelerators.jobSpeed(networkStore.view());
+        return JobAccelerators.processingCooldown(ticks, jobSpeed);
     }
 
     @Override
