@@ -29,8 +29,6 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import io.github.miguelsilvaporto.sccport.notice.SccNotices;
-
 import cofh.api.energy.IEnergyReceiver;
 import cpw.mods.fml.common.Optional;
 import io.github.miguelsilvaporto.sccport.SccPort;
@@ -39,6 +37,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.craft.AutoCompress;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;

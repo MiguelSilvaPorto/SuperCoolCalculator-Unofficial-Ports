@@ -38,13 +38,12 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
 import io.github.miguelsilvaporto.sccport.client.RenderPass;
-import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakeWorld;
-import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
-import io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
+import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
+import io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate;
 
 class FacadeRenderPassTest {
 
@@ -70,7 +69,8 @@ class FacadeRenderPassTest {
     private static void restoreIcons() {
         try {
             for (int i = 0; i < ICON_FIELDS.size(); i++) {
-                ICON_FIELDS.get(i).set(null, SAVED_ICONS.get(i));
+                ICON_FIELDS.get(i)
+                    .set(null, SAVED_ICONS.get(i));
             }
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
@@ -164,7 +164,8 @@ class FacadeRenderPassTest {
 
         @Override
         public boolean shouldSideBeRendered(IBlockAccess world, int x, int y, int z, int side) {
-            return !world.getBlock(x, y, z).isOpaqueCube();
+            return !world.getBlock(x, y, z)
+                .isOpaqueCube();
         }
     }
 
@@ -387,8 +388,7 @@ class FacadeRenderPassTest {
         resetTessellator();
         tessellator.startDrawingQuads();
         try {
-            assertTrue(
-                new CableRenderer(0).renderWorldBlock(world, 0, 64, 0, clear, 0, new RenderBlocks(world)));
+            assertTrue(new CableRenderer(0).renderWorldBlock(world, 0, 64, 0, clear, 0, new RenderBlocks(world)));
             int vertices = vertexCount(tessellator);
             assertTrue(vertices > 0, "plates must draw in pass 0");
             int[] raw = rawBuffer(tessellator);
@@ -432,8 +432,7 @@ class FacadeRenderPassTest {
         resetTessellator();
         tessellator.startDrawingQuads();
         try {
-            boolean drawn = hostRenderer(block)
-                .renderWorldBlock(world, 0, 64, 0, block, 0, new RenderBlocks(world));
+            boolean drawn = hostRenderer(block).renderWorldBlock(world, 0, 64, 0, block, 0, new RenderBlocks(world));
             int vertices = vertexCount(tessellator);
             assertTrue(drawn || vertices == 0, "renderWorldBlock returned true without drawing");
             return new int[] { drawn ? 1 : 0, vertices };
@@ -455,9 +454,7 @@ class FacadeRenderPassTest {
             Block host;
             TileEntity tile;
             if (kind == 0) {
-                BlockJobAccelerator accelerator = (BlockJobAccelerator) register(
-                    new BlockJobAccelerator(),
-                    "job_host");
+                BlockJobAccelerator accelerator = (BlockJobAccelerator) register(new BlockJobAccelerator(), "job_host");
                 accelerator.registerBlockIcons(iconRegister);
                 host = accelerator;
                 tile = new TileEntityJobAccelerator();
@@ -517,10 +514,15 @@ class FacadeRenderPassTest {
                     public Boolean call() {
                         for (int n = 0; n < 500; n++) {
                             if (clear.getRenderBlockPass() != 1 || !clear.canRenderInPass(0)
-                                || !clear.canRenderInPass(1) || clear.canRenderInPass(2) || covered.getRenderBlockPass() != 0
-                                || !covered.canRenderInPass(0) || covered.canRenderInPass(1)
-                                || pass0.canRenderInPass(1) || !pass0.canRenderInPass(0)
-                                || !pass1.canRenderInPass(1) || pass1.canRenderInPass(0)) {
+                                || !clear.canRenderInPass(1)
+                                || clear.canRenderInPass(2)
+                                || covered.getRenderBlockPass() != 0
+                                || !covered.canRenderInPass(0)
+                                || covered.canRenderInPass(1)
+                                || pass0.canRenderInPass(1)
+                                || !pass0.canRenderInPass(0)
+                                || !pass1.canRenderInPass(1)
+                                || pass1.canRenderInPass(0)) {
                                 return Boolean.FALSE;
                             }
                         }
@@ -529,7 +531,9 @@ class FacadeRenderPassTest {
                 });
             }
             for (Future<Boolean> future : pool.invokeAll(tasks)) {
-                assertTrue(future.get().booleanValue());
+                assertTrue(
+                    future.get()
+                        .booleanValue());
             }
         } finally {
             pool.shutdownNow();

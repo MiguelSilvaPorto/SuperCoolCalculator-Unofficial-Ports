@@ -33,8 +33,10 @@ class NoticeMessageTest {
             assertTrue(decoded instanceof ChatComponentTranslation);
             ChatComponentTranslation translation = (ChatComponentTranslation) decoded;
             assertEquals("scc.msg.wrench.facade", translation.getKey());
-            assertEquals(EnumChatFormatting.GOLD, translation.getChatStyle()
-                .getColor());
+            assertEquals(
+                EnumChatFormatting.GOLD,
+                translation.getChatStyle()
+                    .getColor());
         } finally {
             buffer.release();
         }
@@ -42,7 +44,8 @@ class NoticeMessageTest {
 
     @Test
     void actionBarGoesToTheReceiverAndNeverToChat() {
-        FakePlayer receiver = FakePlayer.create(FakeWorld.create(), "Receiver", "00000000-0000-0000-0000-000000000055", false);
+        FakePlayer receiver = FakePlayer
+            .create(FakeWorld.create(), "Receiver", "00000000-0000-0000-0000-000000000055", false);
         SccNotices.actionBar(receiver, EnumChatFormatting.RED, "scc.msg.facade.noblock");
         assertEquals(1, receiver.actionBars.size());
         assertEquals("scc.msg.facade.noblock", receiver.actionBars.get(0));

@@ -55,6 +55,7 @@ import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.facade.FacadeRecipes;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.notice.NoticeMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
@@ -84,7 +85,6 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMes
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingHandler;
-import io.github.miguelsilvaporto.sccport.notice.NoticeMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;

@@ -213,99 +213,100 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
     public static boolean renderFacadeBlock(IBlockAccess world, int x, int y, int z, Block facade,
         RenderBlocks renderer) {
         synchronized (facade) {
-        IBlockAccess view = FacadeBlockAccess.of(world);
-        IBlockAccess savedAccess = renderer.blockAccess;
-        boolean savedAO = renderer.enableAO;
-        boolean savedAllFaces = renderer.renderAllFaces;
-        boolean savedFlip = renderer.flipTexture;
-        boolean savedInside = renderer.renderFromInside;
-        boolean savedPartial = renderer.partialRenderBounds;
-        boolean savedLock = renderer.lockBlockBounds;
-        IIcon savedOverride = renderer.overrideBlockTexture;
-        int savedUvEast = renderer.uvRotateEast;
-        int savedUvWest = renderer.uvRotateWest;
-        int savedUvSouth = renderer.uvRotateSouth;
-        int savedUvNorth = renderer.uvRotateNorth;
-        int savedUvTop = renderer.uvRotateTop;
-        int savedUvBottom = renderer.uvRotateBottom;
-        double savedMinX = renderer.renderMinX;
-        double savedMinY = renderer.renderMinY;
-        double savedMinZ = renderer.renderMinZ;
-        double savedMaxX = renderer.renderMaxX;
-        double savedMaxY = renderer.renderMaxY;
-        double savedMaxZ = renderer.renderMaxZ;
-        double minX = facade.getBlockBoundsMinX();
-        double minY = facade.getBlockBoundsMinY();
-        double minZ = facade.getBlockBoundsMinZ();
-        double maxX = facade.getBlockBoundsMaxX();
-        double maxY = facade.getBlockBoundsMaxY();
-        double maxZ = facade.getBlockBoundsMaxZ();
-        try {
-            renderer.blockAccess = view;
-            renderer.enableAO = false;
+            IBlockAccess view = FacadeBlockAccess.of(world);
+            IBlockAccess savedAccess = renderer.blockAccess;
+            boolean savedAO = renderer.enableAO;
+            boolean savedAllFaces = renderer.renderAllFaces;
+            boolean savedFlip = renderer.flipTexture;
+            boolean savedInside = renderer.renderFromInside;
+            boolean savedPartial = renderer.partialRenderBounds;
+            boolean savedLock = renderer.lockBlockBounds;
+            IIcon savedOverride = renderer.overrideBlockTexture;
+            int savedUvEast = renderer.uvRotateEast;
+            int savedUvWest = renderer.uvRotateWest;
+            int savedUvSouth = renderer.uvRotateSouth;
+            int savedUvNorth = renderer.uvRotateNorth;
+            int savedUvTop = renderer.uvRotateTop;
+            int savedUvBottom = renderer.uvRotateBottom;
+            double savedMinX = renderer.renderMinX;
+            double savedMinY = renderer.renderMinY;
+            double savedMinZ = renderer.renderMinZ;
+            double savedMaxX = renderer.renderMaxX;
+            double savedMaxY = renderer.renderMaxY;
+            double savedMaxZ = renderer.renderMaxZ;
+            double minX = facade.getBlockBoundsMinX();
+            double minY = facade.getBlockBoundsMinY();
+            double minZ = facade.getBlockBoundsMinZ();
+            double maxX = facade.getBlockBoundsMaxX();
+            double maxY = facade.getBlockBoundsMaxY();
+            double maxZ = facade.getBlockBoundsMaxZ();
             try {
-                facade.setBlockBoundsBasedOnState(view, x, y, z);
-            } catch (RuntimeException | LinkageError ignored) {
-                // Keep the recorded full bounds when a broken block cannot compute them.
+                renderer.blockAccess = view;
+                renderer.enableAO = false;
+                try {
+                    facade.setBlockBoundsBasedOnState(view, x, y, z);
+                } catch (RuntimeException | LinkageError ignored) {
+                    // Keep the recorded full bounds when a broken block cannot compute them.
+                }
+                double boundMinX = facade.getBlockBoundsMinX();
+                double boundMinY = facade.getBlockBoundsMinY();
+                double boundMinZ = facade.getBlockBoundsMinZ();
+                double boundMaxX = facade.getBlockBoundsMaxX();
+                double boundMaxY = facade.getBlockBoundsMaxY();
+                double boundMaxZ = facade.getBlockBoundsMaxZ();
+                renderer.renderMinX = boundMinX;
+                renderer.renderMinY = boundMinY;
+                renderer.renderMinZ = boundMinZ;
+                renderer.renderMaxX = boundMaxX;
+                renderer.renderMaxY = boundMaxY;
+                renderer.renderMaxZ = boundMaxZ;
+                renderer.lockBlockBounds = true;
+                boolean partial = boundMinX > 0.0D || boundMinY > 0.0D
+                    || boundMinZ > 0.0D
+                    || boundMaxX < 1.0D
+                    || boundMaxY < 1.0D
+                    || boundMaxZ < 1.0D;
+                boolean fancyAO = false;
+                try {
+                    net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getMinecraft();
+                    fancyAO = minecraft != null && minecraft.gameSettings != null
+                        && minecraft.gameSettings.ambientOcclusion >= 2;
+                } catch (RuntimeException | LinkageError ignored) {
+                    // Headless tests have no client settings.
+                }
+                renderer.partialRenderBounds = fancyAO && partial;
+                boolean rendered = renderer.renderBlockByRenderType(facade, x, y, z);
+                if (!rendered) {
+                    rendered = renderer.renderStandardBlock(facade, x, y, z);
+                }
+                return rendered;
+            } catch (RuntimeException | LinkageError error) {
+                BROKEN.add(facade);
+                return false;
+            } finally {
+                facade
+                    .setBlockBounds((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ);
+                renderer.blockAccess = savedAccess;
+                renderer.enableAO = savedAO;
+                renderer.renderAllFaces = savedAllFaces;
+                renderer.flipTexture = savedFlip;
+                renderer.renderFromInside = savedInside;
+                renderer.partialRenderBounds = savedPartial;
+                renderer.lockBlockBounds = savedLock;
+                renderer.overrideBlockTexture = savedOverride;
+                renderer.uvRotateEast = savedUvEast;
+                renderer.uvRotateWest = savedUvWest;
+                renderer.uvRotateSouth = savedUvSouth;
+                renderer.uvRotateNorth = savedUvNorth;
+                renderer.uvRotateTop = savedUvTop;
+                renderer.uvRotateBottom = savedUvBottom;
+                renderer.renderMinX = savedMinX;
+                renderer.renderMinY = savedMinY;
+                renderer.renderMinZ = savedMinZ;
+                renderer.renderMaxX = savedMaxX;
+                renderer.renderMaxY = savedMaxY;
+                renderer.renderMaxZ = savedMaxZ;
             }
-            double boundMinX = facade.getBlockBoundsMinX();
-            double boundMinY = facade.getBlockBoundsMinY();
-            double boundMinZ = facade.getBlockBoundsMinZ();
-            double boundMaxX = facade.getBlockBoundsMaxX();
-            double boundMaxY = facade.getBlockBoundsMaxY();
-            double boundMaxZ = facade.getBlockBoundsMaxZ();
-            renderer.renderMinX = boundMinX;
-            renderer.renderMinY = boundMinY;
-            renderer.renderMinZ = boundMinZ;
-            renderer.renderMaxX = boundMaxX;
-            renderer.renderMaxY = boundMaxY;
-            renderer.renderMaxZ = boundMaxZ;
-            renderer.lockBlockBounds = true;
-            boolean partial = boundMinX > 0.0D || boundMinY > 0.0D
-                || boundMinZ > 0.0D
-                || boundMaxX < 1.0D
-                || boundMaxY < 1.0D
-                || boundMaxZ < 1.0D;
-            boolean fancyAO = false;
-            try {
-                net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getMinecraft();
-                fancyAO = minecraft != null && minecraft.gameSettings != null
-                    && minecraft.gameSettings.ambientOcclusion >= 2;
-            } catch (RuntimeException | LinkageError ignored) {
-                // Headless tests have no client settings.
-            }
-            renderer.partialRenderBounds = fancyAO && partial;
-            boolean rendered = renderer.renderBlockByRenderType(facade, x, y, z);
-            if (!rendered) {
-                rendered = renderer.renderStandardBlock(facade, x, y, z);
-            }
-            return rendered;
-        } catch (RuntimeException | LinkageError error) {
-            BROKEN.add(facade);
-            return false;
-        } finally {
-            facade.setBlockBounds((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ);
-            renderer.blockAccess = savedAccess;
-            renderer.enableAO = savedAO;
-            renderer.renderAllFaces = savedAllFaces;
-            renderer.flipTexture = savedFlip;
-            renderer.renderFromInside = savedInside;
-            renderer.partialRenderBounds = savedPartial;
-            renderer.lockBlockBounds = savedLock;
-            renderer.overrideBlockTexture = savedOverride;
-            renderer.uvRotateEast = savedUvEast;
-            renderer.uvRotateWest = savedUvWest;
-            renderer.uvRotateSouth = savedUvSouth;
-            renderer.uvRotateNorth = savedUvNorth;
-            renderer.uvRotateTop = savedUvTop;
-            renderer.uvRotateBottom = savedUvBottom;
-            renderer.renderMinX = savedMinX;
-            renderer.renderMinY = savedMinY;
-            renderer.renderMinZ = savedMinZ;
-            renderer.renderMaxX = savedMaxX;
-            renderer.renderMaxY = savedMaxY;
-            renderer.renderMaxZ = savedMaxZ;
-        }
         }
     }
 

@@ -10,9 +10,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
-import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 class CalcSettingsRuntimeTest {
@@ -38,10 +38,22 @@ class CalcSettingsRuntimeTest {
 
         BlockCalculationCrafter calcBlock = new BlockCalculationCrafter(SccTier.BASIC);
         BlockGreatCrafter greatBlock = new BlockGreatCrafter(SccTier.BASIC, BlockGreatCrafter.BIG_SIZE);
-        assertEquals(5, calcBlock.tier().parallelJobs());
-        assertEquals(3, calcBlock.tier().ticksPerOperation());
-        assertEquals(5, greatBlock.tier().parallelJobs());
-        assertEquals(3, greatBlock.tier().ticksPerOperation());
+        assertEquals(
+            5,
+            calcBlock.tier()
+                .parallelJobs());
+        assertEquals(
+            3,
+            calcBlock.tier()
+                .ticksPerOperation());
+        assertEquals(
+            5,
+            greatBlock.tier()
+                .parallelJobs());
+        assertEquals(
+            3,
+            greatBlock.tier()
+                .ticksPerOperation());
 
         TileEntityCalculationCrafter tile = new TileEntityCalculationCrafter(SccTier.BASIC);
         assertEquals(5, tile.capacity());

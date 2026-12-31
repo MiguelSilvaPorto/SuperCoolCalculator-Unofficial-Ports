@@ -83,10 +83,7 @@ public class ItemSecurityTerminal extends ItemBlock {
             return true;
         }
         if (!SccSecurity.mayJoin(player, world, placeX, placeY, placeZ)) {
-            SccNotices.actionBar(
-                player,
-                "scc.msg.security.denied",
-                new ChatComponentTranslation("scc.right.build"));
+            SccNotices.actionBar(player, "scc.msg.security.denied", new ChatComponentTranslation("scc.right.build"));
             return true;
         }
         if (!world.setBlock(placeX, placeY, placeZ, block, facing, 3)) {

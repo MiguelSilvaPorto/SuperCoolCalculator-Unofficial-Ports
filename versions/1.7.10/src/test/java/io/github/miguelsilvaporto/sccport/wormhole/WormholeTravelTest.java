@@ -87,8 +87,8 @@ class WormholeTravelTest extends WormholeTestBase {
             fixture.controller.energy()
                 .stored());
         assertEquals(1, world.getBlockMetadata(0, GATE_Y, 0) & 1);
-        assertNotNull(player.lastMessageKey());
-        assertEquals("scc.msg.wormhole.jumped", player.lastMessageKey());
+        assertNotNull(player.lastActionBarKey());
+        assertEquals("scc.msg.wormhole.jumped", player.lastActionBarKey());
         assertTrue(fixture.gateA.lastTargetAt(0, 2, GATE_Y, 0));
         assertTrue(fixture.gateA.pulsing());
         assertTrue(WormholeTravel.cooldownLeft(player) > 0);
@@ -161,7 +161,7 @@ class WormholeTravelTest extends WormholeTestBase {
                 .stored());
         assertTrue(fixture.gateA.lastTargetAt(-1, 20, 70, 20));
         assertEquals(-1, player.dimension);
-        assertEquals("scc.msg.wormhole.jumped", player.lastMessageKey());
+        assertEquals("scc.msg.wormhole.jumped", player.lastActionBarKey());
         assertTrue(WormholeTravel.cooldownLeft(player) > 0);
         assertFalse(outside.isDead);
     }

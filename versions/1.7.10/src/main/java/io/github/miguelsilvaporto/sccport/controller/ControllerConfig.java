@@ -288,7 +288,9 @@ public final class ControllerConfig {
     }
 
     public void setCalcTicksPerOperation(int tier, long value) {
-        calcTicksPerOperation[clampTier(tier)] = clampLong(value, MIN_CALC_TICKS_PER_OPERATION,
+        calcTicksPerOperation[clampTier(tier)] = clampLong(
+            value,
+            MIN_CALC_TICKS_PER_OPERATION,
             MAX_CALC_TICKS_PER_OPERATION);
     }
 

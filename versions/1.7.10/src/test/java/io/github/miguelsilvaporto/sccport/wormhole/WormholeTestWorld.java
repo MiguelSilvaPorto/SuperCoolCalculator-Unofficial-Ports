@@ -535,7 +535,8 @@ final class WormholeTestWorld extends World {
     }
 
     /** A fake server player that records chat/action-bar messages and open GUI requests. */
-    static final class PlayerMP extends EntityPlayerMP implements io.github.miguelsilvaporto.sccport.notice.ActionBarReceiver {
+    static final class PlayerMP extends EntityPlayerMP
+        implements io.github.miguelsilvaporto.sccport.notice.ActionBarReceiver {
 
         String name;
         UUID id;

@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.breaking;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.network.ByteBufUtils;

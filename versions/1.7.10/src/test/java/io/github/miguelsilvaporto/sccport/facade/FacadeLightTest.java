@@ -15,7 +15,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.init.Blocks;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.tileentity.TileEntity;
@@ -331,22 +330,37 @@ class FacadeLightTest {
     }
 
     private static Block airBlock;
+    private static Block originalAir;
+    private static boolean airSaved;
 
     private static synchronized void ensureAir() {
-        if (airBlock != null) {
-            return;
+        if (airBlock == null) {
+            airBlock = new AirBlock();
+            SecurityTestSupport.registerBlock(airBlock, "minecraft:air", 0);
         }
-        airBlock = new AirBlock();
-        SecurityTestSupport.registerBlock(airBlock, "minecraft:air", 0);
+        if (!airSaved) {
+            originalAir = Blocks.air;
+            airSaved = true;
+        }
+        setAir(airBlock);
+        assertNotNull(Blocks.air, "air block must be installed");
+        assertNotNull(Block.getBlockById(0), "block id 0 must resolve");
+    }
+
+    private static synchronized void restoreAir() {
+        if (airSaved) {
+            setAir(originalAir);
+        }
+    }
+
+    private static void setAir(Block value) {
         try {
             Field field = Blocks.class.getDeclaredField("air");
             field.setAccessible(true);
-            UNSAFE.putObject(UNSAFE.staticFieldBase(field), UNSAFE.staticFieldOffset(field), airBlock);
+            UNSAFE.putObject(UNSAFE.staticFieldBase(field), UNSAFE.staticFieldOffset(field), value);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
-        assertNotNull(Blocks.air, "air block must be installed");
-        assertNotNull(Block.getBlockById(0), "block id 0 must resolve");
     }
 
     private BlockCable oldCable;
@@ -378,8 +392,9 @@ class FacadeLightTest {
         SccPort.cableCovered = covered;
         SccPort.cableCoveredClear = clear;
         SccPort.facade = facade;
-        stone = register(new SecurityTestSupport.TestBlock(Material.rock)
-            .withBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F), "stone");
+        stone = register(
+            new SecurityTestSupport.TestBlock(Material.rock).withBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F),
+            "stone");
         glass = register(new ClearGlassBlock(), "glass");
         positional3 = register(new PositionalBlock(3), "positional");
         source = register(new LightBlock(), "source");
@@ -390,6 +405,7 @@ class FacadeLightTest {
 
     @AfterEach
     void tearDown() {
+        restoreAir();
         SccPort.cable = oldCable;
         SccPort.cableCovered = oldCovered;
         SccPort.cableCoveredClear = oldClear;
@@ -430,7 +446,10 @@ class FacadeLightTest {
         TileEntityCable second = placeCableAt(world, 4, 64, 4);
         assertTrue(second.setFacade(positional3, 0));
         assertTrue(BlockCable.applyCovered(world, 4, 64, 4, true));
-        assertEquals(3, world.getBlock(4, 64, 4).getLightOpacity(world, 4, 64, 4));
+        assertEquals(
+            3,
+            world.getBlock(4, 64, 4)
+                .getLightOpacity(world, 4, 64, 4));
 
         TileEntityCable opaqueTile = placeCableAt(world, -4, 64, -4);
         assertTrue(opaqueTile.setFacade(stone, 0));
@@ -506,8 +525,11 @@ class FacadeLightTest {
         assertNotNull(exploded);
         assertTrue(exploded.setFacade(stone, 0));
         assertTrue(BlockCable.applyCovered(world, 0, 64, 0, true));
-        world.getBlock(0, 64, 0).onBlockExploded(world, 0, 64, 0, null);
-        assertTrue(world.getBlock(0, 64, 0).getMaterial() == Material.air);
+        world.getBlock(0, 64, 0)
+            .onBlockExploded(world, 0, 64, 0, null);
+        assertTrue(
+            world.getBlock(0, 64, 0)
+                .getMaterial() == Material.air);
         assertEquals(64, world.getHeightValue(0, 0));
         assertEquals(15, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
         assertEquals(13, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
@@ -571,8 +593,11 @@ class FacadeLightTest {
         assertEquals(12, world.getSavedLightValue(EnumSkyBlock.Block, 1, 64, 0));
 
         assertTrue(tile.setFacade(stone, 0));
-        world.getBlock(0, 64, 0).onBlockExploded(world, 0, 64, 0, null);
-        assertTrue(world.getBlock(0, 64, 0).getMaterial() == Material.air);
+        world.getBlock(0, 64, 0)
+            .onBlockExploded(world, 0, 64, 0, null);
+        assertTrue(
+            world.getBlock(0, 64, 0)
+                .getMaterial() == Material.air);
         assertEquals(64, world.getHeightValue(0, 0));
         assertEquals(15, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
         assertEquals(13, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
@@ -606,8 +631,11 @@ class FacadeLightTest {
         assertEquals(0, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
 
         tile.setFacade(stone, 0);
-        world.getBlock(0, 64, 0).onBlockExploded(world, 0, 64, 0, null);
-        assertTrue(world.getBlock(0, 64, 0).getMaterial() == Material.air);
+        world.getBlock(0, 64, 0)
+            .onBlockExploded(world, 0, 64, 0, null);
+        assertTrue(
+            world.getBlock(0, 64, 0)
+                .getMaterial() == Material.air);
         assertEquals(64, world.getHeightValue(0, 0));
         assertEquals(15, world.getSavedLightValue(EnumSkyBlock.Sky, 0, 64, 0));
         assertEquals(13, world.getSavedLightValue(EnumSkyBlock.Block, 0, 64, 0));
@@ -638,9 +666,7 @@ class FacadeLightTest {
 
         LightWorld acceleratorWorld = newWorld();
         placeFloorAndSource(acceleratorWorld);
-        BlockJobAccelerator acceleratorBlock = (BlockJobAccelerator) register(
-            new BlockJobAccelerator(),
-            "job_load");
+        BlockJobAccelerator acceleratorBlock = (BlockJobAccelerator) register(new BlockJobAccelerator(), "job_load");
         acceleratorWorld.setBlock(0, 64, 0, acceleratorBlock, 0, 3);
         TileEntityJobAccelerator accelerator = (TileEntityJobAccelerator) acceleratorWorld.getTileEntity(0, 64, 0);
         assertNotNull(accelerator);
@@ -677,20 +703,14 @@ class FacadeLightTest {
 
         LightWorld acceleratorWorld = newWorld();
         placeFloorAndSource(acceleratorWorld);
-        BlockJobAccelerator acceleratorBlock = (BlockJobAccelerator) register(
-            new BlockJobAccelerator(),
-            "job_wrench");
+        BlockJobAccelerator acceleratorBlock = (BlockJobAccelerator) register(new BlockJobAccelerator(), "job_wrench");
         acceleratorWorld.setBlock(0, 64, 0, acceleratorBlock, 0, 3);
-        TileEntityJobAccelerator accelerator = (TileEntityJobAccelerator) acceleratorWorld
-            .getTileEntity(0, 64, 0);
+        TileEntityJobAccelerator accelerator = (TileEntityJobAccelerator) acceleratorWorld.getTileEntity(0, 64, 0);
         assertNotNull(accelerator);
         assertTrue(accelerator.setFacade(stone, 0));
         assertEquals(65, acceleratorWorld.getHeightValue(0, 0));
-        FakePlayer builder = FakePlayer.create(
-            acceleratorWorld,
-            "Builder",
-            "00000000-0000-0000-0000-000000000104",
-            false);
+        FakePlayer builder = FakePlayer
+            .create(acceleratorWorld, "Builder", "00000000-0000-0000-0000-000000000104", false);
         assertTrue(PartWrenchLogic.dismantle(acceleratorWorld, 0, 64, 0, builder));
         assertEquals(acceleratorBlock, acceleratorWorld.getBlock(0, 64, 0));
         assertEquals(64, acceleratorWorld.getHeightValue(0, 0));
