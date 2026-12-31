@@ -169,6 +169,15 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
     }
 
     @Override
+    public io.github.miguelsilvaporto.sccport.tag.NetworkTags networkTags() {
+        NetworkView current = view();
+        if (current == null) {
+            return null;
+        }
+        return ControllerRules.networkTags(world(), current);
+    }
+
+    @Override
     public boolean hasTerminal() {
         NetworkView current = view();
         World world = world();

@@ -57,6 +57,7 @@ public final class TerminalPreferences {
     private static final String KEY_WIRELESS_PICK = "wirelessPick";
     private static final String KEY_WIRELESS_PICK_ORDER = "wirelessPickOrder";
     private static final String KEY_PICK_KEEP_TOOLS = "pickKeepTools";
+    private static final String KEY_COLLAPSED_TAGS = "collapsedTags";
 
     /** Row counts the crafting terminal layout button cycles through, as in the original. */
     public static final int[] CRAFTING_ROWS = { 2, 3, 4, 5, 6, 8, 10, 12, 14, 16 };
@@ -107,6 +108,7 @@ public final class TerminalPreferences {
     private boolean wirelessPick = true;
     private boolean wirelessPickOrder = true;
     private boolean pickKeepTools = true;
+    private Set<String> collapsedTags = new LinkedHashSet<String>();
     private boolean orbitHideFromOthers;
     private String orbitOwn = "third";
     private String orbitStyle = "constellation";
@@ -458,6 +460,26 @@ public final class TerminalPreferences {
 
     public void setPickKeepTools(boolean pickKeepTools) {
         this.pickKeepTools = pickKeepTools;
+    }
+
+    /** Collapsed network-tag group names in the terminal grid, remembered per player. */
+    public Set<String> collapsedTags() {
+        return new LinkedHashSet<String>(collapsedTags);
+    }
+
+    public boolean isTagCollapsed(String name) {
+        return name != null && collapsedTags.contains(name);
+    }
+
+    public void setTagCollapsed(String name, boolean collapsed) {
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        if (collapsed) {
+            collapsedTags.add(name);
+        } else {
+            collapsedTags.remove(name);
+        }
     }
 
     /** Next row count for the crafting terminal layout button; falls back to the smallest when it would not fit. */

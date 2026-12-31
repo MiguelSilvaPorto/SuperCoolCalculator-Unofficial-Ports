@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Objects;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.tag.NetworkTags;
+import io.github.miguelsilvaporto.sccport.tag.TagGrouping;
 
 /**
  * The filtered and sorted list of a terminal window. It is kept in order instead of being made
@@ -54,6 +56,10 @@ public final class TerminalViewModel {
     private TerminalCategory category = TerminalCategory.ALL;
     private String filterMod = "";
     private TerminalRecency recency;
+    private NetworkTags networkTags;
+    private java.util.Set<Integer> collapsedTagGroups = java.util.Collections.<Integer>emptySet();
+    private TagGrouping.Result<TerminalEntry> grouped;
+    private int networkTagsVersion = -1;
 
     /** Work units done since the model was made, for tests: lines named, merged, sorted, searched. */
     private long work;
@@ -74,6 +80,22 @@ public final class TerminalViewModel {
                 add(entry);
             }
         }
+    }
+
+    /** Sets the network tags used for grouping. A new version forces regrouping. */
+    public void setNetworkTags(NetworkTags tags) {
+        this.networkTags = tags;
+        this.networkTagsVersion = tags == null ? -1 : tags.getVersion();
+        viewOld = true;
+    }
+
+    public void setCollapsedTagGroups(java.util.Set<Integer> collapsed) {
+        this.collapsedTagGroups = collapsed == null ? java.util.Collections.<Integer>emptySet() : collapsed;
+        viewOld = true;
+    }
+
+    public TagGrouping.Result<TerminalEntry> grouped() {
+        return grouped;
     }
 
     /** Sets the amount of one kind; zero is a line too (something that could be crafted). */
@@ -317,6 +339,13 @@ public final class TerminalViewModel {
         return true;
     }
 
+    private static final TagGrouping.EntryAccess<TerminalEntry> ENTRY_STACK = new TagGrouping.EntryAccess<TerminalEntry>() {
+        @Override
+        public net.minecraft.item.ItemStack stack(TerminalEntry entry) {
+            return entry == null ? null : entry.getIcon();
+        }
+    };
+
     private void collect() {
         TerminalEntry[] shown = new TerminalEntry[sortedSize];
         int size = 0;
@@ -325,7 +354,16 @@ public final class TerminalViewModel {
                 shown[size++] = sorted[i];
             }
         }
-        view = Collections.unmodifiableList(Arrays.asList(size == shown.length ? shown : Arrays.copyOf(shown, size)));
+        List<TerminalEntry> flat = Arrays.asList(size == shown.length ? shown : Arrays.copyOf(shown, size));
+        if (networkTags != null && networkTags.size() > 0) {
+            grouped = TagGrouping.group(flat, networkTags, collapsedTagGroups, ENTRY_STACK);
+            // Keep flat grouped order (headers are rendered by GUI). Do not hide collapsed here;
+            // GUI uses grouped() sections/visibleEntries when it supports collapse.
+            view = grouped.flatEntries;
+        } else {
+            grouped = null;
+            view = Collections.unmodifiableList(flat);
+        }
     }
 
     long work() {

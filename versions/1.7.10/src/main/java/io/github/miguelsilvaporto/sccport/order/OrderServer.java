@@ -783,6 +783,7 @@ public final class OrderServer {
         final NetworkMachines.Info machines;
         final NetworkView network;
         final RecipeRules rules;
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
         final NetworkView snapshotView;
         try {
             network = NetworkCache.view(world, x, y, z);
@@ -797,6 +798,7 @@ public final class OrderServer {
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
             rules = ControllerRules.recipeRules(world, network);
+            tags = ControllerRules.networkTags(world, network);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Could not list storage for order", e);
             deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
@@ -828,6 +830,7 @@ public final class OrderServer {
                     pruned.kept,
                     environment,
                     rules,
+                    tags,
                     null);
                 return new OrderTask(planned, pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
             }

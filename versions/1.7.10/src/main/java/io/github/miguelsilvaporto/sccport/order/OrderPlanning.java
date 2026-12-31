@@ -384,6 +384,15 @@ public final class OrderPlanning {
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules,
         BooleanSupplier cancellation) {
+        return planCraft(target, amount, liveStock, source, fluids, option, seedStock, machineTools, freeCircuitTypes,
+            choices, environment, rules, null, cancellation);
+    }
+
+    /** Full plan with environment, network recipe rules, tag rules and cancellation. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules,
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags, BooleanSupplier cancellation) {
         if (target == null) {
             throw new IllegalArgumentException("target");
         }
@@ -403,6 +412,7 @@ public final class OrderPlanning {
             choices == null ? RecipeChoices.NONE : choices,
             environment,
             rules == null ? RecipeRules.EMPTY : rules,
+            tags,
             cancellation);
     }
 

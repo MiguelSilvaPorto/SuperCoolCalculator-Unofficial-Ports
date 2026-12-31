@@ -13,5 +13,7 @@ public enum PlanProblem {
      * Recipes are not ready yet: they are still being prepared, or preparation failed. See
      * {@code CraftPlan.getProblemMessage()} and {@code RecipeSource.getNotReadyReason()}.
      */
-    RECIPES_NOT_READY
+    RECIPES_NOT_READY,
+    /** An automatic-use tag rule blocks the plan. See {@code CraftPlan.getProblemMessage()}. */
+    TAG_RULE
 }

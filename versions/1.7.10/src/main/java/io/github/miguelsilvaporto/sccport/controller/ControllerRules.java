@@ -75,4 +75,17 @@ public final class ControllerRules {
         TileEntityCalculatorController controller = lead(world, view);
         return controller == null ? 0 : controller.orderTimeoutSeconds();
     }
+
+    /** Copy of the lead controller's network tags, safe to carry to a worker thread. */
+    public static io.github.miguelsilvaporto.sccport.tag.NetworkTags networkTags(World world, NetworkView view) {
+        TileEntityCalculatorController controller = lead(world, view);
+        if (controller == null) {
+            return null;
+        }
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags = controller.networkTags();
+        if (tags == null || tags.size() == 0) {
+            return null;
+        }
+        return io.github.miguelsilvaporto.sccport.tag.NetworkTags.read(tags.write());
+    }
 }

@@ -39,6 +39,14 @@ impossible, the difference is written down.
 
 Not ported in 1.7.10: meteorites and meteor showers.
 
+**Own addition of this port (not in SCC 1.7.3):** network tags. The player can create named tags (icon, colour,
+contents by item/mod/ore dictionary/search word, whitelist/blacklist, mixed) and use them to group the terminal
+grid and to limit automatic use (allow, never, keep N pieces in network, or keep N uses / N% tool durability).
+Priority is the player's tag order; the first matching tag with a rule decides automatic use. Tags belong to the
+network (saved on the controller, same in all terminals) and only players allowed to manage the Security Terminal
+may change them. Tags can be exported/imported as text and a default mod set can be created. This was made from
+scratch for this port.
+
 **Not planned:** integrations with mods that only exist in newer Minecraft versions.
 
 Versions newer than 1.7.3 are not followed: the original author asked ports to stay at 1.7.3 or older. This changes only if

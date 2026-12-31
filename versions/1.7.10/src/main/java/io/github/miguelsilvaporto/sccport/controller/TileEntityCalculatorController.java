@@ -70,6 +70,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     private final StandingOrders standingOrders = new StandingOrders();
     private final OrderBook orderBook = new OrderBook();
     private final StockWatch stockWatch = new StockWatch();
+    private final io.github.miguelsilvaporto.sccport.tag.NetworkTags networkTags = new io.github.miguelsilvaporto.sccport.tag.NetworkTags();
     private final Set<UUID> viewers = new LinkedHashSet<UUID>();
     private UUID owner;
     private String ownerName = "";
@@ -141,6 +142,11 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     /** Order lists saved on this controller and shared by every terminal of the network. */
     public OrderBook orderBook() {
         return orderBook;
+    }
+
+    /** Player-defined network tags (own port addition): grouping and automatic-use rules. */
+    public io.github.miguelsilvaporto.sccport.tag.NetworkTags networkTags() {
+        return networkTags;
     }
 
     /** Farm watch histories saved on this controller. */
@@ -1611,6 +1617,9 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
         orderBook.save(tag);
         stockWatch.save(tag);
+        if (networkTags.size() > 0) {
+            tag.setTag("networkTags", networkTags.write());
+        }
         String imported = recipeRules.importedText();
         if (!imported.isEmpty()) {
             tag.setString("rrimported", imported);
@@ -1661,6 +1670,12 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
         orderBook.load(tag);
         stockWatch.load(tag);
+        networkTags.clear();
+        if (tag.hasKey("networkTags", 10)) {
+            io.github.miguelsilvaporto.sccport.tag.NetworkTags loaded = io.github.miguelsilvaporto.sccport.tag.NetworkTags
+                .read(tag.getCompoundTag("networkTags"));
+            networkTags.setAll(new java.util.ArrayList<io.github.miguelsilvaporto.sccport.tag.NetworkTag>(loaded.getTags()));
+        }
         if (tag.hasKey("UpgradeRun")) {
             run = UpgradeRun.load(
                 tag.getCompoundTag("UpgradeRun"),

@@ -78,6 +78,9 @@ public final class CraftPlanner {
     private final Map<ItemKey, Long> reserved;
     /** Every tool slot is treated as already supplied and costs nothing in this search. */
     private final boolean toolsProvided;
+    /** Per-network auto-use rules (player tags). Null means no restrictions. */
+    private final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
+    private String tagBlockReason;
     /** True while material is being taken for a tool, not for the order itself. */
     private boolean toolCrafting;
     /** True when a possible search touched a tool slot at all. */
@@ -206,13 +209,22 @@ public final class CraftPlanner {
             rules,
             cancelled,
             Collections.<ItemKey, Long>emptyMap(),
-            false);
+            false,
+            null);
     }
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
         Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitMachineTypes,
         RecipeChoices choices, PlanEnvironment environment, RecipeRules rules, BooleanSupplier cancelled,
         Map<ItemKey, Long> reserved, boolean toolsProvided) {
+        this(source, fluidStore, fluidOption, preferred, seedStock, machineTools, freeCircuitMachineTypes, choices,
+            environment, rules, cancelled, reserved, toolsProvided, null);
+    }
+
+    private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
+        Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitMachineTypes,
+        RecipeChoices choices, PlanEnvironment environment, RecipeRules rules, BooleanSupplier cancelled,
+        Map<ItemKey, Long> reserved, boolean toolsProvided, io.github.miguelsilvaporto.sccport.tag.NetworkTags tags) {
         this.source = source;
         this.fluidStore = fluidStore;
         this.fluidOption = fluidOption;
@@ -227,6 +239,7 @@ public final class CraftPlanner {
         this.cancelled = cancelled;
         this.reserved = reserved == null ? Collections.<ItemKey, Long>emptyMap() : reserved;
         this.toolsProvided = toolsProvided;
+        this.tags = tags;
     }
 
     /** A fresh search with its own caches, optionally reserving order material or supplying tools. */
@@ -244,7 +257,8 @@ public final class CraftPlanner {
             rules,
             cancelled,
             reserve,
-            supplyTools);
+            supplyTools,
+            tags);
     }
 
     @SuppressWarnings("unchecked")
@@ -620,6 +634,16 @@ public final class CraftPlanner {
         FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
         PlanEnvironment environment, RecipeRules recipeRules, BooleanSupplier cancellation) {
+        return plan(target, amount, stock, source, fluidStore, fluidOption, preferredItems, seedStock, machineTools,
+            freeCircuitTypes, recipeChoices, environment, recipeRules, null, cancellation);
+    }
+
+    /** Full planning with environment, network recipe rules, tag rules and cancellation. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
+        PlanEnvironment environment, RecipeRules recipeRules,
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags, BooleanSupplier cancellation) {
         if (!ToolLogic.isValid(target)) {
             throw new IllegalArgumentException("target must be a non-empty item stack");
         }
@@ -691,7 +715,10 @@ public final class CraftPlanner {
             recipeChoices,
             environment,
             recipeRules,
-            cancellation);
+            cancellation,
+            Collections.<ItemKey, Long>emptyMap(),
+            false,
+            tags);
         return planner.run(targetKey, amount, stock);
     }
 
@@ -722,6 +749,16 @@ public final class CraftPlanner {
         FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
         PlanEnvironment environment, RecipeRules recipeRules, BooleanSupplier cancellation) {
+        return planFluid(fluid, amount, stock, source, fluidStore, fluidOption, preferredItems, seedStock, machineTools,
+            freeCircuitTypes, recipeChoices, environment, recipeRules, null, cancellation);
+    }
+
+    /** Plans a new fluid amount obeying the network's recipe rules and tag rules. */
+    public static CraftPlan planFluid(FluidKey fluid, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
+        PlanEnvironment environment, RecipeRules recipeRules,
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags, BooleanSupplier cancellation) {
         if (fluid == null) {
             throw new IllegalArgumentException("target fluid must not be null");
         }
@@ -783,7 +820,10 @@ public final class CraftPlanner {
             recipeChoices,
             environment,
             recipeRules,
-            cancellation);
+            cancellation,
+            Collections.<ItemKey, Long>emptyMap(),
+            false,
+            tags);
         return planner.runFluid(fluid, amount, stock);
     }
 
@@ -979,13 +1019,19 @@ public final class CraftPlanner {
                         counter.toolsReturned));
             }
             List<CraftStep> compacted = compactSteps(state.steps, state);
+            PlanProblem problem = PlanProblem.NONE;
+            String problemMessage = null;
+            if (!possible && tagBlockReason != null) {
+                problem = PlanProblem.TAG_RULE;
+                problemMessage = tagBlockReason;
+            }
             return new CraftPlan(
                 null,
                 fluid,
                 amount,
                 possible,
-                PlanProblem.NONE,
-                null,
+                problem,
+                problemMessage,
                 compacted,
                 itemsTaken,
                 itemsLeft,
@@ -1350,6 +1396,7 @@ public final class CraftPlanner {
                         targetKey,
                         amount,
                         problem,
+                        outcome.failure.message,
                         Collections.<ItemKey, Long>emptyMap(),
                         Collections.<FluidKey, Long>emptyMap());
                 }
@@ -1397,13 +1444,19 @@ public final class CraftPlanner {
                         counter.toolsReturned));
             }
             List<CraftStep> compacted = compactSteps(state.steps, state);
+            PlanProblem problem = PlanProblem.NONE;
+            String problemMessage = null;
+            if (!possible && tagBlockReason != null) {
+                problem = PlanProblem.TAG_RULE;
+                problemMessage = tagBlockReason;
+            }
             return new CraftPlan(
                 targetKey,
                 null,
                 amount,
                 possible,
-                PlanProblem.NONE,
-                null,
+                problem,
+                problemMessage,
                 compacted,
                 itemsTaken,
                 itemsLeft,
@@ -3562,6 +3615,9 @@ public final class CraftPlanner {
             if (selected != null) {
                 long used = consumeSelectedBlock(work, kind, selected, remaining, counter);
                 if (used <= 0L) {
+                    if (tagBlockReason != null) {
+                        return Outcome.failure(Failure.of(PlanProblem.TAG_RULE, tagBlockReason));
+                    }
                     return Outcome.failure(Failure.cycle());
                 }
                 remaining -= used;
@@ -3569,6 +3625,9 @@ public final class CraftPlanner {
             }
             Outcome obtained = obtainTools(work, group, remaining, depth, counter);
             if (!obtained.isSuccess()) {
+                if (tagBlockReason != null) {
+                    return Outcome.failure(Failure.of(PlanProblem.TAG_RULE, tagBlockReason));
+                }
                 return obtained;
             }
             work = obtained.state;
@@ -4041,6 +4100,32 @@ public final class CraftPlanner {
         if (availableCount <= 0L) {
             return 0L;
         }
+        if (!selected.fromProduced && tags != null) {
+            io.github.miguelsilvaporto.sccport.tag.TagRule rule = tagRuleFor(selected.stack);
+            if (rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.NEVER) {
+                noteTagBlock(selected.stack, rule);
+                return 0L;
+            }
+            if (rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_ITEMS) {
+                long totalKind = 0L;
+                java.util.List<ItemKey> kindKeys = stockKeysForDamage(kind.getItem(), kind.getTypeDamage(),
+                    kind.getMode() == ToolKind.WearMode.DAMAGE_WEAR);
+                for (int i = 0; i < kindKeys.size(); i++) {
+                    totalKind += stockRemaining(work, kindKeys.get(i));
+                }
+                // also count copies of this exact key still in produced? no, produced is fromProduced
+                long alreadyTaken = counter.toolsTaken;
+                long reserve = Math.max(0L, (long) rule.getAmount());
+                long allowedTotal = Math.max(0L, totalKind + alreadyTaken - reserve);
+                // how many more can we take from stock across all keys of this kind
+                long canTakeMore = Math.max(0L, allowedTotal - alreadyTaken);
+                availableCount = Math.min(availableCount, canTakeMore);
+                if (availableCount <= 0L) {
+                    noteTagBlock(selected.stack, rule);
+                    return 0L;
+                }
+            }
+        }
         ToolDetailState detail = toolDetail(work, selected.stack, kind);
         double toolValue = selected.fromProduced ? 0.0D : toolValueOf(work, selected.key);
         if (kind.getMode() == ToolKind.WearMode.REUSABLE || selected.remaining == ToolWear.UNLIMITED) {
@@ -4238,6 +4323,101 @@ public final class CraftPlanner {
         return best;
     }
 
+    private io.github.miguelsilvaporto.sccport.tag.TagRule tagRuleFor(ItemStack stack) {
+        if (tags == null || stack == null) {
+            return io.github.miguelsilvaporto.sccport.tag.TagRule.NONE;
+        }
+        return tags.decide(stack).rule;
+    }
+
+    private io.github.miguelsilvaporto.sccport.tag.NetworkTags.RuleDecision tagDecisionFor(ItemStack stack) {
+        if (tags == null || stack == null) {
+            return null;
+        }
+        return tags.decide(stack);
+    }
+
+    private void noteTagBlock(ItemStack stack, io.github.miguelsilvaporto.sccport.tag.TagRule rule) {
+        if (tagBlockReason != null || tags == null || stack == null) {
+            return;
+        }
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags.RuleDecision decision = tags.decide(stack);
+        if (decision == null || !decision.hasRule()) {
+            return;
+        }
+        String tagName = decision.tag == null ? "?" : decision.tag.getName();
+        io.github.miguelsilvaporto.sccport.tag.TagRule r = decision.rule;
+        String amount;
+        switch (r.getKind()) {
+            case NEVER:
+                amount = "never";
+                break;
+            case KEEP_ITEMS:
+                amount = "keep " + r.getAmount() + " items";
+                break;
+            case KEEP_TOOL_USES:
+                amount = "keep " + r.getAmount() + " uses";
+                break;
+            case KEEP_TOOL_PERCENT:
+                amount = "keep " + r.getAmount() + "% durability";
+                break;
+            case ALLOW:
+                amount = "allow";
+                break;
+            default:
+                amount = r.toText();
+                break;
+        }
+        tagBlockReason = tagName + ": " + amount;
+    }
+
+    private long allowedAutoTakeCount(ItemStack stack, long available,
+        io.github.miguelsilvaporto.sccport.tag.TagRule rule) {
+        if (available <= 0L) {
+            return 0L;
+        }
+        if (rule == null || !rule.decidesAutomaticUse()) {
+            return available;
+        }
+        if (rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.NEVER) {
+            return 0L;
+        }
+        if (rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_ITEMS) {
+            return Math.max(0L, available - (long) rule.getAmount());
+        }
+        // tool durability rules do not limit piece count; they limit uses.
+        return available;
+    }
+
+    private long allowedStockByTags(ItemKey key, long stockAvailable) {
+        if (stockAvailable <= 0L || tags == null || key == null) {
+            return Math.max(0L, stockAvailable);
+        }
+        ItemStack stack = key.toStack(1);
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags.RuleDecision decision = tags.decide(stack);
+        if (decision == null || !decision.hasRule()) {
+            return stockAvailable;
+        }
+        io.github.miguelsilvaporto.sccport.tag.TagRule rule = decision.rule;
+        switch (rule.getKind()) {
+            case NONE:
+            case ALLOW:
+                return stockAvailable;
+            case NEVER:
+                noteTagBlock(stack, rule);
+                return 0L;
+            case KEEP_ITEMS:
+                // KEEP_ITEMS is enforced at consumption sites (needs total-across-keys awareness).
+                return stockAvailable;
+            case KEEP_TOOL_USES:
+            case KEEP_TOOL_PERCENT:
+                // For non-tool items this is meaningless; for tools the tool path handles it.
+                return stockAvailable;
+            default:
+                return stockAvailable;
+        }
+    }
+
     private void addToolCandidate(List<Selection> candidates, ItemKey key, boolean fromProduced, State state,
         ToolKind kind, ToolGroup group) {
         if (key == null || kind == null || key.getItem() != kind.getItem() || !isToolItem(key)) {
@@ -4247,6 +4427,18 @@ public final class CraftPlanner {
             return;
         }
         ItemStack stack = key.toStack(1);
+        io.github.miguelsilvaporto.sccport.tag.TagRule tagRule = tagRuleFor(stack);
+        if (tagRule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.NEVER) {
+            noteTagBlock(stack, tagRule);
+            return;
+        }
+        if (tagRule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_ITEMS) {
+            long availableCount = fromProduced ? countOf(state.produced, key) : stockRemaining(state, key);
+            if (allowedAutoTakeCount(stack, availableCount, tagRule) <= 0L) {
+                noteTagBlock(stack, tagRule);
+                return;
+            }
+        }
         int rank;
         if (state.usedToolStates.contains(key)) {
             rank = 0;
@@ -4256,6 +4448,24 @@ public final class CraftPlanner {
             rank = 2;
         }
         long remaining = toolWear.remainingUses(stack, kind, key);
+        if (tagRule.decidesAutomaticUse()
+            && (tagRule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_TOOL_USES
+                || tagRule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_TOOL_PERCENT)) {
+            if (kind.getMode() == ToolKind.WearMode.REUSABLE) {
+                // Reusable tool: durability reserve does not apply.
+            } else if (remaining == ToolWear.UNKNOWN) {
+                noteTagBlock(stack, tagRule);
+                return;
+            } else if (remaining >= 0L) {
+                long allowed = io.github.miguelsilvaporto.sccport.tag.NetworkTags.allowedUsesFromRemaining(stack, kind,
+                    remaining, tagRule);
+                if (allowed <= 0L) {
+                    noteTagBlock(stack, tagRule);
+                    return;
+                }
+                remaining = allowed;
+            }
+        }
         candidates.add(new Selection(key, fromProduced, stack, remaining, rank));
     }
 
@@ -6629,6 +6839,9 @@ public final class CraftPlanner {
             long stillReserved = need > main ? need - main : 0L;
             remaining = Math.max(0L, remaining - stillReserved);
         }
+        if (remaining > 0L && tags != null) {
+            remaining = allowedStockByTags(key, remaining);
+        }
         if (remaining > 0L) {
             state.stockSeen++;
         }
@@ -6637,6 +6850,19 @@ public final class CraftPlanner {
 
     private long consumeStock(State state, ItemKey key, long amount) {
         long available = stockRemaining(state, key);
+        if (tags != null && available > 0L) {
+            available = allowedStockByTags(key, available);
+            if (available > 0L && !isToolItem(key)) {
+                ItemStack stack = key.toStack(1);
+                io.github.miguelsilvaporto.sccport.tag.TagRule rule = tagRuleFor(stack);
+                if (rule.getKind() == io.github.miguelsilvaporto.sccport.tag.TagRule.Kind.KEEP_ITEMS) {
+                    available = Math.max(0L, available - (long) rule.getAmount());
+                    if (available <= 0L) {
+                        noteTagBlock(stack, rule);
+                    }
+                }
+            }
+        }
         long actual = Math.min(available, amount);
         if (actual > 0L) {
             addMap(state.takenForWrite(), key, actual);
@@ -7432,11 +7658,17 @@ public final class CraftPlanner {
         final PlanProblem problem;
         final boolean cycle;
         final ItemKey repeatedKey;
+        final String message;
 
         private Failure(PlanProblem problem, boolean cycle, ItemKey repeatedKey) {
+            this(problem, cycle, repeatedKey, null);
+        }
+
+        private Failure(PlanProblem problem, boolean cycle, ItemKey repeatedKey, String message) {
             this.problem = problem;
             this.cycle = cycle;
             this.repeatedKey = repeatedKey;
+            this.message = message;
         }
 
         static Failure limit(PlanProblem problem) {
@@ -7454,6 +7686,10 @@ public final class CraftPlanner {
 
         static Failure cycle(ItemKey repeatedKey) {
             return new Failure(null, true, repeatedKey);
+        }
+
+        static Failure of(PlanProblem problem, String message) {
+            return new Failure(problem, false, null, message);
         }
     }
 
