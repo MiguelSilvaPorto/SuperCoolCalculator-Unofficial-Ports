@@ -9,6 +9,7 @@ package io.github.miguelsilvaporto.sccport.tools;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -93,6 +94,38 @@ public final class DesignBrushItem extends Item {
     }
 
     @Override
+    public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        if (stack == null || player == null || world == null) {
+            return false;
+        }
+        Block block = world.getBlock(x, y, z);
+        if (!BlockDesigns.paintable(block)) {
+            return false;
+        }
+        if (world.isRemote) {
+            return true;
+        }
+        if (player.isSneaking()) {
+            String picked = BlockDesigns.get(world, x, y, z);
+            setDesign(stack, picked);
+            StellarPocket.message(player, EnumChatFormatting.WHITE, "scc.brush.picked", name(picked));
+            ServerSounds.playAt(world, x + 0.5D, y + 0.5D, z + 0.5D, "random.pop", 0.4F, 1.6F);
+            return true;
+        }
+        String selected = design(stack);
+        String current = BlockDesigns.get(world, x, y, z);
+        if ((current == null ? "" : current).equals(selected == null ? "" : selected)) {
+            return true;
+        }
+        BlockDesigns.set(world, x, y, z, selected);
+        StellarPocket
+            .message(player, EnumChatFormatting.WHITE, "scc.brush.painted", name(selected));
+        ServerSounds.playAt(world, x + 0.5D, y + 0.5D, z + 0.5D, "dig.cloth", 0.8F, 1.2F);
+        return true;
+    }
+
+    @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
         ItemStack off = player.isSneaking() ? null : OffhandCompat.getOffhand(player);
         if (GearDesign.paintable(off)) {
@@ -129,7 +162,9 @@ public final class DesignBrushItem extends Item {
         String selected = design(stack);
         String display = EnumChatFormatting.GOLD + StatCollector.translateToLocal(nameKey(selected));
         tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted("scc.brush.tip.design", display));
-        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.brush.tip.gear"));
+        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.brush.tip.paint"));
+        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.brush.tip.pick"));
         tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.brush.tip.choose"));
+        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.brush.tip.gear"));
     }
 }
