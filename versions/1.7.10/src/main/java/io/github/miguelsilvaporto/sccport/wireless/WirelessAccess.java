@@ -59,8 +59,7 @@ public final class WirelessAccess {
             link.z());
         try {
             io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardWireless(player);
-        } catch (Throwable ignored) {
-        }
+        } catch (Throwable ignored) {}
         return true;
     }
 

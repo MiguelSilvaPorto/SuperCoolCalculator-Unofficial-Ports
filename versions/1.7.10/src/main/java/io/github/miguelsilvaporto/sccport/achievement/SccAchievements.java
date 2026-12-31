@@ -78,8 +78,7 @@ public final class SccAchievements {
         SINGULARITY_STORAGE = make("singularity_storage", 4, 4, new ItemStack(Blocks.ender_chest), BIG_NETWORK, true);
         STORAGE_BLOCK = make("storage_block", 0, 4, new ItemStack(Blocks.iron_block), ROOT, false);
 
-        AchievementPage.registerAchievementPage(
-            new AchievementPage("Super Cool Calculator", all()));
+        AchievementPage.registerAchievementPage(new AchievementPage("Super Cool Calculator", all()));
     }
 
     private static Achievement make(String id, int x, int y, ItemStack icon, Achievement parent, boolean special) {
@@ -107,30 +106,107 @@ public final class SccAchievements {
         player.triggerAchievement(achievement);
     }
 
-    public static void awardRoot(EntityPlayer player) { award(player, ROOT); }
-    public static void awardTerminal(EntityPlayer player) { award(player, TERMINAL); }
-    public static void awardStored(EntityPlayer player) { award(player, STORED); }
-    public static void awardAutocraft(EntityPlayer player) { award(player, AUTOCRAFT); }
-    public static void awardMultistep(EntityPlayer player) { award(player, MULTISTEP); }
-    public static void awardBigJob(EntityPlayer player) { award(player, BIG_JOB); }
-    public static void awardUpgrade(EntityPlayer player) { award(player, UPGRADE); }
-    public static void awardWireless(EntityPlayer player) { award(player, WIRELESS); }
-    public static void awardBridge(EntityPlayer player) { award(player, BRIDGE); }
-    public static void awardWormhole(EntityPlayer player) { award(player, WORMHOLE); }
-    public static void awardController(EntityPlayer player) { award(player, CONTROLLER); }
-    public static void awardCrafter(EntityPlayer player) { award(player, CRAFTER); }
-    public static void awardProcessing(EntityPlayer player) { award(player, PROCESSING); }
-    public static void awardSkyHarvester(EntityPlayer player) { award(player, SKY_HARVESTER); }
-    public static void awardGreatHarvester(EntityPlayer player) { award(player, GREAT_HARVESTER); }
-    public static void awardPhotons(EntityPlayer player) { award(player, PHOTONS); }
-    public static void awardStarForge(EntityPlayer player) { award(player, STAR_FORGE); }
-    public static void awardSupernova(EntityPlayer player) { award(player, SUPERNOVA); }
-    public static void awardSingularity(EntityPlayer player) { award(player, SINGULARITY); }
-    public static void awardCradle(EntityPlayer player) { award(player, CRADLE); }
-    public static void awardPulsar(EntityPlayer player) { award(player, PULSAR); }
-    public static void awardDistributor(EntityPlayer player) { award(player, DISTRIBUTOR); }
-    public static void awardStandingOrder(EntityPlayer player) { award(player, STANDING_ORDER); }
-    public static void awardBigNetwork(EntityPlayer player) { award(player, BIG_NETWORK); }
-    public static void awardSingularityStorage(EntityPlayer player) { award(player, SINGULARITY_STORAGE); }
-    public static void awardStorageBlock(EntityPlayer player) { award(player, STORAGE_BLOCK); }
+    public static void awardRoot(EntityPlayer player) {
+        award(player, ROOT);
+    }
+
+    public static void awardTerminal(EntityPlayer player) {
+        award(player, TERMINAL);
+    }
+
+    public static void awardStored(EntityPlayer player) {
+        award(player, STORED);
+    }
+
+    public static void awardAutocraft(EntityPlayer player) {
+        award(player, AUTOCRAFT);
+    }
+
+    public static void awardMultistep(EntityPlayer player) {
+        award(player, MULTISTEP);
+    }
+
+    public static void awardBigJob(EntityPlayer player) {
+        award(player, BIG_JOB);
+    }
+
+    public static void awardUpgrade(EntityPlayer player) {
+        award(player, UPGRADE);
+    }
+
+    public static void awardWireless(EntityPlayer player) {
+        award(player, WIRELESS);
+    }
+
+    public static void awardBridge(EntityPlayer player) {
+        award(player, BRIDGE);
+    }
+
+    public static void awardWormhole(EntityPlayer player) {
+        award(player, WORMHOLE);
+    }
+
+    public static void awardController(EntityPlayer player) {
+        award(player, CONTROLLER);
+    }
+
+    public static void awardCrafter(EntityPlayer player) {
+        award(player, CRAFTER);
+    }
+
+    public static void awardProcessing(EntityPlayer player) {
+        award(player, PROCESSING);
+    }
+
+    public static void awardSkyHarvester(EntityPlayer player) {
+        award(player, SKY_HARVESTER);
+    }
+
+    public static void awardGreatHarvester(EntityPlayer player) {
+        award(player, GREAT_HARVESTER);
+    }
+
+    public static void awardPhotons(EntityPlayer player) {
+        award(player, PHOTONS);
+    }
+
+    public static void awardStarForge(EntityPlayer player) {
+        award(player, STAR_FORGE);
+    }
+
+    public static void awardSupernova(EntityPlayer player) {
+        award(player, SUPERNOVA);
+    }
+
+    public static void awardSingularity(EntityPlayer player) {
+        award(player, SINGULARITY);
+    }
+
+    public static void awardCradle(EntityPlayer player) {
+        award(player, CRADLE);
+    }
+
+    public static void awardPulsar(EntityPlayer player) {
+        award(player, PULSAR);
+    }
+
+    public static void awardDistributor(EntityPlayer player) {
+        award(player, DISTRIBUTOR);
+    }
+
+    public static void awardStandingOrder(EntityPlayer player) {
+        award(player, STANDING_ORDER);
+    }
+
+    public static void awardBigNetwork(EntityPlayer player) {
+        award(player, BIG_NETWORK);
+    }
+
+    public static void awardSingularityStorage(EntityPlayer player) {
+        award(player, SINGULARITY_STORAGE);
+    }
+
+    public static void awardStorageBlock(EntityPlayer player) {
+        award(player, STORAGE_BLOCK);
+    }
 }

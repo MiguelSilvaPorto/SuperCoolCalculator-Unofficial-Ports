@@ -1,17 +1,12 @@
 package io.github.miguelsilvaporto.sccport;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
-import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -152,8 +147,9 @@ final class SccExtraCommands {
             new ChatComponentTranslation(
                 "scc.cmd.doctor.ok",
                 Integer.valueOf(view.nodeCount()),
-                Integer.valueOf(view.storages()
-                    .size()),
+                Integer.valueOf(
+                    view.storages()
+                        .size()),
                 view.truncated() ? new ChatComponentTranslation("scc.cmd.doctor.offline")
                     : new ChatComponentTranslation("scc.cmd.doctor.online")));
     }

@@ -36,7 +36,10 @@ class WrenchModeTest {
         for (int i = 0; i < 300; i++) {
             longName.append('a');
         }
-        assertEquals(256, WrenchModeMessage.normalize(longName.toString()).length());
+        assertEquals(
+            256,
+            WrenchModeMessage.normalize(longName.toString())
+                .length());
     }
 
     @Test

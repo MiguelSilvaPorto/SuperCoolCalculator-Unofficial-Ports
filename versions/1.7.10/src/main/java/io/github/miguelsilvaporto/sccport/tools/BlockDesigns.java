@@ -14,7 +14,6 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 
-import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.gear.GearDesign;
 
 /** Per-dimension block design storage for SCC blocks. */
@@ -125,11 +124,16 @@ public final class BlockDesigns {
             }
             NBTTagList list = new NBTTagList();
             for (Map.Entry<Long, String> entry : map.entrySet()) {
-                if (entry.getKey() == null || entry.getValue() == null || entry.getValue().isEmpty()) {
+                if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue()
+                        .isEmpty()) {
                     continue;
                 }
                 NBTTagCompound nbt = new NBTTagCompound();
-                nbt.setLong("k", entry.getKey().longValue());
+                nbt.setLong(
+                    "k",
+                    entry.getKey()
+                        .longValue());
                 nbt.setString("d", entry.getValue());
                 list.appendTag(nbt);
             }

@@ -119,8 +119,7 @@ public final class DesignBrushItem extends Item {
             return true;
         }
         BlockDesigns.set(world, x, y, z, selected);
-        StellarPocket
-            .message(player, EnumChatFormatting.WHITE, "scc.brush.painted", name(selected));
+        StellarPocket.message(player, EnumChatFormatting.WHITE, "scc.brush.painted", name(selected));
         ServerSounds.playAt(world, x + 0.5D, y + 0.5D, z + 0.5D, "dig.cloth", 0.8F, 1.2F);
         return true;
     }

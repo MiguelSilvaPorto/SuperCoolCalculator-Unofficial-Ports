@@ -14,7 +14,6 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
@@ -48,7 +47,8 @@ public class WrenchRadialScreen extends GuiScreen {
         // Default SCC wrench mode.
         ItemStack self = null;
         ItemStack held = Minecraft.getMinecraft() != null && Minecraft.getMinecraft().thePlayer != null
-            ? Minecraft.getMinecraft().thePlayer.getCurrentEquippedItem() : null;
+            ? Minecraft.getMinecraft().thePlayer.getCurrentEquippedItem()
+            : null;
         if (held != null && held.getItem() instanceof ItemWrench) {
             self = new ItemStack(held.getItem(), 1, 0);
         }
@@ -197,7 +197,8 @@ public class WrenchRadialScreen extends GuiScreen {
             }
         }
         ItemStack held = Minecraft.getMinecraft() != null && Minecraft.getMinecraft().thePlayer != null
-            ? Minecraft.getMinecraft().thePlayer.getCurrentEquippedItem() : null;
+            ? Minecraft.getMinecraft().thePlayer.getCurrentEquippedItem()
+            : null;
         String name = ItemWrench.modeName(held);
         if (name == null || name.isEmpty()) {
             return net.minecraft.util.StatCollector.translateToLocal("scc.gui.wrench.default");

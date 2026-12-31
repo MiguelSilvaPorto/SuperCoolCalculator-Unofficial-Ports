@@ -59,8 +59,7 @@ public class GuiHandler implements IGuiHandler {
                 if (view != null && view.nodeCount() >= 100) {
                     io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardBigNetwork(player);
                 }
-            } catch (Throwable ignored) {
-            }
+            } catch (Throwable ignored) {}
             return new ContainerTerminal(player, world, x, y, z, true);
         }
         if (id == SccPort.GUI_SECURITY || (id >= SccPort.GUI_SECURITY_BASE && id < SccPort.GUI_SECURITY_BASE + 6)) {

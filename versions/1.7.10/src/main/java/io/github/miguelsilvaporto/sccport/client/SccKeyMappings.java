@@ -17,12 +17,14 @@ import cpw.mods.fml.relauncher.SideOnly;
  * SCC key bindings that do not already exist elsewhere in this port. Defaults are unbound
  * (KEY_NONE) so they never collide with GTNH keys; the player binds them in Controls.
  *
- * <p>Left out (already registered elsewhere): POCKET ({@code ToolsClientKeys}), GUIDE
+ * <p>
+ * Left out (already registered elsewhere): POCKET ({@code ToolsClientKeys}), GUIDE
  * ({@code GuideKeys}), MODULE_MENU ({@code ModuleHud}). Left out (function not present in this
  * port tree): OPEN (no cost calculator screen), SEARCH (no item picker screen), WIRELESS /
  * WIRELESS_CRAFTING (no wireless-open packet), SETTINGS (no settings screen), TOGGLE_MAGNET (no
  * magnet toggle packet), HOLE (no terminal hole key hook), LOCK_SLOT (no hotbar lock system).
- * WRENCH_MENU is registered when the wrench radial is wired (step 2).</p>
+ * WRENCH_MENU is registered when the wrench radial is wired (step 2).
+ * </p>
  */
 @SideOnly(Side.CLIENT)
 public final class SccKeyMappings {
