@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 /**
@@ -154,6 +155,8 @@ public final class NetworkView implements ItemStore {
 
     private final Map<ItemKey, Long> snapshot = new LinkedHashMap<ItemKey, Long>();
     private final Map<ItemKey, Long> readOnlySnapshot = Collections.unmodifiableMap(snapshot);
+    /** Keys of each item in snapshot order, so a lookup by item never walks the whole stock. */
+    private final Map<Item, List<ItemKey>> keysByItem = new HashMap<Item, List<ItemKey>>();
     private long version;
     private boolean snapshotBuilt;
     private boolean sourcesBuilt;
@@ -492,12 +495,17 @@ public final class NetworkView implements ItemStore {
     /** Current stock snapshot; the same unmodifiable map for every reader until the next change. */
     @Override
     public Map<ItemKey, Long> list() {
+        refillSnapshotForRead();
+        return readOnlySnapshot;
+    }
+
+    private void refillSnapshotForRead() {
         if (!snapshotBuilt) {
             buildSnapshot();
-            return readOnlySnapshot;
+            return;
         }
         if (discoveryActive) {
-            return readOnlySnapshot;
+            return;
         }
         checkKeyedVersions();
         boolean noticed = false;
@@ -510,7 +518,55 @@ public final class NetworkView implements ItemStore {
         if (!hasTicked && !sawNotice && !noticed) {
             refreshBudgeted();
         }
-        return readOnlySnapshot;
+    }
+
+    /**
+     * Total stock of one item across all damage and NBT variants, using the per-item index
+     * instead of walking the whole stock list.
+     */
+    public long countItem(Item item) {
+        if (item == null) {
+            return 0L;
+        }
+        refillSnapshotForRead();
+        List<ItemKey> keys = keysByItem.get(item);
+        if (keys == null || keys.isEmpty()) {
+            return 0L;
+        }
+        long total = 0L;
+        for (int i = 0; i < keys.size(); i++) {
+            Long count = snapshot.get(keys.get(i));
+            if (count != null && count.longValue() > 0L) {
+                total += count.longValue();
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Takes up to {@code amount} of one item, trying each damage and NBT variant in stock order.
+     * At most one variant is returned per call, as when extracting one key at a time.
+     */
+    public ItemStack extractItem(Item item, int amount, boolean simulate) {
+        if (item == null || amount <= 0) {
+            return null;
+        }
+        refillSnapshotForRead();
+        List<ItemKey> keys = keysByItem.get(item);
+        if (keys == null || keys.isEmpty()) {
+            return null;
+        }
+        if (keys.size() == 1) {
+            return extract(keys.get(0), amount, simulate);
+        }
+        ItemKey[] candidates = keys.toArray(new ItemKey[keys.size()]);
+        for (int i = 0; i < candidates.length; i++) {
+            ItemStack got = extract(candidates[i], amount, simulate);
+            if (got != null && got.stackSize > 0) {
+                return got;
+            }
+        }
+        return null;
     }
 
     /** A tile beside a connector saved changes. Only mark the source; no storage is read here. */
@@ -883,7 +939,7 @@ public final class NetworkView implements ItemStore {
         if (snapshotBuilt) {
             return;
         }
-        snapshot.clear();
+        clearSnapshot();
         discoveryConnectors.clear();
         for (ConnectorRef connector : storages) {
             discoveryConnectors.add(connector);
@@ -2084,7 +2140,7 @@ public final class NetworkView implements ItemStore {
     private void buildSnapshot() {
         ensureSources();
         acknowledgeAllNotices();
-        snapshot.clear();
+        clearSnapshot();
         readAll();
         for (Source source : sources) {
             for (Map.Entry<ItemKey, Long> entry : source.entries.entrySet()) {
@@ -2316,6 +2372,9 @@ public final class NetworkView implements ItemStore {
         long next = (old == null ? 0L : old.longValue()) + count;
         if (next > 0L) {
             snapshot.put(key, Long.valueOf(next));
+            if (old == null) {
+                indexKey(key);
+            }
         }
     }
 
@@ -2328,11 +2387,48 @@ public final class NetworkView implements ItemStore {
         if (next <= 0L) {
             if (old != null) {
                 snapshot.remove(key);
+                unindexKey(key);
                 version++;
             }
         } else if (old == null || old.longValue() != next) {
             snapshot.put(key, Long.valueOf(next));
+            if (old == null) {
+                indexKey(key);
+            }
             version++;
+        }
+    }
+
+    private void clearSnapshot() {
+        snapshot.clear();
+        keysByItem.clear();
+    }
+
+    private void indexKey(ItemKey key) {
+        Item item = key.getItem();
+        if (item == null) {
+            return;
+        }
+        List<ItemKey> keys = keysByItem.get(item);
+        if (keys == null) {
+            keys = new ArrayList<ItemKey>(1);
+            keysByItem.put(item, keys);
+        }
+        keys.add(key);
+    }
+
+    private void unindexKey(ItemKey key) {
+        Item item = key.getItem();
+        if (item == null) {
+            return;
+        }
+        List<ItemKey> keys = keysByItem.get(item);
+        if (keys == null) {
+            return;
+        }
+        keys.remove(key);
+        if (keys.isEmpty()) {
+            keysByItem.remove(item);
         }
     }
 

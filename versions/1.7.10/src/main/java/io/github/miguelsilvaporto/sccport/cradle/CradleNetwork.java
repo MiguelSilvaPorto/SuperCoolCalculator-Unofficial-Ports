@@ -14,11 +14,14 @@ import java.util.List;
 import java.util.Set;
 
 import net.minecraft.block.Block;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.controller.BatteryPool;
+import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerEnergy;
 import io.github.miguelsilvaporto.sccport.controller.ControllerHooks;
 import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
@@ -92,14 +95,24 @@ public final class CradleNetwork {
         if (world == null || views == null || views.isEmpty()) {
             return false;
         }
+        ControllerConfig config = ControllerConfig.get();
+        boolean power = config.power();
+        boolean anyController = false;
         for (NetworkView view : views) {
+            if (view == null) {
+                continue;
+            }
             for (ControllerEnergy energy : SkyPower.collectControllers(world, view)) {
-                if (energy != null && !energy.isOnline()) {
-                    return false;
+                anyController = true;
+                if (!power) {
+                    return true;
+                }
+                if (energy != null && energy.isOnline()) {
+                    return true;
                 }
             }
         }
-        return true;
+        return !power && !anyController && !config.requireController();
     }
 
     public static boolean hasSource(World world, List<NetworkView> views) {
@@ -274,6 +287,69 @@ public final class CradleNetwork {
             }
         }
         return false;
+    }
+
+    /** Extracts up to {@code max} of one item from the given views, using each view's item index. */
+    public static ItemStack extractItems(List<NetworkView> views, Item item, int max, Object owner) {
+        if (views == null || item == null || max <= 0) {
+            return null;
+        }
+        for (NetworkView view : views) {
+            if (view == null) {
+                continue;
+            }
+            if (owner != null) {
+                view.keepFresh(owner);
+            }
+            ItemStack got = view.extractItem(item, max, false);
+            if (got != null && got.stackSize > 0) {
+                return got;
+            }
+        }
+        return null;
+    }
+
+    /** Total stock of one item (every damage/NBT variant) in the given views, using each item index. */
+    public static long countItems(List<NetworkView> views, Item item, Object owner) {
+        if (views == null || item == null) {
+            return 0L;
+        }
+        long total = 0L;
+        for (NetworkView view : views) {
+            if (view == null) {
+                continue;
+            }
+            if (owner != null) {
+                view.keepFresh(owner);
+            }
+            total += view.countItem(item);
+        }
+        return total;
+    }
+
+    /** Inserts a stack through the given views in order; returns the remainder or null. */
+    public static ItemStack insertItems(List<NetworkView> views, ItemStack stack) {
+        if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
+            return null;
+        }
+        if (views == null || views.isEmpty()) {
+            return stack.copy();
+        }
+        ItemStack remaining = stack.copy();
+        for (NetworkView view : views) {
+            if (remaining == null || remaining.stackSize <= 0) {
+                return null;
+            }
+            if (view == null) {
+                continue;
+            }
+            ItemStack result = view.insert(remaining, false);
+            if (result == null || result.stackSize <= 0) {
+                return null;
+            }
+            remaining = result;
+        }
+        return remaining;
     }
 
     public static long pushOut(World world, int x, int y, int z, long amount) {

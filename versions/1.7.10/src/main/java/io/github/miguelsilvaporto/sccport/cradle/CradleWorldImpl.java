@@ -284,77 +284,25 @@ public final class CradleWorldImpl implements CradleWorld {
         if (item == null || max <= 0) {
             return null;
         }
-        for (NetworkView view : views()) {
-            if (core != null) {
-                view.keepFresh(core);
-            }
-            Map<ItemKey, Long> stock = view.list();
-            if (stock == null || stock.isEmpty()) {
-                continue;
-            }
-            for (ItemKey key : stock.keySet()) {
-                if (key == null || key.getItem() != item) {
-                    continue;
-                }
-                ItemStack got = view.extract(key, max, false);
-                if (got != null && got.stackSize > 0) {
-                    if (got.stackSize > max) {
-                        ItemStack extra = got.splitStack(got.stackSize - max);
-                        ItemStack remainder = insertNetwork(extra);
-                        if (remainder != null && remainder.stackSize > 0) {
-                            dropItem(x + 0.5D, y + 1.2D, z + 0.5D, remainder);
-                        }
-                    }
-                    return got;
-                }
+        ItemStack got = CradleNetwork.extractItems(views(), item, max, core);
+        if (got != null && got.stackSize > max) {
+            ItemStack extra = got.splitStack(got.stackSize - max);
+            ItemStack remainder = insertNetwork(extra);
+            if (remainder != null && remainder.stackSize > 0) {
+                dropItem(x + 0.5D, y + 1.2D, z + 0.5D, remainder);
             }
         }
-        return null;
+        return got;
     }
 
     @Override
     public long countNetworkItem(Item item) {
-        if (item == null) {
-            return 0L;
-        }
-        long total = 0L;
-        for (NetworkView view : views()) {
-            Map<ItemKey, Long> stock = view.list();
-            if (stock == null) {
-                continue;
-            }
-            for (Map.Entry<ItemKey, Long> entry : stock.entrySet()) {
-                ItemKey key = entry.getKey();
-                Long count = entry.getValue();
-                if (key != null && key.getItem() == item && count != null && count.longValue() > 0L) {
-                    total += count.longValue();
-                }
-            }
-        }
-        return total;
+        return CradleNetwork.countItems(views(), item, core);
     }
 
     @Override
     public ItemStack insertNetwork(ItemStack stack) {
-        if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
-            return null;
-        }
-        List<NetworkView> views = views();
-        if (views.isEmpty()) {
-            return stack.copy();
-        }
-        ItemStack remaining = stack.copy();
-        for (NetworkView view : views) {
-            if (remaining == null || remaining.stackSize <= 0) {
-                return null;
-            }
-            ItemStack result = view.insert(remaining, false);
-            if (result == null || result.stackSize <= 0) {
-                return null;
-            }
-            remaining = result;
-        }
-        return remaining;
+        return CradleNetwork.insertItems(views(), stack);
     }
 
     @Override
