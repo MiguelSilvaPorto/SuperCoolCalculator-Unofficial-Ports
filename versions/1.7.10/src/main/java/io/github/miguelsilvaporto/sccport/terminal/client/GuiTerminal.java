@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Slot;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
@@ -43,6 +44,7 @@ import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentRow;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerWirelessTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCell;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClick;
@@ -68,6 +70,7 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidRecency;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidClient;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidClientState;
+import io.github.miguelsilvaporto.sccport.terminal.network.HoleInfoMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutMessage;
@@ -75,11 +78,12 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMes
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalToolMessage;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /** Client-only screen of the storage terminal, styled like the original 1.7.3 terminal. */
 @SideOnly(Side.CLIENT)
-public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
+public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implements TerminalScreens.Tracked {
 
     private static final int SEARCH_X = TerminalLayout.SEARCH_X;
     private static final int SEARCH_Y = TerminalLayout.SEARCH_Y;
@@ -115,6 +119,29 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private final TerminalPins pins;
     private final TerminalPinRow pinRow = new TerminalPinRow();
     private final OrderDialog orderDialog;
+    private final HoleDialog holeDialog;
+    private final RecentOrdersScreen.Picker recentPicker = new RecentOrdersScreen.Picker() {
+
+        @Override
+        public void recentPicked(OrderRecentLine line, boolean shift) {
+            if (line == null || line.getKey() == null) {
+                return;
+            }
+            if (shift) {
+                OrderClientState.requestOrder(
+                    terminalX,
+                    terminalY,
+                    terminalZ,
+                    line.getKey(),
+                    (int) Math.max(1L, Math.min(OrderLimits.MAX_AMOUNT, line.getAmount())));
+            } else {
+                openOrderDialog(line.getKey(), line.getAmount());
+            }
+        }
+    };
+    private int lastMouseX;
+    private int lastMouseY;
+    private int hiddenPrefsRevision = -1;
     private int craftableRevision = -1;
     private List<ItemKey> machineOnly = Collections.emptyList();
     private int availableRevision = -1;
@@ -148,9 +175,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private boolean draggingScrollbar;
     private long neiSyncAt;
     private boolean lastSearchDirty;
-    private boolean openSound;
-    private boolean closeSound;
-    private boolean initialized;
+    private final TerminalLifecycle lifecycle = new TerminalLifecycle();
 
     private boolean resizing;
     private int resizeFromRows;
@@ -171,6 +196,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         this.terminalY = y;
         this.terminalZ = z;
         this.orderDialog = new OrderDialog(terminalX, terminalY, terminalZ);
+        this.holeDialog = new HoleDialog(terminalX, terminalY, terminalZ);
+        this.hiddenPrefsRevision = preferences.hiddenRevision();
         this.xSize = TerminalLayout.windowWidth(container.getColumns());
         this.ySize = windowHeightFor(container.getRows());
         this.sortMode = preferences.getSortMode();
@@ -211,16 +238,17 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     @Override
     public void initGui() {
         super.initGui();
-        if (!initialized) {
-            initialized = true;
+        TerminalScreens.opened(this);
+        boolean first = lifecycle.onInitGui();
+        if (first) {
             searchField.blur();
         }
-        if (!openSound) {
-            openSound = true;
+        if (lifecycle.consumeOpenSound()) {
             SccSounds.terminalOpen();
         }
         buildTabs();
         updateFilterButton();
+        syncAvailable();
         rebuildView();
         OrderRecentClient.request(terminalX, terminalY, terminalZ);
         if (!availableRequested) {
@@ -244,7 +272,10 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected boolean modalOpen() {
-        return orderDialog.isOpen() || categoryMenu.isOpen() || filterWindow.isOpen() || bar.isOpen();
+        return holeDialog.isOpen() || orderDialog.isOpen()
+            || categoryMenu.isOpen()
+            || filterWindow.isOpen()
+            || bar.isOpen();
     }
 
     @Override
@@ -287,7 +318,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         return TerminalLayout.windowHeight(rowCount);
     }
 
-    private void updateWindowState() {
+    protected void updateWindowState() {
         this.xSize = TerminalLayout.windowWidth(cols());
         this.ySize = windowHeightFor(rows());
         applySavedWindowPosition();
@@ -431,6 +462,54 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         }
     }
 
+    private List<ItemKey> filterHidden(List<ItemKey> keys) {
+        if (keys == null || keys.isEmpty()) {
+            return Collections.emptyList();
+        }
+        if (preferences.hiddenCraftableCount() == 0) {
+            return keys;
+        }
+        List<ItemKey> visible = new ArrayList<ItemKey>(keys.size());
+        for (ItemKey key : keys) {
+            if (!isHiddenCraftable(key)) {
+                visible.add(key);
+            }
+        }
+        return visible;
+    }
+
+    private boolean isHiddenCraftable(ItemKey key) {
+        return key != null && key.getItem() != null && preferences.isHiddenCraftable(itemIdOf(key.getItem()));
+    }
+
+    private static String itemIdOf(Item item) {
+        if (item == null || Item.itemRegistry == null) {
+            return "";
+        }
+        try {
+            String name = Item.itemRegistry.getNameForObject(item);
+            return name == null ? "" : name;
+        } catch (RuntimeException ignored) {
+            return "";
+        }
+    }
+
+    private void toggleHiddenCraftable(ItemKey key) {
+        if (key == null || key.getItem() == null) {
+            return;
+        }
+        String id = itemIdOf(key.getItem());
+        if (id.isEmpty()) {
+            return;
+        }
+        preferences.toggleHiddenCraftable(id);
+        TerminalClientConfig.save();
+        hiddenPrefsRevision = preferences.hiddenRevision();
+        scrollRow = 0;
+        reloadCraftable(true);
+        buildTabs();
+    }
+
     /** Compares the craftable items with those shown; new ones are taken in a few with each picture. */
     private void reloadCraftable(boolean askNeiAgain) {
         List<ItemKey> keys;
@@ -443,6 +522,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             keys = new ArrayList<ItemKey>(CraftableClient.keys());
             keys.addAll(machineOnly);
         }
+        keys = filterHidden(keys);
         Set<ItemKey> wanted = new LinkedHashSet<ItemKey>(keys);
         Iterator<ItemKey> shown = shownCraftable.iterator();
         while (shown.hasNext()) {
@@ -466,7 +546,10 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         }
         Map<ItemKey, Long> some = new LinkedHashMap<ItemKey, Long>();
         while (newCraftable.hasNext() && some.size() < CRAFTABLE_PER_PICTURE) {
-            some.put(newCraftable.next(), Long.valueOf(0L));
+            ItemKey next = newCraftable.next();
+            if (!isHiddenCraftable(next)) {
+                some.put(next, Long.valueOf(0L));
+            }
         }
         for (ItemKey key : NeiHidden.filterEntries(some)
             .keySet()) {
@@ -578,7 +661,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private int recentRows() {
-        return !recentLines.isEmpty() && rows() - pinRows() >= 2 ? 1 : 0;
+        return preferences.isRecentRow() && !recentLines.isEmpty() && rows() - pinRows() >= 2 ? 1 : 0;
     }
 
     private int pinRowY() {
@@ -759,7 +842,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             mc.thePlayer);
     }
 
-    private void buildTabs() {
+    protected void buildTabs() {
         if (fontRendererObj == null) {
             return;
         }
@@ -918,6 +1001,95 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             .help(I18n.format("scc.gui.terminal.bar.scale.tip"))
             .keepOpen());
         entries.add(TerminalBar.reserved("jobs"));
+        entries.add(TerminalBar.entry("netcheck", "check", I18n.format("scc.netcheck.open"), new Runnable() {
+
+            @Override
+            public void run() {
+                NetCheckScreen.openFromTerminal(GuiTerminal.this, terminalX, terminalY, terminalZ);
+            }
+        })
+            .help(I18n.format("scc.netcheck.open.tip")));
+        entries.add(TerminalBar.entry("machines", "craft", I18n.format("scc.gui.machines.title"), new Runnable() {
+
+            @Override
+            public void run() {
+                MachineOverviewScreen.open(GuiTerminal.this, terminalX, terminalY, terminalZ);
+            }
+        })
+            .help(I18n.format("scc.gui.machines.open.tip")));
+        entries.add(TerminalBar.reserved("lists"));
+        entries.add(TerminalBar.reserved("blueprint"));
+        entries.add(TerminalBar.entry("recentlist", "list", I18n.format("scc.gui.recent.title"), new Runnable() {
+
+            @Override
+            public void run() {
+                RecentOrdersScreen.open(GuiTerminal.this, recentPicker, terminalX, terminalY, terminalZ);
+            }
+        })
+            .help(I18n.format("scc.gui.recent.open.tip")));
+        entries.add(TerminalBar.reserved("notices"));
+        buildExtraEntries(entries);
+        entries
+            .add(TerminalBar.entry("recentrow", "list", I18n.format("scc.gui.terminal.bar.recentrow"), new Runnable() {
+
+                @Override
+                public void run() {
+                    preferences.setRecentRow(!preferences.isRecentRow());
+                    TerminalClientConfig.save();
+                    scrollRow = 0;
+                    buildTabs();
+                }
+            })
+                .state(TerminalBar.onOff(preferences.isRecentRow()))
+                .selected(preferences.isRecentRow())
+                .help(I18n.format("scc.gui.terminal.bar.recentrow.tip"))
+                .keepOpen());
+        entries
+            .add(TerminalBar.entry("storeinv", "flow_in", I18n.format("scc.gui.terminal.bar.storeinv"), new Runnable() {
+
+                @Override
+                public void run() {
+                    NetworkMessageGuard.sendToServer(
+                        SccPort.network,
+                        TerminalToolMessage.storeInventory(terminalX, terminalY, terminalZ),
+                        mc == null ? null : mc.thePlayer);
+                }
+            })
+                .help(I18n.format("scc.gui.terminal.bar.storeinv.tip"))
+                .keepOpen());
+        entries.add(TerminalBar.entry("hole", "cross", I18n.format("scc.gui.terminal.bar.hole"), new Runnable() {
+
+            @Override
+            public void run() {
+                ItemStack cursor = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
+                if (cursor != null && cursor.getItem() != null) {
+                    holeDialog.openCarried(cursor, width, height);
+                } else {
+                    holeDialog.openHint(width, height);
+                }
+            }
+        })
+            .help(I18n.format("scc.gui.terminal.bar.hole.tip", HoleKey.keyName())));
+        entries.add(TerminalBar.entry("hidden", "funnel", I18n.format("scc.gui.terminal.bar.hidden"), new Runnable() {
+
+            @Override
+            public void run() {
+                HiddenItemsScreen.open(GuiTerminal.this);
+            }
+        })
+            .state(Integer.toString(preferences.hiddenCraftableCount()))
+            .help(I18n.format("scc.gui.terminal.bar.hidden.tip")));
+        entries.add(TerminalBar.entry("settings", "gear", I18n.format("scc.gui.terminal.bar.settings"), new Runnable() {
+
+            @Override
+            public void run() {
+                SettingsScreen.open(GuiTerminal.this);
+            }
+        })
+            .help(I18n.format("scc.gui.terminal.bar.settings.tip")));
+        if (container instanceof ContainerWirelessTerminal) {
+            addRadioEntries(entries);
+        }
         bar.layout(
             entries,
             fontRendererObj,
@@ -947,6 +1119,12 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 }
             });
     }
+
+    /** Extra rail entries of a terminal kind (the crafting terminal adds its layout switch). */
+    protected void buildExtraEntries(List<TerminalBar.Entry> entries) {}
+
+    /** Wireless terminals add their radio group here; kept empty while those systems are not ported. */
+    protected void addRadioEntries(List<TerminalBar.Entry> entries) {}
 
     private void onQueryChanged() {
         syncModel();
@@ -1031,7 +1209,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         return TerminalLayout.MAX_COLUMNS;
     }
 
-    private int fitRows() {
+    protected int fitRows() {
         int fit = TerminalLayout.maxRowsForScreen(this.height);
         return Math.max(minRows(), Math.min(maxRows(), fit));
     }
@@ -1073,6 +1251,10 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (holeDialog.isOpen()) {
+            holeDialog.mouseClicked(mouseX, mouseY, mouseButton, width, height);
+            return;
+        }
         if (orderDialog.mouseClicked(mouseX, mouseY, mouseButton, width, height)) {
             return;
         }
@@ -1120,11 +1302,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 int row = (localY - listY()) / CELL;
                 TerminalCell cell = cellAt(row, col);
                 TerminalEntry entry = cell == null ? null : cell.item();
-                if (entry != null && !GuiScreen.isShiftKeyDown()
+                if (entry != null && GuiScreen.isShiftKeyDown() && !GuiScreen.isCtrlKeyDown() && cursorEmpty()) {
+                    toggleHiddenCraftable(entry.getKey());
+                } else if (entry != null && !GuiScreen.isShiftKeyDown()
                     && !GuiScreen.isCtrlKeyDown()
                     && canOrder(entry.getKey())) {
-                    openOrderDialog(entry.getKey(), 0L);
-                }
+                        openOrderDialog(entry.getKey(), 0L);
+                    }
             }
             return;
         }
@@ -1343,6 +1527,45 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         }
     }
 
+    /** Receives the black hole answer while this terminal's dialog is open. */
+    public void handleHoleInfo(HoleInfoMessage message) {
+        holeDialog.receive(message);
+    }
+
+    private boolean holeKeyAction() {
+        ItemStack cursor = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
+        if (cursor != null && cursor.getItem() != null) {
+            holeDialog.openCarried(cursor, width, height);
+            return true;
+        }
+        ItemKey key = hoveredHoleItem();
+        if (key == null) {
+            return false;
+        }
+        holeDialog.openNetwork(key, width, height);
+        return true;
+    }
+
+    private ItemKey hoveredHoleItem() {
+        int pinIndex = pinRow.indexAt(lastMouseX, lastMouseY, guiLeft + TerminalLayout.GRID_X, guiTop + pinRowY());
+        if (pinIndex >= 0) {
+            ItemKey pinned = pinRow.keyAt(pinIndex);
+            if (pinned != null) {
+                return pinned;
+            }
+        }
+        int localX = lastMouseX - guiLeft;
+        int localY = lastMouseY - guiTop;
+        if (!isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
+            return null;
+        }
+        int col = (localX - TerminalLayout.GRID_X) / CELL;
+        int row = (localY - listY()) / CELL;
+        TerminalCell cell = cellAt(row, col);
+        TerminalEntry entry = cell == null ? null : cell.item();
+        return entry == null ? null : entry.getKey();
+    }
+
     private void closeWindow() {
         if (mc == null) {
             return;
@@ -1356,6 +1579,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
+        if (holeDialog.keyTyped(typedChar, keyCode)) {
+            return;
+        }
         if (orderDialog.keyTyped(typedChar, keyCode)) {
             return;
         }
@@ -1372,6 +1598,15 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 bar.close();
                 return;
             }
+        }
+        if (!searchField.isFocused() && !GuiScreen.isCtrlKeyDown()
+            && !categoryMenu.isOpen()
+            && !filterWindow.isOpen()
+            && !bar.isOpen()
+            && keyCode != 0
+            && keyCode == HoleKey.keyCode()
+            && holeKeyAction()) {
+            return;
         }
         // As in the original: without focus in the search field the recipe keys come before typing.
         if (!searchField.isFocused() && !GuiScreen.isCtrlKeyDown()
@@ -1410,17 +1645,16 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             hiddenRevision = hidden;
             reloadCraftable(true);
         }
+        if (hiddenPrefsRevision != preferences.hiddenRevision()) {
+            hiddenPrefsRevision = preferences.hiddenRevision();
+            reloadCraftable(false);
+            buildTabs();
+        }
         if (craftableRevision != CraftableClient.revision()) {
             craftableRevision = CraftableClient.revision();
             reloadCraftable(false);
         }
-        if (availableRevision != AvailableClient.revision()) {
-            availableRevision = AvailableClient.revision();
-            if (preferences.isOnlyAvailableCraftable()
-                || preferences.isShowCraftable() && !machineOnly.equals(machineOnlyKeys())) {
-                reloadCraftable(false);
-            }
-        }
+        syncAvailable();
         if (recentRevision != OrderRecentClient.revision()) {
             recentRevision = OrderRecentClient.revision();
             rebuildView();
@@ -1444,9 +1678,23 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     public void onGuiClosed() {
+        Object openContainer = mc == null || mc.thePlayer == null ? null : mc.thePlayer.openContainer;
+        TerminalLifecycle.CloseResult result = lifecycle
+            .onGuiClosed(TerminalScreens.replacedByChild(container, openContainer));
+        if (result == TerminalLifecycle.CloseResult.IGNORED) {
+            return;
+        }
+        if (result == TerminalLifecycle.CloseResult.SUSPENDED) {
+            searchField.remember();
+            flushNeiSync();
+            return;
+        }
+        TerminalScreens.closed(this);
         readingState.closed();
+        holeDialog.close();
         orderDialog.close();
         searchField.remember();
+        flushNeiSync();
         if (lastSearchDirty) {
             if (preferences.isRememberSearch()) {
                 preferences.setLastSearch(searchField.getText());
@@ -1454,12 +1702,34 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             TerminalClientConfig.save();
             lastSearchDirty = false;
         }
-        if (!closeSound) {
-            closeSound = true;
+        if (lifecycle.consumeCloseSound()) {
             SccSounds.terminalClose();
         }
         AvailableClient.forget(terminalX, terminalY, terminalZ);
         super.onGuiClosed();
+    }
+
+    /** Reloads the craftable list when a new available set arrived, keeping entries that stay in place. */
+    private void syncAvailable() {
+        int revision = AvailableClient.revision();
+        if (availableRevision == revision) {
+            return;
+        }
+        availableRevision = revision;
+        if (preferences.isOnlyAvailableCraftable()
+            || preferences.isShowCraftable() && !machineOnly.equals(machineOnlyKeys())) {
+            reloadCraftable(false);
+        }
+    }
+
+    /** Sends the pending NEI search sync before the terminal is hidden or closed, as the original did. */
+    private void flushNeiSync() {
+        if (neiSyncAt > 0L) {
+            neiSyncAt = 0L;
+            if (preferences.isNeiSync() && NeiSearch.available()) {
+                NeiSearch.sync(searchField.getText());
+            }
+        }
     }
 
     private static void beginOverlay() {
@@ -1545,6 +1815,17 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void drawOverlay(int mouseX, int mouseY) {
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
+        if (holeDialog.isOpen()) {
+            beginOverlay();
+            try {
+                holeDialog.render(fontRendererObj, mouseX, mouseY, width, height);
+            } finally {
+                endOverlay();
+            }
+            return;
+        }
         if (orderDialog.isOpen()) {
             beginOverlay();
             try {

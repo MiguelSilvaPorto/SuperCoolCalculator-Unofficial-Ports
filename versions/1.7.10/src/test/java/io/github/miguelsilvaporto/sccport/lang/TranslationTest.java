@@ -184,6 +184,80 @@ class TranslationTest {
     }
 
     @Test
+    void everyTextOfBothLanguagesFormatsWithoutFormatError() throws Exception {
+        Map<String, LanguagePair> pairs = loadPairs(moduleRoot().resolve("src/main/resources/assets"));
+        List<String> broken = new ArrayList<String>();
+        for (Map.Entry<String, LanguagePair> entry : pairs.entrySet()) {
+            checkFormats(broken, entry.getKey() + "/en_US", entry.getValue().english.values);
+            checkFormats(broken, entry.getKey() + "/pt_BR", entry.getValue().portuguese.values);
+        }
+        assertTrue(
+            broken.isEmpty(),
+            "language texts that produce 'Format error' when formatted with fitting arguments: " + broken);
+    }
+
+    private static void checkFormats(List<String> broken, String where, Map<String, String> values) {
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            String text = entry.getValue();
+            String formatted;
+            try {
+                formatted = String.format(Locale.ROOT, text, formatArguments(text));
+            } catch (java.util.IllegalFormatException e) {
+                formatted = "Format error: " + text;
+            }
+            if (formatted.startsWith("Format error:")) {
+                broken.add(where + " " + entry.getKey() + " = " + text);
+            }
+        }
+    }
+
+    private static Object[] formatArguments(String text) {
+        List<Object> sequential = new ArrayList<Object>();
+        Map<Integer, Object> positional = new java.util.TreeMap<Integer, Object>();
+        int maxIndex = 0;
+        int next = 0;
+        Matcher matcher = FORMAT_PATTERN.matcher(text);
+        while (matcher.find()) {
+            String spec = matcher.group();
+            if ("%%".equals(spec)) {
+                continue;
+            }
+            Matcher position = Pattern.compile("^%(\\d+)\\$")
+                .matcher(spec);
+            boolean isPositional = position.find();
+            int index = isPositional ? Integer.parseInt(position.group(1)) - 1 : next++;
+            maxIndex = Math.max(maxIndex, index + 1);
+            String conversion = spec.substring(spec.length() - 1);
+            Object value;
+            if ("d".equals(conversion) || "i".equals(conversion)) {
+                value = Integer.valueOf(1);
+            } else if ("f".equals(conversion)) {
+                value = Double.valueOf(1.0D);
+            } else {
+                value = "1";
+            }
+            if (isPositional) {
+                positional.put(Integer.valueOf(index), value);
+            } else {
+                sequential.add(value);
+            }
+        }
+        int sequentialAt = 0;
+        Object[] args = new Object[maxIndex];
+        for (int i = 0; i < args.length; i++) {
+            Object positioned = positional.get(Integer.valueOf(i));
+            if (positioned != null) {
+                args[i] = positioned;
+            } else if (sequentialAt < sequential.size()) {
+                args[i] = sequential.get(sequentialAt++);
+            } else {
+                args[i] = "1";
+            }
+        }
+        return args;
+    }
+
+    @Test
     void englishAndPortugueseHaveSameKeysInBothDirectionsAndSamePlaceholders() throws Exception {
         Map<String, LanguagePair> pairs = loadPairs(moduleRoot().resolve("src/main/resources/assets"));
         for (Map.Entry<String, LanguagePair> entry : pairs.entrySet()) {

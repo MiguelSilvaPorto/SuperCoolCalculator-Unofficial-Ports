@@ -72,28 +72,61 @@ public final class AvailableClient {
         boolean received;
     }
 
+    private static final int MAX_REMEMBERED_TERMINALS = 4;
+
     private static final Map<TerminalKey, State> STATES = new LinkedHashMap<TerminalKey, State>();
+    private static final Map<TerminalKey, List<ItemKey>> REMEMBERED = new LinkedHashMap<TerminalKey, List<ItemKey>>();
     private static int revision;
 
     private AvailableClient() {}
 
-    /** Starts a fresh view for a newly opened terminal screen. */
+    /** Starts a fresh view for a newly opened terminal screen, showing the remembered set at once. */
     public static synchronized void resetTerminal(int x, int y, int z) {
-        STATES.put(new TerminalKey(x, y, z), new State());
+        TerminalKey terminal = new TerminalKey(x, y, z);
+        State previous = STATES.get(terminal);
+        if (previous != null && !previous.items.isEmpty()) {
+            remember(terminal, previous.items);
+        }
+        State state = new State();
+        List<ItemKey> remembered = REMEMBERED.get(terminal);
+        if (remembered != null && !remembered.isEmpty()) {
+            state.items.addAll(remembered);
+            state.keys = remembered;
+        }
+        STATES.put(terminal, state);
         revision++;
     }
 
+    /** Closes the live view but keeps its last known set for the next open of this terminal. */
     public static synchronized void forget(int x, int y, int z) {
-        if (STATES.remove(new TerminalKey(x, y, z)) != null) {
+        TerminalKey terminal = new TerminalKey(x, y, z);
+        State state = STATES.remove(terminal);
+        if (state != null) {
+            if (!state.items.isEmpty()) {
+                remember(terminal, state.items);
+            }
             revision++;
         }
     }
 
     public static synchronized void clear() {
-        if (!STATES.isEmpty()) {
-            STATES.clear();
-        }
+        STATES.clear();
+        REMEMBERED.clear();
         revision++;
+    }
+
+    private static void remember(TerminalKey terminal, java.util.Collection<ItemKey> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        REMEMBERED.remove(terminal);
+        REMEMBERED.put(terminal, Collections.unmodifiableList(new ArrayList<ItemKey>(items)));
+        while (REMEMBERED.size() > MAX_REMEMBERED_TERMINALS) {
+            java.util.Iterator<Map.Entry<TerminalKey, List<ItemKey>>> iterator = REMEMBERED.entrySet()
+                .iterator();
+            iterator.next();
+            iterator.remove();
+        }
     }
 
     public static final class Accepted {
@@ -160,8 +193,20 @@ public final class AvailableClient {
                     .isEmpty()) {
                     return new Accepted(true, x, y, z);
                 }
+                LinkedHashSet<ItemKey> merged = new LinkedHashSet<ItemKey>();
+                for (ItemKey existing : state.items) {
+                    if (payload.getAdded()
+                        .contains(existing)) {
+                        merged.add(existing);
+                    }
+                }
+                for (ItemKey added : payload.getAdded()) {
+                    if (added != null) {
+                        merged.add(added);
+                    }
+                }
                 state.items.clear();
-                state.items.addAll(payload.getAdded());
+                state.items.addAll(merged);
             } else {
                 if (!state.received || payload.getBaseVersion() != state.version) {
                     return new Accepted(true, x, y, z);
@@ -170,13 +215,18 @@ public final class AvailableClient {
                     state.items.remove(removed);
                 }
                 for (ItemKey added : payload.getAdded()) {
-                    state.items.add(added);
+                    if (added != null) {
+                        state.items.add(added);
+                    }
                 }
             }
+            boolean changed = !state.received || !state.keys.equals(new ArrayList<ItemKey>(state.items));
             state.version = payload.getVersion();
             state.received = true;
             state.keys = Collections.unmodifiableList(new ArrayList<ItemKey>(state.items));
-            revision++;
+            if (changed) {
+                revision++;
+            }
             return new Accepted(false, x, y, z);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Ignoring invalid available set", e);
@@ -186,7 +236,7 @@ public final class AvailableClient {
 
     public static synchronized List<ItemKey> keys(int x, int y, int z) {
         State state = STATES.get(new TerminalKey(x, y, z));
-        if (state == null || !state.received) {
+        if (state == null || state.keys.isEmpty()) {
             return Collections.emptyList();
         }
         return state.keys;
@@ -195,7 +245,7 @@ public final class AvailableClient {
     /** Also true for what only a machine of the network makes; {@link CraftableClient} knows the table recipes. */
     public static synchronized boolean contains(int x, int y, int z, ItemKey key) {
         State state = STATES.get(new TerminalKey(x, y, z));
-        return key != null && state != null && state.received && state.items.contains(key);
+        return key != null && state != null && state.items.contains(key);
     }
 
     public static synchronized boolean hasAnswer(int x, int y, int z) {

@@ -421,7 +421,8 @@ public final class LogicEditorScreen extends GuiScreen implements ScaledWindow {
 
     private static String tr(String key) {
         String value = StatCollector.translateToLocal(key);
-        return value == null || value.isEmpty() ? key : value;
+        return value == null || value.isEmpty() ? key
+            : io.github.miguelsilvaporto.sccport.lang.TextFormat.unescapedPercent(value);
     }
 
     private static String trf(String key, Object... args) {

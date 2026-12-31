@@ -169,6 +169,26 @@ public class SccPort {
         network.registerMessage(TerminalLayoutSyncHandler.class, TerminalLayoutSyncMessage.class, 5, Side.CLIENT);
         network.registerMessage(TerminalReadingHandler.class, TerminalReadingMessage.class, 8, Side.CLIENT);
         network.registerMessage(NoticeMessage.Handler.class, NoticeMessage.class, 9, Side.CLIENT);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.TerminalToolHandler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.TerminalToolMessage.class,
+            21,
+            Side.SERVER);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyHandler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyMessage.class,
+            22,
+            Side.CLIENT);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.MachineOverviewReplyHandler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.MachineOverviewReplyMessage.class,
+            23,
+            Side.CLIENT);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.HoleInfoHandler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.HoleInfoMessage.class,
+            24,
+            Side.CLIENT);
 
         network.registerMessage(
             RecipeProgressMessage.Handler.class,

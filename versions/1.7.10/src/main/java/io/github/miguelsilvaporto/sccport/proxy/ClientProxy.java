@@ -86,13 +86,20 @@ import io.github.miguelsilvaporto.sccport.sound.client.JobSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkMessage;
 import io.github.miguelsilvaporto.sccport.sparks.UpgradeFxMessage;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.client.HoleKey;
+import io.github.miguelsilvaporto.sccport.terminal.client.MachineOverviewScreen;
+import io.github.miguelsilvaporto.sccport.terminal.client.NetCheckScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.NetworkHum;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
+import io.github.miguelsilvaporto.sccport.terminal.client.TerminalScreens;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidClientState;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidIcons;
+import io.github.miguelsilvaporto.sccport.terminal.network.HoleInfoMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.MachineOverviewReplyMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
@@ -180,6 +187,7 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarForge.class, new StarForgeRenderer());
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();
+        ClientRegistry.registerKeyBinding(HoleKey.HOLE);
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());
         MinecraftForge.EVENT_BUS.register(new StructureHintHud());
         MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.client.MultiblockNumberHud());
@@ -416,6 +424,42 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleNetCheck(final NetCheckReplyMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                NetCheckScreen.receive(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleMachineOverview(final MachineOverviewReplyMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                MachineOverviewScreen.receive(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleHoleInfo(final HoleInfoMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                Minecraft mc = Minecraft.getMinecraft();
+                if (mc != null && mc.currentScreen instanceof GuiTerminal) {
+                    ((GuiTerminal) mc.currentScreen).handleHoleInfo(message);
+                }
+            }
+        });
+    }
+
+    @Override
     public void handleSecurityView(final SecurityView view) {
         onClientThread(new Runnable() {
 
@@ -489,6 +533,7 @@ public class ClientProxy extends CommonProxy {
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         CraftableClient.clear();
         AvailableClient.clear();
+        TerminalScreens.clear();
         OrderRecentClient.clear();
         OrderTreeClientState.clear();
         RecipeProgressHud.STATE.clear();
@@ -512,10 +557,16 @@ public class ClientProxy extends CommonProxy {
 
     private static GuiTerminal activeTerminal(int x, int y, int z) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc == null || mc.thePlayer == null || !(mc.currentScreen instanceof GuiTerminal)) {
+        if (mc == null || mc.thePlayer == null) {
             return null;
         }
-        GuiTerminal gui = (GuiTerminal) mc.currentScreen;
-        return gui.matchesTerminal(x, y, z) ? gui : null;
+        if (mc.currentScreen instanceof GuiTerminal) {
+            GuiTerminal gui = (GuiTerminal) mc.currentScreen;
+            if (gui.matchesTerminal(x, y, z)) {
+                return gui;
+            }
+        }
+        TerminalScreens.Tracked tracked = TerminalScreens.behind(x, y, z);
+        return tracked instanceof GuiTerminal ? (GuiTerminal) tracked : null;
     }
 }

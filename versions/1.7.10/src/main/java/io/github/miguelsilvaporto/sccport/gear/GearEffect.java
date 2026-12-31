@@ -62,11 +62,13 @@ public enum GearEffect {
     }
 
     public String title() {
-        return StatCollector.translateToLocal("scc.gear.effect." + id);
+        return io.github.miguelsilvaporto.sccport.lang.TextFormat
+            .unescapedPercent(StatCollector.translateToLocal("scc.gear.effect." + id));
     }
 
     public String description() {
-        return StatCollector.translateToLocal("scc.gear.effect." + id + ".desc");
+        return io.github.miguelsilvaporto.sccport.lang.TextFormat
+            .unescapedPercent(StatCollector.translateToLocal("scc.gear.effect." + id + ".desc"));
     }
 
     public static List<GearEffect> of(Kind kind) {

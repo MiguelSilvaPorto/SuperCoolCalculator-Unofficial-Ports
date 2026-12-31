@@ -293,7 +293,7 @@ def extract_inventory(commit):
 
         basename = path.rsplit("/", 1)[-1]
         for literal in literals:
-            inv["source_strings"].add(f"{path}::{literal}")
+            inv["source_strings"].add(literal)
             if is_main and ("Command" in basename or basename == "SccHelp.java"):
                 inv["commands"].add(f"{path}::{literal}")
             if is_main and (

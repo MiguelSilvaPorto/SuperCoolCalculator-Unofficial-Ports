@@ -72,11 +72,13 @@ public enum StellarModule {
     }
 
     public String title() {
-        return StatCollector.translateToLocal("scc.module." + id);
+        return io.github.miguelsilvaporto.sccport.lang.TextFormat
+            .unescapedPercent(StatCollector.translateToLocal("scc.module." + id));
     }
 
     public String description() {
-        return StatCollector.translateToLocal("scc.module." + id + ".desc");
+        return io.github.miguelsilvaporto.sccport.lang.TextFormat
+            .unescapedPercent(StatCollector.translateToLocal("scc.module." + id + ".desc"));
     }
 
     public int color() {
