@@ -95,10 +95,10 @@ class TerminalPinRowTest {
 
     @Test
     void anOrderRisesIntoTheRowStaysAMinuteAndGoes() {
-        io.github.miguelsilvaporto.sccport.storage.ItemKey key = io.github.miguelsilvaporto.sccport.storage.ItemKey
-            .of(new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond));
-        String code = io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.encodeKey(key);
-        TerminalPinRow row = new TerminalPinRow();
+        TestResolver resolver = new TestResolver();
+        ItemKey key = ItemKey.of(new ItemStack(resolver.register("test:item", new Item())));
+        String code = TerminalItemCodec.encodeKey(key, resolver);
+        TerminalPinRow row = new TerminalPinRow(resolver);
         assertTrue(row.orders("job|" + code + "|5|1|2|crafting|x|0|0|0\nstep|" + code + "|1|4|1|table", 1000L));
         row.update(null, 9);
         assertEquals(1, row.size());

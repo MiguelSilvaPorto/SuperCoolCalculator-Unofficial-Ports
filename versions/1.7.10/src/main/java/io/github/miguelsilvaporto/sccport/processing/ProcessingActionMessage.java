@@ -19,6 +19,7 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 import io.netty.buffer.ByteBuf;
 
@@ -171,7 +172,8 @@ public final class ProcessingActionMessage implements IMessage {
                 break;
             case ADJUST_BATCH: {
                 int before = settings.batchMultiplier();
-                long next = (long) before + clampStep(c);
+                // A typed number arrives as one big step; the limits below hold it.
+                long next = (long) before + c;
                 settings.setBatchMultiplier(
                     (int) Math.max(ProcessingSettings.BATCH_MIN, Math.min(ProcessingSettings.BATCH_MAX, next)));
                 changed = settings.batchMultiplier() != before;
@@ -179,7 +181,8 @@ public final class ProcessingActionMessage implements IMessage {
             }
             case ADJUST_PRIORITY: {
                 int before = settings.priority();
-                long next = (long) before + clampStep(c);
+                // A typed number arrives as one big step; the limits below hold it.
+                long next = (long) before + c;
                 settings.setPriority(
                     (int) Math.max(ProcessingSettings.PRIORITY_MIN, Math.min(ProcessingSettings.PRIORITY_MAX, next)));
                 changed = settings.priority() != before;
@@ -389,7 +392,8 @@ public final class ProcessingActionMessage implements IMessage {
                     if (ProcessingModules.isRegistered(message.a)) {
                         boolean had = calculator.settings()
                             .hasModule(message.a);
-                        if (!had && ProcessingModules.takeFromPlayer(player, message.a)) {
+                        if (!had && (ProcessingModules.takeFromPlayer(player, message.a) || ProcessingModules
+                            .takeFromNetwork(NetworkCache.view(world, message.x, message.y, message.z), message.a))) {
                             changed = calculator.installModule(message.a);
                         }
                     }

@@ -17,8 +17,8 @@ import io.github.miguelsilvaporto.sccport.container.SccContainer;
 /** Container of the Processing Calculator: player inventory plus ghost recipe display. */
 public final class ProcessingCalculatorMenu extends SccContainer {
 
-    public static final int INV_Y = 148;
-    public static final int HOTBAR_Y = 206;
+    public static final int INV_Y = 160;
+    public static final int HOTBAR_Y = 218;
     public static final int PLAYER_SLOTS = 36;
 
     private final World world;

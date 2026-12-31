@@ -77,6 +77,15 @@ public final class TerminalPinRow {
     private final Set<ItemKey> announced = new HashSet<ItemKey>();
     private final Set<ItemKey> dismissed = new HashSet<ItemKey>();
     private String lastReport = " ";
+    private final TerminalItemCodec.ItemNameResolver names;
+
+    public TerminalPinRow() {
+        this(TerminalItemCodec.REGISTRY);
+    }
+
+    TerminalPinRow(TerminalItemCodec.ItemNameResolver names) {
+        this.names = names;
+    }
 
     /** Reads the overview of the orders. Returns true when the row has to be made anew. */
     public boolean orders(String report, long now) {
@@ -161,9 +170,9 @@ public final class TerminalPinRow {
         return true;
     }
 
-    private static ItemKey itemKey(String encoded) {
+    private ItemKey itemKey(String encoded) {
         try {
-            return TerminalItemCodec.decodeKey(encoded);
+            return TerminalItemCodec.decodeKey(encoded, names);
         } catch (RuntimeException e) {
             return null;
         }

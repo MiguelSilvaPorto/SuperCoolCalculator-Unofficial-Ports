@@ -6,6 +6,7 @@
 package io.github.miguelsilvaporto.sccport.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -13,16 +14,20 @@ import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IIcon;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidContainerRegistry;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
@@ -48,6 +53,7 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
+import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierUpgrades;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
@@ -57,42 +63,40 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
     private static final int IMAGE_W = ProcessingCalculatorLayout.WIDTH;
     private static final int IMAGE_H = ProcessingCalculatorLayout.HEIGHT;
-    private static final int RECIPE_X = ProcessingCalculatorLayout.RECIPE_X;
-    private static final int RECIPE_Y = ProcessingCalculatorLayout.RECIPE_Y;
-    private static final int RECIPE_CELL = ProcessingCalculatorLayout.RECIPE_CELL;
-    private static final int RECIPE_COLS = ProcessingCalculatorLayout.RECIPE_COLS;
     private static final int TAB_MAIN = 0;
     private static final int TAB_ROUTING = 1;
     private static final int TAB_SUPPLY = 2;
     private static final int TAB_PATTERN = 3;
     private static final int TAB_INFO = 4;
     private static final int PATTERN_ROWS = 3;
-    private static final int MODULE_BITS[] = { ProcessingModules.ROUTING, ProcessingModules.SUPPLY,
+    private static final int[] MODULE_BITS = { ProcessingModules.ROUTING, ProcessingModules.SUPPLY,
         ProcessingModules.PATTERN };
+    private static final String[] MODULE_KEYS = { "routing", "supply", "pattern" };
     private static final int INFO_ROWS = 7;
-
+    private static final int[] ROUTE_KINDS = { SideModes.ITEMS, SideModes.FLUIDS };
+    private static final String[] FACE_KEYS = { "scc_processing.face.down", "scc_processing.face.up",
+        "scc_processing.face.north", "scc_processing.face.south", "scc_processing.face.west",
+        "scc_processing.face.east" };
     private final ProcessingCalculatorMenu menu;
     private final ProcessingSettings fallback = new ProcessingSettings();
-    private int page;
-    private int selectedSlot = -1;
     private int tab = TAB_MAIN;
     private int patternScroll;
     private int infoScroll;
+    /** Items or fluids on the routing page. */
+    private int routeKind;
+    /** What is being typed into the batch field, or null. */
+    private String batchText;
+    private ItemStack machine;
+    private int machineBlock = -1;
+    private int machineMeta;
 
-    private SccButton prevPage;
-    private SccButton nextPage;
-    private SccButton startButton;
-    private SccButton cancelButton;
-    private SccButton forgetButton;
     private SccButton autoPullButton;
     private SccButton autoDrainButton;
     private SccButton lockButton;
     private SccButton reverseButton;
     private SccButton repeatButton;
-    private SccButton batchMinus;
-    private SccButton batchPlus;
-    private SccButton priorityMinus;
-    private SccButton priorityPlus;
+    private SccButton batchButton;
+    private SccButton priorityButton;
     private SccButton jeiButton;
     private SccButton detectButton;
     private SccButton manualButton;
@@ -103,30 +107,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private SccButton stationPlusButton;
     private SccButton stationSlotButton;
     private SccButton overviewButton;
-    private static final int[] ROUTE_KINDS = { SideModes.ITEMS, SideModes.FLUIDS };
-    private static final String[] FACE_KEYS = { "scc_processing.face.down", "scc_processing.face.up",
-        "scc_processing.face.north", "scc_processing.face.south", "scc_processing.face.west",
-        "scc_processing.face.east" };
-    private final SccButton[][] sideButtons = new SccButton[ROUTE_KINDS.length][SideModes.FACES];
-    private final SccButton[] cycleAllSides = new SccButton[ROUTE_KINDS.length];
-    private final SccButton[] offAllSides = new SccButton[ROUTE_KINDS.length];
-    private final SccButton[] autoAllSides = new SccButton[ROUTE_KINDS.length];
+    private final SccButton[] sideButtons = new SccButton[SideModes.FACES];
+    private final SccButton[] kindButtons = new SccButton[ROUTE_KINDS.length];
+    private SccButton autoSidesButton;
     private SccButton fuelButton;
     private SccButton fuelMinus;
     private SccButton fuelPlus;
     private SccButton energyButton;
-    private final List<TabButton> tabButtons = new ArrayList<TabButton>();
-
-    private static final class TabButton {
-
-        final int index;
-        final int bit;
-
-        TabButton(int index, int bit) {
-            this.index = index;
-            this.bit = bit;
-        }
-    }
 
     public ProcessingCalculatorScreen(ProcessingCalculatorMenu menu, InventoryPlayer inventory) {
         super(menu);
@@ -434,18 +421,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         return RecipeBook.slotsFor(tier());
     }
 
-    private int pageCount() {
-        return Math.max(1, (slotsForTier() + RECIPE_COLS - 1) / RECIPE_COLS);
-    }
-
-    private TaughtRecipe selectedRecipe() {
-        RecipeBook book = recipes();
-        if (book == null || selectedSlot < 0 || selectedSlot >= slotsForTier()) {
-            return null;
-        }
-        return book.get(selectedSlot);
-    }
-
     private boolean hasPatternModule() {
         return viewSettings().hasModule(ProcessingSettings.MODULE_PATTERN);
     }
@@ -465,7 +440,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
     @Override
     protected String windowTitle() {
-        return tr("scc_processing.gui.title");
+        return tr("scc_processing.gui.title.short");
     }
 
     @Override
@@ -484,238 +459,205 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         ProcessingNetwork.sendAction(menu.x(), menu.y(), menu.z(), action, a, b, c);
     }
 
+    /** The block in front as an item, with its variant: a machine of GregTech is one block with many numbers. */
+    private ItemStack machineStack() {
+        World world = clientWorld();
+        TileEntityProcessingCalculator tile = clientTile();
+        if (world == null || tile == null) {
+            return null;
+        }
+        int x = tile.targetX();
+        int y = tile.targetY();
+        int z = tile.targetZ();
+        Block block = world.blockExists(x, y, z) ? world.getBlock(x, y, z) : null;
+        if (block == null || block.isAir(world, x, y, z) || machineName().isEmpty()) {
+            machineBlock = -1;
+            machine = null;
+            return null;
+        }
+        int meta = world.getBlockMetadata(x, y, z);
+        int id = Block.getIdFromBlock(block);
+        if (id != machineBlock || meta != machineMeta) {
+            machineBlock = id;
+            machineMeta = meta;
+            machine = null;
+            try {
+                machine = block
+                    .getPickBlock(new MovingObjectPosition(x, y, z, 1, Vec3.createVectorHelper(x, y, z), true), world, x, y, z, mc.thePlayer);
+            } catch (Throwable ignored) {
+                // A foreign block that cannot be picked is shown by its plain item.
+            }
+            if (machine == null || machine.getItem() == null) {
+                Item item = Item.getItemFromBlock(block);
+                machine = item == null ? null : new ItemStack(item, 1, block.damageDropped(meta));
+            }
+        }
+        return machine;
+    }
+
+    private String shownMachineName() {
+        String name = manualCategory().isEmpty() ? blockDisplayName(manualMachine()) : manualCategory();
+        if (name.isEmpty()) {
+            ItemStack stack = machineStack();
+            name = stack == null ? machineName() : stack.getDisplayName();
+        }
+        return name.isEmpty() ? tr("scc_processing.gui.nomachine") : name;
+    }
+
+    private SccButton button(String icon, Runnable action, int x, int y, int w, int h) {
+        SccButton made = addButton(new SccButton("", action).bounds(guiLeft + x, guiTop + y, w, h));
+        return icon == null ? made : made.icon(icon);
+    }
+
+    private SccButton toggle(String icon, int column, int action) {
+        return button(
+            icon,
+            () -> sendAction(action, 0, 0, 0),
+            ProcessingCalculatorLayout.toggleX(column),
+            ProcessingCalculatorLayout.TOGGLE_Y,
+            ProcessingCalculatorLayout.ICON,
+            ProcessingCalculatorLayout.ICON);
+    }
+
     @Override
     public void initGui() {
         super.initGui();
+        // The tabs stand above the window and need their room on a small screen.
+        guiTop = Math.max(guiTop, Math.min(ProcessingCalculatorLayout.TAB_UP, height - ySize));
         clearButtons();
-        tabButtons.clear();
-        page = 0;
-        selectedSlot = -1;
         patternScroll = 0;
-
-        tabButtons.add(new TabButton(TAB_MAIN, 0));
-        tabButtons.add(new TabButton(TAB_ROUTING, ProcessingSettings.MODULE_ROUTING));
-        tabButtons.add(new TabButton(TAB_SUPPLY, ProcessingSettings.MODULE_SUPPLY));
-        tabButtons.add(new TabButton(TAB_PATTERN, ProcessingSettings.MODULE_PATTERN));
-        tabButtons.add(new TabButton(TAB_INFO, 0));
-        if (tab != TAB_MAIN && !tabVisible(tab)) {
+        batchText = null;
+        if (!tabVisible(tab)) {
             tab = TAB_MAIN;
         }
+        int icon = ProcessingCalculatorLayout.ICON;
+        detectButton = button(
+            "search",
+            () -> sendAction(ProcessingActionMessage.DETECT_MACHINE, 0, 0, 0),
+            ProcessingCalculatorLayout.DETECT_X,
+            ProcessingCalculatorLayout.MACHINE_BTN_Y,
+            icon,
+            icon);
+        manualButton = button(
+            "rename",
+            this::openMachinePicker,
+            ProcessingCalculatorLayout.MANUAL_X,
+            ProcessingCalculatorLayout.MACHINE_BTN_Y,
+            icon,
+            icon);
+        autoPullButton = toggle("magnet", 0, ProcessingActionMessage.TOGGLE_AUTO_PULL);
+        autoDrainButton = toggle("drain", 1, ProcessingActionMessage.TOGGLE_AUTO_DRAIN);
+        lockButton = toggle(lockIcon(viewSettings().lockMode()), 2, ProcessingActionMessage.CYCLE_LOCK);
+        dilationButton = button(
+            "clock",
+            () -> sendAction(ProcessingActionMessage.CYCLE_DILATION, 1, 0, 0),
+            ProcessingCalculatorLayout.toggleX(3),
+            ProcessingCalculatorLayout.TOGGLE_Y,
+            icon,
+            icon);
+        reverseButton = toggle("reverse_order", 4, ProcessingActionMessage.TOGGLE_REVERSE);
+        repeatButton = toggle("cycle", 5, ProcessingActionMessage.TOGGLE_REPEAT);
 
-        prevPage = addButton(new SccButton("<", () -> {
-            if (page > 0) {
-                page--;
+        batchButton = button(null, () -> {
+            if (isShiftKeyDown()) {
+                int now = viewSettings().batchMultiplier();
+                setBatch(now >= ProcessingSettings.BATCH_MAX ? 1 : now * 2);
+            } else {
+                batchText = "";
             }
-        }).tabStyle(true)
-            .bounds(guiLeft + ProcessingCalculatorLayout.PREV_X, guiTop + ProcessingCalculatorLayout.PREV_Y, 12, 12));
-        nextPage = addButton(new SccButton(">", () -> {
-            if (page + 1 < pageCount()) {
-                page++;
-            }
-        }).tabStyle(true)
-            .bounds(guiLeft + ProcessingCalculatorLayout.NEXT_X, guiTop + ProcessingCalculatorLayout.PREV_Y, 12, 12));
+        }, ProcessingCalculatorLayout.BATCH_X, ProcessingCalculatorLayout.BATCH_Y, ProcessingCalculatorLayout.BATCH_W, 14);
+        priorityButton = button(
+            null,
+            () -> stepPriority(1),
+            ProcessingCalculatorLayout.PRIORITY_X,
+            ProcessingCalculatorLayout.BATCH_Y,
+            ProcessingCalculatorLayout.PRIORITY_W,
+            14);
 
-        startButton = addButton(new SccButton(tr("scc_processing.gui.start"), () -> {
-            TaughtRecipe recipe = selectedRecipe();
-            if (recipe == null || working()) {
-                return;
-            }
-            long netGain = recipe.selfConsuming() ? recipe.netGainPerRun() : recipe.outputCount();
-            long batch = Math.max(1, viewSettings().batchMultiplier());
-            long amount = Math.max(1L, netGain) * batch;
-            amount = Math.min(1000000L, amount);
-            sendAction(ProcessingActionMessage.START_RECIPE, selectedSlot, (int) amount, 0);
-        }).bounds(
-            guiLeft + ProcessingCalculatorLayout.START_X,
-            guiTop + ProcessingCalculatorLayout.ACTION_Y,
-            ProcessingCalculatorLayout.START_W,
-            ProcessingCalculatorLayout.ACTION_H));
-        cancelButton = addButton(
-            new SccButton(
-                tr("scc_processing.gui.cancel"),
-                () -> { sendAction(ProcessingActionMessage.CANCEL_TASK, 0, 0, 0); }).bounds(
-                    guiLeft + ProcessingCalculatorLayout.CANCEL_X,
-                    guiTop + ProcessingCalculatorLayout.ACTION_Y,
-                    ProcessingCalculatorLayout.CANCEL_W,
-                    ProcessingCalculatorLayout.ACTION_H));
-        forgetButton = addButton(new SccButton(tr("scc_processing.gui.forget"), () -> {
-            if (selectedRecipe() != null) {
-                sendAction(ProcessingActionMessage.REMOVE_RECIPE, selectedSlot, 0, 0);
-            }
-        }).bounds(
-            guiLeft + ProcessingCalculatorLayout.FORGET_X,
-            guiTop + ProcessingCalculatorLayout.ACTION_Y,
-            ProcessingCalculatorLayout.FORGET_W,
-            ProcessingCalculatorLayout.ACTION_H));
+        int stationY = ProcessingCalculatorLayout.STATION_Y;
+        stationItemButton = button(
+            null,
+            () -> sendStationKey(0),
+            ProcessingCalculatorLayout.STATION_ITEM_X,
+            stationY,
+            ProcessingCalculatorLayout.STATION_ITEM_W,
+            14);
+        stationExtraButton = button(
+            null,
+            () -> sendStationKey(1),
+            ProcessingCalculatorLayout.STATION_ITEM_X,
+            stationY + 20,
+            ProcessingCalculatorLayout.STATION_ITEM_W,
+            14);
+        stationMinusButton = button(
+            "minus",
+            () -> sendStationAdjust(-1),
+            ProcessingCalculatorLayout.STATION_MINUS_X,
+            stationY,
+            14,
+            14);
+        stationPlusButton = button(
+            "plus",
+            () -> sendStationAdjust(1),
+            ProcessingCalculatorLayout.STATION_PLUS_X,
+            stationY,
+            14,
+            14);
+        stationSlotButton = button(
+            null,
+            () -> sendAction(ProcessingActionMessage.STATION_CYCLE_SLOT, 0, 0, 0),
+            ProcessingCalculatorLayout.STATION_ITEM_X,
+            stationY + 20,
+            ProcessingCalculatorLayout.STATION_ITEM_W,
+            14);
 
-        autoPullButton = addButton(
-            new SccButton(
-                tr("scc_processing.gui.auto_pull"),
-                () -> { sendAction(ProcessingActionMessage.TOGGLE_AUTO_PULL, 0, 0, 0); }).bounds(
-                    guiLeft + ProcessingCalculatorLayout.PULL_X,
-                    guiTop + ProcessingCalculatorLayout.TOGGLE_Y,
-                    ProcessingCalculatorLayout.PULL_W,
-                    ProcessingCalculatorLayout.TOGGLE_H));
-        autoDrainButton = addButton(
-            new SccButton(
-                tr("scc_processing.gui.auto_drain"),
-                () -> { sendAction(ProcessingActionMessage.TOGGLE_AUTO_DRAIN, 0, 0, 0); }).bounds(
-                    guiLeft + ProcessingCalculatorLayout.DRAIN_X,
-                    guiTop + ProcessingCalculatorLayout.TOGGLE_Y,
-                    ProcessingCalculatorLayout.DRAIN_W,
-                    ProcessingCalculatorLayout.TOGGLE_H));
-        lockButton = addButton(
-            new SccButton(
-                tr("scc_processing.gui.lock"),
-                () -> { sendAction(ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0); })
-                    .icon(lockIcon(viewSettings().lockMode()))
-                    .bounds(
-                        guiLeft + ProcessingCalculatorLayout.LOCK_X,
-                        guiTop + ProcessingCalculatorLayout.TOGGLE_Y,
-                        ProcessingCalculatorLayout.LOCK_W,
-                        ProcessingCalculatorLayout.TOGGLE_H));
-        reverseButton = addButton(
-            new SccButton(
-                tr("scc_processing.gui.reverse"),
-                () -> { sendAction(ProcessingActionMessage.TOGGLE_REVERSE, 0, 0, 0); }).bounds(
-                    guiLeft + ProcessingCalculatorLayout.REVERSE_X,
-                    guiTop + ProcessingCalculatorLayout.TOGGLE_Y,
-                    ProcessingCalculatorLayout.REVERSE_W,
-                    ProcessingCalculatorLayout.TOGGLE_H));
-        repeatButton = addButton(
-            new SccButton(
-                tr("scc_processing.gui.repeat"),
-                () -> { sendAction(ProcessingActionMessage.TOGGLE_REPEAT, 0, 0, 0); }).bounds(
-                    guiLeft + ProcessingCalculatorLayout.REPEAT_X,
-                    guiTop + ProcessingCalculatorLayout.TOGGLE_Y,
-                    ProcessingCalculatorLayout.REPEAT_W,
-                    ProcessingCalculatorLayout.TOGGLE_H));
+        jeiButton = button(
+            "eye",
+            () -> sendAction(ProcessingActionMessage.TOGGLE_ALSO_JEI, 0, 0, 0),
+            ProcessingCalculatorLayout.PATTERN_NEW_X + ProcessingCalculatorLayout.PATTERN_NEW_W + 4,
+            ProcessingCalculatorLayout.PATTERN_NEW_Y + 1,
+            icon,
+            icon);
+        overviewButton = button("eye", this::openMachineOverview, IMAGE_W - 24, 17, 14, 14);
 
-        batchMinus = addButton(
-            new SccButton("-", () -> sendAction(ProcessingActionMessage.ADJUST_BATCH, 0, 0, -1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.BATCH_MINUS_X,
-                guiTop + ProcessingCalculatorLayout.CONTROL_Y,
-                ProcessingCalculatorLayout.CONTROL_BTN,
-                ProcessingCalculatorLayout.CONTROL_BTN));
-        batchPlus = addButton(
-            new SccButton("+", () -> sendAction(ProcessingActionMessage.ADJUST_BATCH, 0, 0, 1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.BATCH_PLUS_X,
-                guiTop + ProcessingCalculatorLayout.CONTROL_Y,
-                ProcessingCalculatorLayout.CONTROL_BTN,
-                ProcessingCalculatorLayout.CONTROL_BTN));
-        priorityMinus = addButton(
-            new SccButton("-", () -> sendAction(ProcessingActionMessage.ADJUST_PRIORITY, 0, 0, -1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.PRIORITY_MINUS_X,
-                guiTop + ProcessingCalculatorLayout.CONTROL_Y,
-                ProcessingCalculatorLayout.CONTROL_BTN,
-                ProcessingCalculatorLayout.CONTROL_BTN));
-        priorityPlus = addButton(
-            new SccButton("+", () -> sendAction(ProcessingActionMessage.ADJUST_PRIORITY, 0, 0, 1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.PRIORITY_PLUS_X,
-                guiTop + ProcessingCalculatorLayout.CONTROL_Y,
-                ProcessingCalculatorLayout.CONTROL_BTN,
-                ProcessingCalculatorLayout.CONTROL_BTN));
-
-        jeiButton = addButton(
-            new SccButton("", () -> sendAction(ProcessingActionMessage.TOGGLE_ALSO_JEI, 0, 0, 0)).icon("eye")
-                .bounds(guiLeft + 138, guiTop + 56, 16, 16));
-
-        detectButton = addButton(
-            new SccButton("", () -> sendAction(ProcessingActionMessage.DETECT_MACHINE, 0, 0, 0)).icon("search")
-                .bounds(
-                    guiLeft + ProcessingCalculatorLayout.DETECT_X,
-                    guiTop + ProcessingCalculatorLayout.MACHINE_BTN_Y,
-                    ProcessingCalculatorLayout.MACHINE_BTN,
-                    ProcessingCalculatorLayout.MACHINE_BTN));
-        manualButton = addButton(
-            new SccButton("", () -> openMachinePicker()).icon("rename")
-                .bounds(
-                    guiLeft + ProcessingCalculatorLayout.MANUAL_X,
-                    guiTop + ProcessingCalculatorLayout.MACHINE_BTN_Y,
-                    ProcessingCalculatorLayout.MACHINE_BTN,
-                    ProcessingCalculatorLayout.MACHINE_BTN));
-        dilationButton = addButton(
-            new SccButton("", () -> sendAction(ProcessingActionMessage.CYCLE_DILATION, 1, 0, 0)).bounds(
-                guiLeft + ProcessingCalculatorLayout.DILATION_X,
-                guiTop + ProcessingCalculatorLayout.DILATION_Y,
-                ProcessingCalculatorLayout.DILATION_W,
-                ProcessingCalculatorLayout.DILATION_H));
-        stationItemButton = addButton(
-            new SccButton("", () -> sendStationKey(0)).bounds(
-                guiLeft + ProcessingCalculatorLayout.STATION_ITEM_X,
-                guiTop + ProcessingCalculatorLayout.STATION_Y,
-                ProcessingCalculatorLayout.STATION_ITEM_W,
-                ProcessingCalculatorLayout.STATION_H));
-        stationExtraButton = addButton(
-            new SccButton("", () -> sendStationKey(1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.STATION_EXTRA_X,
-                guiTop + ProcessingCalculatorLayout.STATION_Y,
-                ProcessingCalculatorLayout.STATION_EXTRA_W,
-                ProcessingCalculatorLayout.STATION_H));
-        stationMinusButton = addButton(
-            new SccButton("-", () -> sendStationAdjust(-1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.STATION_MINUS_X,
-                guiTop + ProcessingCalculatorLayout.STATION_Y,
-                ProcessingCalculatorLayout.STATION_MINUS_W,
-                ProcessingCalculatorLayout.STATION_H));
-        stationPlusButton = addButton(
-            new SccButton("+", () -> sendStationAdjust(1)).bounds(
-                guiLeft + ProcessingCalculatorLayout.STATION_PLUS_X,
-                guiTop + ProcessingCalculatorLayout.STATION_Y,
-                ProcessingCalculatorLayout.STATION_PLUS_W,
-                ProcessingCalculatorLayout.STATION_H));
-        stationSlotButton = addButton(
-            new SccButton("", () -> sendAction(ProcessingActionMessage.STATION_CYCLE_SLOT, 0, 0, 0)).bounds(
-                guiLeft + ProcessingCalculatorLayout.STATION_SLOT_X,
-                guiTop + ProcessingCalculatorLayout.STATION_Y,
-                ProcessingCalculatorLayout.STATION_SLOT_W,
-                ProcessingCalculatorLayout.STATION_H));
-        overviewButton = addButton(
-            new SccButton("", () -> openMachineOverview()).icon("eye")
-                .bounds(guiLeft + IMAGE_W - 24, guiTop + 33, 14, 14));
-
-        for (int k = 0; k < ROUTE_KINDS.length; k++) {
-            final int kind = ROUTE_KINDS[k];
-            for (int f = 0; f < SideModes.FACES; f++) {
-                final int face = f;
-                sideButtons[k][f] = addButton(new SccButton("", () -> {
-                    ProcessingSettings shown = viewSettings();
-                    sendAction(ProcessingActionMessage.SET_SIDE, kind, face, nextSideMode(shown, kind, face));
-                }).bounds(
-                    guiLeft + 8 + f * 27,
-                    guiTop + (k == 0 ? ProcessingCalculatorLayout.ROUTING_BUTTON_Y0
-                        : ProcessingCalculatorLayout.ROUTING_BUTTON_Y1),
-                    25,
-                    14));
-            }
-            cycleAllSides[k] = addButton(
-                new SccButton(
-                    tr("scc_processing.gui.routing.all_cycle"),
-                    () -> { sendAction(ProcessingActionMessage.CYCLE_ALL_SIDES, kind, 0, 0); }).bounds(
-                        guiLeft + 8,
-                        guiTop + (k == 0 ? ProcessingCalculatorLayout.ROUTING_TOGGLE_Y0
-                            : ProcessingCalculatorLayout.ROUTING_TOGGLE_Y1),
-                        52,
-                        14));
-            offAllSides[k] = addButton(
-                new SccButton(
-                    tr("scc_processing.gui.routing.all_off"),
-                    () -> { sendAction(ProcessingActionMessage.SIDES_OFF, kind, 0, 0); }).bounds(
-                        guiLeft + 62,
-                        guiTop + (k == 0 ? ProcessingCalculatorLayout.ROUTING_TOGGLE_Y0
-                            : ProcessingCalculatorLayout.ROUTING_TOGGLE_Y1),
-                        52,
-                        14));
-            autoAllSides[k] = addButton(
-                new SccButton(
-                    tr("scc_processing.gui.routing.all_auto"),
-                    () -> { sendAction(ProcessingActionMessage.SIDES_AUTO, kind, 0, 0); }).bounds(
-                        guiLeft + 116,
-                        guiTop + (k == 0 ? ProcessingCalculatorLayout.ROUTING_TOGGLE_Y0
-                            : ProcessingCalculatorLayout.ROUTING_TOGGLE_Y1),
-                        52,
-                        14));
+        for (int f = 0; f < SideModes.FACES; f++) {
+            final int face = f;
+            sideButtons[f] = button(
+                null,
+                () -> sendAction(
+                    ProcessingActionMessage.SET_SIDE,
+                    ROUTE_KINDS[routeKind],
+                    face,
+                    nextSideMode(viewSettings(), ROUTE_KINDS[routeKind], face)),
+                ProcessingCalculatorLayout.sideX(f),
+                ProcessingCalculatorLayout.sideY(f),
+                ProcessingCalculatorLayout.SIDE_CELL,
+                ProcessingCalculatorLayout.SIDE_CELL);
         }
+        for (int k = 0; k < ROUTE_KINDS.length; k++) {
+            final int kind = k;
+            kindButtons[k] = button(
+                k == 0 ? "chest" : "bucket",
+                () -> routeKind = kind,
+                ProcessingCalculatorLayout.ROUTING_COL_X + k * 18,
+                ProcessingCalculatorLayout.SIDE_Y,
+                icon,
+                icon);
+        }
+        autoSidesButton = addButton(
+            new SccButton(
+                tr("scc_processing.gui.routing.all_auto"),
+                () -> sendAction(
+                    isShiftKeyDown() ? ProcessingActionMessage.SIDES_OFF
+                        : isCtrlKeyDown() ? ProcessingActionMessage.CYCLE_ALL_SIDES : ProcessingActionMessage.SIDES_AUTO,
+                    ROUTE_KINDS[routeKind],
+                    0,
+                    0)).icon("wand")
+                        .bounds(
+                            guiLeft + ProcessingCalculatorLayout.ROUTING_COL_X,
+                            guiTop + ProcessingCalculatorLayout.SIDE_Y + 20,
+                            52,
+                            icon));
 
         fuelButton = addButton(
             new SccButton(tr("scc_processing.gui.supply.fuel"), this::pickFuel).bounds(
@@ -743,6 +685,41 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y,
                     ProcessingCalculatorLayout.SUPPLY_FE_W,
                     14));
+    }
+
+    private void setBatch(int amount) {
+        int wanted = Math.max(ProcessingSettings.BATCH_MIN, Math.min(ProcessingSettings.BATCH_MAX, amount));
+        int delta = wanted - viewSettings().batchMultiplier();
+        if (delta != 0) {
+            sendAction(ProcessingActionMessage.ADJUST_BATCH, 0, 0, delta);
+        }
+    }
+
+    private void commitBatch() {
+        String typed = batchText;
+        batchText = null;
+        if (typed != null && !typed.isEmpty()) {
+            setBatch(Integer.parseInt(typed));
+        }
+    }
+
+    private void stepPriority(int direction) {
+        sendAction(ProcessingActionMessage.ADJUST_PRIORITY, 0, 0, direction * (isShiftKeyDown() ? 10 : 1));
+    }
+
+    @Override
+    protected void keyTyped(char typed, int key) {
+        if (batchText == null) {
+            super.keyTyped(typed, key);
+        } else if (key == Keyboard.KEY_ESCAPE) {
+            batchText = null;
+        } else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) {
+            commitBatch();
+        } else if (key == Keyboard.KEY_BACK) {
+            batchText = batchText.isEmpty() ? "" : batchText.substring(0, batchText.length() - 1);
+        } else if (typed >= '0' && typed <= '9' && batchText.length() < 4) {
+            batchText += typed;
+        }
     }
 
     private static int nextSideMode(ProcessingSettings shown, int kind, int face) {
@@ -804,97 +781,112 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     }
 
     private boolean tabVisible(int index) {
-        if (index == TAB_MAIN || index == TAB_INFO) {
-            return true;
-        }
         ProcessingSettings shown = viewSettings();
-        if (index == TAB_ROUTING) {
-            return ProcessingModules.isRegistered(ProcessingSettings.MODULE_ROUTING)
-                && shown.hasModule(ProcessingSettings.MODULE_ROUTING);
+        switch (index) {
+            case TAB_ROUTING:
+                return ProcessingModules.isRegistered(ProcessingSettings.MODULE_ROUTING) && hasRoutingModule();
+            case TAB_SUPPLY:
+                return ProcessingModules.isRegistered(ProcessingSettings.MODULE_SUPPLY) && hasSupplyModule()
+                    && stationKind() == TableStation.NONE;
+            case TAB_PATTERN:
+                // Recipes left behind by a module that was taken out can still be deleted.
+                return ProcessingModules.isRegistered(ProcessingSettings.MODULE_PATTERN)
+                    && (hasPatternModule() || !usedSlots().isEmpty());
+            case TAB_INFO:
+                // Only a big machine built of many blocks has parts to list.
+                ProcessingClientState.Snapshot state = snapshot();
+                return state != null && !state.structureParts()
+                    .isEmpty();
+            default:
+                return shown != null;
         }
-        if (index == TAB_SUPPLY) {
-            return ProcessingModules.isRegistered(ProcessingSettings.MODULE_SUPPLY)
-                && shown.hasModule(ProcessingSettings.MODULE_SUPPLY);
-        }
-        return index == TAB_PATTERN && ProcessingModules.isRegistered(ProcessingSettings.MODULE_PATTERN)
-            && shown.hasModule(ProcessingSettings.MODULE_PATTERN);
     }
 
-    private List<TabButton> visibleTabs() {
-        List<TabButton> result = new ArrayList<TabButton>();
-        for (TabButton each : tabButtons) {
-            if (tabVisible(each.index)) {
-                result.add(each);
+    /** With the machine page alone there is nothing to choose, so no tab is drawn, as in the original. */
+    private List<Integer> visibleTabs() {
+        List<Integer> result = new ArrayList<Integer>();
+        for (int index = TAB_MAIN; index <= TAB_INFO; index++) {
+            if (tabVisible(index)) {
+                result.add(Integer.valueOf(index));
             }
+        }
+        if (result.size() == 1) {
+            result.clear();
         }
         return result;
     }
 
-    private int tabSlotX(int visibleIndex, int totalVisible) {
-        return guiLeft + ProcessingCalculatorLayout.tabX(visibleIndex, totalVisible);
-    }
-
-    private int tabSlotWidth(int totalVisible) {
-        return ProcessingCalculatorLayout.tabWidth(totalVisible);
-    }
-
     private int tabIndexAt(int mouseX, int mouseY) {
-        List<TabButton> visible = visibleTabs();
-        int width = tabSlotWidth(visible.size());
-        int ly = mouseY - guiTop;
-        if (ly < 18 || ly >= 32) {
+        if (mouseY < guiTop - ProcessingCalculatorLayout.TAB_UP || mouseY >= guiTop) {
             return -1;
         }
+        List<Integer> visible = visibleTabs();
         for (int i = 0; i < visible.size(); i++) {
-            int x = tabSlotX(i, visible.size());
-            if (mouseX >= x && mouseX < x + width) {
-                return visible.get(i).index;
+            int x = guiLeft + ProcessingCalculatorLayout.tabX(i);
+            if (mouseX >= x && mouseX < x + ProcessingCalculatorLayout.TAB_W) {
+                return visible.get(i)
+                    .intValue();
             }
         }
         return -1;
     }
 
-    private int recipeSlotAt(int mouseX, int mouseY) {
-        int ox = guiLeft + RECIPE_X;
-        int oy = guiTop + RECIPE_Y;
-        int col = (mouseX - ox) / RECIPE_CELL;
-        int row = (mouseY - oy) / RECIPE_CELL;
-        if (tab != TAB_MAIN || mouseX < ox || mouseY < oy || col < 0 || col >= RECIPE_COLS || row < 0 || row > 0) {
-            return -1;
+    private static String tabKey(int index) {
+        return index == TAB_ROUTING ? "routing"
+            : index == TAB_SUPPLY ? "supply" : index == TAB_PATTERN ? "pattern" : index == TAB_INFO ? "info" : "main";
+    }
+
+    private ItemStack tabIcon(int index) {
+        if (index == TAB_INFO) {
+            return new ItemStack(Items.map);
         }
-        int slot = page * RECIPE_COLS + col;
-        return slot < slotsForTier() ? slot : -1;
+        if (index != TAB_MAIN) {
+            return new ItemStack(ProcessingModules.item(MODULE_BITS[index - 1]), 1);
+        }
+        ItemStack front = machineStack();
+        World world = clientWorld();
+        return front != null ? front : new ItemStack(world.getBlock(menu.x(), menu.y(), menu.z()));
+    }
+
+    /** The chosen tab is joined to the window, the others stand behind it. */
+    private void drawTabs(int mouseX, int mouseY, boolean chosen) {
+        List<Integer> visible = visibleTabs();
+        int over = tabIndexAt(mouseX, mouseY);
+        for (int i = 0; i < visible.size(); i++) {
+            int index = visible.get(i)
+                .intValue();
+            if ((index == tab) != chosen) {
+                continue;
+            }
+            int x = guiLeft + ProcessingCalculatorLayout.tabX(i);
+            int y = guiTop - ProcessingCalculatorLayout.TAB_UP + (chosen ? 0 : 2);
+            SccGui.tab(x, y, ProcessingCalculatorLayout.TAB_W, chosen ? 22 : 20, chosen, over == index);
+            if (chosen) {
+                SccGui.rect(x + 1, guiTop, x + ProcessingCalculatorLayout.TAB_W - 1, guiTop + 2, SccGui.HEADER_TOP);
+            }
+            icon(tabIcon(index), x + 5, y + (chosen ? 3 : 2));
+        }
+    }
+
+    private void icon(ItemStack stack, int x, int y) {
+        if (stack != null && stack.getItem() != null) {
+            SccGui.item(itemRender, fontRendererObj, mc.getTextureManager(), stack, x, y);
+        }
+    }
+
+    private int moduleSlotY() {
+        return stationKind() == TableStation.NONE ? ProcessingCalculatorLayout.MODULES_Y
+            : ProcessingCalculatorLayout.MODULES_Y - 20;
     }
 
     private int moduleSlotAt(int mouseX, int mouseY) {
-        if (tab != TAB_MAIN) {
-            return -1;
-        }
-        int lx = mouseX - guiLeft;
-        int ly = mouseY - guiTop;
-        if (ly < ProcessingCalculatorLayout.MODULE_SLOT_Y || ly >= ProcessingCalculatorLayout.MODULE_SLOT_Y + 18) {
-            return -1;
-        }
-        for (int i = 0; i < MODULE_BITS.length; i++) {
-            if (!ProcessingModules.isRegistered(MODULE_BITS[i])) {
-                continue;
-            }
-            int x = ProcessingCalculatorLayout.moduleSlotX(moduleSlotIndex(i));
-            if (lx >= x && lx < x + 18) {
+        for (int i = 0; tab == TAB_MAIN && i < MODULE_BITS.length; i++) {
+            if (ProcessingModules.isRegistered(MODULE_BITS[i])
+                && inside(mouseX, mouseY, ProcessingCalculatorLayout.moduleSlotX(i), moduleSlotY() - 1, 18, 18)) {
                 return i;
             }
         }
         return -1;
-    }
-
-    private int moduleSlotIndex(int moduleIndex) {
-        int index = 0;
-        for (int i = 0; i < moduleIndex; i++) {
-            if (ProcessingModules.isRegistered(MODULE_BITS[i])) {
-                index++;
-            }
-        }
-        return index;
     }
 
     private int patternRowAt(int mouseX, int mouseY) {
@@ -968,13 +960,15 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         if (slot < 0) {
             return;
         }
-        selectedSlot = slot;
         CustomRecipeScreen.requestOpen(menu.x(), menu.y(), menu.z(), slot);
         sendAction(ProcessingActionMessage.OPEN_CUSTOM_EDITOR, slot, 0, 0);
     }
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (batchText != null && !batchButton.isOver(mouseX, mouseY)) {
+            commitBatch();
+        }
         if (mouseButton == 0) {
             int clickedTab = tabIndexAt(mouseX, mouseY);
             if (clickedTab >= 0) {
@@ -982,56 +976,32 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 SccButton.clickSound();
                 return;
             }
-        }
-        if (tab == TAB_MAIN && mouseButton == 0) {
             int module = moduleSlotAt(mouseX, mouseY);
             if (module >= 0) {
-                handleModuleClick(module, mouseButton);
-                return;
-            }
-            int slot = recipeSlotAt(mouseX, mouseY);
-            if (slot >= 0) {
-                RecipeBook book = recipes();
-                if (book != null && book.get(slot) != null) {
-                    selectedSlot = slot;
-                    SccButton.clickSound();
-                } else {
-                    selectedSlot = -1;
-                }
+                handleModuleClick(module);
                 return;
             }
         }
         if (tab == TAB_MAIN && mouseButton == 1) {
-            if (stationKind() != TableStation.NONE) {
-                if (inside(
-                    mouseX,
-                    mouseY,
-                    ProcessingCalculatorLayout.STATION_ITEM_X,
-                    ProcessingCalculatorLayout.STATION_Y,
-                    ProcessingCalculatorLayout.STATION_ITEM_W,
-                    ProcessingCalculatorLayout.STATION_H)) {
-                    clearStationKey(0);
-                    return;
-                }
-                if (stationKind() == TableStation.ANVIL && inside(
-                    mouseX,
-                    mouseY,
-                    ProcessingCalculatorLayout.STATION_EXTRA_X,
-                    ProcessingCalculatorLayout.STATION_Y,
-                    ProcessingCalculatorLayout.STATION_EXTRA_W,
-                    ProcessingCalculatorLayout.STATION_H)) {
-                    clearStationKey(1);
-                    return;
-                }
+            if (!stationItemButton.isHidden() && stationItemButton.isOver(mouseX, mouseY)) {
+                clearStationKey(0);
+                return;
             }
-            if (inside(
-                mouseX,
-                mouseY,
-                ProcessingCalculatorLayout.DILATION_X,
-                ProcessingCalculatorLayout.DILATION_Y,
-                ProcessingCalculatorLayout.DILATION_W,
-                ProcessingCalculatorLayout.DILATION_H)) {
+            if (!stationExtraButton.isHidden() && stationExtraButton.isOver(mouseX, mouseY)) {
+                clearStationKey(1);
+                return;
+            }
+            if (!dilationButton.isHidden() && dilationButton.isOver(mouseX, mouseY)) {
                 sendAction(ProcessingActionMessage.CYCLE_DILATION, -1, 0, 0);
+                return;
+            }
+            if (!priorityButton.isHidden() && priorityButton.isOver(mouseX, mouseY)) {
+                SccButton.clickSound();
+                stepPriority(-1);
+                return;
+            }
+            if (inside(mouseX, mouseY, 14, 20, 118, 30)) {
+                openMachinePicker();
                 return;
             }
         }
@@ -1128,35 +1098,49 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         return mouseX >= guiLeft + x && mouseX < guiLeft + x + w && mouseY >= guiTop + y && mouseY < guiTop + y + h;
     }
 
-    private void handleModuleClick(int index, int button) {
+    private void handleModuleClick(int index) {
         int bit = MODULE_BITS[index];
         ProcessingSettings shown = viewSettings();
-        ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
-        int carriedBit = ProcessingModules.bitOf(carried);
+        int carriedBit = ProcessingModules.bitOf(mc.thePlayer.inventory.getItemStack());
         if (carriedBit != 0) {
             // Every one of the slots takes the module in the hand; it finds its own place.
             if (!shown.hasModule(carriedBit)) {
                 sendAction(ProcessingActionMessage.INSTALL_MODULE, carriedBit, 0, 0);
             }
-            return;
-        }
-        if (shown.hasModule(bit)) {
+        } else if (!shown.hasModule(bit)) {
+            // The server looks in the inventory first and then in the storage.
+            sendAction(ProcessingActionMessage.INSTALL_MODULE, bit, 0, 0);
+        } else if (isShiftKeyDown()) {
             sendAction(ProcessingActionMessage.REMOVE_MODULE, bit, 0, 0);
+        } else {
             return;
         }
-        // Without a carried module, let the server look in the player's inventory for this bit.
-        sendAction(ProcessingActionMessage.INSTALL_MODULE, bit, 0, 0);
+        SccButton.clickSound();
     }
 
     @Override
     public void handleMouseInput() {
         int wheel = Mouse.getEventDWheel();
+        if (wheel != 0 && mc != null && tab == TAB_MAIN) {
+            int mouseX = Mouse.getEventX() * width / mc.displayWidth;
+            int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
+            int direction = wheel > 0 ? 1 : -1;
+            if (!batchButton.isHidden() && batchButton.isOver(mouseX, mouseY)) {
+                batchText = null;
+                setBatch(viewSettings().batchMultiplier() + direction * (isCtrlKeyDown() ? 64 : isShiftKeyDown() ? 8 : 1));
+                return;
+            }
+            if (!priorityButton.isHidden() && priorityButton.isOver(mouseX, mouseY)) {
+                stepPriority(direction);
+                return;
+            }
+        }
         if (wheel != 0 && mc != null && tab == TAB_INFO) {
             int mouseX = Mouse.getEventX() * width / mc.displayWidth;
             int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
             int lx = mouseX - guiLeft;
             int ly = mouseY - guiTop;
-            if (lx >= 0 && lx < xSize && ly >= 32 && ly < ProcessingCalculatorMenu.INV_Y) {
+            if (lx >= 0 && lx < xSize && ly >= 16 && ly < ProcessingCalculatorMenu.INV_Y) {
                 ProcessingClientState.Snapshot state = snapshot();
                 int parts = state == null ? 0
                     : state.structureParts()
@@ -1175,7 +1159,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
             int lx = mouseX - guiLeft;
             int ly = mouseY - guiTop;
-            if (lx >= 0 && lx < xSize && ly >= 32 && ly < ProcessingCalculatorLayout.PATTERN_NEW_Y + 20) {
+            if (lx >= 0 && lx < xSize && ly >= 16 && ly < ProcessingCalculatorLayout.PATTERN_NEW_Y + 20) {
                 List<Integer> used = usedSlots();
                 int max = Math.max(0, used.size() - PATTERN_ROWS);
                 if (wheel > 0 && patternScroll > 0) {
@@ -1192,124 +1176,155 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     @Override
     protected void drawWindowBackground(float partialTicks, int mouseX, int mouseY) {
         ProcessingSettings shown = viewSettings();
+        if (!tabVisible(tab)) {
+            tab = TAB_MAIN;
+        }
         int left = guiLeft;
         int top = guiTop;
+        drawTabs(mouseX, mouseY, false);
         SccGui.panel(left, top, IMAGE_W, IMAGE_H, SccGui.BG);
         SccGui.header(left + 1, top + 1, IMAGE_W - 2, 14);
-        drawTabs(left, top, shown);
-        if (tab == TAB_SUPPLY) {
-            renderSupply(left, top);
-        }
+        drawTabs(mouseX, mouseY, true);
+        updateButtons(shown);
         if (tab == TAB_MAIN) {
-            SccGui.inset(left + 6, top + RECIPE_Y - 2, IMAGE_W - 12, RECIPE_CELL + 4);
-            renderRecipes(left, top, mouseX, mouseY);
-            renderModules(left, top, shown);
+            drawStage(left + 7, top + 17, IMAGE_W - 14, 50);
+            renderModules(shown);
+            renderStation();
+            SccGui.rect(left + 8, top + statusY() - 3, left + IMAGE_W - 8, top + statusY() - 2, SccGui.HEADER_LINE);
+        } else if (tab == TAB_SUPPLY) {
+            renderSupply(left, top);
         } else if (tab == TAB_PATTERN) {
             renderPattern(left, top, shown, mouseX, mouseY);
         }
         SccGui.slotsAround(left + ProcessingCalculatorLayout.SLOT_X, top + ProcessingCalculatorMenu.INV_Y, 9, 3);
         SccGui.slotsAround(left + ProcessingCalculatorLayout.SLOT_X, top + ProcessingCalculatorMenu.HOTBAR_Y, 9, 1);
-        updateButtons(shown);
     }
 
-    private void drawTabs(int left, int top, ProcessingSettings shown) {
-        String[] labels = { tr("scc_processing.tab.main"), tr("scc_processing.tab.routing"),
-            tr("scc_processing.tab.supply"), tr("scc_processing.tab.pattern"), tr("scc_processing.tab.info") };
-        List<TabButton> visible = visibleTabs();
-        int width = tabSlotWidth(visible.size());
-        for (int i = 0; i < visible.size(); i++) {
-            TabButton each = visible.get(i);
-            int x = tabSlotX(i, visible.size());
-            SccGui.tab(
-                x,
-                top + ProcessingCalculatorLayout.TAB_Y,
-                width,
-                ProcessingCalculatorLayout.TAB_H,
-                tab == each.index,
-                false);
-            text().text(
-                labels[each.index],
-                x + 3,
-                top + ProcessingCalculatorLayout.TAB_Y + 3,
-                width - 6,
-                tab == each.index ? SccGui.BTN_SEL_TEXT : SccGui.TEXT);
+    private int statusY() {
+        return stationKind() == TableStation.NONE ? ProcessingCalculatorLayout.STATUS_Y
+            : ProcessingCalculatorLayout.STATION_STATUS_Y;
+    }
+
+    /** The machine in a ring on the left, the network on the right, and the job travelling between them. */
+    private void drawStage(int x, int y, int width, int height) {
+        int rgb = frameRgb() & 0xFFFFFF;
+        StarFx.stage(x, y, width, height, rgb, menu.x() * 31L + menu.y() * 17L + menu.z() * 13L);
+        float time = StarFx.time();
+        String status = statusName();
+        boolean running = working();
+        boolean blocked = running && showsReasonStatus(status) || status.startsWith("FAILED");
+        ItemStack front = machineStack();
+        int cx = guiLeft + 23;
+        int cy = guiTop + 33;
+        int period = Math.max(10, tier().ticksPerOperation());
+        long round = (long) (time / period);
+        float part = time % period / period;
+        float wave = (float) Math.sin(time * 0.2F);
+        int amber = 0xF2C14E;
+        StarFx.glow(cx, cy, 20, running ? rgb : blocked ? amber : 0x5D6D7A, running ? 0.8F + 0.2F * wave : 0.35F);
+        StarFx.disc(cx, cy, 15, 0xC0101822);
+        StarFx.ring(cx, cy, 15, StarFx.argb(front == null ? 0x8A95A8 : blocked ? amber : rgb, 0.4F));
+        if (front != null && running && !blocked) {
+            StarFx.arc(cx, cy, 15, 0.0F, Math.max(0.02F, part), rgb, 1.0F);
         }
-    }
+        StarFx.corners(cx - 12, cy - 12, 24, 24, 4, StarFx.argb(running ? 0xFFFFFF : rgb, running ? 0.75F : 0.45F));
 
-    private void renderRecipes(int left, int top, int mouseX, int mouseY) {
+        int nx = x + width - 12;
+        int ny = y + height - 17;
+        float light = running ? 0.7F + 0.3F * wave : 0.3F;
+        StarFx.glow(nx, ny, 10, rgb, light);
+        StarFx.ring(nx, ny, 7, StarFx.argb(rgb, 0.4F));
+        StarFx.disc(nx, ny, 3, StarFx.argb(rgb, 0.5F + 0.3F * light));
+        StarFx.disc(nx, ny, 1, StarFx.argb(0xFFFFFF, 0.8F));
+        int from = cx + 17;
+        int to = nx - 9;
+        int in = ny - 5;
+        int out = ny + 6;
+        int green = 0x7BD88F;
+        SccGui.rect(from, in, to, in + 1, StarFx.argb(rgb, running ? 0.45F : 0.15F));
+        SccGui.rect(from, out, to, out + 1, StarFx.argb(green, running ? 0.45F : 0.12F));
+
+        SccGui.slot(guiLeft + 14, guiTop + 24);
+        icon(front, guiLeft + 15, guiTop + 25);
+        if (!running || blocked) {
+            return;
+        }
+        ProcessingClientState.Snapshot state = snapshot();
         RecipeBook book = recipes();
-        RenderHelper.enableGUIStandardItemLighting();
-        try {
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            for (int col = 0; col < RECIPE_COLS; col++) {
-                int slot = page * RECIPE_COLS + col;
-                if (slot >= slotsForTier()) {
-                    continue;
-                }
-                int x = left + RECIPE_X + col * RECIPE_CELL;
-                int y = top + RECIPE_Y;
-                SccGui.slot(x, y);
-                if (selectedSlot == slot) {
-                    SccGui.rectAmongItems(x, y, x + 18, y + 1, SccGui.ACCENT);
-                    SccGui.rectAmongItems(x, y + 17, x + 18, y + 18, SccGui.ACCENT);
-                    SccGui.rectAmongItems(x, y, x + 1, y + 18, SccGui.ACCENT);
-                    SccGui.rectAmongItems(x + 17, y, x + 18, y + 18, SccGui.ACCENT);
-                }
-                TaughtRecipe recipe = book == null ? null : book.get(slot);
-                if (recipe == null) {
-                    continue;
-                }
-                ItemStack output = recipeIcon(recipe);
-                if (output != null && output.getItem() != null) {
-                    itemRender
-                        .renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), output, x + 1, y + 1);
-                    if (recipe.outputCount() > 1) {
-                        SccGui.count(fontRendererObj, x, y, Integer.toString(recipe.outputCount()), true);
-                    }
-                }
-                if (!recipe.fluidIngredients()
-                    .isEmpty()) {
-                    SccGui.rectAmongItems(x + 1, y + 15, x + 5, y + 17, SccGui.BADGE_FLUID);
-                }
-                if (!recipe.byproducts()
-                    .isEmpty()) {
-                    SccGui.rectAmongItems(x + 13, y + 15, x + 17, y + 17, SccGui.BASE_COLOR);
-                }
+        TaughtRecipe job = state == null || book == null || state.activeSlot() < 0 ? null : book.get(state.activeSlot());
+        int inputs = job == null ? 0
+            : job.ingredients()
+                .size();
+        for (int i = 0; i < 3; i++) {
+            float along = (part + i / 3.0F) % 1.0F;
+            int at = to - Math.round((to - from) * along);
+            if (inputs == 0) {
+                StarFx.disc(at, in, 1, StarFx.argb(rgb, Math.min(1.0F, Math.min(along, 1.0F - along) * 10.0F)));
+            } else {
+                smallIcon(
+                    job.ingredients()
+                        .get((int) ((round + i) % inputs))
+                        .item()
+                        .toStack(1),
+                    at,
+                    in);
             }
-        } finally {
-            RenderHelper.disableStandardItemLighting();
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+        int at = from + Math.round((to - from) * part);
+        for (int i = 1; i <= 8 && at - i * 2 >= from; i++) {
+            SccGui.rect(at - i * 2, out, at - i * 2 + 2, out + 1, StarFx.argb(green, 0.5F * (1.0F - i / 8.0F)));
+        }
+        if (job == null) {
+            StarFx.disc(at, out, 2, 0xFFB8F0C4);
+        } else {
+            smallIcon(recipeIcon(job), at, out);
         }
     }
 
-    private void renderModules(int left, int top, ProcessingSettings shown) {
-        String[] names = { tr("scc_processing.module.routing"), tr("scc_processing.module.supply"),
-            tr("scc_processing.module.pattern") };
-        RenderHelper.enableGUIStandardItemLighting();
-        try {
-            for (int i = 0; i < MODULE_BITS.length; i++) {
-                int bit = MODULE_BITS[i];
-                if (!ProcessingModules.isRegistered(bit)) {
-                    continue;
-                }
-                int x = left + ProcessingCalculatorLayout.moduleSlotX(moduleSlotIndex(i));
-                int y = top + ProcessingCalculatorLayout.MODULE_SLOT_Y;
-                SccGui.slot(x, y);
-                if (shown.hasModule(bit)) {
-                    ItemStack icon = new ItemStack(ProcessingModules.item(bit), 1);
-                    itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), icon, x + 1, y + 1);
-                }
+    private void smallIcon(ItemStack stack, int centerX, int centerY) {
+        GL11.glPushMatrix();
+        GL11.glTranslatef(centerX - 5, centerY - 5, 0.0F);
+        GL11.glScalef(0.625F, 0.625F, 1.0F);
+        icon(stack, 0, 0);
+        GL11.glPopMatrix();
+    }
+
+    private void renderModules(ProcessingSettings shown) {
+        for (int i = 0; i < MODULE_BITS.length; i++) {
+            if (!ProcessingModules.isRegistered(MODULE_BITS[i])) {
+                continue;
             }
-        } finally {
-            RenderHelper.disableStandardItemLighting();
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            int x = guiLeft + ProcessingCalculatorLayout.moduleSlotX(i);
+            int y = guiTop + moduleSlotY() - 1;
+            SccGui.slot(x, y);
+            icon(new ItemStack(ProcessingModules.item(MODULE_BITS[i]), 1), x + 1, y + 1);
+            if (!shown.hasModule(MODULE_BITS[i])) {
+                // What is missing shows as a shadow of itself.
+                SccGui.aboveItem(
+                    () -> SccGui.rect(x + 1, y + 1, x + 17, y + 17, SccGui.argb(SccGui.SLOT_BG & 0xFFFFFF, 0.7F)));
+            }
+        }
+    }
+
+    private void renderStation() {
+        int kind = stationKind();
+        if (kind == TableStation.NONE) {
+            return;
+        }
+        TableStation station = stationConfig();
+        int x = guiLeft + 8;
+        int y = guiTop + ProcessingCalculatorLayout.STATION_Y - 2;
+        SccGui.slot(x, y);
+        icon(station.item() == null ? null : station.item().toStack(1), x + 1, y + 1);
+        if (kind == TableStation.ANVIL) {
+            SccGui.slot(x, y + 20);
+            icon(station.extra() == null ? null : station.extra().toStack(1), x + 1, y + 21);
         }
     }
 
     private void renderPattern(int left, int top, ProcessingSettings shown, int mouseX, int mouseY) {
         List<Integer> used = usedSlots();
         RecipeBook book = recipes();
-        renderItemsHeader(left + 8, top + 36, book, used);
         RenderHelper.enableGUIStandardItemLighting();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -1366,166 +1381,22 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         }
     }
 
-    private void renderItemsHeader(int x, int y, RecipeBook book, List<Integer> used) {
-        // Header text is drawn in the foreground layer; kept as a hook so both layers stay in sync.
-        if (book == null) {
-            return;
-        }
-    }
-
     private void updateButtons(ProcessingSettings shown) {
-        boolean hasSettings = settings() != null;
-        boolean working = working();
-        boolean hasRecipe = selectedRecipe() != null;
+        boolean ready = settings() != null;
         boolean main = tab == TAB_MAIN;
-
-        for (SccButton button : new SccButton[] { prevPage, nextPage, startButton, cancelButton, forgetButton,
-            autoPullButton, autoDrainButton, lockButton, reverseButton, repeatButton, batchMinus, batchPlus,
-            priorityMinus, priorityPlus, detectButton, manualButton, dilationButton, stationItemButton,
-            stationExtraButton, stationMinusButton, stationPlusButton, stationSlotButton }) {
-            if (button != null) {
-                button.hidden(!main);
-            }
+        int kind = stationKind();
+        boolean station = main && kind != TableStation.NONE;
+        for (SccButton button : new SccButton[] { detectButton, manualButton, autoPullButton, autoDrainButton,
+            lockButton, reverseButton, repeatButton }) {
+            button.hidden(!main);
+            button.active(ready);
         }
-        jeiButton.hidden(tab != TAB_PATTERN);
-        if (overviewButton != null) {
-            overviewButton.hidden(tab != TAB_INFO);
-            overviewButton.describe(tr("scc_processing.gui.overview"), null, tr("scc_processing.gui.overview.tip"));
-        }
-        boolean stationActive = stationKind() != TableStation.NONE;
-        boolean enchant = stationKind() == TableStation.ENCHANT;
-        boolean anvil = stationKind() == TableStation.ANVIL;
-        if (batchMinus != null) {
-            batchMinus.hidden(!main || stationActive);
-            batchPlus.hidden(!main || stationActive);
-            priorityMinus.hidden(!main || stationActive);
-            priorityPlus.hidden(!main || stationActive);
-        }
-        if (dilationButton != null) {
-            dilationButton.hidden(!main || tier() != SccTier.SINGULARITY);
-        }
-        if (detectButton != null) {
-            detectButton.describe(tr("scc_processing.gui.detect"), null, tr("scc_processing.gui.detect.tip"));
-            manualButton.selected(manualPick());
-            manualButton.describe(
-                tr("scc_processing.gui.manual"),
-                manualPick() ? (manualCategory().isEmpty() ? manualMachine() : manualCategory()) : null,
-                tr("scc_processing.gui.manual.tip"));
-            int step = dilationStep();
-            String dilationState = step <= 0 ? tr("scc_processing.gui.off")
-                : tr("scc_processing.gui.dilation.state", Integer.valueOf(ProcessingDilation.factor(step)));
-            dilationButton.describe(
-                tr("scc_processing.gui.dilation"),
-                chrononStarved() ? tr("scc_processing.gui.dilation.starved") : dilationState,
-                tr("scc_processing.gui.dilation.tip", Integer.valueOf(chrononCost())));
-            stationItemButton.hidden(!main || !stationActive);
-            stationExtraButton.hidden(!main || !anvil);
-            stationMinusButton.hidden(!main || !stationActive);
-            stationPlusButton.hidden(!main || !stationActive);
-            stationSlotButton.hidden(!main || !enchant);
-            if (stationActive) {
-                TableStation st = stationConfig();
-                stationItemButton.describe(
-                    tr("scc_processing.gui.station.item"),
-                    st.item() == null ? null : displayKey(st.item()),
-                    tr("scc_processing.gui.station.item.tip"));
-                stationExtraButton.describe(
-                    tr("scc_processing.gui.station.extra"),
-                    st.extra() == null ? null : displayKey(st.extra()),
-                    tr("scc_processing.gui.station.extra.tip"));
-                stationMinusButton.describe(
-                    tr(
-                        enchant ? "scc_processing.gui.station.keep" : "scc_processing.gui.station.levels",
-                        Integer.valueOf(enchant ? st.keep() : st.maxLevels())),
-                    null,
-                    tr("scc_processing.gui.station.minus.tip"));
-                stationPlusButton.describe(
-                    tr(
-                        enchant ? "scc_processing.gui.station.keep" : "scc_processing.gui.station.levels",
-                        Integer.valueOf(enchant ? st.keep() : st.maxLevels())),
-                    null,
-                    tr(enchant ? "scc_processing.gui.station.keep.tip" : "scc_processing.gui.station.levels.tip"));
-                stationSlotButton.describe(
-                    tr("scc_processing.gui.station.slot"),
-                    tr("scc_processing.gui.station.slot." + st.slotMode()),
-                    tr("scc_processing.gui.station.slot.tip"));
-            }
-        }
-
-        boolean routingTab = tab == TAB_ROUTING;
-        boolean supplyTab = tab == TAB_SUPPLY;
-        for (int k = 0; k < ROUTE_KINDS.length; k++) {
-            int kind = ROUTE_KINDS[k];
-            boolean auto = !shown.sides()
-                .manual(kind);
-            for (int f = 0; f < SideModes.FACES; f++) {
-                SccButton button = sideButtons[k][f];
-                if (button == null) {
-                    continue;
-                }
-                button.hidden(!routingTab);
-                int mode = auto ? SideModes.AUTO
-                    : shown.sides()
-                        .get(kind, f);
-                button.selected(mode == SideModes.IN || mode == SideModes.BOTH || mode == SideModes.FUEL);
-                button.describe(
-                    tr("scc_processing.gui.routing.side", tr(FACE_KEYS[f])),
-                    tr(modeNameKey(mode)) + " - " + tr(kindNameKey(kind)),
-                    tr("scc_processing.gui.routing.side.tip"));
-            }
-            if (cycleAllSides[k] != null) {
-                cycleAllSides[k].hidden(!routingTab);
-                cycleAllSides[k].describe(
-                    tr("scc_processing.gui.routing.all_cycle"),
-                    tr(kindNameKey(kind)),
-                    tr("scc_processing.gui.routing.all_cycle.tip"));
-            }
-            if (offAllSides[k] != null) {
-                offAllSides[k].hidden(!routingTab);
-                offAllSides[k].describe(
-                    tr("scc_processing.gui.routing.all_off"),
-                    tr(kindNameKey(kind)),
-                    tr("scc_processing.gui.routing.all_off.tip"));
-            }
-            if (autoAllSides[k] != null) {
-                autoAllSides[k].hidden(!routingTab);
-                autoAllSides[k].describe(
-                    tr("scc_processing.gui.routing.all_auto"),
-                    tr(kindNameKey(kind)),
-                    tr("scc_processing.gui.routing.all_auto.tip"));
-            }
-        }
-
-        if (fuelButton != null) {
-            boolean fluid = shown.fuelFluid() != null;
-            fuelButton.hidden(!supplyTab);
-            fuelButton.active(hasSettings);
-            fuelButton
-                .describe(tr("scc_processing.gui.supply.fuel"), fuelName(shown), tr("scc_processing.gui.supply.fuel.tip"));
-            String keeps = keepText(shown);
-            fuelMinus.hidden(!supplyTab);
-            fuelMinus.active(
-                hasSettings && (fluid ? shown.fuelFluidKeep() > ProcessingSettings.FUEL_FLUID_KEEP_MIN
-                    : shown.fuelKeep() > ProcessingSettings.FUEL_KEEP_MIN));
-            fuelMinus.describe(keeps, null, tr("scc_processing.gui.supply.amount.tip"));
-            fuelPlus.hidden(!supplyTab);
-            fuelPlus.active(
-                hasSettings && (fluid ? shown.fuelFluidKeep() < ProcessingSettings.FUEL_FLUID_KEEP_MAX
-                    : shown.fuelKeep() < ProcessingSettings.FUEL_KEEP_MAX));
-            fuelPlus.describe(keeps, null, tr("scc_processing.gui.supply.amount.tip"));
-            energyButton.hidden(!supplyTab);
-            energyButton.active(hasSettings);
-            energyButton.selected(shown.fuelEnergy());
-            energyButton.describe(
-                tr("scc_processing.gui.supply.fe"),
-                tr(shown.fuelEnergy() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
-                tr("scc_processing.gui.supply.fe.tip"));
-        }
-
-        startButton.active(hasRecipe && !working && hasSettings);
-        cancelButton.active(working);
-        forgetButton.active(hasRecipe && hasSettings);
-        autoPullButton.active(hasSettings);
+        detectButton.describe(tr("scc_processing.gui.detect"), null, tr("scc_processing.gui.detect.tip"));
+        manualButton.selected(manualPick());
+        manualButton.describe(
+            tr("scc_processing.gui.manual"),
+            manualPick() ? shownMachineName() : null,
+            tr("scc_processing.gui.manual.tip"));
         autoPullButton.selected(shown.autoPull());
         autoPullButton.describe(
             tr("scc_processing.gui.auto_pull"),
@@ -1533,7 +1404,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 shown.pullsFromAny() ? "scc_processing.gui.on"
                     : shown.autoPull() ? "scc_processing.gui.on.known" : "scc_processing.gui.off"),
             tr("scc_processing.gui.auto_pull.tip"));
-        autoDrainButton.active(hasSettings);
         autoDrainButton.selected(shown.autoDrain());
         autoDrainButton.describe(
             tr("scc_processing.gui.auto_drain"),
@@ -1542,55 +1412,140 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     : shown.autoDrain() ? "scc_processing.gui.on.known" : "scc_processing.gui.off"),
             tr("scc_processing.gui.auto_drain.tip"));
         lockButton.icon(lockIcon(shown.lockMode()));
-        lockButton.active(hasSettings);
         lockButton.describe(
             tr("scc_processing.gui.lock"),
             tr(
                 "scc_processing.gui.lock." + shown.lockMode()
                     .id()),
             tr("scc_processing.gui.lock.tip"));
-        reverseButton.active(hasSettings);
         reverseButton.selected(shown.reverseInsert());
         reverseButton.describe(
             tr("scc_processing.gui.reverse"),
             tr(shown.reverseInsert() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
             tr("scc_processing.gui.reverse.tip"));
-        repeatButton.active(hasSettings);
         repeatButton.selected(shown.repeatSame());
         repeatButton.describe(
             tr("scc_processing.gui.repeat"),
             tr(shown.repeatSame() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
             tr("scc_processing.gui.repeat.tip"));
-        batchMinus.active(hasSettings && shown.batchMultiplier() > ProcessingSettings.BATCH_MIN);
-        batchPlus.active(hasSettings && shown.batchMultiplier() < ProcessingSettings.BATCH_MAX);
-        batchMinus.describe(
-            tr("scc_processing.gui.batch", Integer.valueOf(shown.batchMultiplier())),
-            null,
-            tr("scc_processing.gui.batch.tip"));
-        batchPlus.describe(
-            tr("scc_processing.gui.batch", Integer.valueOf(shown.batchMultiplier())),
-            null,
-            tr("scc_processing.gui.batch.tip"));
-        priorityMinus.active(hasSettings && shown.priority() > ProcessingSettings.PRIORITY_MIN);
-        priorityPlus.active(hasSettings && shown.priority() < ProcessingSettings.PRIORITY_MAX);
-        priorityMinus.describe(
-            tr("scc_processing.gui.priority", Integer.valueOf(shown.priority())),
-            null,
-            tr("scc_processing.gui.priority.tip"));
-        priorityPlus.describe(
-            tr("scc_processing.gui.priority", Integer.valueOf(shown.priority())),
-            null,
-            tr("scc_processing.gui.priority.tip"));
-        prevPage.active(page > 0);
-        nextPage.active(page + 1 < pageCount());
-        prevPage.describe(tr("scc_processing.gui.prev"), null, null);
-        nextPage.describe(tr("scc_processing.gui.next"), null, null);
+        int step = dilationStep();
+        dilationButton.hidden(!main || tier() != SccTier.SINGULARITY);
+        dilationButton.selected(step > 0);
+        dilationButton.describe(
+            tr("scc_processing.gui.dilation"),
+            chrononStarved() ? tr("scc_processing.gui.dilation.starved")
+                : step <= 0 ? tr("scc_processing.gui.off")
+                    : tr("scc_processing.gui.dilation.state", Integer.valueOf(ProcessingDilation.factor(step))),
+            tr("scc_processing.gui.dilation.tip", Integer.valueOf(chrononCost())));
 
+        batchButton.hidden(!main || station);
+        batchButton.active(ready);
+        batchButton.label(batchText != null ? batchText + "_" : "x" + shown.batchMultiplier());
+        batchButton.selected(batchText != null || shown.batchMultiplier() > 1);
+        batchButton.describe(
+            tr("scc_processing.gui.batch", Integer.valueOf(shown.batchMultiplier())),
+            null,
+            tr("scc_processing.gui.batch.tip") + " " + tr("scc_processing.gui.batch.click"));
+        priorityButton.hidden(!main || station);
+        priorityButton.active(ready);
+        priorityButton.label(Integer.toString(shown.priority()));
+        priorityButton.selected(shown.priority() != 0);
+        priorityButton.describe(
+            tr("scc_processing.gui.priority", Integer.valueOf(shown.priority())),
+            null,
+            tr("scc_processing.gui.priority.tip") + " " + tr("scc_processing.gui.priority.click"));
+
+        boolean enchant = station && kind == TableStation.ENCHANT;
+        stationItemButton.hidden(!station);
+        stationMinusButton.hidden(!station);
+        stationPlusButton.hidden(!station);
+        stationExtraButton.hidden(!station || enchant);
+        stationSlotButton.hidden(!enchant);
+        if (station) {
+            TableStation st = stationConfig();
+            String item = st.item() == null ? null : displayKey(st.item());
+            String extra = st.extra() == null ? null : displayKey(st.extra());
+            stationItemButton.label(item == null ? tr("scc_processing.gui.station.item") : item);
+            stationItemButton
+                .describe(tr("scc_processing.gui.station.item"), item, tr("scc_processing.gui.station.item.tip"));
+            stationExtraButton.label(extra == null ? tr("scc_processing.gui.station.extra") : extra);
+            stationExtraButton
+                .describe(tr("scc_processing.gui.station.extra"), extra, tr("scc_processing.gui.station.extra.tip"));
+            String amount = tr(
+                enchant ? "scc_processing.gui.station.keep" : "scc_processing.gui.station.levels",
+                Integer.valueOf(enchant ? st.keep() : st.maxLevels()));
+            stationMinusButton.describe(amount, null, tr("scc_processing.gui.station.minus.tip"));
+            stationPlusButton.describe(
+                amount,
+                null,
+                tr(enchant ? "scc_processing.gui.station.keep.tip" : "scc_processing.gui.station.levels.tip"));
+            stationSlotButton.label(tr("scc_processing.gui.station.slot." + st.slotMode()));
+            stationSlotButton.describe(
+                tr("scc_processing.gui.station.slot"),
+                tr("scc_processing.gui.station.slot." + st.slotMode()),
+                tr("scc_processing.gui.station.slot.tip"));
+        }
+
+        jeiButton.hidden(tab != TAB_PATTERN);
         jeiButton.icon("eye", shown.alsoJei());
         jeiButton.describe(
             tr("scc_processing.gui.custom.jei"),
             tr(shown.alsoJei() ? "scc_processing.gui.custom.jei.on" : "scc_processing.gui.custom.jei.off"),
             tr("scc_processing.gui.custom.jei.tip"));
+        overviewButton.hidden(tab != TAB_INFO);
+        overviewButton.describe(tr("scc_processing.gui.overview"), null, tr("scc_processing.gui.overview.tip"));
+
+        int route = ROUTE_KINDS[routeKind];
+        for (int f = 0; f < SideModes.FACES; f++) {
+            sideButtons[f].hidden(tab != TAB_ROUTING);
+            sideButtons[f].describe(
+                tr("scc_processing.gui.routing.side", tr(FACE_KEYS[f])),
+                tr(modeNameKey(sideMode(shown, f))) + " - " + tr(kindNameKey(route)),
+                tr("scc_processing.gui.routing.side.tip"));
+        }
+        for (int k = 0; k < kindButtons.length; k++) {
+            kindButtons[k].hidden(tab != TAB_ROUTING);
+            kindButtons[k].selected(k == routeKind);
+            kindButtons[k].describe(tr(kindNameKey(ROUTE_KINDS[k])), null, tr("scc_processing.gui.routing.kind.tip"));
+        }
+        autoSidesButton.hidden(tab != TAB_ROUTING);
+        autoSidesButton.describe(
+            tr("scc_processing.gui.routing.all_auto"),
+            tr(kindNameKey(route)),
+            tr("scc_processing.gui.routing.auto.click"));
+        if (fuelButton != null) {
+            boolean supplyTab = tab == TAB_SUPPLY;
+            boolean fluid = shown.fuelFluid() != null;
+            fuelButton.hidden(!supplyTab);
+            fuelButton.active(ready);
+            fuelButton
+                .describe(tr("scc_processing.gui.supply.fuel"), fuelName(shown), tr("scc_processing.gui.supply.fuel.tip"));
+            String keeps = keepText(shown);
+            fuelMinus.hidden(!supplyTab);
+            fuelMinus.active(
+                ready && (fluid ? shown.fuelFluidKeep() > ProcessingSettings.FUEL_FLUID_KEEP_MIN
+                    : shown.fuelKeep() > ProcessingSettings.FUEL_KEEP_MIN));
+            fuelMinus.describe(keeps, null, tr("scc_processing.gui.supply.amount.tip"));
+            fuelPlus.hidden(!supplyTab);
+            fuelPlus.active(
+                ready && (fluid ? shown.fuelFluidKeep() < ProcessingSettings.FUEL_FLUID_KEEP_MAX
+                    : shown.fuelKeep() < ProcessingSettings.FUEL_KEEP_MAX));
+            fuelPlus.describe(keeps, null, tr("scc_processing.gui.supply.amount.tip"));
+            energyButton.hidden(!supplyTab);
+            energyButton.active(ready);
+            energyButton.selected(shown.fuelEnergy());
+            energyButton.describe(
+                tr("scc_processing.gui.supply.fe"),
+                tr(shown.fuelEnergy() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+                tr("scc_processing.gui.supply.fe.tip"));
+        }
+    }
+
+    private int sideMode(ProcessingSettings shown, int face) {
+        int kind = ROUTE_KINDS[routeKind];
+        return shown.sides()
+            .manual(kind) ? shown.sides()
+                .get(kind, face) : SideModes.AUTO;
     }
 
     private static boolean stationStatusTakesArg(String key) {
@@ -1666,9 +1621,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         if (state == null) {
             text().text(
                 tr("scc_processing.info.empty"),
-                ProcessingCalculatorLayout.MACHINE_X,
-                ProcessingCalculatorLayout.MACHINE_Y,
-                ProcessingCalculatorLayout.MACHINE_W,
+                8,
+                19,
+                IMAGE_W - 16,
                 SccGui.MUTED);
             return;
         }
@@ -1681,26 +1636,26 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         String title = tr("scc_processing.info.title", block.isEmpty() ? tr("scc_processing.gui.nomachine") : block);
         text().text(
             title,
-            ProcessingCalculatorLayout.MACHINE_X,
-            ProcessingCalculatorLayout.MACHINE_Y,
-            ProcessingCalculatorLayout.MACHINE_W - 22,
+            8,
+            19,
+            IMAGE_W - 16 - 22,
             SccGui.TEXT);
         String stateKey = state.structureState();
         String stateText = stateKey.isEmpty() ? tr("scc_processing.info.empty") : tr(stateKey);
         int stateColor = "scc_processing.structure.formed".equals(stateKey) ? SccGui.GOOD : SccGui.WARN;
         text().text(
             tr("scc_processing.info.state", stateText),
-            ProcessingCalculatorLayout.STATUS_X,
-            ProcessingCalculatorLayout.STATUS_Y,
-            ProcessingCalculatorLayout.STATUS_W,
+            8,
+            30,
+            IMAGE_W - 16,
             stateColor);
         List<ProcessingClientState.StructurePart> parts = state.structureParts();
         if (parts.isEmpty()) {
             text().text(
                 tr("scc_processing.info.empty"),
-                ProcessingCalculatorLayout.MACHINE_X,
-                62,
-                ProcessingCalculatorLayout.MACHINE_W,
+                8,
+                45,
+                IMAGE_W - 16,
                 SccGui.MUTED);
             return;
         }
@@ -1714,7 +1669,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         for (int row = 0; row < INFO_ROWS && infoScroll + row < parts.size(); row++) {
             ProcessingClientState.StructurePart part = parts.get(infoScroll + row);
             String role = tr("scc_processing.role." + part.role);
-            int y = 63 + row * 10;
+            int y = 45 + row * 10;
             List<String> flags = new ArrayList<String>();
             if (!part.usable) {
                 flags.add(tr("scc_processing.info.flag_unusable"));
@@ -1755,7 +1710,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     joined.toString());
             }
             text()
-                .text(line, ProcessingCalculatorLayout.MACHINE_X, y, ProcessingCalculatorLayout.MACHINE_W, SccGui.TEXT);
+                .text(line, 8, y, IMAGE_W - 16, SccGui.TEXT);
         }
         if (parts.size() > INFO_ROWS) {
             text().text(
@@ -1764,9 +1719,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     Integer.valueOf(infoScroll + 1),
                     Integer.valueOf(Math.min(parts.size(), infoScroll + INFO_ROWS)),
                     Integer.valueOf(parts.size())),
-                ProcessingCalculatorLayout.MACHINE_X,
+                8,
                 ProcessingCalculatorLayout.INFO_SCROLL_Y,
-                ProcessingCalculatorLayout.MACHINE_W,
+                IMAGE_W - 16,
                 SccGui.MUTED);
         }
     }
@@ -1777,236 +1732,222 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         ProcessingSettings shown = viewSettings();
         if (tab == TAB_INFO) {
             drawInfoTab();
-            return;
-        }
-        if (tab == TAB_MAIN) {
-            String machine = machineName();
-            String machineText = machine.isEmpty() ? tr("scc_processing.gui.nomachine")
-                : tr("scc_processing.gui.machine", machine);
-            text().text(
-                machineText,
-                ProcessingCalculatorLayout.MACHINE_X,
-                ProcessingCalculatorLayout.MACHINE_Y,
-                ProcessingCalculatorLayout.MACHINE_TEXT_W,
-                SccGui.TEXT);
-            if (tier() == SccTier.SINGULARITY) {
-                int step = dilationStep();
-                String dilationLabel = tr(
-                    "scc_processing.gui.dilation.short",
-                    Integer.valueOf(ProcessingDilation.factor(step)));
-                text().text(
-                    dilationLabel,
-                    ProcessingCalculatorLayout.DILATION_X + 2,
-                    ProcessingCalculatorLayout.DILATION_Y + 2,
-                    ProcessingCalculatorLayout.DILATION_W - 4,
-                    chrononStarved() ? SccGui.BAD : SccGui.TEXT);
-            }
-
-            String status = statusName();
-            String statusText = tr(statusKey(status));
-            int machineCount = stepMachines();
-            if (machineCount > 0) {
-                statusText = statusText + "  " + tr("scc_processing.gui.step_machines", Integer.valueOf(machineCount));
-            }
-            int statusColor = working() ? SccGui.GOOD : SccGui.MUTED;
-            text().text(
-                statusText,
-                ProcessingCalculatorLayout.STATUS_X,
-                ProcessingCalculatorLayout.STATUS_Y,
-                ProcessingCalculatorLayout.STATUS_W,
-                statusColor);
-            String pageText = tr("scc_processing.gui.page", Integer.valueOf(page + 1), Integer.valueOf(pageCount()));
-            text().text(
-                pageText,
-                ProcessingCalculatorLayout.PAGE_X,
-                ProcessingCalculatorLayout.PAGE_Y,
-                ProcessingCalculatorLayout.PAGE_W,
-                SccGui.MUTED);
-
-            long target = target();
-            long delivered = delivered();
-            String message = message();
-            boolean failed = status.startsWith("FAILED") || status.equals("STORAGE_FULL");
-            int station = stationKind();
-            if (station != TableStation.NONE) {
-                TableStation st = stationConfig();
-                String itemLabel = st.item() == null ? tr("scc_processing.gui.station.item") : displayKey(st.item());
-                text().text(
-                    itemLabel,
-                    ProcessingCalculatorLayout.STATION_ITEM_X + 2,
-                    ProcessingCalculatorLayout.STATION_Y + 2,
-                    ProcessingCalculatorLayout.STATION_ITEM_W - 4,
-                    SccGui.TEXT);
-                if (station == TableStation.ANVIL) {
-                    String extraLabel = st.extra() == null ? tr("scc_processing.gui.station.extra")
-                        : displayKey(st.extra());
-                    text().text(
-                        extraLabel,
-                        ProcessingCalculatorLayout.STATION_EXTRA_X + 2,
-                        ProcessingCalculatorLayout.STATION_Y + 2,
-                        ProcessingCalculatorLayout.STATION_EXTRA_W - 4,
-                        SccGui.TEXT);
-                }
-                String value = station == TableStation.ENCHANT ? Integer.toString(st.keep())
-                    : Integer.toString(st.maxLevels());
-                text().text(
-                    value,
-                    ProcessingCalculatorLayout.STATION_VALUE_X,
-                    ProcessingCalculatorLayout.STATION_Y + 2,
-                    ProcessingCalculatorLayout.STATION_VALUE_W,
-                    SccGui.TEXT);
-                if (station == TableStation.ENCHANT) {
-                    text().text(
-                        tr("scc_processing.gui.station.slot." + st.slotMode()),
-                        ProcessingCalculatorLayout.STATION_SLOT_X + 2,
-                        ProcessingCalculatorLayout.STATION_Y + 2,
-                        ProcessingCalculatorLayout.STATION_SLOT_W - 4,
-                        SccGui.TEXT);
-                }
-                String stationKey = st.statusKey();
-                String stationStatus;
-                if (stationKey == null || stationKey.isEmpty()) {
-                    stationStatus = tr(
-                        station == TableStation.ENCHANT ? "scc_processing.station.enchant.idle"
-                            : "scc_processing.station.anvil.idle");
-                } else if (stationStatusTakesArg(stationKey)) {
-                    stationStatus = tr(stationKey, Integer.valueOf(st.statusArg()));
-                } else {
-                    stationStatus = tr(stationKey);
-                }
-                int stationColor = st.statusLevel() >= 2 ? SccGui.BAD
-                    : st.statusLevel() == 1 ? SccGui.GOOD : SccGui.MUTED;
-                text().text(
-                    stationStatus,
-                    ProcessingCalculatorLayout.MESSAGE_X,
-                    ProcessingCalculatorLayout.MESSAGE_Y,
-                    ProcessingCalculatorLayout.MESSAGE_W,
-                    stationColor);
-            } else if (!message.isEmpty() && showsReasonStatus(status)) {
-                text().text(
-                    message,
-                    ProcessingCalculatorLayout.MESSAGE_X,
-                    ProcessingCalculatorLayout.MESSAGE_Y,
-                    ProcessingCalculatorLayout.MESSAGE_W,
-                    failed ? SccGui.BAD : SccGui.WARN);
-            } else if (working() || status.equals("DONE") || failed) {
-                long eta = etaTicks();
-                String progress = eta >= 0L
-                    ? tr(
-                        "scc_processing.gui.progress_eta",
-                        Long.valueOf(delivered),
-                        Long.valueOf(target),
-                        ProcessingTime.formatTicks(eta))
-                    : tr("scc_processing.gui.progress", Long.valueOf(delivered), Long.valueOf(target));
-                text().text(
-                    progress,
-                    ProcessingCalculatorLayout.MESSAGE_X,
-                    ProcessingCalculatorLayout.MESSAGE_Y,
-                    ProcessingCalculatorLayout.MESSAGE_W,
-                    SccGui.ACCENT);
-            }
-            if (station == TableStation.NONE) {
-                String batch = tr("scc_processing.gui.batch", Integer.valueOf(shown.batchMultiplier()));
-                text().text(
-                    batch,
-                    ProcessingCalculatorLayout.BATCH_LABEL_X,
-                    ProcessingCalculatorLayout.BATCH_LABEL_Y,
-                    ProcessingCalculatorLayout.BATCH_LABEL_W,
-                    SccGui.TEXT);
-                String priority = tr("scc_processing.gui.priority", Integer.valueOf(shown.priority()));
-                text().text(
-                    priority,
-                    ProcessingCalculatorLayout.PRIORITY_LABEL_X,
-                    ProcessingCalculatorLayout.PRIORITY_LABEL_Y,
-                    ProcessingCalculatorLayout.PRIORITY_LABEL_W,
-                    SccGui.TEXT);
-            }
-            text().text(
-                tr("scc_processing.gui.modules"),
-                ProcessingCalculatorLayout.MODULE_LABEL_X,
-                ProcessingCalculatorLayout.MODULE_LABEL_Y,
-                ProcessingCalculatorLayout.MODULE_LABEL_W,
-                SccGui.MUTED);
-            return;
-        }
-        if (tab == TAB_PATTERN) {
-            RecipeBook book = recipes();
-            int used = book == null ? 0 : book.count(tier());
-            text().text(
-                tr("scc_processing.gui.proc.recipes.title", Integer.valueOf(used), Integer.valueOf(slotsForTier())),
-                8,
-                ProcessingCalculatorLayout.PATTERN_TITLE_Y,
-                IMAGE_W - 16,
-                SccGui.ACCENT);
-            if (used == 0) {
-                text().wrapped(tr("scc_processing.gui.proc.recipes.none"), 8, 50, IMAGE_W - 16, 2, SccGui.MUTED, 9);
-            } else {
-                List<Integer> usedSlots = usedSlots();
-                for (int row = 0; row < PATTERN_ROWS; row++) {
-                    int index = patternScroll + row;
-                    if (index >= usedSlots.size()) {
-                        break;
-                    }
-                    TaughtRecipe recipe = book == null ? null
-                        : book.get(
-                            usedSlots.get(index)
-                                .intValue());
-                    if (recipe == null) {
-                        continue;
-                    }
-                    int y = ProcessingCalculatorLayout.PATTERN_ROW_Y
-                        + row * ProcessingCalculatorLayout.PATTERN_ROW_STEP;
-                    text().text(Integer.toString(recipe.outputCount()), 12, y + 5, 14, SccGui.COUNT_TEXT);
-                    if (recipe.ingredients()
-                        .size() > 3) {
-                        String more = "+" + (recipe.ingredients()
-                            .size() - 3);
-                        text().text(more, 61, y + 5, 14, SccGui.MUTED);
-                    }
-                }
-            }
-            String newRecipe = tr("scc_processing.gui.custom.new");
-            boolean full = used >= slotsForTier();
-            text().centered(
-                newRecipe,
-                8,
-                ProcessingCalculatorLayout.PATTERN_NEW_Y + 5,
-                ProcessingCalculatorLayout.PATTERN_NEW_W,
-                full ? SccGui.MUTED : SccGui.TEXT);
         } else if (tab == TAB_ROUTING) {
             drawRoutingTab(shown);
         } else if (tab == TAB_SUPPLY) {
             drawSupplyTab(shown);
+        } else if (tab == TAB_PATTERN) {
+            drawPatternTab();
+        } else {
+            drawMachineTab();
         }
     }
 
-    private void drawRoutingTab(ProcessingSettings shown) {
+    private void drawMachineTab() {
+        boolean found = machineStack() != null || manualPick();
+        int station = stationKind();
         text().text(
-            tr("scc_processing.gui.routing.title"),
+            shownMachineName(),
+            ProcessingCalculatorLayout.NAME_X,
+            ProcessingCalculatorLayout.NAME_Y,
+            ProcessingCalculatorLayout.NAME_W,
+            found ? SccGui.GOOD : SccGui.BAD);
+        if (found) {
+            text().text(
+                tr(
+                    station != TableStation.NONE ? "scc_processing.gui.ready.station"
+                        : manualPick() ? "scc_processing.gui.ready.manual" : "scc_processing.gui.ready"),
+                ProcessingCalculatorLayout.NAME_X,
+                ProcessingCalculatorLayout.NAME_Y + 10,
+                ProcessingCalculatorLayout.NAME_W,
+                StarFx.onStage(SccGui.MUTED));
+        }
+        text().text(
+            tr("scc_processing.gui.modules"),
             8,
-            ProcessingCalculatorLayout.ROUTING_TITLE_Y,
+            moduleSlotY() + 4,
+            ProcessingCalculatorLayout.moduleSlotX(0) - 12,
+            SccGui.MUTED);
+        if (station == TableStation.NONE) {
+            text().text(tr("scc_processing.gui.batch.name"), 8, ProcessingCalculatorLayout.BATCH_Y + 3, 40, SccGui.MUTED);
+            text().text(
+                tr("scc_processing.gui.priority.name"),
+                ProcessingCalculatorLayout.PRIORITY_LABEL_X,
+                ProcessingCalculatorLayout.BATCH_Y + 3,
+                ProcessingCalculatorLayout.PRIORITY_LABEL_W,
+                SccGui.MUTED);
+        } else {
+            TableStation st = stationConfig();
+            text().centered(
+                Integer.toString(station == TableStation.ENCHANT ? st.keep() : st.maxLevels()),
+                ProcessingCalculatorLayout.STATION_MINUS_X + 14,
+                ProcessingCalculatorLayout.STATION_Y + 3,
+                ProcessingCalculatorLayout.STATION_PLUS_X - ProcessingCalculatorLayout.STATION_MINUS_X - 14,
+                st.item() == null ? SccGui.MUTED : SccGui.ACCENT);
+        }
+        List<String> now = statusLines();
+        int width = IMAGE_W - 16;
+        String head = tr("scc_processing.gui.now") + " ";
+        int headWidth = fontRendererObj.getStringWidth(head);
+        text().text(head, 8, statusY(), headWidth, SccGui.MUTED);
+        text().text(now.get(0), 8 + headWidth, statusY(), width - headWidth, statusColor());
+        if (now.size() > 1 && station == TableStation.NONE) {
+            text().text(now.get(1), 8, statusY() + 10, width, SccGui.ACCENT);
+        }
+    }
+
+    private int statusColor() {
+        String status = statusName();
+        if (stationKind() != TableStation.NONE) {
+            int level = stationConfig().statusLevel();
+            return level >= 2 ? SccGui.BAD : level == 1 ? SccGui.GOOD : SccGui.MUTED;
+        }
+        if (status.startsWith("FAILED") || status.equals("STORAGE_FULL")) {
+            return SccGui.BAD;
+        }
+        return showsReasonStatus(status) ? SccGui.WARN : working() ? SccGui.GOOD : SccGui.TEXT;
+    }
+
+    /** What happens now: the state first, then the amounts or the reason. */
+    private List<String> statusLines() {
+        List<String> lines = new ArrayList<String>();
+        int kind = stationKind();
+        if (kind != TableStation.NONE) {
+            TableStation st = stationConfig();
+            String key = st.statusKey();
+            if (key == null || key.isEmpty()) {
+                key = kind == TableStation.ENCHANT ? "scc_processing.station.enchant.idle"
+                    : "scc_processing.station.anvil.idle";
+            }
+            lines.add(stationStatusTakesArg(key) ? tr(key, Integer.valueOf(st.statusArg())) : tr(key));
+            return lines;
+        }
+        String status = statusName();
+        lines.add(tr(statusKey(status)));
+        if (showsReasonStatus(status) && !message().isEmpty()) {
+            lines.add(message());
+        }
+        if (working() || status.equals("DONE")) {
+            long eta = etaTicks();
+            lines.add(
+                eta >= 0L
+                    ? tr(
+                        "scc_processing.gui.progress_eta",
+                        Long.valueOf(delivered()),
+                        Long.valueOf(target()),
+                        ProcessingTime.formatTicks(eta))
+                    : tr("scc_processing.gui.progress", Long.valueOf(delivered()), Long.valueOf(target())));
+        }
+        return lines;
+    }
+
+    private void drawPatternTab() {
+        RecipeBook book = recipes();
+        int used = book == null ? 0 : book.count(tier());
+        text().text(
+            tr("scc_processing.gui.proc.recipes.title", Integer.valueOf(used), Integer.valueOf(slotsForTier())),
+            8,
+            ProcessingCalculatorLayout.PATTERN_TITLE_Y,
             IMAGE_W - 16,
             SccGui.ACCENT);
-        for (int k = 0; k < ROUTE_KINDS.length; k++) {
-            int kind = ROUTE_KINDS[k];
-            int labelY = k == 0 ? ProcessingCalculatorLayout.ROUTING_LABEL_Y0
-                : ProcessingCalculatorLayout.ROUTING_LABEL_Y1;
-            int buttonY = k == 0 ? ProcessingCalculatorLayout.ROUTING_BUTTON_Y0
-                : ProcessingCalculatorLayout.ROUTING_BUTTON_Y1;
-            text().text(tr(kindNameKey(kind)), 8, labelY, IMAGE_W - 16, SccGui.TEXT);
-            boolean auto = !shown.sides()
-                .manual(kind);
-            for (int f = 0; f < SideModes.FACES; f++) {
-                int mode = auto ? SideModes.AUTO
-                    : shown.sides()
-                        .get(kind, f);
-                String label = tr(modeShortKey(mode));
-                int color = mode == SideModes.AUTO || mode == SideModes.OFF ? SccGui.MUTED : SccGui.TEXT;
-                text().centered(label, 8 + f * 27, buttonY + 3, 25, color);
+        if (used == 0) {
+            text().wrapped(tr("scc_processing.gui.proc.recipes.none"), 8, 34, IMAGE_W - 16, 2, SccGui.MUTED, 9);
+        } else {
+            List<Integer> usedSlots = usedSlots();
+            for (int row = 0; row < PATTERN_ROWS; row++) {
+                int index = patternScroll + row;
+                if (index >= usedSlots.size()) {
+                    break;
+                }
+                TaughtRecipe recipe = book == null ? null
+                    : book.get(
+                        usedSlots.get(index)
+                            .intValue());
+                if (recipe == null) {
+                    continue;
+                }
+                int y = ProcessingCalculatorLayout.PATTERN_ROW_Y
+                    + row * ProcessingCalculatorLayout.PATTERN_ROW_STEP;
+                text().text(Integer.toString(recipe.outputCount()), 12, y + 5, 14, SccGui.COUNT_TEXT);
+                if (recipe.ingredients()
+                    .size() > 3) {
+                    String more = "+" + (recipe.ingredients()
+                        .size() - 3);
+                    text().text(more, 61, y + 5, 14, SccGui.MUTED);
+                }
             }
         }
-        String hint = tr("scc_processing.gui.routing.hint");
-        text().wrapped(hint, 8, ProcessingCalculatorLayout.ROUTING_HINT_Y, IMAGE_W - 16, 2, SccGui.MUTED, 9);
+        String newRecipe = tr("scc_processing.gui.custom.new");
+        boolean full = used >= slotsForTier();
+        text().centered(
+            newRecipe,
+            8,
+            ProcessingCalculatorLayout.PATTERN_NEW_Y + 5,
+            ProcessingCalculatorLayout.PATTERN_NEW_W,
+            full ? SccGui.MUTED : SccGui.TEXT);
+    }
+
+    private static int modeColor(int mode) {
+        switch (mode) {
+            case SideModes.IN:
+                return 0xFF4F8DF5;
+            case SideModes.OUT:
+                return 0xFFF29B4B;
+            case SideModes.BOTH:
+                return 0xFF58C98A;
+            case SideModes.FUEL:
+                return 0xFFD9573F;
+            default:
+                return SccGui.BORDER;
+        }
+    }
+
+    /** The unfolded machine: every side stands where it is on the block, in the colour of its use. */
+    private void drawRoutingTab(ProcessingSettings shown) {
+        text().text(shownMachineName(), 8, 19, IMAGE_W - 16, SccGui.TEXT);
+        World world = clientWorld();
+        TileEntityProcessingCalculator tile = clientTile();
+        Block front = tile == null || machineStack() == null ? null
+            : world.getBlock(tile.targetX(), tile.targetY(), tile.targetZ());
+        for (int f = 0; f < SideModes.FACES; f++) {
+            int x = ProcessingCalculatorLayout.sideX(f);
+            int y = ProcessingCalculatorLayout.sideY(f);
+            int size = ProcessingCalculatorLayout.SIDE_CELL;
+            int mode = sideMode(shown, f);
+            IIcon face = null;
+            try {
+                face = front == null ? null : front.getIcon(world, tile.targetX(), tile.targetY(), tile.targetZ(), f);
+            } catch (Throwable ignored) {
+                // A foreign block without a picture for this side keeps the plain button.
+            }
+            if (face != null) {
+                mc.getTextureManager()
+                    .bindTexture(TextureMap.locationBlocksTexture);
+                GL11.glColor4f(0.5F, 0.5F, 0.5F, 1.0F);
+                drawTexturedModelRectFromIcon(x + 2, y + 2, face, size - 4, size - 4);
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            }
+            int color = modeColor(mode);
+            SccGui.rect(x, y, x + size, y + 2, color);
+            SccGui.rect(x, y + size - 2, x + size, y + size, color);
+            SccGui.rect(x, y + 2, x + 2, y + size - 2, color);
+            SccGui.rect(x + size - 2, y + 2, x + size, y + size - 2, color);
+            String label = tr(modeShortKey(mode));
+            fontRendererObj.drawStringWithShadow(
+                label,
+                x + (size - fontRendererObj.getStringWidth(label)) / 2 + 1,
+                y + 8,
+                mode == SideModes.OFF ? 0xFF9AA4B2 : 0xFFFFFFFF);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+        text().wrapped(
+            tr("scc_processing.gui.routing.hint"),
+            8,
+            ProcessingCalculatorLayout.ROUTING_HINT_Y,
+            IMAGE_W - 16,
+            4,
+            SccGui.MUTED,
+            9);
     }
 
     private static String keepText(ProcessingSettings shown) {
@@ -2204,208 +2145,123 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
     @Override
     protected void drawOverlay(int mouseX, int mouseY) {
-        if (!modalOpen()) {
-            if (tab == TAB_MAIN) {
-                String status = statusName();
-                String msg = message();
-                boolean failed = status.startsWith("FAILED") || status.equals("STORAGE_FULL");
-                boolean overMessage = mouseX >= guiLeft + 8 && mouseX < guiLeft + IMAGE_W - 8
-                    && mouseY >= guiTop + 134
-                    && mouseY < guiTop + 146;
-                boolean overStatus = mouseX >= guiLeft + 8 && mouseX < guiLeft + 112
-                    && mouseY >= guiTop + 44
-                    && mouseY < guiTop + 55;
-                if ((overMessage || overStatus) && (stepMachines() > 0 || etaTicks() >= 0L)) {
+        if (modalOpen()) {
+            return;
+        }
+        int hoveredTab = tabIndexAt(mouseX, mouseY);
+        if (hoveredTab >= 0) {
+            String key = "scc_processing.tab." + tabKey(hoveredTab);
+            drawTooltip(Arrays.asList("\u00a7f" + tr(key), "\u00a77" + tr(key + ".tip")), mouseX, mouseY);
+            return;
+        }
+        int module = moduleSlotAt(mouseX, mouseY);
+        if (module >= 0) {
+            boolean in = viewSettings().hasModule(MODULE_BITS[module]);
+            drawTooltip(
+                Arrays.asList(
+                    "\u00a7f" + tr("scc_processing.module." + MODULE_KEYS[module]),
+                    (in ? "\u00a76" : "\u00a7b") + tr(in ? "scc_processing.module.in" : "scc_processing.module.missing"),
+                    "\u00a77" + tr("scc_processing.module." + MODULE_KEYS[module] + ".tip"),
+                    "\u00a78" + tr(in ? "scc_processing.module.remove" : "scc_processing.module.add")),
+                mouseX,
+                mouseY);
+            return;
+        }
+        ProcessingClientState.Snapshot supply = tab == TAB_SUPPLY ? snapshot() : null;
+        if (supply != null && supply.feRoom() > 0L
+            && mouseX >= guiLeft + ProcessingCalculatorLayout.SUPPLY_BAR_X
+            && mouseX
+                < guiLeft + ProcessingCalculatorLayout.SUPPLY_BAR_X + ProcessingCalculatorLayout.SUPPLY_BAR_W
+            && mouseY >= guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y
+            && mouseY < guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y + 14) {
+            drawTooltip(
+                java.util.Collections.singletonList(
+                    tr(
+                        "scc_processing.gui.supply.fe.level",
+                        SccGui.num(supply.feInside()),
+                        SccGui.num(supply.feRoom()))),
+                mouseX,
+                mouseY);
+            return;
+        }
+        if (tab == TAB_PATTERN) {
+            for (int row = 0; row < PATTERN_ROWS; row++) {
+                int index = patternScroll + row;
+                int ly = mouseY - guiTop;
+                int rowY = guiTop + ProcessingCalculatorLayout.PATTERN_ROW_Y
+                    + row * ProcessingCalculatorLayout.PATTERN_ROW_STEP;
+                if (mouseY >= rowY && mouseY < rowY + 20 && mouseX >= guiLeft && mouseX < guiLeft + IMAGE_W) {
                     List<String> lines = new ArrayList<String>();
-                    if (showsReasonStatus(status) && !msg.isEmpty()) {
-                        lines.add((failed ? "\u00a7c" : "\u00a76") + msg);
+                    if (mouseX >= guiLeft + 130 && mouseX < guiLeft + 146) {
+                        lines.add("\u00a7f" + tr("scc_processing.gui.proc.recipes.edit"));
+                    } else if (mouseX >= guiLeft + 148 && mouseX < guiLeft + 164) {
+                        lines.add("\u00a7f" + tr("scc_processing.gui.proc.recipes.delete"));
+                        lines.add("\u00a77" + tr("scc_processing.gui.proc.recipes.delete.tip"));
+                    } else {
+                        List<Integer> used = usedSlots();
+                        if (index < used.size()) {
+                            RecipeBook book = recipes();
+                            TaughtRecipe recipe = book == null ? null
+                                : book.get(
+                                    used.get(index)
+                                        .intValue());
+                            if (recipe != null) {
+                                ItemStack out = recipeIcon(recipe);
+                                if (recipe.flow() != null && !recipe.flow()
+                                    .name()
+                                    .isEmpty()) {
+                                    lines.add(
+                                        "\u00a7b" + recipe.flow()
+                                            .name());
+                                }
+                                lines.add(
+                                    "\u00a7f" + (out == null ? recipe.output()
+                                        .toString() : out.getDisplayName()));
+                                lines.add(
+                                    "\u00a77" + tr(
+                                        "scc_processing.gui.proc.recipes.tip",
+                                        Integer.valueOf(recipe.outputCount())));
+                            }
+                        }
                     }
-                    lines.addAll(jobDetailLines());
                     if (!lines.isEmpty()) {
                         drawTooltip(lines, mouseX, mouseY);
                         return;
                     }
                 }
-                if (showsReasonStatus(status) && !msg.isEmpty() && overMessage) {
-                    drawTooltip(
-                        java.util.Collections.singletonList((failed ? "\u00a7c" : "\u00a76") + msg),
-                        mouseX,
-                        mouseY);
-                    return;
-                }
             }
-            ProcessingClientState.Snapshot supply = tab == TAB_SUPPLY ? snapshot() : null;
-            if (supply != null && supply.feRoom() > 0L
-                && mouseX >= guiLeft + ProcessingCalculatorLayout.SUPPLY_BAR_X
-                && mouseX
-                    < guiLeft + ProcessingCalculatorLayout.SUPPLY_BAR_X + ProcessingCalculatorLayout.SUPPLY_BAR_W
-                && mouseY >= guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y
-                && mouseY < guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y + 14) {
+            if (mouseY >= guiTop + ProcessingCalculatorLayout.PATTERN_NEW_Y
+                && mouseY
+                    < guiTop + ProcessingCalculatorLayout.PATTERN_NEW_Y + ProcessingCalculatorLayout.PATTERN_NEW_H
+                && mouseX >= guiLeft + ProcessingCalculatorLayout.PATTERN_NEW_X
+                && mouseX < guiLeft + ProcessingCalculatorLayout.PATTERN_NEW_X
+                    + ProcessingCalculatorLayout.PATTERN_NEW_W) {
+                boolean full = usedSlots().size() >= slotsForTier();
                 drawTooltip(
                     java.util.Collections.singletonList(
-                        tr(
-                            "scc_processing.gui.supply.fe.level",
-                            SccGui.num(supply.feInside()),
-                            SccGui.num(supply.feRoom()))),
+                        full ? "\u00a77"
+                            + tr("scc_processing.gui.proc.recipes.full", Integer.valueOf(slotsForTier()))
+                            : "\u00a77" + tr("scc_processing.gui.proc.recipes.new.tip")),
                     mouseX,
                     mouseY);
                 return;
             }
-            int hoveredTab = tabIndexAt(mouseX, mouseY);
-            if (hoveredTab >= 0) {
-                drawTooltip(
-                    java.util.Collections.singletonList(
-                        "\u00a7f" + tr(
-                            hoveredTab == TAB_MAIN ? "scc_processing.tab.main"
-                                : hoveredTab == TAB_ROUTING ? "scc_processing.tab.routing"
-                                    : hoveredTab == TAB_SUPPLY ? "scc_processing.tab.supply"
-                                        : "scc_processing.tab.pattern")),
-                    mouseX,
-                    mouseY);
-                return;
-            }
-            if (tab == TAB_PATTERN) {
-                for (int row = 0; row < PATTERN_ROWS; row++) {
-                    int index = patternScroll + row;
-                    int ly = mouseY - guiTop;
-                    int rowY = topPos() + ProcessingCalculatorLayout.PATTERN_ROW_Y
-                        + row * ProcessingCalculatorLayout.PATTERN_ROW_STEP;
-                    if (mouseY >= rowY && mouseY < rowY + 20 && mouseX >= guiLeft && mouseX < guiLeft + IMAGE_W) {
-                        List<String> lines = new ArrayList<String>();
-                        if (mouseX >= guiLeft + 130 && mouseX < guiLeft + 146) {
-                            lines.add("\u00a7f" + tr("scc_processing.gui.proc.recipes.edit"));
-                        } else if (mouseX >= guiLeft + 148 && mouseX < guiLeft + 164) {
-                            lines.add("\u00a7f" + tr("scc_processing.gui.proc.recipes.delete"));
-                            lines.add("\u00a77" + tr("scc_processing.gui.proc.recipes.delete.tip"));
-                        } else {
-                            List<Integer> used = usedSlots();
-                            if (index < used.size()) {
-                                RecipeBook book = recipes();
-                                TaughtRecipe recipe = book == null ? null
-                                    : book.get(
-                                        used.get(index)
-                                            .intValue());
-                                if (recipe != null) {
-                                    ItemStack out = recipeIcon(recipe);
-                                    if (recipe.flow() != null && !recipe.flow()
-                                        .name()
-                                        .isEmpty()) {
-                                        lines.add(
-                                            "\u00a7b" + recipe.flow()
-                                                .name());
-                                    }
-                                    lines.add(
-                                        "\u00a7f" + (out == null ? recipe.output()
-                                            .toString() : out.getDisplayName()));
-                                    lines.add(
-                                        "\u00a77" + tr(
-                                            "scc_processing.gui.proc.recipes.tip",
-                                            Integer.valueOf(recipe.outputCount())));
-                                }
-                            }
-                        }
-                        if (!lines.isEmpty()) {
-                            drawTooltip(lines, mouseX, mouseY);
-                            return;
-                        }
-                    }
-                }
-                if (mouseY >= guiTop + ProcessingCalculatorLayout.PATTERN_NEW_Y
-                    && mouseY
-                        < guiTop + ProcessingCalculatorLayout.PATTERN_NEW_Y + ProcessingCalculatorLayout.PATTERN_NEW_H
-                    && mouseX >= guiLeft + ProcessingCalculatorLayout.PATTERN_NEW_X
-                    && mouseX < guiLeft + ProcessingCalculatorLayout.PATTERN_NEW_X
-                        + ProcessingCalculatorLayout.PATTERN_NEW_W) {
-                    boolean full = usedSlots().size() >= slotsForTier();
-                    drawTooltip(
-                        java.util.Collections.singletonList(
-                            full ? "\u00a77"
-                                + tr("scc_processing.gui.proc.recipes.full", Integer.valueOf(slotsForTier()))
-                                : "\u00a77" + tr("scc_processing.gui.proc.recipes.new.tip")),
-                        mouseX,
-                        mouseY);
-                    return;
-                }
-            }
-            if (tab == TAB_MAIN) {
-                int module = moduleSlotAt(mouseX, mouseY);
-                if (module >= 0) {
-                    int bit = MODULE_BITS[module];
-                    drawTooltip(
-                        java.util.Collections.singletonList(
-                            "\u00a7f" + tr(
-                                bit == ProcessingSettings.MODULE_ROUTING ? "scc_processing.module.routing"
-                                    : bit == ProcessingSettings.MODULE_SUPPLY ? "scc_processing.module.supply"
-                                        : "scc_processing.module.pattern")),
-                        mouseX,
-                        mouseY);
-                    return;
-                }
-            }
-            if (drawButtonTooltip(mouseX, mouseY)) {
-                return;
-            }
-            if (drawRailTooltip(mouseX, mouseY)) {
-                return;
-            }
         }
-        int slot = recipeSlotAt(mouseX, mouseY);
-        if (slot >= 0) {
-            RecipeBook book = recipes();
-            TaughtRecipe recipe = book == null ? null : book.get(slot);
-            if (recipe != null) {
-                List<String> lines = new ArrayList<String>();
-                ItemStack output = recipeIcon(recipe);
-                if (recipe.flow() != null && !recipe.flow()
-                    .name()
-                    .isEmpty()) {
-                    lines.add(
-                        "\u00a7b" + recipe.flow()
-                            .name());
-                }
-                lines.add(
-                    "\u00a7f" + (output == null ? recipe.output()
-                        .toString() : output.getDisplayName()));
-                lines.add("\u00a77" + tr("scc_processing.gui.tooltip_slot", Integer.valueOf(slot + 1)));
-                lines.add("\u00a77" + tr("scc_processing.gui.tooltip_recipe", recipe.id()));
-                lines.add("\u00a77" + tr("scc_processing.gui.tooltip_machine", recipe.machineType()));
-                if (!recipe.fluidIngredients()
-                    .isEmpty()) {
-                    lines.add(
-                        "\u00a79" + tr(
-                            "scc_processing.gui.tooltip_fluids",
-                            Integer.valueOf(
-                                recipe.fluidIngredients()
-                                    .size())));
-                }
-                if (!recipe.fluidOutputs()
-                    .isEmpty()) {
-                    lines.add(
-                        "\u00a79" + tr(
-                            "scc_processing.gui.tooltip_fluid_outputs",
-                            Integer.valueOf(
-                                recipe.fluidOutputs()
-                                    .size())));
-                }
-                if (!recipe.byproducts()
-                    .isEmpty()) {
-                    lines.add(
-                        "\u00a76" + tr(
-                            "scc_processing.gui.tooltip_byproducts",
-                            Integer.valueOf(
-                                recipe.byproducts()
-                                    .size())));
-                }
-                if (recipe.selfConsuming()) {
-                    lines
-                        .add("\u00a76" + tr("scc_processing.gui.self_consuming", Long.valueOf(recipe.netGainPerRun())));
-                }
-                drawTooltip(lines, mouseX, mouseY);
-            }
+        if (drawButtonTooltip(mouseX, mouseY) || drawRailTooltip(mouseX, mouseY)) {
+            return;
         }
-    }
-
-    private int topPos() {
-        return guiTop;
+        if (tab == TAB_MAIN && inside(mouseX, mouseY, 14, 20, 118, 30)) {
+            drawTooltip(
+                Arrays.asList("\u00a7f" + shownMachineName(), "\u00a77" + tr("scc_processing.gui.manual.click")),
+                mouseX,
+                mouseY);
+        } else if (tab == TAB_MAIN && inside(mouseX, mouseY, 8, statusY() - 1, IMAGE_W - 16, 22)) {
+            List<String> lines = statusLines();
+            lines.set(0, "\u00a7f" + lines.get(0));
+            for (String line : jobDetailLines()) {
+                lines.add("\u00a77" + line);
+            }
+            drawTooltip(lines, mouseX, mouseY);
+        }
     }
 }

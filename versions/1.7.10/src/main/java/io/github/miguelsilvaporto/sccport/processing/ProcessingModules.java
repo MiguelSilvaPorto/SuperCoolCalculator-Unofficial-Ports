@@ -164,6 +164,17 @@ public final class ProcessingModules {
         return player.capabilities != null && player.capabilities.isCreativeMode;
     }
 
+    /** Takes one module out of the storage when the player carries none. */
+    public static boolean takeFromNetwork(io.github.miguelsilvaporto.sccport.storage.NetworkView view, int bit) {
+        ProcessingModuleItem wanted = item(bit);
+        if (view == null || wanted == null || !isRegistered(bit)) {
+            return false;
+        }
+        ItemStack got = view
+            .extract(io.github.miguelsilvaporto.sccport.storage.ItemKey.of(new ItemStack(wanted, 1)), 1, false);
+        return got != null && got.stackSize > 0;
+    }
+
     /** Gives a removed module back to the player, dropping it when the inventory is full. */
     /**
      * Puts one module of this stack into the calculator, by Shift-click or by clicking the block with it; the stack is
