@@ -92,6 +92,31 @@ class JobViewsTest {
     }
 
     @Test
+    void processingJobAppearsInTheSameCommonViewAndDetailText() {
+        Item input = JobTestSupport.item();
+        Item output = JobTestSupport.item();
+        CraftPlan plan = plan(input, output, 2);
+        io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob job =
+            io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob
+                .create(555L, 1, 2, 3, "alice", plan);
+        assertNotNull(job, "table plan creates a processing job");
+        job.setOrigin("order");
+        job.setBorn(10L);
+        JobView view = JobCatalog.processingView(null, null, job);
+        assertNotNull(view);
+        assertEquals(555L, view.id);
+        assertEquals(JobSource.PROCESSING, view.source);
+        assertEquals("order", view.origin);
+        assertEquals("alice", view.owner);
+        assertEquals(2L, view.amount);
+        assertEquals(1, view.stepCount);
+        String detail = JobDetails.detailText(view);
+        assertTrue(detail.startsWith("d|555|"), detail);
+        assertTrue(detail.contains("|alice"), detail);
+        assertTrue(detail.contains("s|0|"), detail);
+    }
+
+    @Test
     void endLogKeepsNewestFinishedDetailForOwnerOnly() {
         DistributorTestWorld world = DistributorTestWorld.create();
         Item output = JobTestSupport.item();

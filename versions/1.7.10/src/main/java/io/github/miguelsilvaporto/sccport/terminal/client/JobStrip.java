@@ -15,11 +15,14 @@ import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
+
+import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -393,7 +396,20 @@ public final class JobStrip {
             int color = colorOf(job.state);
             ItemStack stack = job.item.toStack(1);
             if (itemRender != null && textureManager != null) {
+                boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+                RenderHelper.enableGUIStandardItemLighting();
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                itemRender.zLevel = 200.0F;
                 itemRender.renderItemAndEffectIntoGUI(font, textureManager, stack, cellX + 1, cellY + 1);
+                itemRender.zLevel = 0.0F;
+                RenderHelper.disableStandardItemLighting();
+                if (depth) {
+                    GL11.glEnable(GL11.GL_DEPTH_TEST);
+                } else {
+                    GL11.glDisable(GL11.GL_DEPTH_TEST);
+                }
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             }
             SccGui.count(font, cellX, cellY, TerminalNumbers.shortNumber(job.count), true);
             boolean hover = over(mouseX, mouseY, i);

@@ -639,7 +639,8 @@ The new common view is built by the server's `JobCatalog` from the existing engi
 and direct `JobNotices.direct` for table-only Order/Standing/Logic paths); no second execution
 engine was added. `JobDetails` serializes it in the original line protocol, compressed and bounded
 in `JobDetailResponseMessage`; `JobStrip`, `JobsPanel`, `JobBoardScreen`, `JobToast` and the bell
-show it on the client. Server-side checks and the randomized lifecycle/conservation tests are
-counted in the final report of task 135 rather than repeated here; they assert item and fluid
-conservation under pause, resume, cancel, restart and chunk unload for the processing and crafter
-engines, and the existing order/requester/transfer tests cover their own execution paths.
+show it on the client. Server-side checks and the randomized lifecycle/conservation tests are counted in the final report
+of task 135 rather than repeated here; the new random tests assert item and fluid conservation
+under pause, resume, cancel and restart for the processing and crafter engines, while the existing
+`MachineRandomTest`, `ManyMachinesRandomTest` and crafter reload tests cover chunk unload and
+server restart, and the existing order/requester/transfer tests cover their own execution paths.

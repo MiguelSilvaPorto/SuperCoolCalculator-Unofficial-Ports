@@ -178,7 +178,6 @@ public final class JobToast {
             RenderItem itemRender = RenderItem.getInstance();
             if (itemRender != null) {
                 RenderHelper.enableGUIStandardItemLighting();
-                GL11.glDisable(GL11.GL_LIGHTING);
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
                 OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
                 itemRender.zLevel = 200.0F;
