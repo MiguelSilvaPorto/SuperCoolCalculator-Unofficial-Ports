@@ -43,6 +43,35 @@ public final class NetworkView implements ItemStore {
         return shedGroups;
     }
 
+    /** Where the leading controller writes down who feeds the network and who uses its power. */
+    public interface PowerBook {
+
+        void fed(String source, long amount);
+
+        void drew(String group, long amount);
+    }
+
+    private volatile PowerBook powerBook;
+
+    public void setPowerBook(PowerBook book) {
+        this.powerBook = book;
+    }
+
+    /** Power taken out by a group; a negative amount is power it gave back. */
+    public void bookDraw(String group, long amount) {
+        PowerBook book = powerBook;
+        if (book != null && group != null && amount != 0L) {
+            book.drew(group, amount);
+        }
+    }
+
+    public void bookFed(String source, long amount) {
+        PowerBook book = powerBook;
+        if (book != null && source != null && amount > 0L) {
+            book.fed(source, amount);
+        }
+    }
+
     public static final class Site {
 
         private final Object worldKey;

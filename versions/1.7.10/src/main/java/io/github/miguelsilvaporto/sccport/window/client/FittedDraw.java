@@ -113,6 +113,15 @@ public final class FittedDraw {
         return wrapped;
     }
 
+    /** An item's name beside its 18 pixel slot: one line in the middle, or two lines when it is too long for one. */
+    public void nameBesideSlot(String value, int x, int slotY, int maxWidth, int color) {
+        if (metrics.of(value == null ? "" : value) <= maxWidth) {
+            text(value, x, slotY + 5, maxWidth, color);
+        } else {
+            wrapped(value, x, slotY + 1, maxWidth, 2, color, 9);
+        }
+    }
+
     /** Records a cut region explicitly for text drawn by another path. */
     public void rememberCut(int x, int y, int width, int height, String full) {
         if (full != null && !full.isEmpty()) {

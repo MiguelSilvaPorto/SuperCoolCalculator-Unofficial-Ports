@@ -43,6 +43,7 @@ import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.logic.BlockLogicCalculator;
+import io.github.miguelsilvaporto.sccport.order.NetworkPlanner;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
@@ -263,7 +264,8 @@ public final class ControllerJoin {
             homeless,
             new OrderStates(),
             rules,
-            worker);
+            worker,
+            null);
     }
 
     private static final class LiveTierAccess implements ControllerHooks.TierAccess {
@@ -402,7 +404,8 @@ public final class ControllerJoin {
                 new ControllerDropSink(world, controller),
                 states,
                 ControllerRules.recipeRules(world, view),
-                null);
+                null,
+                world);
         }
     }
 
@@ -537,6 +540,49 @@ public final class ControllerJoin {
         }
     }
 
+    /** Plans with the machines of a live network, or with the given recipes alone where there is no world. */
+    private static final class Planner {
+
+        private final NetworkPlanner network;
+        private final RecipeSource recipes;
+
+        Planner(NetworkPlanner network, RecipeSource recipes) {
+            this.network = network;
+            this.recipes = recipes;
+        }
+
+        RecipeSource source() {
+            return network == null ? recipes : network.source();
+        }
+
+        CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, FluidStore fluids,
+            RecipeRules rules) {
+            if (network != null) {
+                return network.plan(
+                    target,
+                    amount,
+                    stock,
+                    fluids,
+                    Collections.<ItemKey, Long>emptyMap(),
+                    RecipeChoices.NONE,
+                    rules);
+            }
+            return CraftPlanner.plan(
+                target,
+                amount,
+                stock,
+                recipes,
+                fluids,
+                FluidOption.AUTO,
+                Collections.<ItemKey>emptyList(),
+                Collections.<ItemKey, Long>emptyMap(),
+                Collections.<ItemKey>emptySet(),
+                Collections.<String>emptySet(),
+                RecipeChoices.NONE,
+                rules);
+        }
+    }
+
     private static final class JoinAutocrafting implements AsyncAutocrafting {
 
         private static final Map<ItemKey, Long> NO_ITEMS = Collections.emptyMap();
@@ -548,9 +594,11 @@ public final class ControllerJoin {
         private final OrderStates states;
         private final RecipeRules rules;
         private final OrderWorker worker;
+        private final World world;
+        private Planner planner;
 
         JoinAutocrafting(ItemStore items, RecipeSource source, FluidStore fluids, HomelessSink homeless,
-            OrderStates states, RecipeRules rules, OrderWorker worker) {
+            OrderStates states, RecipeRules rules, OrderWorker worker, World world) {
             this.items = items;
             this.source = source;
             this.fluids = fluids == null ? FluidStore.empty() : fluids;
@@ -558,6 +606,17 @@ public final class ControllerJoin {
             this.states = states == null ? new OrderStates() : states;
             this.rules = rules == null ? RecipeRules.EMPTY : rules;
             this.worker = worker;
+            this.world = world;
+        }
+
+        /** The machines of the network are looked up only when there is really something to plan. */
+        private Planner planner() {
+            if (planner == null) {
+                NetworkPlanner network = items instanceof NetworkView ? NetworkPlanner.of(world, (NetworkView) items)
+                    : null;
+                planner = new Planner(network, source);
+            }
+            return planner;
         }
 
         @Override
@@ -588,19 +647,7 @@ public final class ControllerJoin {
                 // craftable part that never adds anything.
                 free.remove(item);
                 ItemStack target = item.toStack(1);
-                CraftPlan full = CraftPlanner.plan(
-                    target,
-                    amount,
-                    free,
-                    source,
-                    fluids,
-                    FluidOption.AUTO,
-                    Collections.<ItemKey>emptyList(),
-                    Collections.<ItemKey, Long>emptyMap(),
-                    Collections.<ItemKey>emptySet(),
-                    Collections.<String>emptySet(),
-                    RecipeChoices.NONE,
-                    rules);
+                CraftPlan full = planner().plan(target, amount, free, fluids, rules);
                 if (full != null && full.isPossible()) {
                     return CraftProbe.of(amount, nonNull(full.getItemsTaken()), NO_ITEMS);
                 }
@@ -612,38 +659,14 @@ public final class ControllerJoin {
                         full == null ? NO_ITEMS : nonNull(full.getMissingItems()),
                         reasonOf(full, "cannot craft " + itemName(item)));
                 }
-                CraftPlan part = CraftPlanner.plan(
-                    target,
-                    best,
-                    free,
-                    source,
-                    fluids,
-                    FluidOption.AUTO,
-                    Collections.<ItemKey>emptyList(),
-                    Collections.<ItemKey, Long>emptyMap(),
-                    Collections.<ItemKey>emptySet(),
-                    Collections.<String>emptySet(),
-                    RecipeChoices.NONE,
-                    rules);
+                CraftPlan part = planner().plan(target, best, free, fluids, rules);
                 Map<ItemKey, Long> consumed = part != null && part.isPossible() ? nonNull(part.getItemsTaken())
                     : NO_ITEMS;
                 Map<ItemKey, Long> left = subtract(free, consumed);
                 Map<ItemKey, Long> missing = NO_ITEMS;
                 long rest = amount - best;
                 if (rest > 0L) {
-                    CraftPlan remaining = CraftPlanner.plan(
-                        target,
-                        rest,
-                        left,
-                        source,
-                        fluids,
-                        FluidOption.AUTO,
-                        Collections.<ItemKey>emptyList(),
-                        Collections.<ItemKey, Long>emptyMap(),
-                        Collections.<ItemKey>emptySet(),
-                        Collections.<String>emptySet(),
-                        RecipeChoices.NONE,
-                        rules);
+                    CraftPlan remaining = planner().plan(target, rest, left, fluids, rules);
                     missing = remaining == null ? NO_ITEMS : nonNull(remaining.getMissingItems());
                 }
                 return CraftProbe.partial(best, consumed, missing, "only " + best + " of " + amount + " craftable");
@@ -659,7 +682,8 @@ public final class ControllerJoin {
                 return false;
             }
             try {
-                if (source.recipesFor(item)
+                if (planner().source()
+                    .recipesFor(item)
                     .isEmpty()) {
                     states.set(item, OrderState.NONE);
                     return false;
@@ -707,26 +731,14 @@ public final class ControllerJoin {
             final long epoch = OrderServer.sessionEpoch();
             final FluidStore plannedFluids = snapshotFluids(fluids);
             final RecipeRules plannedRules = rules.copy();
-            final RecipeSource plannedSource = source;
+            final Planner planner = planner();
             final ItemStack target = item.toStack(1);
             try {
                 OrderWorker.Job<CraftPlan> job = new OrderWorker.Job<CraftPlan>() {
 
                     @Override
                     public CraftPlan run() {
-                        return CraftPlanner.plan(
-                            target,
-                            amount,
-                            planningStock,
-                            plannedSource,
-                            plannedFluids,
-                            FluidOption.AUTO,
-                            Collections.<ItemKey>emptyList(),
-                            Collections.<ItemKey, Long>emptyMap(),
-                            Collections.<ItemKey>emptySet(),
-                            Collections.<String>emptySet(),
-                            RecipeChoices.NONE,
-                            plannedRules);
+                        return planner.plan(target, amount, planningStock, plannedFluids, plannedRules);
                     }
                 };
                 OrderWorker.Done<CraftPlan> done = new OrderWorker.Done<CraftPlan>() {
@@ -926,19 +938,7 @@ public final class ControllerJoin {
         }
 
         private boolean possible(ItemStack target, long amount, Map<ItemKey, Long> stock) {
-            CraftPlan plan = CraftPlanner.plan(
-                target,
-                amount,
-                stock,
-                source,
-                fluids,
-                FluidOption.AUTO,
-                Collections.<ItemKey>emptyList(),
-                Collections.<ItemKey, Long>emptyMap(),
-                Collections.<ItemKey>emptySet(),
-                Collections.<String>emptySet(),
-                RecipeChoices.NONE,
-                rules);
+            CraftPlan plan = planner().plan(target, amount, stock, fluids, rules);
             return plan != null && plan.isPossible();
         }
 

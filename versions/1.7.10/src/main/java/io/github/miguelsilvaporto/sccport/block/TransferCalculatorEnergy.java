@@ -665,6 +665,14 @@ final class TransferCalculatorEnergy {
 
         @Override
         public long receive(long amount, boolean simulate) {
+            long moved = put(amount, simulate);
+            if (!simulate) {
+                view.bookFed(io.github.miguelsilvaporto.sccport.controller.PowerGroups.SRC_TRANSFER, moved);
+            }
+            return moved;
+        }
+
+        private long put(long amount, boolean simulate) {
             if (amount <= 0L) {
                 return 0L;
             }
@@ -740,6 +748,17 @@ final class TransferCalculatorEnergy {
 
         @Override
         public long extract(long amount, boolean simulate) {
+            if (view.isShed(io.github.miguelsilvaporto.sccport.controller.PowerGroups.EXPORT)) {
+                return 0L;
+            }
+            long moved = take(amount, simulate);
+            if (!simulate) {
+                view.bookDraw(io.github.miguelsilvaporto.sccport.controller.PowerGroups.EXPORT, moved);
+            }
+            return moved;
+        }
+
+        private long take(long amount, boolean simulate) {
             if (amount <= 0L) {
                 return 0L;
             }

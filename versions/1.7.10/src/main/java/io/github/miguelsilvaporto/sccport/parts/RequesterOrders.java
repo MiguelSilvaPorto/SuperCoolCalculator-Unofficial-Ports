@@ -334,7 +334,9 @@ public final class RequesterOrders {
             return false;
         }
         view.keepFresh(tile);
-        RecipeSource source = RecipePreparer.current();
+        io.github.miguelsilvaporto.sccport.order.NetworkPlanner planner = io.github.miguelsilvaporto.sccport.order.NetworkPlanner
+            .of(world, view);
+        final RecipeSource source = planner == null ? RecipePreparer.current() : planner.source();
         if (source == null || !source.isReady()) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;

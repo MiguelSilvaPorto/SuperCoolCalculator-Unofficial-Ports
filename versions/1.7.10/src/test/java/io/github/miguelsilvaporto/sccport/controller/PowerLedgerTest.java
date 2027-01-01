@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import net.minecraft.nbt.NBTTagCompound;
+
 import org.junit.jupiter.api.Test;
 
 /** The ledger sheds groups in order and brings them back without jumping. */
@@ -27,6 +29,46 @@ class PowerLedgerTest {
         assertTrue(ledger.isShed("harvesters"), "first in order must be shed first");
         assertFalse(ledger.isShed("machines"), "later groups must keep running");
         assertFalse(ledger.isShed("crafters"), "end of order must keep running");
+    }
+
+    @Test
+    void anUntouchedLedgerLeavesNothingOnTheDroppedController() {
+        PowerLedger ledger = new PowerLedger();
+        ledger.second(costs("harvesters", 100), 0L, 0L, 1000L, true, 0L, true);
+        NBTTagCompound tag = new NBTTagCompound();
+        ledger.saveSettings(tag);
+        assertTrue(tag.hasNoTags(), "a fresh controller must stack with new ones");
+
+        ledger.move("crafters", -1);
+        ledger.setEnabled(false);
+        ledger.saveSettings(tag);
+        PowerLedger placed = new PowerLedger();
+        placed.loadSettings(tag);
+        assertFalse(placed.enabled());
+        assertEquals(ledger.order(), placed.order());
+        placed.loadSettings(new NBTTagCompound());
+        assertTrue(placed.enabled());
+        assertEquals(PowerGroups.defaultOrder(), placed.order());
+    }
+
+    @Test
+    void powerTakenWhileWorkingCountsAsUseAndStartsTheShortageInTime() {
+        PowerLedger ledger = new PowerLedger();
+        Map<String, Long> cost = costs("machines", 100);
+        long stored = 100000L;
+        for (int i = 0; i < 3; i++) {
+            stored -= 20000L;
+            ledger.drew("distributor", 21000L);
+            ledger.drew("distributor", -1000L);
+            ledger.second(cost, 20L, stored, 1000000L, false, i * 20L, true);
+        }
+        assertEquals(
+            100000L,
+            ledger.drawnRate()
+                .get("distributor")
+                .longValue());
+        assertTrue(ledger.isShed("distributor"), "the stock lasts seconds, so the distributors stop first");
+        assertFalse(ledger.isShed("machines"));
     }
 
     @Test

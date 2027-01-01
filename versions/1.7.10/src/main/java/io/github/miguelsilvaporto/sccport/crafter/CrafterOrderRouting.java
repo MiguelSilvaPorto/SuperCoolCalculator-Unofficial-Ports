@@ -104,13 +104,14 @@ public final class CrafterOrderRouting {
     }
 
     /**
-     * Hands table work to the queue, where a crafter does it in its own time. Returns the number of the order,
-     * 0 when the queue is full, or -1 when this plan needs no crafter or there is no queue.
+     * Hands work for crafters and machines to the queue, where it is done in its own time. Returns the number of the order,
+     * 0 when the queue is full, or -1 when this plan needs neither or there is no queue.
      */
     public static long queue(World world, NetworkView network, int x, int y, int z,
         io.github.miguelsilvaporto.sccport.storage.ItemKey target, long amount, String origin, boolean quiet,
         CraftPlan plan) {
-        if (!needsCrafter(plan) || !io.github.miguelsilvaporto.sccport.order.OrderQueue.available(world)) {
+        if (!needsCrafter(plan) && !io.github.miguelsilvaporto.sccport.order.OrderQueue.hasMachineStep(plan)
+            || !io.github.miguelsilvaporto.sccport.order.OrderQueue.available(world)) {
             return -1L;
         }
         io.github.miguelsilvaporto.sccport.order.OrderQueue.Request request = new io.github.miguelsilvaporto.sccport.order.OrderQueue.Request();

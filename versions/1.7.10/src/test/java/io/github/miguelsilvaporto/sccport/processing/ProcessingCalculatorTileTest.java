@@ -296,6 +296,49 @@ class ProcessingCalculatorTileTest {
     }
 
     @Test
+    void theDropOfAStandingCalculatorNeverCarriesItsRunningTask() {
+        TileEntityProcessingCalculator tile = new TileEntityProcessingCalculator(SccTier.BASIC);
+        assertTrue(
+            tile.recipeBook()
+                .set(SccTier.BASIC, 0, recipe("task", item("out"), 1, item("in"))));
+        assertTrue(tile.startRecipe(0, 2));
+        // The items of a running task go back or fall to the ground; a copy in the dropped block would double them.
+        assertFalse(
+            tile.captureState()
+                .hasKey("engine"));
+        assertFalse(
+            tile.captureDropState()
+                .hasKey("engine"));
+        assertFalse(
+            tile.captureDropState()
+                .hasKey("keptFluids"));
+    }
+
+    @Test
+    void fluidThatFoundNoTankTravelsInTheDroppedCalculatorOnce() {
+        net.minecraftforge.fluids.Fluid steam = new net.minecraftforge.fluids.Fluid("scc_kept_steam");
+        FluidNames.nameOf(steam);
+        io.github.miguelsilvaporto.sccport.craft.FluidKey key = io.github.miguelsilvaporto.sccport.craft.FluidKey
+            .of(steam, null);
+        TileEntityProcessingCalculator broken = new TileEntityProcessingCalculator(SccTier.BASIC);
+        broken.engine()
+            .setPendingFluidReturn(key, 600L);
+        NBTTagCompound state = broken.captureDropState();
+        assertTrue(state.hasKey("keptFluids"));
+        TileEntityProcessingCalculator placed = new TileEntityProcessingCalculator(SccTier.BASIC);
+        placed.applyState(state);
+        assertEquals(
+            Long.valueOf(600L),
+            placed.engine()
+                .pendingFluidItems()
+                .get(key));
+        assertFalse(
+            placed.captureSettings() != null && placed.captureSettings()
+                .hasKey("keptFluids"),
+            "copied settings never copy fluid");
+    }
+
+    @Test
     void windowActionsValidateBoundsAndChangeSettingsRecipesAndTask() {
         Item in = item("in");
         Item out = item("out");

@@ -2398,12 +2398,12 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
         @Override
         public long insert(long amount, boolean simulate) {
-            return simulate ? amount : SkyPower.give(worldObj, xCoord, yCoord, zCoord, amount);
+            return simulate ? amount : SkyPower.giveBack(worldObj, xCoord, yCoord, zCoord, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
         }
 
         @Override
         public long extract(long amount, boolean simulate) {
-            return SkyPower.draw(worldObj, xCoord, yCoord, zCoord, amount, simulate)
+            return SkyPower.draw(worldObj, xCoord, yCoord, zCoord, amount, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES)
                 .drawn();
         }
     }
@@ -2442,7 +2442,9 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         boolean engineActive = engine.isActive();
         if (!engineActive && !externalActive) {
             chrononStarved = false;
-            if (!shed) {
+            if (shed) {
+                returnWaiting();
+            } else {
                 tickIdle();
             }
             return;
@@ -2456,7 +2458,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             setTier(blockTier);
         }
         tickDilation();
-        if (shed) {
+        // A cancelled task still brings its items home.
+        if (shed && !(engineActive && engine.isStopping())) {
             return;
         }
         if (!engineActive) {
@@ -2503,6 +2506,25 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 syncRevision++;
                 markDirty();
             }
+        }
+    }
+
+    /** While the machines are switched off, what could not be stored still goes home as soon as there is room. */
+    private void returnWaiting() {
+        if (!engine.pendingReturns()) {
+            return;
+        }
+        if (idleCooldown > 0) {
+            idleCooldown--;
+            return;
+        }
+        idleCooldown = 19;
+        try {
+            if (engine.flushPending()) {
+                markDirty();
+            }
+        } catch (Throwable ignored) {
+            // a foreign storage must never break the idle tick
         }
     }
 
@@ -2696,8 +2718,13 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         for (CustomPort port : ports) {
             portTags.appendTag(port.writeToNBT());
         }
-        tag.setTag("ports", portTags);
-        tag.setInteger("dilation", dilation);
+        // Left out while empty: a calculator nobody changed must stack with a new one.
+        if (portTags.tagCount() > 0) {
+            tag.setTag("ports", portTags);
+        }
+        if (dilation != 0) {
+            tag.setInteger("dilation", dilation);
+        }
         if (chrononCredit != 0) {
             tag.setInteger("chrononCredit", chrononCredit);
         }
@@ -2714,15 +2741,15 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         return tag;
     }
 
-    /** Full state for a dropped item: settings plus any pending engine returns that must survive. */
+    /**
+     * State of the item a broken calculator drops. Its items lie on the ground by then, so only fluid that found no
+     * tank travels inside. Never used while the block still stands: an explosion asks for the drops first.
+     */
     public NBTTagCompound captureDropState() {
         NBTTagCompound tag = captureState();
-        if (engine.isActive() || engine.recipe() != null
-            || engine.pendingReturns()
-            || engine.hasFlowState()
-            || engine.foreignReport() != null && !engine.foreignReport()
-                .isEmpty()) {
-            tag.setTag("engine", engine.writeToNBT());
+        Map<FluidKey, Long> fluids = engine.pendingFluidItems();
+        if (!fluids.isEmpty()) {
+            tag.setTag("keptFluids", RecipeNbt.writeFluidMap(fluids));
         }
         return tag;
     }
@@ -2802,10 +2829,13 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         station = tag.hasKey("station", 10) ? TableStation.readFromNBT(tag.getCompoundTag("station"))
             : new TableStation();
         activeSlot = tag.hasKey("activeSlot") ? tag.getInteger("activeSlot") : -1;
-        if (tag.hasKey("engine", 10)) {
-            engine.readFromNBT(tag.getCompoundTag("engine"));
-            if (engine.isActive()) {
-                worked = true;
+        if (tag.hasKey("keptFluids", 10)) {
+            for (Map.Entry<FluidKey, Long> kept : RecipeNbt.readFluidMap(tag.getCompoundTag("keptFluids"))
+                .entrySet()) {
+                engine.setPendingFluidReturn(
+                    kept.getKey(),
+                    kept.getValue()
+                        .longValue());
             }
         }
         syncRevision++;
@@ -2838,6 +2868,13 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag);
         applyState(tag);
+        if (tag != null && tag.hasKey("engine", 10)) {
+            engine.readFromNBT(tag.getCompoundTag("engine"));
+            if (engine.isActive()) {
+                worked = true;
+            }
+            syncRevision++;
+        }
     }
 
     /** Server-to-window snapshot: settings, tier, machine, visible recipes and task progress. */

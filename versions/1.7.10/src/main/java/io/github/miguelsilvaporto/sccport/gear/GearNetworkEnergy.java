@@ -22,7 +22,26 @@ public final class GearNetworkEnergy {
 
     private GearNetworkEnergy() {}
 
-    public static long draw(World world, NetworkView view, long amount, boolean simulate) {
+    /** Takes power for one consumer group of the controller's book; a group switched off gets nothing. */
+    public static long draw(World world, NetworkView view, long amount, boolean simulate, String group) {
+        if (view == null || view.isShed(group)) {
+            return 0L;
+        }
+        long drawn = draw(world, view, amount, simulate);
+        if (!simulate) {
+            view.bookDraw(group, drawn);
+        }
+        return drawn;
+    }
+
+    public static void giveBack(World world, NetworkView view, long amount, String group) {
+        if (world != null && view != null && amount > 0L) {
+            view.bookDraw(group, -amount);
+            giveBack(world, view, amount);
+        }
+    }
+
+    private static long draw(World world, NetworkView view, long amount, boolean simulate) {
         if (world == null || view == null || amount <= 0L) {
             return 0L;
         }
@@ -53,7 +72,7 @@ public final class GearNetworkEnergy {
         return Math.min(amount, drawn);
     }
 
-    public static void giveBack(World world, NetworkView view, long amount) {
+    private static void giveBack(World world, NetworkView view, long amount) {
         if (world == null || view == null || amount <= 0L) {
             return;
         }

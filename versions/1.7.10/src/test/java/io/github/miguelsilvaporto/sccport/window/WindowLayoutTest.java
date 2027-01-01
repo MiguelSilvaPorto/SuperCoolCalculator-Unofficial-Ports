@@ -486,6 +486,7 @@ class WindowLayoutTest {
         layouts.add(TransferCalculatorLayout.sides(font, text, text.text("scc.tier.basic"), true));
         layouts.add(MonitorWindowLayout.build(font, text, text.text("tile.calculator_controller.name")));
         layouts.add(OrderDialogLayout.build(font, text, text.text("tile.item_storage.name")));
+        layouts.add(OrderDialogLayout.build(font, text, longestUpgradeName(text)));
         layouts.add(OrderListLayout.build(font, text));
         layouts.add(OrderListLayout.watch(font, text));
         layouts.add(BlueprintLayout.build(font, text));
@@ -503,6 +504,13 @@ class WindowLayoutTest {
         layouts.add(
             ControllerConfirmLayout.build(font, text, text.text("scc.gui.upgrade.confirm.limited", "12", "20"), 4));
         return layouts;
+    }
+
+    /** The name a player saw cut in the order window. */
+    private static String longestUpgradeName(LangText text) {
+        return text.text("scc.tier.red_dwarf") + " - " + text.text("scc.tier.neutron_star")
+            + " - "
+            + text.text("tile.calculator_controller.name");
     }
 
     private static ProcessingCalculatorLayout.State processingState(LangText text) {

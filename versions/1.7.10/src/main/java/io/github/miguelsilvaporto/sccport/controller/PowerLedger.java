@@ -19,7 +19,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 
 /** Tracks generation/use history and sheds low-priority groups when power runs short. */
-public final class PowerLedger {
+public final class PowerLedger implements io.github.miguelsilvaporto.sccport.storage.NetworkView.PowerBook {
 
     public static final int HISTORY = 96;
     public static final int SAMPLE_TICKS = 250;
@@ -58,6 +58,7 @@ public final class PowerLedger {
     private final Map<String, Long> holdUntil = new HashMap<String, Long>();
     private final Map<String, Integer> bounces = new HashMap<String, Integer>();
 
+    @Override
     public void fed(String source, long amount) {
         if (source == null || amount <= 0L) {
             return;
@@ -66,6 +67,7 @@ public final class PowerLedger {
         fedNow.put(source, (old == null ? 0L : old.longValue()) + amount);
     }
 
+    @Override
     public void drew(String group, long amount) {
         if (group == null || amount == 0L) {
             return;
@@ -373,6 +375,40 @@ public final class PowerLedger {
         return fedRate + "|" + drawnRate + "|" + order + "|" + shed + "|" + enabled + "|" + histAt + "/" + histCount;
     }
 
+    /** Only what the player chose, for the dropped item and for copied settings; nothing at the default. */
+    public void saveSettings(NBTTagCompound tag) {
+        boolean ownOrder = !order.equals(PowerGroups.defaultOrder());
+        if (enabled && !ownOrder) {
+            return;
+        }
+        NBTTagCompound book = new NBTTagCompound();
+        book.setBoolean("on", enabled);
+        book.setString("order", join(order));
+        tag.setTag("powerorder", book);
+    }
+
+    public void loadSettings(NBTTagCompound tag) {
+        NBTTagCompound book = tag == null ? new NBTTagCompound() : tag.getCompoundTag("powerorder");
+        setEnabled(!book.hasKey("on") || book.getBoolean("on"));
+        readOrder(book.getString("order"));
+    }
+
+    private void readOrder(String text) {
+        List<String> loaded = new ArrayList<String>();
+        for (String part : split(text, ',')) {
+            if (PowerGroups.isSheddable(part) && !loaded.contains(part)) {
+                loaded.add(part);
+            }
+        }
+        for (String part : PowerGroups.defaultOrder()) {
+            if (!loaded.contains(part)) {
+                loaded.add(part);
+            }
+        }
+        order.clear();
+        order.addAll(loaded);
+    }
+
     public void save(NBTTagCompound tag) {
         NBTTagCompound book = new NBTTagCompound();
         book.setBoolean("on", enabled);
@@ -392,20 +428,8 @@ public final class PowerLedger {
         }
         NBTTagCompound book = tag.getCompoundTag("powerbook");
         enabled = !book.hasKey("on") || book.getBoolean("on");
-        List<String> loaded = new ArrayList<String>();
         Set<String> known = new HashSet<String>(PowerGroups.defaultOrder());
-        for (String part : split(book.getString("order"), ',')) {
-            if (known.contains(part) && !loaded.contains(part)) {
-                loaded.add(part);
-            }
-        }
-        for (String part : PowerGroups.defaultOrder()) {
-            if (!loaded.contains(part)) {
-                loaded.add(part);
-            }
-        }
-        order.clear();
-        order.addAll(loaded);
+        readOrder(book.getString("order"));
         shed.clear();
         for (String part : split(book.getString("shed"), ',')) {
             if (known.contains(part)) {

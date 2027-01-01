@@ -19,7 +19,11 @@ public final class OrderDialogLayout {
     public static WindowLayout build(TextFit.Width metrics, TextSource text, String itemName) {
         WindowLayout layout = new WindowLayout("OrderDialog", WIDTH, HEIGHT, metrics);
         layout.label(text.text("scc.gui.order.title"), 6, 4, WIDTH - 12, true);
-        layout.label(itemName, 26, 21, WIDTH - 34, true);
+        if (metrics.of(itemName) <= WIDTH - 34) {
+            layout.label(itemName, 26, 21, WIDTH - 34, true);
+        } else {
+            layout.lines(itemName, 26, 17, WIDTH - 34, 2);
+        }
         layout.button("item", "", 5, 16, 18, 18);
         int fieldY = OrderDialogModel.AMOUNT_Y;
         layout.label(

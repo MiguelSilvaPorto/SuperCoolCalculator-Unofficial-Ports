@@ -71,6 +71,48 @@ public final class SkyPower {
         return draw(world, view, wanted, simulate);
     }
 
+    /** A group switched off in a shortage gets nothing; what the others take is written in the controller's book. */
+    public static Draw draw(World world, int x, int y, int z, long wanted, boolean simulate, String group) {
+        if (world == null || wanted <= 0L) {
+            return new Draw(0L, false, false);
+        }
+        return draw(world, NetworkCache.view(world, x, y, z), wanted, simulate, group);
+    }
+
+    public static Draw draw(World world, NetworkView view, long wanted, boolean simulate, String group) {
+        boolean shed = view != null && view.isShed(group);
+        Draw result = draw(world, view, shed ? 0L : wanted, simulate);
+        if (view != null && !simulate) {
+            view.bookDraw(group, result.drawn());
+        }
+        return result;
+    }
+
+    /** Power a group took and did not need. */
+    public static long giveBack(World world, int x, int y, int z, long amount, String group) {
+        if (world == null || amount <= 0L) {
+            return 0L;
+        }
+        NetworkView view = NetworkCache.view(world, x, y, z);
+        long accepted = give(world, view, amount);
+        if (view != null) {
+            view.bookDraw(group, -accepted);
+        }
+        return accepted;
+    }
+
+    public static long feed(World world, int x, int y, int z, long amount, String source) {
+        if (world == null || amount <= 0L) {
+            return 0L;
+        }
+        NetworkView view = NetworkCache.view(world, x, y, z);
+        long accepted = give(world, view, amount);
+        if (view != null) {
+            view.bookFed(source, accepted);
+        }
+        return accepted;
+    }
+
     public static Draw draw(World world, NetworkView view, long wanted, boolean simulate) {
         if (world == null || view == null) {
             return new Draw(0L, false, false);

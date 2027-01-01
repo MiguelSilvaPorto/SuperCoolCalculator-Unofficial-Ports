@@ -182,7 +182,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             stockWatch.save(watchTag);
             tag.setTag("stockwatch", watchTag.getTag("stockwatch"));
         }
-        powerLedger.save(tag);
+        powerLedger.saveSettings(tag);
         return tag.hasNoTags() ? null : tag;
     }
 
@@ -196,7 +196,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         upgradePriority = tag.getString("UpgradePriority");
         orderBook.load(tag);
         stockWatch.load(tag);
-        powerLedger.load(tag);
+        powerLedger.loadSettings(tag);
         markDirty();
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidate(worldObj);
@@ -581,15 +581,19 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             this.fedLastSecond = 0L;
             this.fedReport = fedNow;
             if (fedNow > 0L) {
-                powerLedger.fed("other", fedNow);
+                powerLedger.fed(PowerGroups.SRC_CONTROLLER, fedNow);
             }
             this.stored = energy.stored();
             this.capacity = energy.capacity();
             this.transfer = energy.transfer();
             this.powerEnabled = config.power();
-            boolean overloaded = result.shortfall() > 0L || !energy.isOnline();
+            boolean overloaded = result.shortfall() > 0L;
             long storedTotal = this.stored + this.batteryStored;
             long capacityTotal = (long) this.capacity + this.batteryCapacity;
+            for (ControllerEnergy other : others) {
+                storedTotal += other.stored();
+                capacityTotal += other.capacity();
+            }
             powerLedger.second(
                 costs.groupCosts,
                 result.paid(),
@@ -599,6 +603,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 worldObj == null ? 0L : worldObj.getTotalWorldTime(),
                 config.power());
             view.setShedGroups(powerLedger.shed());
+            view.setPowerBook(powerLedger);
             this.powerView = readPowerView();
         } else {
             this.leadAt = leaderNode == null ? "" : leaderNode.label();
@@ -606,6 +611,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             this.online = !config.power() || leader.energy.isOnline();
             this.usedLastSecond = leader.usedLastSecond;
             this.fedReport = leader.fedReport;
+            leader.powerLedger.fed(PowerGroups.SRC_CONTROLLER, this.fedLastSecond);
             this.fedLastSecond = 0L;
             this.stored = energy.stored();
             this.capacity = energy.capacity();

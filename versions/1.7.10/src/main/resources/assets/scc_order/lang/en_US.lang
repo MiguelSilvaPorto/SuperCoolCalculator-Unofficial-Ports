@@ -59,6 +59,7 @@ scc.gui.recent.amount=Last order: %s
 scc.gui.recent.shift=Click: order window with this amount - Shift + click: order again now
 scc.gui.order.tree.tip=Show the path this order would take - which recipe, which machine, what comes out of storage
 scc.gui.order.missing.pinned=You pinned a choice on this path. Open the path, middle-click the pinned line (right-click for a recipe) and pick Automatic.
+scc.gui.order.missing.pinned.short=A choice is pinned. Middle-click it and pick Automatic.
 scc.gui.tree.title=Crafting tree: %s× %s
 scc.gui.tree.close=Esc closes
 scc.gui.tree.fixed=Recipe fixed by you

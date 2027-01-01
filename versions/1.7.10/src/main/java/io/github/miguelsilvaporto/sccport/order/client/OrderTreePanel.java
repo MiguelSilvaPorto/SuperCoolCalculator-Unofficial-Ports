@@ -474,7 +474,7 @@ public final class OrderTreePanel {
         ItemStack stack = target.toStack(1);
         icons.add(new Icon(stack, x + 7, y + 2, true));
         String title = I18n.format("scc.gui.tree.title", SccGui.num(model.getAmount()), stack.getDisplayName());
-        SccGui.clippedText(font, title, x + 25, y + 5, 286, SccGui.ACCENT);
+        SccGui.fittedText(font, title, x + 25, y + 5, 286, SccGui.ACCENT);
     }
 
     private void drawRows(FontRenderer font, int x, int y, int mouseX, int mouseY, List<Icon> icons) {
@@ -636,7 +636,7 @@ public final class OrderTreePanel {
                 rightEdge -= maxMachine + 6;
             }
             int maxText = Math.max(20, rightEdge - textX);
-            SccGui.clippedText(
+            SccGui.fittedText(
                 font,
                 text,
                 textX,
@@ -677,7 +677,16 @@ public final class OrderTreePanel {
     private void drawLegend(FontRenderer font, int x, int y) {
         int ty = y + OrderTreeModel.HEIGHT - OrderTreeModel.FOOTER + 5;
         if (model.getNoteKey() != null) {
-            SccGui.clippedText(font, I18n.format(model.getNoteKey()), x + 8, ty, 304, SccGui.WARN);
+            // The long explanation does not fit one line; its short form does.
+            String note = model.getNoteKey();
+            String shortNote = I18n.format(note + ".short");
+            SccGui.fittedText(
+                font,
+                shortNote.equals(note + ".short") ? I18n.format(note) : shortNote,
+                x + 8,
+                ty,
+                304,
+                SccGui.WARN);
             return;
         }
         int tx = x + 8;

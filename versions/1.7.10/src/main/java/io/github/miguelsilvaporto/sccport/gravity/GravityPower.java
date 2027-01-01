@@ -24,7 +24,7 @@ final class GravityPower {
     static boolean canPay(World world, int x, int y, int z, long cost) {
         NetworkView view = view(world, x, y, z);
         return view != null && online(world, view)
-            && SkyPower.draw(world, view, cost, true)
+            && SkyPower.draw(world, view, cost, true, io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER)
                 .drawn() >= cost;
     }
 
@@ -33,10 +33,10 @@ final class GravityPower {
             return false;
         }
         NetworkView view = view(world, x, y, z);
-        long drawn = SkyPower.draw(world, view, cost, false)
+        long drawn = SkyPower.draw(world, view, cost, false, io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER)
             .drawn();
         if (drawn < cost) {
-            SkyPower.give(world, view, drawn);
+            view.bookDraw(io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER, -SkyPower.give(world, view, drawn));
             return false;
         }
         return true;

@@ -133,8 +133,14 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
 
     @Override
     public long drawPower(long wanted, boolean simulate) {
-        return SkyPower.draw(world, x, y, z, wanted, simulate)
+        return SkyPower.draw(world, x, y, z, wanted, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.HARVESTERS)
             .drawn();
+    }
+
+    @Override
+    public boolean shed() {
+        NetworkView view = NetworkCache.view(world, x, y, z);
+        return view != null && view.isShed(io.github.miguelsilvaporto.sccport.controller.PowerGroups.HARVESTERS);
     }
 
     @Override
@@ -144,7 +150,7 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
 
     @Override
     public long givePower(long amount) {
-        return SkyPower.give(world, x, y, z, amount);
+        return SkyPower.feed(world, x, y, z, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.SRC_PHOTONS);
     }
 
     @Override

@@ -156,7 +156,10 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
 
     @Override
     public RecipeSource recipeSource() {
-        return RecipePreparer.current();
+        NetworkView current = view();
+        io.github.miguelsilvaporto.sccport.order.NetworkPlanner planner = io.github.miguelsilvaporto.sccport.order.NetworkPlanner
+            .of(world(), current);
+        return planner == null ? RecipePreparer.current() : planner.source();
     }
 
     @Override

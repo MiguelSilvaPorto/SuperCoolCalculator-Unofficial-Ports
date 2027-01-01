@@ -332,6 +332,8 @@ public final class SkyHarvesterCore {
             next = "rain";
         } else if (world.powerEnabled() && !world.hasPowerSource()) {
             next = "nopower";
+        } else if (world.shed()) {
+            next = "shed";
         } else {
             next = blind ? "blind" : "harvesting";
         }

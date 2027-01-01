@@ -396,7 +396,7 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         }
         TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
         if (tile instanceof TileEntityProcessingCalculator) {
-            drops.add(ItemProcessingCalculator.stackFor(item, ((TileEntityProcessingCalculator) tile).captureDropState()));
+            drops.add(ItemProcessingCalculator.stackFor(item, ((TileEntityProcessingCalculator) tile).captureState()));
             return drops;
         }
         NBTTagCompound remembered = takeDropped(world, x, y, z);

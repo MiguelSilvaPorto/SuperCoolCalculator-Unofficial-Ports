@@ -59,6 +59,7 @@ scc.gui.recent.amount=Último pedido: %s
 scc.gui.recent.shift=Clique: janela de pedido com esta quantidade - Shift + clique: pedir de novo agora
 scc.gui.order.tree.tip=Mostra o caminho que este pedido seguiria - qual receita, qual máquina, o que sai do armazenamento
 scc.gui.order.missing.pinned=Você fixou uma escolha neste caminho. Abra o caminho, clique do meio na linha com o alfinete (clique direito para uma receita) e escolha Automático.
+scc.gui.order.missing.pinned.short=Há uma escolha com alfinete. Clique do meio nela e escolha Automático.
 scc.gui.tree.title=Árvore de fabricação: %s× %s
 scc.gui.tree.close=Esc fecha
 scc.gui.tree.fixed=Receita fixada por você

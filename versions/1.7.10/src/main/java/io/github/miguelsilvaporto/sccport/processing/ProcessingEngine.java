@@ -904,6 +904,11 @@ public final class ProcessingEngine {
             || value == Status.FAILED_MACHINE_GONE;
     }
 
+    /** True while a stopped or cancelled task collects what still lies in the machine. */
+    public boolean isStopping() {
+        return phase == Phase.STOPPING;
+    }
+
     public boolean pendingReturns() {
         return !pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty();
     }
