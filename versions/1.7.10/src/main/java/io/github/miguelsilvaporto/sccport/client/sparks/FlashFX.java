@@ -9,6 +9,7 @@ import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+
 /** One big short light. */
 @SideOnly(Side.CLIENT)
 public final class FlashFX extends EntityFireworkOverlayFX {

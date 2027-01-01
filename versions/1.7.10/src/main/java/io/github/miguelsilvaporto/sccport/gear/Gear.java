@@ -7,8 +7,8 @@ import net.minecraftforge.common.MinecraftForge;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
-import io.github.miguelsilvaporto.sccport.gear.gravity.GravityServer;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.gear.gravity.GravityServer;
 
 /** Registration entry point of the Stellar Gear package. */
 public final class Gear {

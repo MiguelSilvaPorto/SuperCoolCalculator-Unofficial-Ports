@@ -290,8 +290,7 @@ class CraftPlannerTest {
         assertTrue(result.isSuccess(), result.getReason());
         assertCount(contents(inventory), stack(chest, 1), 1L);
 
-        CraftPlan many = CraftPlanner
-            .plan(stack(chest, 1), 10L, stock(stack(oakLog, 5), stack(birchLog, 15)), source);
+        CraftPlan many = CraftPlanner.plan(stack(chest, 1), 10L, stock(stack(oakLog, 5), stack(birchLog, 15)), source);
         assertTrue(many.isPossible(), many.getProblemMessage());
         assertCount(many.getItemsTaken(), stack(oakLog, 1), 5L);
         assertCount(many.getItemsTaken(), stack(birchLog, 1), 15L);

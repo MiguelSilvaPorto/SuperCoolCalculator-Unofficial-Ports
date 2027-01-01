@@ -862,9 +862,7 @@ class LogicTileTest {
         assertNull(tile.errorOf(1));
         assertEquals(0, tile.memoryOf(1)[2]);
         // the crafter does the work in its own time
-        assertEquals(
-            3,
-            count(chest, LogicTestSupport.EMERALD_TEST) + count(chest, LogicTestSupport.RUBY));
+        assertEquals(3, count(chest, LogicTestSupport.EMERALD_TEST) + count(chest, LogicTestSupport.RUBY));
 
         // No active submit -> late outcome is ignored.
         long lateBefore = tile.valueOf(1);

@@ -139,8 +139,7 @@ public final class WirelessPick {
             }
         }
         for (int slot = 0; slot < 9; slot++) {
-            if (slot == selected || (locked & 1 << slot) != 0
-                || keepTools && keeps(inventory.getStackInSlot(slot))) {
+            if (slot == selected || (locked & 1 << slot) != 0 || keepTools && keeps(inventory.getStackInSlot(slot))) {
                 continue;
             }
             inventory.currentItem = slot;

@@ -84,11 +84,8 @@ public final class HotbarLocks {
             return;
         }
         GuiContainer screen = (GuiContainer) event.gui;
-        int left = ReflectionHelper.<Integer, GuiContainer>getPrivateValue(
-            GuiContainer.class,
-            screen,
-            "guiLeft",
-            "field_147003_i");
+        int left = ReflectionHelper
+            .<Integer, GuiContainer>getPrivateValue(GuiContainer.class, screen, "guiLeft", "field_147003_i");
         int top = ReflectionHelper
             .<Integer, GuiContainer>getPrivateValue(GuiContainer.class, screen, "guiTop", "field_147009_r");
         for (Object each : screen.inventorySlots.inventorySlots) {

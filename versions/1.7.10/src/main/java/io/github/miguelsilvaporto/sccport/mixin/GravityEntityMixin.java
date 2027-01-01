@@ -55,11 +55,8 @@ public abstract class GravityEntityMixin {
         posY = y;
         posZ = z;
         boundingBox.setBB(
-            GravityFrame.box(
-                down,
-                GravityFrame.above(down, Vec3.createVectorHelper(x, y, z), -yOffset),
-                width,
-                height));
+            GravityFrame
+                .box(down, GravityFrame.above(down, Vec3.createVectorHelper(x, y, z), -yOffset), width, height));
         info.cancel();
     }
 

@@ -16,10 +16,7 @@ public abstract class TinkersGlassMetaMixin {
 
     @Redirect(
         method = "shouldConnectToBlock",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/IBlockAccess;getBlockMetadata(III)I",
-            remap = true))
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/IBlockAccess;getBlockMetadata(III)I", remap = true))
     private int scc$shownMeta(IBlockAccess world, int x, int y, int z) {
         return FacadeGlass.shownMeta(world, x, y, z);
     }

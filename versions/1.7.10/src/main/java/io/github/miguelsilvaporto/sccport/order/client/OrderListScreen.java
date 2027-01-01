@@ -7,7 +7,6 @@
  */
 package io.github.miguelsilvaporto.sccport.order.client;
 
-import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -27,6 +26,7 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import io.github.miguelsilvaporto.sccport.order.OrderBook;
 import io.github.miguelsilvaporto.sccport.order.OrderBookPayload;
 import io.github.miguelsilvaporto.sccport.order.StockWatch;

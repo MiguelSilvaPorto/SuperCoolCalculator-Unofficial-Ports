@@ -57,8 +57,16 @@ class TagTravelTest {
         arrived.fromBytes(travel(parts));
         assertTrue(arrived.isValid());
         assertEquals(9, arrived.expectedVersion());
-        assertEquals(tags.toExportText(), arrived.tags().toExportText());
-        assertEquals(tags.write().getTagList("tags", 10), arrived.tags().write().getTagList("tags", 10));
+        assertEquals(
+            tags.toExportText(),
+            arrived.tags()
+                .toExportText());
+        assertEquals(
+            tags.write()
+                .getTagList("tags", 10),
+            arrived.tags()
+                .write()
+                .getTagList("tags", 10));
     }
 
     @Test
@@ -67,7 +75,10 @@ class TagTravelTest {
         arrived.fromBytes(travel(TagParts.cut(new TagViewMessage(4, 5, 6, longList(2, 2), true), true)));
         assertTrue(arrived.isValid());
         assertTrue(arrived.refused());
-        assertEquals(2, arrived.tags().size());
+        assertEquals(
+            2,
+            arrived.tags()
+                .size());
     }
 
     @Test
@@ -96,7 +107,11 @@ class TagTravelTest {
         broken.fromBytes(Unpooled.wrappedBuffer(new byte[] { 1, 2, 3 }));
         assertFalse(broken.isValid());
         ByteBuf lies = Unpooled.buffer();
-        lies.writeInt(0).writeInt(0).writeInt(0).writeInt(0).writeBoolean(true);
+        lies.writeInt(0)
+            .writeInt(0)
+            .writeInt(0)
+            .writeInt(0)
+            .writeBoolean(true);
         lies.writeInt(Integer.MAX_VALUE);
         broken = new TagActionMessage();
         broken.fromBytes(lies);

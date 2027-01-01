@@ -53,7 +53,11 @@ public final class LogicHud {
             alpha = Math.max(8, alpha);
         }
         int x = (width - font.getStringWidth(text)) / 2;
-        int y = height - 59;
+        // Above hearts, armour and whatever else other mods stack there, as the newer game does.
+        int bars = Math.max(
+            net.minecraftforge.client.GuiIngameForge.left_height,
+            net.minecraftforge.client.GuiIngameForge.right_height);
+        int y = height - Math.max(68, bars + 9) - 4;
         int color = (alpha << 24) | 0xFFFFFF;
         font.drawStringWithShadow(text, x, y, color);
     }

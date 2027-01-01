@@ -1455,7 +1455,9 @@ public final class ProcessingEngine {
             MachineClaims.open(
                 machine.sharedClaim(),
                 ownerKey,
-                allSent && seenBehind == null && !windingDown && !logicPaused && !flowRouted() && pipelineAllowed() ? pileOf(recipe) : null);
+                allSent && seenBehind == null && !windingDown && !logicPaused && !flowRouted() && pipelineAllowed()
+                    ? pileOf(recipe)
+                    : null);
         }
     }
 

@@ -44,9 +44,11 @@ public final class TagParts {
         }
     }
 
-    public static final class ToServer extends Part {}
+    public static final class ToServer extends Part {
+    }
 
-    public static final class ToClient extends Part {}
+    public static final class ToClient extends Part {
+    }
 
     private byte[][] parts;
     private int next;

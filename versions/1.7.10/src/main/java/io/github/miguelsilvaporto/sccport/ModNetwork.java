@@ -64,8 +64,7 @@ public final class ModNetwork {
     /** What the tier tab of the open window wants, one of the actions of the message. */
     public static void askTiers(int window, int action, int tier) {
         if (channel != null) {
-            channel.sendToServer(
-                new io.github.miguelsilvaporto.sccport.tier.MachineTierMessage(window, action, tier));
+            channel.sendToServer(new io.github.miguelsilvaporto.sccport.tier.MachineTierMessage(window, action, tier));
         }
     }
 

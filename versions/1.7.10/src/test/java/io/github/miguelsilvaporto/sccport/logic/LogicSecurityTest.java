@@ -291,9 +291,7 @@ class LogicSecurityTest {
         tile.applyPlanOutcome(1, LogicOrders.PlanOutcome.success(craftPlan), 750);
         assertNull(tile.errorOf(1));
         // the crafter does the work in its own time
-        assertEquals(
-            3,
-            count(LogicTestSupport.EMERALD_TEST) + count(LogicTestSupport.RUBY));
+        assertEquals(3, count(LogicTestSupport.EMERALD_TEST) + count(LogicTestSupport.RUBY));
     }
 
     @Test

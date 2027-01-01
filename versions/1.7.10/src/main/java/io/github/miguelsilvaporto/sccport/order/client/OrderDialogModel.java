@@ -6,11 +6,11 @@
  */
 package io.github.miguelsilvaporto.sccport.order.client;
 
-import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import io.github.miguelsilvaporto.sccport.order.OrderKeys;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;

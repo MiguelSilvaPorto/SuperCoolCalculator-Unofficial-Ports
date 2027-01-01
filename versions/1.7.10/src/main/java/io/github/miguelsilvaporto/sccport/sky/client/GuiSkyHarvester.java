@@ -17,7 +17,6 @@ import net.minecraft.util.EnumChatFormatting;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.ModNetwork;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.sky.Conjunctions;
 import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
@@ -32,7 +31,6 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
-import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 @SideOnly(Side.CLIENT)
 public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {

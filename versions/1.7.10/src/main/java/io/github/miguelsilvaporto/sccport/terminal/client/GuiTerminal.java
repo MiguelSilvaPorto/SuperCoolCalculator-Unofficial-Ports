@@ -46,6 +46,7 @@ import io.github.miguelsilvaporto.sccport.order.client.OrderListScreen;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentRow;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerWirelessTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
@@ -83,7 +84,6 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessag
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalToolMessage;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
-import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.wireless.RestockConfig;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessAccess;
 import io.github.miguelsilvaporto.sccport.wireless.network.WirelessNetwork;
@@ -91,7 +91,8 @@ import io.github.miguelsilvaporto.sccport.wireless.network.WirelessToolMessage;
 
 /** Client-only screen of the storage terminal, styled like the original 1.7.3 terminal. */
 @SideOnly(Side.CLIENT)
-public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implements TerminalScreens.Tracked, ItemUnderMouse {
+public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
+    implements TerminalScreens.Tracked, ItemUnderMouse {
 
     private static final int SEARCH_X = TerminalLayout.SEARCH_X;
     private static final int SEARCH_Y = TerminalLayout.SEARCH_Y;
@@ -778,8 +779,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         for (int s = 0; s < g.sections.size(); s++) {
             io.github.miguelsilvaporto.sccport.tag.TagGrouping.Section section = g.sections.get(s);
             padToRowStart(out, cols);
-            String name = section.tag == null ? I18n.format("scc.gui.tags.ungrouped")
-                : section.tag.getName();
+            String name = section.tag == null ? I18n.format("scc.gui.tags.ungrouped") : section.tag.getName();
             net.minecraft.item.ItemStack icon = section.tag == null ? null : section.tag.getIcon();
             int color = section.tag == null ? 0x888888 : section.tag.getColor();
             boolean collapsed = isSectionCollapsed(section);
@@ -1468,8 +1468,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
 
     /** True when this window was opened with a wireless terminal. */
     private boolean wirelessWindow() {
-        return inventorySlots instanceof ContainerWirelessTerminal || inventorySlots instanceof ContainerCraftingTerminal
-            && ((ContainerCraftingTerminal) inventorySlots).wirelessCrafting();
+        return inventorySlots instanceof ContainerWirelessTerminal
+            || inventorySlots instanceof ContainerCraftingTerminal
+                && ((ContainerCraftingTerminal) inventorySlots).wirelessCrafting();
     }
 
     /** What the carried wireless terminal does on its own, and the middle mouse button in the world. */
@@ -1480,19 +1481,25 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         ItemStack terminal = WirelessAccess.findAny(mc.thePlayer);
         RestockConfig config = terminal == null ? RestockConfig.EMPTY : RestockConfig.of(terminal);
         entries.add(
-            TerminalBar.entry("keep", "bag", I18n.format("scc.gui.restock.title"), tool(WirelessToolMessage.OPEN_RESTOCK))
+            TerminalBar
+                .entry("keep", "bag", I18n.format("scc.gui.restock.title"), tool(WirelessToolMessage.OPEN_RESTOCK))
                 .help(I18n.format("scc.gui.terminal.keep.tip"))
                 .radio());
         entries.add(
             TerminalBar
-                .entry("magnet", "magnet", I18n.format("scc.gui.restock.magnet"), tool(WirelessToolMessage.TOGGLE_MAGNET))
+                .entry(
+                    "magnet",
+                    "magnet",
+                    I18n.format("scc.gui.restock.magnet"),
+                    tool(WirelessToolMessage.TOGGLE_MAGNET))
                 .state(TerminalBar.onOff(config.magnet()))
                 .selected(config.magnet())
                 .help(I18n.format("scc.gui.terminal.magnet.tip"))
                 .keepOpen()
                 .radio());
         entries.add(
-            TerminalBar.entry("feed", "food", I18n.format("scc.gui.restock.feed"), tool(WirelessToolMessage.TOGGLE_FEED))
+            TerminalBar
+                .entry("feed", "food", I18n.format("scc.gui.restock.feed"), tool(WirelessToolMessage.TOGGLE_FEED))
                 .state(TerminalBar.onOff(config.feed()))
                 .selected(config.feed())
                 .help(I18n.format("scc.gui.restock.feed.tip"))

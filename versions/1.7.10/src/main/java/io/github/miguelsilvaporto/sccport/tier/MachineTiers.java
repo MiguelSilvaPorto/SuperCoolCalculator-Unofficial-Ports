@@ -37,8 +37,8 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
-import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
 import io.github.miguelsilvaporto.sccport.notice.SccNotices;
+import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
 import io.github.miguelsilvaporto.sccport.order.NetworkPlanner;
 import io.github.miguelsilvaporto.sccport.order.OrderQueue;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
@@ -309,15 +309,17 @@ public final class MachineTiers {
         }
         if (action == MachineTierMessage.RAISE) {
             if (raise(subject, network, to, player)) {
-                SccNotices.actionBar(player, subject.lens != null ? "scc.msg.lensup.done" : "scc.msg.upgrade.done", name(subject, to));
+                SccNotices.actionBar(
+                    player,
+                    subject.lens != null ? "scc.msg.lensup.done" : "scc.msg.upgrade.done",
+                    name(subject, to));
                 reopen(player, subject);
             } else {
                 warn(player, subject.lens != null ? "scc.msg.lensup.nolens" : "scc.msg.machinetier.nostones");
             }
-        } else if (action == MachineTierMessage.ORDER
-            && SccSecurity.check(player, network, SccSecurity.Right.ORDER)) {
-                order(player, subject, network, to);
-            }
+        } else if (action == MachineTierMessage.ORDER && SccSecurity.check(player, network, SccSecurity.Right.ORDER)) {
+            order(player, subject, network, to);
+        }
     }
 
     private static void warn(EntityPlayerMP player, String key, Object... args) {

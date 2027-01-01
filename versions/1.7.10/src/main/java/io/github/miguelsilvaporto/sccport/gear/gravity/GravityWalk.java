@@ -141,11 +141,8 @@ public final class GravityWalk {
             player.stepHeight = step;
         }
         Vec3 after = GravityFrame.feet(down, player.boundingBox);
-        Vec3 done = GravityFrame.toLocal(
-            down,
-            after.xCoord - before.xCoord,
-            after.yCoord - before.yCoord,
-            after.zCoord - before.zCoord);
+        Vec3 done = GravityFrame
+            .toLocal(down, after.xCoord - before.xCoord, after.yCoord - before.yCoord, after.zCoord - before.zCoord);
         boolean hitX = Math.abs(done.xCoord - wantX) > 1.0E-6D;
         boolean hitY = Math.abs(done.yCoord - wantY) > 1.0E-6D;
         boolean hitZ = Math.abs(done.zCoord - wantZ) > 1.0E-6D;
@@ -263,9 +260,7 @@ public final class GravityWalk {
             return;
         }
         AxisAlignedBB box = player.boundingBox;
-        if (player.isCollidedVertically && !player.onGround
-            && jumping
-            && touching(player, box, ForgeDirection.UP)) {
+        if (player.isCollidedVertically && !player.onGround && jumping && touching(player, box, ForgeDirection.UP)) {
             apply(player, ForgeDirection.DOWN, ForgeDirection.UP, box.copy(), false);
             return;
         }
@@ -419,8 +414,7 @@ public final class GravityWalk {
         boolean aheadPlus = GravityFrame.offset(ahead, aheadAxis) > 0;
         boolean downPlus = GravityFrame.offset(down, downAxis) > 0;
         double sole = downPlus ? GravityFrame.max(body, downAxis) : GravityFrame.min(body, downAxis);
-        AxisAlignedBB search = body
-            .addCoord(-ahead.offsetX * 1.2D, -ahead.offsetY * 1.2D, -ahead.offsetZ * 1.2D)
+        AxisAlignedBB search = body.addCoord(-ahead.offsetX * 1.2D, -ahead.offsetY * 1.2D, -ahead.offsetZ * 1.2D)
             .addCoord(down.offsetX * 0.3D, down.offsetY * 0.3D, down.offsetZ * 0.3D);
         double edge = Double.NaN;
         double top = Double.NaN;

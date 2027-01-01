@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import io.github.miguelsilvaporto.sccport.tier.client.MachineTierTab;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.RenderHelper;
@@ -26,6 +25,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalLayout;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
+import io.github.miguelsilvaporto.sccport.tier.client.MachineTierTab;
 import io.github.miguelsilvaporto.sccport.window.client.FittedDraw;
 
 /**

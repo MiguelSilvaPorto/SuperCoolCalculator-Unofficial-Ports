@@ -48,18 +48,11 @@ public final class EndRodFX extends EntityFX {
         this.setParticleTextureIndex(167 - Math.min(7, this.particleAge * 8 / this.particleMaxAge));
         int end = SparkMath.END_ROD_END_RGB;
         this.setRBGColorF(
-            SparkMath.endRodChannel(
-                this.particleRed,
-                (end >> 16 & 0xFF) / 255.0F,
-                this.particleAge,
-                this.particleMaxAge),
-            SparkMath.endRodChannel(
-                this.particleGreen,
-                (end >> 8 & 0xFF) / 255.0F,
-                this.particleAge,
-                this.particleMaxAge),
             SparkMath
-                .endRodChannel(this.particleBlue, (end & 0xFF) / 255.0F, this.particleAge, this.particleMaxAge));
+                .endRodChannel(this.particleRed, (end >> 16 & 0xFF) / 255.0F, this.particleAge, this.particleMaxAge),
+            SparkMath
+                .endRodChannel(this.particleGreen, (end >> 8 & 0xFF) / 255.0F, this.particleAge, this.particleMaxAge),
+            SparkMath.endRodChannel(this.particleBlue, (end & 0xFF) / 255.0F, this.particleAge, this.particleMaxAge));
         this.setAlphaF(SparkMath.endRodAlpha(this.particleAge, this.particleMaxAge));
     }
 

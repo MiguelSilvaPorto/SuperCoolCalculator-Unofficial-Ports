@@ -17,8 +17,7 @@ public final class GravityFrame {
     private GravityFrame() {}
 
     public static ForgeDirection gravity(Entity entity) {
-        return entity instanceof GravityHolder
-            ? ForgeDirection.getOrientation(((GravityHolder) entity).scc$gravity())
+        return entity instanceof GravityHolder ? ForgeDirection.getOrientation(((GravityHolder) entity).scc$gravity())
             : ForgeDirection.DOWN;
     }
 

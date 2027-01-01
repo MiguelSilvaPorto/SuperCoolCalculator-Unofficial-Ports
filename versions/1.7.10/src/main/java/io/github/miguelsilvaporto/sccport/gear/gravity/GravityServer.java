@@ -145,11 +145,7 @@ public final class GravityServer {
                 .func_151247_a(
                     player,
                     channel.getPacketFrom(
-                        message(
-                            player,
-                            holder.scc$gravity(),
-                            holder.scc$worldLook(),
-                            GravityMessage.SHOW)));
+                        message(player, holder.scc$gravity(), holder.scc$worldLook(), GravityMessage.SHOW)));
         }
     }
 
@@ -181,8 +177,8 @@ public final class GravityServer {
      */
     public static boolean step(EntityPlayerMP player, double x, double y, double z) {
         Vec3 feet = GravityFrame.vec(x, y, z);
-        if (Double.isNaN(x + y + z) || feet.distanceTo(
-            GravityFrame.vec(player.posX, player.posY, player.posZ)) > MAX_SHIFT
+        if (Double.isNaN(x + y + z)
+            || feet.distanceTo(GravityFrame.vec(player.posX, player.posY, player.posZ)) > MAX_SHIFT
             || !fits(player, GravityFrame.gravity(player), feet)) {
             return false;
         }
@@ -236,11 +232,7 @@ public final class GravityServer {
         if (GravityFrame.rotated(event.target) && event.entityPlayer instanceof EntityPlayerMP) {
             GravityHolder holder = (GravityHolder) event.target;
             channel.sendTo(
-                message(
-                    (EntityPlayer) event.target,
-                    holder.scc$gravity(),
-                    holder.scc$worldLook(),
-                    GravityMessage.SHOW),
+                message((EntityPlayer) event.target, holder.scc$gravity(), holder.scc$worldLook(), GravityMessage.SHOW),
                 (EntityPlayerMP) event.entityPlayer);
         }
     }
@@ -285,8 +277,7 @@ public final class GravityServer {
         }
         Entity shot = event.entity;
         ForgeDirection down = GravityFrame.gravity(shooter);
-        Vec3 eye = GravityFrame
-            .above(down, GravityFrame.vec(shooter.posX, shooter.posY, shooter.posZ), 1.52D);
+        Vec3 eye = GravityFrame.above(down, GravityFrame.vec(shooter.posX, shooter.posY, shooter.posZ), 1.52D);
         shot.setPosition(eye.xCoord, eye.yCoord, eye.zCoord);
         Vec3 motion = GravityFrame.toWorld(down, shot.motionX, shot.motionY, shot.motionZ);
         shot.motionX = motion.xCoord;

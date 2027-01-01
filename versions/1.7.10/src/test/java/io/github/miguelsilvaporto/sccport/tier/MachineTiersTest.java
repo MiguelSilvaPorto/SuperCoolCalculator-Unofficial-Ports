@@ -19,8 +19,7 @@ class MachineTiersTest {
     private final ItemKey one = ItemKey.of(new ItemStack(new Item()));
     private final ItemKey two = ItemKey.of(new ItemStack(new Item()));
 
-    private MachineTiers.State state(long haveOne, long haveTwo, boolean ordered, Boolean canOne,
-        Boolean canTwo) {
+    private MachineTiers.State state(long haveOne, long haveTwo, boolean ordered, Boolean canOne, Boolean canTwo) {
         Map<ItemKey, Integer> needs = new LinkedHashMap<ItemKey, Integer>();
         needs.put(one, 2);
         needs.put(two, 1);

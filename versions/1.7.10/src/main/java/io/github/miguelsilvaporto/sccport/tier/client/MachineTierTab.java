@@ -241,7 +241,13 @@ public final class MachineTierTab {
         MachineTierInfo.Row over = rowAt(mouseX, mouseY);
         for (int i = 0; i < info.rows.size(); i++) {
             MachineTierInfo.Row row = info.rows.get(i);
-            drawRow(font, row, x, y + HEAD_H + i * ROW_H, w, row == over ? SccGui.ROW_HOVER : i % 2 == 1 ? SccGui.ROW_ALT : 0);
+            drawRow(
+                font,
+                row,
+                x,
+                y + HEAD_H + i * ROW_H,
+                w,
+                row == over ? SccGui.ROW_HOVER : i % 2 == 1 ? SccGui.ROW_ALT : 0);
         }
         SccGui.fittedText(font, I18n.format(key("hint")), x + 6, y + panelH() - FOOT_H + 1, w - 12, SccGui.MUTED);
     }
@@ -264,7 +270,13 @@ public final class MachineTierTab {
         int stoneX = iconX - 2 - row.stones.size() * 17;
         int textW = Math.max(30, stoneX - (x + 10) - 2);
         SccGui.fittedText(font, name(row.tier), x + 10, y + 4, textW, color);
-        SccGui.fittedText(font, I18n.format("scc.gui.machinetier." + word(row.state)), x + 10, y + 14, textW, tone(row.state));
+        SccGui.fittedText(
+            font,
+            I18n.format("scc.gui.machinetier." + word(row.state)),
+            x + 10,
+            y + 14,
+            textW,
+            tone(row.state));
         Minecraft mc = Minecraft.getMinecraft();
         for (MachineTierInfo.Stone stone : row.stones) {
             GL11.glEnable(GL11.GL_DEPTH_TEST);

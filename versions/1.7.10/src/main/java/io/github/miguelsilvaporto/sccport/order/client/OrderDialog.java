@@ -7,7 +7,6 @@
  */
 package io.github.miguelsilvaporto.sccport.order.client;
 
-import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -26,6 +25,7 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
 import io.github.miguelsilvaporto.sccport.order.OrderResultData;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;

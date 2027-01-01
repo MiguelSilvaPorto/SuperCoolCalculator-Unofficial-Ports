@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.item.Item;
 import net.minecraft.util.StatCollector;
@@ -493,8 +492,11 @@ public final class GuiTagEditor extends SizedScreen {
             tipLines = buttonTip;
         }
         if (status != null && !status.isEmpty()) {
-            fontRendererObj
-                .drawStringWithShadow(fontRendererObj.trimStringToWidth(status, W - 16), left + 8, top + H - 32, SccGui.ACCENT);
+            fontRendererObj.drawStringWithShadow(
+                fontRendererObj.trimStringToWidth(status, W - 16),
+                left + 8,
+                top + H - 32,
+                SccGui.ACCENT);
         }
         if (!tipLines.isEmpty()) {
             SccGui.tooltip(fontRendererObj, tipLines, mouseX, mouseY, width, height);

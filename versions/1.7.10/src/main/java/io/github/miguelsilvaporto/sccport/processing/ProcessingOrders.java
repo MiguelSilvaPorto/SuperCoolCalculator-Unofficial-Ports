@@ -404,11 +404,10 @@ public final class ProcessingOrders {
                             : server.getConfigurationManager()
                                 .func_152612_a(job.playerName());
                     if (player != null) {
-                        io.github.miguelsilvaporto.sccport.achievement.SccAchievements
-                            .orderFinished(
-                                player,
-                                job.steps()
-                                    .size());
+                        io.github.miguelsilvaporto.sccport.achievement.SccAchievements.orderFinished(
+                            player,
+                            job.steps()
+                                .size());
                         io.github.miguelsilvaporto.sccport.cosmos.StarStats
                             .add(player, io.github.miguelsilvaporto.sccport.cosmos.StarStats.ORDERS, 1L);
                         io.github.miguelsilvaporto.sccport.cosmos.StarStats
