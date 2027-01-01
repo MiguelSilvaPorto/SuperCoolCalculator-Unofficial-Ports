@@ -38,6 +38,25 @@ public enum MissingKind {
         this.weight = weight;
     }
 
+    /** Raw material of another mod weighs a little more, so that a plan asks for an oak log before a rare root. */
+    private static final double FOREIGN_RAW = 1.5D;
+
+    double weightOf(ItemKey key) {
+        return this == RAW && isForeign(key) ? weight * FOREIGN_RAW : weight;
+    }
+
+    private static boolean isForeign(ItemKey key) {
+        if (key == null || key.getItem() == null) {
+            return false;
+        }
+        try {
+            String name = Item.itemRegistry.getNameForObject(key.getItem());
+            return name != null && name.indexOf(':') > 0 && !name.startsWith("minecraft:");
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
     /** Kind by the names of the item alone; null when they say nothing. */
     static MissingKind byName(ItemKey key) {
         if (isSymbol(key)) {

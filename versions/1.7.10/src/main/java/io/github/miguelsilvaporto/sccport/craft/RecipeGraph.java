@@ -723,7 +723,7 @@ public final class RecipeGraph {
                         .of(new ItemStack(item.getKey(), 1, damage == OreDictionary.WILDCARD_VALUE ? 0 : damage));
                     weights[entry.getValue()
                         .intValue()] = (float) (key == null ? MissingKind.UNKNOWN.weight
-                            : missingKind(source, key).weight);
+                            : missingKind(source, key).weightOf(key));
                 }
             }
             for (Map.Entry<ItemKey, Integer> tagged : taggedNodes.entrySet()) {
@@ -901,7 +901,7 @@ public final class RecipeGraph {
             }
             if (missing != null) {
                 // What can be made here is lacking itself only when its recipes lead back to it.
-                boolean raw = missing[node] <= (float) MissingKind.RAW.weight;
+                boolean raw = missing[node] < (float) MissingKind.MADE_ELSEWHERE.weight;
                 offer(heap, cost, node, made[node] && !raw ? LOOP_WEIGHT : missing[node]);
             }
         }
@@ -1018,7 +1018,11 @@ public final class RecipeGraph {
         /** Weight of what is missing for one piece; see {@link MissingKind}. */
         double gap(ItemStack template, RecipeSource source, BooleanSupplier cancelled) {
             int node = find(template);
-            return node < 0 ? missingKind(source, ItemKey.of(template)).weight : gaps(source, cancelled)[node];
+            if (node < 0) {
+                ItemKey key = ItemKey.of(template);
+                return missingKind(source, key).weightOf(key);
+            }
+            return gaps(source, cancelled)[node];
         }
 
         /** Weight of what is missing for one mB. */

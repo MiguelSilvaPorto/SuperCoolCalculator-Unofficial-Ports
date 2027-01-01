@@ -19,6 +19,21 @@ import io.netty.buffer.Unpooled;
 class CraftingMessagesTest {
 
     @Test
+    void aDragCarriesAllNineSlots() {
+        for (int slots : new int[] { 0x003, 0x0FF, 0x100, 0x1FF }) {
+            ByteBuf buf = Unpooled.buffer();
+            CraftingActionMessage.spread(1, 2, 3, slots, 1)
+                .toBytes(buf);
+            CraftingActionMessage read = new CraftingActionMessage();
+            read.fromBytes(buf);
+            assertTrue(read.isValid());
+            assertEquals(CraftingActionMessage.ACTION_SPREAD, read.getAction());
+            assertEquals(slots, read.getSpreadSlots());
+            assertEquals(1, read.getButton());
+        }
+    }
+
+    @Test
     void actionMessageRoundTripsAllFields() {
         ByteBuf buf = Unpooled.buffer();
         new CraftingActionMessage(-4, 70, 9, CraftingActionMessage.ACTION_CLEAR, 5, 1, true).toBytes(buf);

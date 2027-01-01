@@ -36,14 +36,15 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             }
             int action = message.getAction();
             if (action != CraftingActionMessage.ACTION_GRID && action != CraftingActionMessage.ACTION_RESULT
-                && action != CraftingActionMessage.ACTION_CLEAR) {
+                && action != CraftingActionMessage.ACTION_CLEAR
+                && action != CraftingActionMessage.ACTION_SPREAD) {
                 return null;
             }
             int button = message.getButton();
             if (button != 0 && button != 1) {
                 return null;
             }
-            int slot = message.getSlot();
+            int slot = action == CraftingActionMessage.ACTION_SPREAD ? message.getSpreadSlots() : message.getSlot();
             if (action == CraftingActionMessage.ACTION_GRID && (slot < 0 || slot >= 9)) {
                 return null;
             }
@@ -61,7 +62,7 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             player.updateHeldItem();
             if (action == CraftingActionMessage.ACTION_RESULT) {
                 TerminalSounds.itemTaken(player);
-            } else if (action == CraftingActionMessage.ACTION_GRID) {
+            } else if (action != CraftingActionMessage.ACTION_CLEAR) {
                 TerminalSounds.itemStored(player);
             }
         } catch (RuntimeException e) {

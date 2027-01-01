@@ -9,6 +9,8 @@ public final class CraftingActionMessage implements IMessage {
     public static final int ACTION_GRID = 0;
     public static final int ACTION_RESULT = 1;
     public static final int ACTION_CLEAR = 2;
+    /** The held stack is spread over several grid slots; see {@link #spread}. */
+    public static final int ACTION_SPREAD = 3;
 
     private int x;
     private int y;
@@ -29,6 +31,15 @@ public final class CraftingActionMessage implements IMessage {
         this.slot = slot;
         this.button = button;
         this.shift = shift;
+    }
+
+    /** One bit for each of the nine slots: eight in the slot field, the ninth in the shift field. */
+    public static CraftingActionMessage spread(int x, int y, int z, int slots, int button) {
+        return new CraftingActionMessage(x, y, z, ACTION_SPREAD, (byte) slots, button, (slots & 0x100) != 0);
+    }
+
+    public int getSpreadSlots() {
+        return slot & 0xFF | (shift ? 0x100 : 0);
     }
 
     @Override

@@ -1361,7 +1361,7 @@ class AvailabilityCheckerTest {
     }
 
     @Test
-    void budgetExpiryKeepsUnconfirmedCandidateVisible() {
+    void budgetExpiryOffersNothingThatIsNotProved() {
         Item base = TestItems.item();
         Item out = TestItems.item();
         Fluid fluid = new Fluid("avail_slow_fluid");
@@ -1414,10 +1414,6 @@ class AvailabilityCheckerTest {
         assertFalse(
             result.getAvailable()
                 .contains(ItemKey.of(stack(out, 1))));
-        assertTrue(
-            result.getUnconfirmed()
-                .contains(ItemKey.of(stack(out, 1))),
-            "an unconfirmed candidate waits for the next pass");
     }
 
     @Test

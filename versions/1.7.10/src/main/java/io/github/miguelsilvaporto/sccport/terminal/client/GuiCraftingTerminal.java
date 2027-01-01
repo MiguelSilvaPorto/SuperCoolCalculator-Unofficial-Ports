@@ -26,6 +26,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingGridLogic;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingTerminalLayout;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
@@ -42,6 +43,10 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
     private final ItemStack[] grid = new ItemStack[CraftingGridState.SLOTS];
     private ItemStack result;
     private long gridRevision = Long.MIN_VALUE;
+    /** Mouse button that drags the held stack over the grid, or -1. */
+    private int spreadButton = -1;
+    private int spreadFirst;
+    private int spreadSlots;
 
     public GuiCraftingTerminal(EntityPlayer player, int x, int y, int z) {
         this(new ContainerCraftingTerminal(player, null, x, y, z, null, false), x, y, z);
@@ -219,6 +224,13 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
         if (depthWasEnabled) {
             GL11.glDisable(GL11.GL_DEPTH_TEST);
         }
+        for (int slot = 0; spreadButton >= 0 && slot < CraftingGridState.SLOTS; slot++) {
+            if ((spreadSlots & 1 << slot) != 0) {
+                int x = gx + slot % 3 * 18 + 1;
+                int y = gy + slot / 3 * 18 + 1;
+                SccGui.rect(x, y, x + 16, y + 16, 0x60FFFFFF);
+            }
+        }
         for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
             ItemStack stack = grid[slot];
             if (stack != null && stack.stackSize > 1) {
@@ -285,20 +297,65 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
             }
             int slot = gridSlotAt(mouseX, mouseY);
             if (slot >= 0) {
-                if (mouseButton == 0 || mouseButton == 1) {
-                    CraftingTerminalNetwork.sendAction(
-                        terminalX,
-                        terminalY,
-                        terminalZ,
-                        CraftingActionMessage.ACTION_GRID,
-                        slot,
-                        mouseButton,
-                        GuiScreen.isShiftKeyDown());
+                if (spreadButton >= 0) {
+                    // The other button during a drag gives it up, as in the game's own windows.
+                    spreadButton = -1;
+                } else if (mouseButton == 0 || mouseButton == 1) {
+                    if (heldStack() != null && !GuiScreen.isShiftKeyDown()) {
+                        spreadButton = mouseButton;
+                        spreadFirst = slot;
+                        spreadSlots = 1 << slot;
+                    } else {
+                        clickSlot(slot, mouseButton, GuiScreen.isShiftKeyDown());
+                    }
                 }
                 return;
             }
         }
         super.mouseClicked(mouseX, mouseY, mouseButton);
+    }
+
+    private ItemStack heldStack() {
+        return this.mc.thePlayer == null ? null : this.mc.thePlayer.inventory.getItemStack();
+    }
+
+    private void clickSlot(int slot, int mouseButton, boolean shift) {
+        CraftingTerminalNetwork
+            .sendAction(terminalX, terminalY, terminalZ, CraftingActionMessage.ACTION_GRID, slot, mouseButton, shift);
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
+        if (spreadButton < 0) {
+            super.mouseClickMove(mouseX, mouseY, clickedMouseButton, timeSinceLastClick);
+            return;
+        }
+        int slot = modalOpen() ? -1 : gridSlotAt(mouseX, mouseY);
+        ItemStack held = heldStack();
+        if (slot >= 0 && held != null
+            && Integer.bitCount(spreadSlots) < held.stackSize
+            && CraftingGridLogic.takesSpread(held, grid[slot])) {
+            spreadSlots |= 1 << slot;
+        }
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int mouseX, int mouseY, int state) {
+        if (spreadButton < 0 || state < 0) {
+            super.mouseMovedOrUp(mouseX, mouseY, state);
+            return;
+        }
+        if (state != spreadButton) {
+            return;
+        }
+        int button = spreadButton;
+        spreadButton = -1;
+        if (Integer.bitCount(spreadSlots) < 2) {
+            clickSlot(spreadFirst, button, false);
+        } else {
+            SccPort.network
+                .sendToServer(CraftingActionMessage.spread(terminalX, terminalY, terminalZ, spreadSlots, button));
+        }
     }
 
     @Override

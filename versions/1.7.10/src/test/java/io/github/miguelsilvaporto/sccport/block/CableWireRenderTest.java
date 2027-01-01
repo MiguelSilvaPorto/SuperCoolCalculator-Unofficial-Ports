@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.block;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
@@ -143,6 +144,11 @@ class CableWireRenderTest {
             FakeWorld plain = worldWithTarget(testCase.block, testCase.meta);
             int withWires = renderVertices(handler, linked, testCase.block, testCase.meta);
             int without = renderVertices(handler, plain, testCase.block, testCase.meta);
+            if (testCase.block instanceof BlockStorageConnector) {
+                // As in the original a lone connector is its plate; the cable shows once one is put into its block.
+                assertEquals(without, withWires, testCase + " side " + linkedSide);
+                continue;
+            }
             assertTrue(
                 withWires > without,
                 testCase + " side "

@@ -79,6 +79,23 @@ class CraftPlannerTest {
             "a recipe that names the enchantment may use it");
     }
 
+    /** From a real game: seven logs and one stored stick, and the pickaxe asked for a rare root. */
+    @Test
+    void oneStoredPieceDoesNotHideTheWayToTheNextOne() {
+        for (int kept = 0; kept < 3; kept++) {
+            Item log = TestItems.item();
+            Item planks = TestItems.item();
+            Item stick = TestItems.item();
+            Item tool = TestItems.singleItem();
+            TestRecipeSource source = new TestRecipeSource().add(recipe(stack(planks, 1), stack(log, 1)))
+                .add(recipe(stack(stick, 2), stack(planks, 1), stack(planks, 1)))
+                .add(recipe(stack(tool, 1), stack(stick, 1), stack(stick, 1), stack(planks, 1)));
+            Map<ItemKey, Long> stock = kept == 0 ? stock(stack(log, 7)) : stock(stack(log, 7), stack(stick, kept));
+            CraftPlan plan = CraftPlanner.plan(stack(tool, 1), 1L, stock, source);
+            assertTrue(plan.isPossible(), "stored sticks: " + kept);
+        }
+    }
+
     @Test
     void plansLogToPlanksToSticksToToolAndExecutesIt() {
         Item log = TestItems.item();

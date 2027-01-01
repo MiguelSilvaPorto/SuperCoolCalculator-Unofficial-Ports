@@ -250,6 +250,28 @@ class CraftingGridLogicTest {
     }
 
     @Test
+    void draggingDividesTheHeldStackAndLosesNothing() {
+        CraftingGridState state = new CraftingGridState();
+        ItemStack rest = CraftingGridLogic.spread(state, new ItemStack(planks, 11, 0), 0x1B, 0);
+        assertEquals(3, rest.stackSize);
+        for (int slot : new int[] { 0, 1, 3, 4 }) {
+            assertEquals(2, state.stack(slot).stackSize);
+        }
+        assertNull(state.stack(2));
+
+        rest = CraftingGridLogic.spread(state, rest, 0x103, 1);
+        assertNull(rest);
+        assertEquals(3, state.stack(0).stackSize);
+        assertEquals(3, state.stack(1).stackSize);
+        assertEquals(1, state.stack(8).stackSize);
+
+        rest = CraftingGridLogic.spread(state, new ItemStack(stick, 2, 0), 0x07, 1);
+        assertEquals(1, rest.stackSize, "only the empty one of the three takes a stick");
+        assertEquals(1, state.stack(2).stackSize);
+        assertEquals(3, state.stack(0).stackSize);
+    }
+
+    @Test
     void gridClicksMoveStacksWithoutCopying() {
         CraftingGridState state = new CraftingGridState();
         TestInventory player = new TestInventory(36);

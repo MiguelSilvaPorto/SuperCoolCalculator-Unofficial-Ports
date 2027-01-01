@@ -305,6 +305,8 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         } else if (action == CraftingActionMessage.ACTION_RESULT) {
             cursor = CraftingGridLogic
                 .clickResult(state, finder, cursor, false, playerMain, network, homeless, craftListener);
+        } else if (action == CraftingActionMessage.ACTION_SPREAD) {
+            cursor = CraftingGridLogic.spread(state, cursor, slot, button);
         } else if (action == CraftingActionMessage.ACTION_CLEAR) {
             CraftingGridLogic.clearToNetwork(state, network, playerMain, homeless);
         }

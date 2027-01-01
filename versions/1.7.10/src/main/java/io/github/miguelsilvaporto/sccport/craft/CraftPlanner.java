@@ -2231,9 +2231,14 @@ public final class CraftPlanner {
         String limitMessage = null;
         ItemKey ancestorCycle = null;
         int tried = 0;
-        for (CraftRecipe recipe : collecting ? recipesByGap(key, shortage) : orderedRecipesFor(key)) {
+        List<CraftRecipe> ways = collecting ? recipesByGap(key, shortage) : orderedRecipesFor(key);
+        for (CraftRecipe recipe : detoursLast(key, ways, state)) {
             checkCancelled();
-            if (disassemblyRecipe(recipe, state)) {
+            if (recipe == null) {
+                // Behind this mark are the ways that look like taking something apart.
+                if (bestState != null) {
+                    break;
+                }
                 continue;
             }
             if (fluidPlanning && recipe.hasFluidInputs()) {
@@ -2544,6 +2549,37 @@ public final class CraftPlanner {
      * right now. Turning a crafted machine or a plate back into its ingot would only lead into the
      * circle of making it again; a recorded stock item may still be taken apart.
      */
+    /**
+     * Ways whose ingredients are further from the stock than their product are only tried when no other way works. They
+     * must not be left out: with one stick stored a stick is nearer than any plank, and yet the second one comes from
+     * planks. A null stands between both groups.
+     */
+    private List<CraftRecipe> detoursLast(ItemKey key, List<CraftRecipe> ways, State state) {
+        if (collecting && countOf(initialStock, key) > 0L) {
+            return ways;
+        }
+        List<CraftRecipe> near = null;
+        List<CraftRecipe> detours = null;
+        for (int i = 0; i < ways.size(); i++) {
+            CraftRecipe recipe = ways.get(i);
+            if (disassemblyRecipe(recipe, state)) {
+                if (detours == null) {
+                    detours = new ArrayList<CraftRecipe>(4);
+                    near = new ArrayList<CraftRecipe>(ways.subList(0, i));
+                }
+                detours.add(recipe);
+            } else if (near != null) {
+                near.add(recipe);
+            }
+        }
+        if (detours == null) {
+            return ways;
+        }
+        near.add(null);
+        near.addAll(detours);
+        return near;
+    }
+
     private boolean disassemblyRecipe(CraftRecipe recipe, State state) {
         if (reachable == null) {
             return false;
@@ -7218,7 +7254,7 @@ public final class CraftPlanner {
         for (int i = 0; i < state.missingItems.size(); i++) {
             ItemKey key = state.missingItems.keyAt(i);
             Long amount = state.missingItems.valueAt(i);
-            missing += missingKind(key).weight * amount.doubleValue();
+            missing += missingKind(key).weightOf(key) * amount.doubleValue();
         }
         for (int i = 0; i < state.missingFluids.size(); i++) {
             Long amount = state.missingFluids.valueAt(i);

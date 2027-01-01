@@ -60,6 +60,7 @@ public final class AvailabilityChecker {
 
     public static final long DEFAULT_BUDGET_NANOS = 750_000_000L;
     private static final int PACE_MASK = 511;
+    private static final long FIRST_QUESTION = 6L;
 
     private AvailabilityChecker() {}
 
@@ -334,8 +335,7 @@ public final class AvailabilityChecker {
             if (cache != null && !budgetExceeded
                 && !isCancelled(cancel)
                 && !Thread.currentThread()
-                    .isInterrupted()
-                && (deadline == 0L || System.nanoTime() <= deadline)) {
+                    .isInterrupted()) {
                 cachedVerdicts = cache.prepare(
                     recipes,
                     ctx.option,
@@ -360,7 +360,7 @@ public final class AvailabilityChecker {
                 if (budgetExceeded || isCancelled(cancel)
                     || Thread.currentThread()
                         .isInterrupted()
-                    || deadline != 0L && System.nanoTime() > deadline) {
+                    || deadline != 0L && checked > 0 && System.nanoTime() > deadline) {
                     if (isCancelled(cancel) || Thread.currentThread()
                         .isInterrupted()) {
                         cancelled = true;
@@ -379,7 +379,10 @@ public final class AvailabilityChecker {
                     }
                     continue;
                 }
-                Search search = new Search(ctx, deadline, cancel, CraftPlanner.MAX_VISITED_NODES);
+                // The first open question of a pass may take longer, so that every pass answers at least one.
+                long until = checked == 0 && deadline != 0L ? deadline + budgetNanos * FIRST_QUESTION : deadline;
+                passCancel = new PassCancel(cancel, until);
+                Search search = new Search(ctx, until, cancel, CraftPlanner.MAX_VISITED_NODES);
                 checked++;
                 State fresh = new State(ctx);
                 fresh.decrementStock(key, ctx.baseStockCount(key));

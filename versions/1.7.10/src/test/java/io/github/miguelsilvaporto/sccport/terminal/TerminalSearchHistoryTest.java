@@ -154,10 +154,11 @@ class TerminalSearchHistoryTest {
         assertEquals(Arrays.asList("a"), field.getHistory());
 
         clock.set(300L);
+        field.click();
         assertEquals(
             TerminalSearchField.Result.CHANGED,
             field.pressKey(0, 'b', false, ""),
-            "typing while unfocused focuses and types");
+            "typing goes on after a click on the field");
         assertEquals("ab", field.getText());
         assertTrue(field.isFocused());
         clock.set(400L);

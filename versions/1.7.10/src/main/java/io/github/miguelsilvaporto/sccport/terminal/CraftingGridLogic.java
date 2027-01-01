@@ -464,6 +464,55 @@ public final class CraftingGridLogic {
         }
     }
 
+    /** True when a drag with the held stack may also cover this slot. */
+    public static boolean takesSpread(ItemStack held, ItemStack inSlot) {
+        if (held == null || held.getItem() == null) {
+            return false;
+        }
+        return inSlot == null || sameItem(held, inSlot) && inSlot.stackSize < maxStack(held);
+    }
+
+    /**
+     * The held stack dragged over several slots, as in the game's own crafting table: the left button divides it
+     * evenly, the right one puts a single item into each. Returns what stays on the cursor.
+     */
+    public static ItemStack spread(CraftingGridState state, ItemStack cursor, int slots, int button) {
+        ItemStack held = normalize(cursor);
+        if (state == null || held == null || button < BUTTON_LEFT || button > BUTTON_RIGHT) {
+            return held;
+        }
+        List<Integer> targets = new ArrayList<Integer>();
+        for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
+            if ((slots & 1 << slot) != 0 && targets.size() < held.stackSize && takesSpread(held, state.stack(slot))) {
+                targets.add(Integer.valueOf(slot));
+            }
+        }
+        if (targets.isEmpty()) {
+            return held;
+        }
+        int each = button == BUTTON_RIGHT ? 1 : held.stackSize / targets.size();
+        int limit = maxStack(held);
+        int left = held.stackSize;
+        for (Integer target : targets) {
+            ItemStack inSlot = state.stack(target.intValue());
+            int before = inSlot == null ? 0 : inSlot.stackSize;
+            int amount = Math.min(each, limit - before);
+            if (amount <= 0) {
+                continue;
+            }
+            ItemStack placed = inSlot == null ? held.copy() : inSlot.copy();
+            placed.stackSize = before + amount;
+            state.setStackAndPattern(target.intValue(), placed);
+            left -= amount;
+        }
+        if (left <= 0) {
+            return null;
+        }
+        ItemStack rest = held.copy();
+        rest.stackSize = left;
+        return rest;
+    }
+
     /** One click on a crafting grid slot. Returns the cursor stack after the click. */
     public static ItemStack clickGridSlot(CraftingGridState state, ItemStack cursor, int slot, int button,
         boolean shift, IInventory playerMain, ItemStore network) {
