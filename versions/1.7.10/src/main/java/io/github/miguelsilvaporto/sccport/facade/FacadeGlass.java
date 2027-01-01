@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.facade;
 
 import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.Facing;
 import net.minecraft.world.IBlockAccess;
 
 /**
@@ -37,5 +38,20 @@ public final class FacadeGlass {
     public static boolean looksLike(IBlockAccess world, int x, int y, int z, Block block, int meta) {
         FacadeHost host = coveredAt(world, x, y, z);
         return host != null && host.facadeBlock() == block && host.facadeMeta() == meta;
+    }
+
+    /**
+     * True when the face of this block towards the place has a covered cable behind it that looks the same. Ice asks
+     * the game with "1 - side", so sides from -4 to 1 really arrive here; those below zero stand for no face.
+     */
+    public static boolean hidesFace(IBlockAccess world, int x, int y, int z, Block block, int side) {
+        if (side < 0 || side >= Facing.offsetsXForSide.length) {
+            return false;
+        }
+        int meta = world.getBlockMetadata(
+            x - Facing.offsetsXForSide[side],
+            y - Facing.offsetsYForSide[side],
+            z - Facing.offsetsZForSide[side]);
+        return looksLike(world, x, y, z, block, meta);
     }
 }

@@ -1360,6 +1360,51 @@ class AvailabilityCheckerTest {
         assertEquals(0, noFluid.getCacheHitCount());
     }
 
+    /** Without the finished graph every item read all recipes around it again: seconds each in a large pack. */
+    @Test
+    void theFinishedGraphIsHandedToThePlannerAndGivesTheSameAnswers() {
+        Item log = TestItems.item();
+        Item planks = TestItems.item();
+        Item stick = TestItems.item();
+        Item tool = TestItems.item();
+        Item far = TestItems.item();
+        List<CraftRecipe> recipes = Arrays.asList(
+            recipe(stack(planks, 2), slot(stack(log, 1))),
+            recipe(stack(stick, 2), slot(stack(planks, 1)), slot(stack(planks, 1))),
+            recipe(stack(tool, 1), slot(stack(planks, 1)), slot(stack(stick, 1))),
+            recipe(stack(far, 1), slot(stack(tool, 1)), slot(stack(tool, 1))));
+        AvailabilityIndex index = AvailabilityIndex.ofRecipes(recipes);
+        RecipeGraph graph = RecipeGraph.of(recipes);
+        AvailabilityRecipes with = AvailabilityRecipes.of(index, null, graph);
+        AvailabilityRecipes without = AvailabilityRecipes.of(index, null);
+        assertTrue(with.recipeSource() instanceof ReachabilitySource);
+        assertTrue(((ReachabilitySource) with.recipeSource()).recipeGraph() == graph);
+        for (Item item : new Item[] { planks, stick, tool, far }) {
+            for (int logs = 1; logs < 6; logs++) {
+                Map<ItemKey, Long> stock = Collections.singletonMap(ItemKey.of(stack(log, 1)), Long.valueOf(logs));
+                assertEquals(
+                    AvailabilityChecker.canMake(
+                        without,
+                        stack(item, 1),
+                        1L,
+                        stock,
+                        FluidStore.empty(),
+                        FluidOption.AUTO,
+                        stock,
+                        Collections.<ItemKey>emptySet()),
+                    AvailabilityChecker.canMake(
+                        with,
+                        stack(item, 1),
+                        1L,
+                        stock,
+                        FluidStore.empty(),
+                        FluidOption.AUTO,
+                        stock,
+                        Collections.<ItemKey>emptySet()));
+            }
+        }
+    }
+
     @Test
     void budgetExpiryOffersNothingThatIsNotProved() {
         Item base = TestItems.item();

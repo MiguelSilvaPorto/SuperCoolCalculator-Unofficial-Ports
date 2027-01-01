@@ -2,7 +2,6 @@ package io.github.miguelsilvaporto.sccport.mixin;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockBreakable;
-import net.minecraft.util.Facing;
 import net.minecraft.world.IBlockAccess;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,11 +18,7 @@ public abstract class BlockBreakableMixin {
     @Inject(method = "shouldSideBeRendered", at = @At("HEAD"), cancellable = true)
     private void scc$noFaceTowardsTheSameFacade(IBlockAccess world, int x, int y, int z, int side,
         CallbackInfoReturnable<Boolean> result) {
-        int meta = world.getBlockMetadata(
-            x - Facing.offsetsXForSide[side],
-            y - Facing.offsetsYForSide[side],
-            z - Facing.offsetsZForSide[side]);
-        if (FacadeGlass.looksLike(world, x, y, z, (Block) (Object) this, meta)) {
+        if (FacadeGlass.hidesFace(world, x, y, z, (Block) (Object) this, side)) {
             result.setReturnValue(Boolean.FALSE);
         }
     }

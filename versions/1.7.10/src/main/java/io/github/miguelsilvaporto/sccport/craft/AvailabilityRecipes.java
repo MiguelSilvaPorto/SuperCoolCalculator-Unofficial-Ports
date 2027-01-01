@@ -23,21 +23,31 @@ public final class AvailabilityRecipes {
     private final RecipeSource source;
     private final AvailabilityChecker.Cache passCache = new AvailabilityChecker.Cache();
 
-    private AvailabilityRecipes(List<AvailabilityIndex> parts) {
+    private AvailabilityRecipes(List<AvailabilityIndex> parts, RecipeGraph graph) {
         this.parts = Collections.unmodifiableList(new ArrayList<AvailabilityIndex>(parts));
         LinkedHashSet<FluidKey> fluids = new LinkedHashSet<FluidKey>();
         for (AvailabilityIndex part : parts) {
             fluids.addAll(part.fluidKeys());
         }
         this.fluidKeys = Collections.unmodifiableList(new ArrayList<FluidKey>(fluids));
-        this.source = new IndexRecipeSource(this);
+        this.source = graph == null ? new IndexRecipeSource(this) : new GraphRecipeSource(this, graph);
     }
 
     public static AvailabilityRecipes of(AvailabilityIndex base) {
-        return new AvailabilityRecipes(Collections.singletonList(base == null ? AvailabilityIndex.empty() : base));
+        return new AvailabilityRecipes(
+            Collections.singletonList(base == null ? AvailabilityIndex.empty() : base),
+            null);
     }
 
     public static AvailabilityRecipes of(AvailabilityIndex base, AvailabilityIndex extra) {
+        return of(base, extra, null);
+    }
+
+    /**
+     * With the finished graph of exactly these recipes, as orders use it. Without one the planner has to collect the
+     * recipes around every single item again, which takes seconds each in a large pack.
+     */
+    public static AvailabilityRecipes of(AvailabilityIndex base, AvailabilityIndex extra, RecipeGraph graph) {
         List<AvailabilityIndex> list = new ArrayList<AvailabilityIndex>(2);
         if (base != null && !base.isEmpty()) {
             list.add(base);
@@ -48,7 +58,7 @@ public final class AvailabilityRecipes {
         if (list.isEmpty()) {
             list.add(AvailabilityIndex.empty());
         }
-        return new AvailabilityRecipes(list);
+        return new AvailabilityRecipes(list, graph);
     }
 
     public static AvailabilityRecipes of(RecipeSource source) {
@@ -109,7 +119,7 @@ public final class AvailabilityRecipes {
      * source during a pass. Part order is the same as {@link #recipesFor} used to be: base
      * crafting recipes first, then network machine recipes.
      */
-    private static final class IndexRecipeSource implements RecipeSource {
+    private static class IndexRecipeSource implements RecipeSource {
 
         private final AvailabilityRecipes graph;
 
@@ -144,6 +154,22 @@ public final class AvailabilityRecipes {
         @Override
         public boolean isReady() {
             return true;
+        }
+    }
+
+    /** The same recipes with their graph at hand. */
+    private static final class GraphRecipeSource extends IndexRecipeSource implements ReachabilitySource {
+
+        private final RecipeGraph recipeGraph;
+
+        GraphRecipeSource(AvailabilityRecipes recipes, RecipeGraph recipeGraph) {
+            super(recipes);
+            this.recipeGraph = recipeGraph;
+        }
+
+        @Override
+        public RecipeGraph recipeGraph() {
+            return recipeGraph;
         }
     }
 }

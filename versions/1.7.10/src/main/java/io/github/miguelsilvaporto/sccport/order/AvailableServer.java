@@ -30,6 +30,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
+import io.github.miguelsilvaporto.sccport.craft.RecipeGraph;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
@@ -53,6 +54,19 @@ public final class AvailableServer {
 
     public static final long MIN_INTERVAL_NANOS = 1_000_000_000L;
     public static final long BUDGET_NANOS = AvailabilityChecker.DEFAULT_BUDGET_NANOS;
+    private static final int REMEMBERED_RECIPES = 4;
+    private static final Map<List<Object>, AvailabilityRecipes> RECIPES = new LinkedHashMap<List<Object>, AvailabilityRecipes>(
+        8,
+        0.75F,
+        true) {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<List<Object>, AvailabilityRecipes> eldest) {
+            return size() > REMEMBERED_RECIPES;
+        }
+    };
 
     private static final ConcurrentLinkedQueue<Runnable> REQUESTS = new ConcurrentLinkedQueue<Runnable>();
     private static final Map<EntityPlayerMP, Session> SESSIONS = new LinkedHashMap<EntityPlayerMP, Session>();
@@ -128,6 +142,9 @@ public final class AvailableServer {
         NETWORKS.clear();
         SESSIONS.clear();
         REQUESTS.clear();
+        synchronized (RECIPES) {
+            RECIPES.clear();
+        }
     }
 
     public static void playerOpenedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
@@ -394,15 +411,16 @@ public final class AvailableServer {
             .isInterrupted()) {
             return null;
         }
-        AvailabilityIndex extra = AvailabilityIndex.empty();
+        List<CraftRecipe> extraRecipes = new ArrayList<CraftRecipe>();
+        MachineRecipeSource everything = null;
         final Set<ItemKey> craftable = crafter ? cache.getOutputKeys() : Collections.<ItemKey>emptySet();
         Set<ItemKey> orderable = craftable;
         try {
             RecipeSource machineSource = machineInfo.source(cache);
             if (machineSource instanceof MachineRecipeSource) {
                 // Like an order: a machine without power or with too little voltage makes nothing.
-                List<CraftRecipe> extraRecipes = new ArrayList<CraftRecipe>();
-                for (CraftRecipe recipe : ((MachineRecipeSource) machineSource).extraRecipes()) {
+                List<CraftRecipe> all = ((MachineRecipeSource) machineSource).extraRecipes();
+                for (CraftRecipe recipe : all) {
                     if (environment
                         .machineTiming(recipe.getMachineType(), recipe.getDurationTicks(), recipe.getEuPerTick())
                         != null) {
@@ -410,8 +428,10 @@ public final class AvailableServer {
                     }
                 }
                 if (!extraRecipes.isEmpty()) {
-                    extra = AvailabilityIndex.ofRecipes(extraRecipes);
                     orderable = orderable(craftable, extraRecipes);
+                }
+                if (crafter && extraRecipes.size() == all.size()) {
+                    everything = (MachineRecipeSource) machineSource;
                 }
             }
         } catch (Throwable e) {
@@ -421,7 +441,7 @@ public final class AvailableServer {
             .isInterrupted()) {
             return null;
         }
-        AvailabilityRecipes graph = AvailabilityRecipes.of(base, extra);
+        AvailabilityRecipes graph = recipesOf(crafter ? cache : null, base, extraRecipes, everything);
         return AvailabilityChecker.compute(
             graph,
             stock,
@@ -436,6 +456,40 @@ public final class AvailableServer {
             BUDGET_NANOS,
             token,
             passCache);
+    }
+
+    /**
+     * The recipes of one network with their graph. It is the one that orders use when they know the same recipes, and
+     * is
+     * otherwise built here; the last ones are kept, as building one reads every recipe of the pack.
+     */
+    private static AvailabilityRecipes recipesOf(RecipeCache table, AvailabilityIndex base, List<CraftRecipe> extra,
+        MachineRecipeSource sameAsOrders) {
+        List<Object> key = new ArrayList<Object>(extra.size() + 1);
+        key.add(base);
+        key.addAll(extra);
+        synchronized (RECIPES) {
+            AvailabilityRecipes known = RECIPES.get(key);
+            if (known != null) {
+                return known;
+            }
+        }
+        RecipeGraph graph = sameAsOrders == null ? null : sameAsOrders.recipeGraph();
+        if (graph == null) {
+            List<CraftRecipe> all = new ArrayList<CraftRecipe>();
+            if (table != null) {
+                for (ItemKey output : table.getOutputKeys()) {
+                    all.addAll(table.recipesFor(output));
+                }
+            }
+            all.addAll(extra);
+            graph = RecipeGraph.of(all);
+        }
+        AvailabilityRecipes made = AvailabilityRecipes.of(base, AvailabilityIndex.ofRecipes(extra), graph);
+        synchronized (RECIPES) {
+            RECIPES.put(key, made);
+        }
+        return made;
     }
 
     /** What the table makes and what the machines of this network make: both can be ordered, so both are listed. */
