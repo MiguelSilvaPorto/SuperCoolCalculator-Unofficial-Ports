@@ -59,7 +59,8 @@ public class TileEntityCalculationCrafter extends TileEntity {
     }
 
     /** A guest that has not asked for this many ticks is gone. */
-    private static final int GUEST_TICKS = 5;
+    /** An order of a busy server asks less often; forgotten before its craft is done it would begin anew for ever. */
+    private static final int GUEST_TICKS = 5 + io.github.miguelsilvaporto.sccport.load.WorkLoad.MAX_FACTOR;
     private final transient java.util.Map<Long, Guest> guests = new java.util.LinkedHashMap<Long, Guest>();
     /** Shortest time between two messages about the progress. */
     static final int SYNC_TICKS = 10;

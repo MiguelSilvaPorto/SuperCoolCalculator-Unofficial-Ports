@@ -28,6 +28,7 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.ToolMaterials;
@@ -889,6 +890,7 @@ public final class OrderTreePanel {
     }
 
     private void drawOptionMenu(FontRenderer font, int x, int y, int mouseX, int mouseY) {
+        forgetDepth();
         List<Icon> icons = new ArrayList<Icon>();
         int left = model.optionLeft();
         int top = model.optionTop();
@@ -1006,6 +1008,7 @@ public final class OrderTreePanel {
     }
 
     private void drawPicker(FontRenderer font, int mouseX, int mouseY) {
+        forgetDepth();
         List<Icon> headerIcons = new ArrayList<Icon>();
         int left = picker.left();
         int top = picker.top();
@@ -1514,12 +1517,18 @@ public final class OrderTreePanel {
         }
     }
 
+    /** What lies behind this window is as near as its own icons; the blocks there would cut pieces out of them. */
+    private static void forgetDepth() {
+        GL11.glDepthMask(true);
+        GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+    }
+
     private static void beginItems() {
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(true);
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }

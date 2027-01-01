@@ -550,7 +550,7 @@ public class GuiConnector extends GuiContainer
         }
 
         if (state != null) {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             for (int i = 0; i < SLOTS; i++) {
                 String entry = state.filter()
@@ -603,7 +603,7 @@ public class GuiConnector extends GuiContainer
     protected final void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         drawWindowForeground(mouseX, mouseY);
         // GuiContainer draws the item at the mouse next and expects the item light as it left it.
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }

@@ -20,6 +20,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.cradle.ContainerStellarCradle;
 import io.github.miguelsilvaporto.sccport.cradle.CradleActions;
 import io.github.miguelsilvaporto.sccport.cradle.CradleCore;
@@ -232,7 +233,7 @@ public class GuiStellarCradle extends SccContainerScreen<ContainerStellarCradle>
         if (render == null) {
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         GL11.glEnable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);

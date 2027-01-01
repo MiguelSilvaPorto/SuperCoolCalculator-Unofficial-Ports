@@ -29,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.breaking.BreakingClientState;
 import io.github.miguelsilvaporto.sccport.breaking.BreakingFilters;
 import io.github.miguelsilvaporto.sccport.breaking.BreakingNetwork;
 import io.github.miguelsilvaporto.sccport.breaking.BreakingOverdrive;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
@@ -352,7 +353,7 @@ public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingC
         StarFx.ring(centerX, midY, 12, StarFx.argb(rgb, 0.4F));
         StarFx.ring(centerX, midY, 8, StarFx.argb(rgb, 0.25F));
         if (filterIcon != null) {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 GL11.glPushMatrix();
                 GL11.glTranslatef(centerX - 8.0F, midY - 8.0F, 0.0F);
@@ -393,7 +394,7 @@ public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingC
         StarFx.glow(toolX, midY, 11, rgb, working ? 0.8F : 0.3F);
         StarFx.ring(toolX, midY, 10, StarFx.argb(rgb, 0.30F));
         if (tool != null) {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 GL11.glPushMatrix();
                 GL11.glTranslatef(toolX, midY, 0.0F);
@@ -440,7 +441,7 @@ public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingC
         if (state == null) {
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             for (int slot = 0; slot < BreakingFilters.SLOTS; slot++) {
                 String entry = state.filter(slot);

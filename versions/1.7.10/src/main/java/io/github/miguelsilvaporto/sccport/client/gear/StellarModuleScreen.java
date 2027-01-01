@@ -18,6 +18,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.client.StarFx;
@@ -426,7 +427,7 @@ public final class StellarModuleScreen extends SizedScreen implements ItemUnderM
         if (icons.isEmpty()) {
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         for (Icon icon : icons) {
             if (icon.stack != null && icon.stack.getItem() != null) {

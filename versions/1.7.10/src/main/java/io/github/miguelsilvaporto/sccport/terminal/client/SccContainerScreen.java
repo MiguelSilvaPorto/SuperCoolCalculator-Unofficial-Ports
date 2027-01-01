@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalLayout;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
 import io.github.miguelsilvaporto.sccport.tier.client.MachineTierTab;
@@ -227,7 +228,7 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     protected final void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         drawWindowForeground(mouseX, mouseY);
         // GuiContainer draws the item at the mouse next and expects the item light as it left it.
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }

@@ -553,7 +553,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
     }
 
     private void renderFilterItems(int left, int top, TransferSettings settings, int list, boolean veiled) {
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             FilterList filters = list == 1 ? settings.exportList() : settings.importList();
@@ -632,7 +632,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
                 SccGui.rect(leftCenter + dx, midY + 7, leftCenter + dx + 2, midY + 8, StarFx.argb(0x8A95A8, 0.6F));
             }
         } else {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 itemRender.renderItemAndEffectIntoGUI(
                     fontRendererObj,
@@ -702,7 +702,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
                     StarFx.glow(tokenX, midY, 6, rgb, 1.0F);
                     SccGui.rect(tokenX - 3, midY - 3, tokenX + 3, midY + 3, StarFx.argb(rgb, 0.95F));
                 } else {
-                    RenderHelper.enableGUIStandardItemLighting();
+                    ItemLight.gui();
                     try {
                         GL11.glPushMatrix();
                         GL11.glTranslatef(tokenX - 6.0F, midY - 7.0F, 0.0F);
@@ -802,7 +802,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
         SccGui.slot(iconX, iconY);
         ItemStack target = targetBlockItem();
         if (target != null) {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 itemRender
                     .renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), target, iconX + 1, iconY + 1);

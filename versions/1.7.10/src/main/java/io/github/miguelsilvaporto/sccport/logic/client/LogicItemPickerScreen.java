@@ -29,6 +29,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.logic.LogicItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
@@ -299,7 +300,7 @@ public final class LogicItemPickerScreen extends SizedScreen implements ItemUnde
         int start = scroll * columns;
         ItemStack hoveredStack = null;
         String hoveredName = null;
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);

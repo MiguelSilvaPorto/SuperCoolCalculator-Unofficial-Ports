@@ -21,6 +21,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalMod;
 import io.github.miguelsilvaporto.sccport.window.TextFit;
 import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
@@ -424,7 +425,7 @@ public final class TransmitterScreen extends GuiScreen {
         }
         SccGui.rect(cx - 8, y + STAGE_H - 13, cx + 8, y + STAGE_H - 8, 0xFF232B3B);
         SccGui.rect(cx - 8, y + STAGE_H - 13, cx + 8, y + STAGE_H - 12, StarFx.argb(color, 0.8F));
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             if (itemRender != null && mc != null && mc.getTextureManager() != null) {

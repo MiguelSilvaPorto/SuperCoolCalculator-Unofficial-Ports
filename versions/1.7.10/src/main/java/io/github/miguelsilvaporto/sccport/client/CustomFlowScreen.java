@@ -1604,7 +1604,7 @@ public final class CustomFlowScreen extends SizedScreen {
                 ItemKey key = d.icon;
                 ItemStack stack = key.toStack(1);
                 if (stack != null) {
-                    RenderHelper.enableGUIStandardItemLighting();
+                    ItemLight.gui();
                     itemRender.renderItemAndEffectIntoGUI(
                         fontRendererObj,
                         mc.getTextureManager(),
@@ -1804,7 +1804,7 @@ public final class CustomFlowScreen extends SizedScreen {
         if (stack == null || stack.getItem() == null) {
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, x, y);
@@ -1858,7 +1858,7 @@ public final class CustomFlowScreen extends SizedScreen {
             }
         }
         if (stack != null) {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
                 itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, x, y);

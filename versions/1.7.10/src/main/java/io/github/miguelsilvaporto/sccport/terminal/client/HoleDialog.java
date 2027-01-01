@@ -19,6 +19,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.HoleRules;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
@@ -379,7 +380,7 @@ public final class HoleDialog {
             return;
         }
         SccGui.slot(ix - 1, iy - 1);
-        net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         net.minecraft.client.renderer.entity.RenderItem render = new net.minecraft.client.renderer.entity.RenderItem();
         render.renderItemAndEffectIntoGUI(font, mc.getTextureManager(), stack, ix, iy);

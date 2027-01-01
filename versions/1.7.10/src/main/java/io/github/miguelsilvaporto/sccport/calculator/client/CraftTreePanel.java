@@ -23,6 +23,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorInventory;
 import io.github.miguelsilvaporto.sccport.calculator.CraftTree;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -121,7 +122,7 @@ public final class CraftTreePanel {
         }
         try {
             GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             itemRender.renderItemAndEffectIntoGUI(font, textures, stack, x, y);
             RenderHelper.disableStandardItemLighting();

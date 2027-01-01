@@ -369,6 +369,70 @@ class OneAtATimeOrderTest {
         }
     }
 
+    /** Three furnaces, eight charcoal and eight more while they still work: the second order is divided as well. */
+    @Test
+    void aSecondOrderIsDividedByTheFurnacesThatStillWork() {
+        for (SccTier tier : new SccTier[] { SccTier.BASIC, SccTier.SINGULARITY }) {
+            for (int later : new int[] { 1, 10, 45, 50, 62, 70 }) {
+                for (boolean cancel : new boolean[] { false, true }) {
+                    String name = "second_" + tier.id() + later + cancel;
+                    Item a = item("a_" + name);
+                    Item b = item("b_" + name);
+                    TaughtRecipe recipe = recipe(name, b, a);
+                    Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+                    stock.put(key(a), 8L);
+                    OrderHost host = new OrderHost();
+                    host.storage.put(a, 16);
+                    FaithfulMachine[] machines = new FaithfulMachine[3];
+                    for (int i = 0; i < 3; i++) {
+                        machines[i] = new FaithfulMachine(name + i, "test:faithful").attach(recipe);
+                        machines[i].cookTicks = 20;
+                        machines[i].inputCapacity = 64;
+                        ProcessingSettings settings = new ProcessingSettings();
+                        settings.setLockMode(ProcessingSettings.LockMode.OFF);
+                        host.slots.add(
+                            new ProcessingOrderHost.MachineSlot(1, 2, 3 + i, machines[i], settings, false, tier));
+                    }
+                    ProcessingOrderJob first = ProcessingOrderJob
+                        .create(301L, 10, 64, 0, "player", plan(stack(b, 1), 8, stock, recipe));
+                    ProcessingOrderJob second = ProcessingOrderJob
+                        .create(302L, 10, 64, 0, "player", plan(stack(b, 1), 8, stock, recipe));
+                    assertTrue(first.begin(host));
+                    int ticks = 0;
+                    for (; ticks < 900 && !(first.isFinished() && second.isFinished()); ticks++) {
+                        if (ticks == later) {
+                            assertTrue(second.begin(host));
+                        }
+                        first.tick(host);
+                        if (ticks >= later) {
+                            second.tick(host);
+                        }
+                        if (cancel && ticks == later + 5) {
+                            second.cancel(host);
+                        }
+                        for (FaithfulMachine machine : machines) {
+                            machine.tick();
+                        }
+                    }
+                    assertEquals(ProcessingOrderJob.State.DONE, first.state(), name + first.message());
+                    assertTrue(second.isFinished(), name + second.message());
+                    assertEquals(16L, host.storage.count(key(a)) + host.storage.count(key(b)), name + ": nothing lost");
+                    if (cancel) {
+                        assertTrue(host.storage.count(key(b)) >= 8L, name);
+                        continue;
+                    }
+                    assertEquals(16L, host.storage.count(key(b)), name);
+                    String shares = machines[0].runsFinished + " " + machines[1].runsFinished + " "
+                        + machines[2].runsFinished;
+                    for (FaithfulMachine machine : machines) {
+                        assertTrue(machine.runsFinished >= 4 && machine.runsFinished <= 6, name + ": " + shares);
+                    }
+                    assertTrue(ticks <= later + 140, name + ": took " + ticks + " with " + shares);
+                }
+            }
+        }
+    }
+
     @Test
     void unloadedMachineChunkDoesNotCancelOrLoseAnOrder() {
         Item a = item("order_unload_a");

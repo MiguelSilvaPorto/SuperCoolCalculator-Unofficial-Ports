@@ -32,6 +32,7 @@ import org.lwjgl.input.Mouse;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.order.BlueprintFiles;
 import io.github.miguelsilvaporto.sccport.order.BlueprintMaterials;
 import io.github.miguelsilvaporto.sccport.order.BlueprintText;
@@ -869,7 +870,7 @@ public final class BlueprintScreen extends SizedScreen {
                 SccGui.rect(rx, rowY, rx + rw, rowY + BlueprintLayout.ROW_H, SccGui.ROW_ALT);
             }
             SccGui.slot(rx, rowY);
-            net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 ItemStack stack = row.key.toStack(1);
                 if (stack != null) {

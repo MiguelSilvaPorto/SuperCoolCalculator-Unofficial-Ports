@@ -44,6 +44,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.logic.LogicEditPayload;
 import io.github.miguelsilvaporto.sccport.logic.LogicItemKey;
 import io.github.miguelsilvaporto.sccport.logic.LogicLibrary;
@@ -2141,7 +2142,7 @@ public final class LogicEditorScreen extends SizedScreen {
         }
         ItemStack icon = iconForNode(type);
         if (icon != null && icon.getItem() != null && net.minecraft.client.Minecraft.getMinecraft() != null) {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -2253,7 +2254,7 @@ public final class LogicEditorScreen extends SizedScreen {
         if (stack == null || stack.getItem() == null || mc == null) {
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);

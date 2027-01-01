@@ -32,6 +32,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorActionMessage;
 import io.github.miguelsilvaporto.sccport.calculator.CalculatorLayouts;
 import io.github.miguelsilvaporto.sccport.calculator.ItemPickerModel;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
@@ -311,7 +312,7 @@ public final class ItemPickerScreen extends GuiScreen implements ScaledWindow {
         int firstIndex = Math.min(shown.size(), firstRow * cols);
         int lastIndex = Math.min(shown.size(), (lastRow + 1) * cols);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             for (int index = firstIndex; index < lastIndex; index++) {

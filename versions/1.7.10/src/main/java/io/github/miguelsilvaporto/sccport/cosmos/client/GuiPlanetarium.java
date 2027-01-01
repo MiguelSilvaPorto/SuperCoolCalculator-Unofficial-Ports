@@ -21,6 +21,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.gear.GearPanel;
 import io.github.miguelsilvaporto.sccport.cosmos.ContainerPlanetarium;
 import io.github.miguelsilvaporto.sccport.cosmos.CosmosText;
@@ -228,7 +229,7 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
             }
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         int first = scroll;
         for (int row = 0; row < VISIBLE && first + row < entries.size(); row++) {
             int index = first + row;

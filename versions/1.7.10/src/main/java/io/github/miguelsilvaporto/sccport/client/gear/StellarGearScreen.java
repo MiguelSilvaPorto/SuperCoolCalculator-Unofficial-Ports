@@ -10,6 +10,7 @@ import net.minecraft.util.StatCollector;
 
 import org.lwjgl.opengl.GL11;
 
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.SccButton;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
@@ -137,7 +138,7 @@ public final class StellarGearScreen extends SizedScreen {
                 top + 4,
                 SccGui.ACCENT,
                 false);
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             itemRender.renderItemIntoGUI(fontRendererObj, mc.getTextureManager(), stack, left + 8, top + 19);
             RenderHelper.disableStandardItemLighting();
             fontRendererObj.drawString(stack.getDisplayName(), left + 30, top + 19, SccGui.TEXT, false);

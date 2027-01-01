@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.window.TextFit;
 import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
@@ -271,7 +272,7 @@ public final class SccGui {
         @Override
         public void standardLighting(boolean enabled) {
             if (enabled) {
-                RenderHelper.enableGUIStandardItemLighting();
+                ItemLight.gui();
             } else {
                 RenderHelper.disableStandardItemLighting();
             }

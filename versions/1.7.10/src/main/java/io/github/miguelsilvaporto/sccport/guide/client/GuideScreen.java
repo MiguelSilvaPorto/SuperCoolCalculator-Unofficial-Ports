@@ -27,6 +27,7 @@ import org.lwjgl.opengl.GL12;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.guide.Guide;
 import io.github.miguelsilvaporto.sccport.guide.GuideRecipes;
@@ -643,7 +644,7 @@ public final class GuideScreen extends SizedScreen implements ItemUnderMouse {
                 | GL11.GL_DEPTH_BUFFER_BIT
                 | GL11.GL_LIGHTING_BIT);
         try {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             RenderItem render = RenderItem.getInstance();
             render.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, x, y);

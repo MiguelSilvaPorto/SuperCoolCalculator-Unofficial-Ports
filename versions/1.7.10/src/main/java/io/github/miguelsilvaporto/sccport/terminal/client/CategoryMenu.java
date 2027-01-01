@@ -20,6 +20,7 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
 
 /** The category popup opened from the category rail button. */
@@ -96,7 +97,7 @@ public final class CategoryMenu {
             if (category == current) {
                 SccGui.rect(x + 1, rowY + 2, x + 3, rowY + ROW - 2, SccGui.ACCENT);
             }
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             ITEM_RENDER.zLevel = 100.0F;
             ITEM_RENDER.renderItemAndEffectIntoGUI(

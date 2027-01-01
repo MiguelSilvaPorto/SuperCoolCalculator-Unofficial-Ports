@@ -30,6 +30,7 @@ import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.StarFx;
 import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
@@ -201,7 +202,7 @@ public final class ModuleHud {
                         active.powered ? active.module.color() : ModuleHudRules.UNDERLINE_OFF_RGB,
                         active.powered ? ModuleHudRules.UNDERLINE_POWERED_ALPHA : ModuleHudRules.UNDERLINE_OFF_ALPHA));
             }
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             for (int i = 0; i < entries.size(); i++) {
                 Active active = entries.get(i);
                 int cx = layout.cellX(i);

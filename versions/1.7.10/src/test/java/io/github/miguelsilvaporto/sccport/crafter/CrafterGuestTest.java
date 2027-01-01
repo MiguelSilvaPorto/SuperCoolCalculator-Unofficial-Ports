@@ -53,7 +53,7 @@ class CrafterGuestTest {
     void anOrderThatIsGoneBlocksNothing() {
         TileEntityCalculationCrafter tile = new TileEntityCalculationCrafter(SccTier.BASIC);
         tile.craftFor(1L, 1000L);
-        for (int tick = 0; tick < 10; tick++) {
+        for (int tick = 0; tick < 30; tick++) {
             tile.tickJobs(null, FluidStore.empty(), true, 1.0D);
         }
         assertEquals(false, tile.isActive());

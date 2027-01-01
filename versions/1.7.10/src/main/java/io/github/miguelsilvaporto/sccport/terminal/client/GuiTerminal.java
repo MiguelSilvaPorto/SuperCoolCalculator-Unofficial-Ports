@@ -34,6 +34,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
@@ -2871,7 +2872,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
         boolean drawPins = pinRows() > 0;
         boolean drawRecent = recentRows() > 0;
         if (drawGrid || drawPins || drawRecent) {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
             this.zLevel = 200.0F;

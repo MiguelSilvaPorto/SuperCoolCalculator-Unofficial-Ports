@@ -1371,7 +1371,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private void renderPattern(int left, int top, ProcessingSettings shown, int mouseX, int mouseY) {
         List<Integer> used = usedSlots();
         RecipeBook book = recipes();
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             for (int row = 0; row < PATTERN_ROWS; row++) {

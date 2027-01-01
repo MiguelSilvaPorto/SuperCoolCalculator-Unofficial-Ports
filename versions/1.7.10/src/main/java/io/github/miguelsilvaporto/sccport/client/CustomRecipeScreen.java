@@ -786,7 +786,7 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
         int top = guiTop;
         SccGui.panel(left, top, IMAGE_W, IMAGE_H, SccGui.BG);
         SccGui.header(left + 1, top + 1, IMAGE_W - 2, 14);
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             for (int i = 0; i < 9; i++) {

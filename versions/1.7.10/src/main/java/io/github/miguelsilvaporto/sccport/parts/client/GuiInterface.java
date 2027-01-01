@@ -22,6 +22,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.iface.InterfaceEngine;
 import io.github.miguelsilvaporto.sccport.iface.TemplateKind;
 import io.github.miguelsilvaporto.sccport.parts.InterfaceMenu;
@@ -163,7 +164,7 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
 
         // Template icons and amounts.
         if (engine != null) {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
                 for (int slot = 0; slot < 9; slot++) {

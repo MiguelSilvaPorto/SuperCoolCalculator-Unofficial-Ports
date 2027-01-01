@@ -26,6 +26,7 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import io.github.miguelsilvaporto.sccport.order.OrderBook;
 import io.github.miguelsilvaporto.sccport.order.OrderBookPayload;
@@ -1546,7 +1547,7 @@ public final class OrderListScreen extends SizedScreen {
             drawWrapped(I18n.format("scc.gui.orderlist.nolines"), rx + 4, lineTop() + 4, rw - 8, 4, SccGui.MUTED);
             return null;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             int rows = lineRows();
             for (int i = 0; i < rows; i++) {
@@ -1802,7 +1803,7 @@ public final class OrderListScreen extends SizedScreen {
                 SccGui.rect(rx, rowY, rx + rw, rowY + OrderListLayout.WATCH_H, SccGui.ROW_ALT);
             }
             SccGui.slot(rx, rowY + 6);
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 ItemStack stack = watch.key()
                     .toStack(1);
@@ -1911,7 +1912,7 @@ public final class OrderListScreen extends SizedScreen {
                     SccGui.rect(x0, y0, x0 + 18, y0 + 18, SccGui.GRID_HOVER);
                 }
                 ItemKey key = pickResults.get(index);
-                RenderHelper.enableGUIStandardItemLighting();
+                ItemLight.gui();
                 try {
                     ItemStack stack = key.toStack(1);
                     if (stack != null) {

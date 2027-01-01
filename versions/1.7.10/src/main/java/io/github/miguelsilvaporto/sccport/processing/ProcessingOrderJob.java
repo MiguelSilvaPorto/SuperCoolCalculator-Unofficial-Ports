@@ -1015,7 +1015,7 @@ public final class ProcessingOrderJob {
         if (state != State.RUNNING || cancelRequested || aborting || !hasIncompleteMachineStep()) {
             return false;
         }
-        if (outside.working()) {
+        if (outside.working() || tableWorks) {
             return false;
         }
         if (uses.isEmpty()) {
@@ -1857,6 +1857,8 @@ public final class ProcessingOrderJob {
     /** Crafts the Calculation Crafters have done and no step has used yet. */
     private long tableBudget;
     private boolean noCrafter;
+    /** A Calculation Crafter is at work for this order, which has to ask it in every tick. */
+    private boolean tableWorks;
 
     /** Ingredients for a crafting-table step are there, but nothing on the network can craft. */
     public boolean waitsForCrafter() {
@@ -1911,6 +1913,7 @@ public final class ProcessingOrderJob {
         long ready = readyTableCrafts();
         long made = host.tableCrafts(id, ready);
         noCrafter = made < 0L && ready > 0L;
+        tableWorks = made >= 0L && ready > 0L;
         tableBudget = Math.max(0L, made);
         if (tableBudget <= 0L) {
             return;
@@ -2404,6 +2407,7 @@ public final class ProcessingOrderJob {
                 }
                 int start = candidates.uniformTicks() ? candidates.cursor % total : 0;
                 ProcessingOrderHost.MachineSlot behindSlot = null;
+                List<ProcessingOrderHost.MachineSlot> joinable = Collections.emptyList();
                 boolean started = false;
                 for (int stepCursor = 0; stepCursor < total; stepCursor++) {
                     if (aborting || cancelRequested) {
@@ -2469,6 +2473,11 @@ public final class ProcessingOrderJob {
                             }
                         }
                         long across = Math.max(1L, Math.min((long) quota - held, idle));
+                        if (across == 1L && unlocked && remaining > 1L) {
+                            // The last one that is free: the others work on the same and can take their part too.
+                            joinable = joinable(candidates, slotsById, usedIdentities, cached, step);
+                            across += joinable.size();
+                        }
                         long most = unlocked && total == 1 ? ProcessingEngine.UNLOCKED_RUNS : MAX_CHUNK_RUNS;
                         long share = Math.min(most, (remaining + across - 1L) / across);
                         chunk = Math.min(chunk, Math.max(1L, share));
@@ -2495,6 +2504,7 @@ public final class ProcessingOrderJob {
                     SlotInfo info = new SlotInfo(liveSlot);
                     if (startMachineUse(host, info, i, chunk, false, slots, slotsById, now)) {
                         started = true;
+                        startBehindAll(host, i, joinable, usedIdentities, slots, slotsById, now);
                         if (candidates.uniformTicks()) {
                             candidates.cursor = (index + 1) % total;
                         }
@@ -2508,17 +2518,69 @@ public final class ProcessingOrderJob {
                     }
                 }
                 if (!started && behindSlot != null) {
-                    // Every machine works, this one on the same: our ingredients wait in it already.
-                    SlotInfo info = new SlotInfo(behindSlot);
-                    long runs = Math
-                        .min(Math.min(remaining, ProcessingEngine.UNLOCKED_RUNS), Math.min(stockRuns, fluidRuns));
-                    if (runs > 0L && startMachineUse(host, info, i, runs, true, slots, slotsById, now)) {
+                    // Every machine works, these on the same: our ingredients wait in them already, in equal parts.
+                    if (startBehindAll(
+                        host,
+                        i,
+                        joinable(candidates, slotsById, usedIdentities, null, step),
+                        usedIdentities,
+                        slots,
+                        slotsById,
+                        now)) {
                         activeSteps.add(Integer.valueOf(i));
                         progress = true;
                     }
                 }
             }
         }
+    }
+
+    /** Machines of others that work on the same recipe and take our ingredients behind theirs. */
+    private List<ProcessingOrderHost.MachineSlot> joinable(StepCandidates candidates,
+        Map<String, ProcessingOrderHost.MachineSlot> slotsById, Set<Object> usedIdentities, SlotInfo except,
+        Step step) {
+        List<ProcessingOrderHost.MachineSlot> found = new ArrayList<ProcessingOrderHost.MachineSlot>();
+        Set<Object> seen = new HashSet<Object>();
+        for (Candidate each : candidates.free) {
+            SlotInfo info = each.info;
+            ProcessingOrderHost.MachineSlot live = slotsById.get(info.id);
+            if (live == null || live.target == null
+                || info == except
+                || usedIdentities.contains(info.id)
+                || usedIdentities.contains(info.identity)
+                || !unlocked(live)
+                || !ProcessingEngine.mayStartBehind(live.target, step.recipe)
+                || !seen.add(info.identity == null ? info.id : info.identity)) {
+                continue;
+            }
+            found.add(live);
+        }
+        return found;
+    }
+
+    private boolean startBehindAll(ProcessingOrderHost host, int stepIndex,
+        List<ProcessingOrderHost.MachineSlot> behind, Set<Object> usedIdentities,
+        List<ProcessingOrderHost.MachineSlot> slots, Map<String, ProcessingOrderHost.MachineSlot> slotsById, long now) {
+        Step step = steps.get(stepIndex);
+        boolean started = false;
+        for (int i = 0; i < behind.size(); i++) {
+            long remaining = step.times - stepRunsDone[stepIndex] - inFlightRuns(stepIndex);
+            long fluidRuns = step.recipe.fluidIngredients()
+                .isEmpty() ? Long.MAX_VALUE : maxRunsByFluid(step, fluidsFor(host));
+            long possible = Math.min(remaining, Math.min(maxRunsByStock(stepIndex), fluidRuns));
+            int left = behind.size() - i;
+            long runs = Math.min(possible, Math.min(ProcessingEngine.UNLOCKED_RUNS, (remaining + left - 1L) / left));
+            if (runs <= 0L) {
+                break;
+            }
+            SlotInfo info = new SlotInfo(behind.get(i));
+            if (startMachineUse(host, info, stepIndex, runs, true, slots, slotsById, now)) {
+                usedIdentities.add(info.identity);
+                usedIdentities.add(info.id);
+                started = true;
+            }
+        }
+        return started;
     }
 
     private Map<String, List<SlotInfo>> groupByType(List<SlotInfo> allSlots) {

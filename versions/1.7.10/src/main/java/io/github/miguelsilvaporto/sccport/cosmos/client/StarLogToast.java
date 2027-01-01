@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.cosmos.StarLog;
 import io.github.miguelsilvaporto.sccport.terminal.client.JobToast;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
@@ -138,7 +139,7 @@ public final class StarLogToast extends net.minecraft.client.gui.Gui {
             Integer.valueOf(entry.total));
         ItemStack icon = entry.milestone.iconStack();
         if (icon != null && RenderItem.getInstance() != null) {
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             RenderItem.getInstance()
                 .renderItemAndEffectIntoGUI(font, mc.getTextureManager(), icon, left + 8, top + 8);
             RenderHelper.disableStandardItemLighting();

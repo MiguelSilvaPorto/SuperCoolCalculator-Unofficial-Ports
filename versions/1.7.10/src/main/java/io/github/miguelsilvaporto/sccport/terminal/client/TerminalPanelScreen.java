@@ -22,6 +22,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.window.client.FittedDraw;
 
 /**
@@ -276,7 +277,7 @@ public abstract class TerminalPanelScreen extends SizedScreen {
         }
         boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
         this.zLevel = 200.0F;

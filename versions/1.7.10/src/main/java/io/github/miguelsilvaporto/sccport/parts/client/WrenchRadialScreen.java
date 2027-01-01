@@ -22,6 +22,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.ModNetwork;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.SccKeyMappings;
 import io.github.miguelsilvaporto.sccport.parts.ItemWrench;
 import io.github.miguelsilvaporto.sccport.parts.WrenchModeMessage;
@@ -230,7 +231,7 @@ public class WrenchRadialScreen extends GuiScreen {
         if (stack == null) {
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         RENDER_ITEM.renderItemAndEffectIntoGUI(this.fontRendererObj, this.mc.getTextureManager(), stack, x, y);
         RenderHelper.disableStandardItemLighting();

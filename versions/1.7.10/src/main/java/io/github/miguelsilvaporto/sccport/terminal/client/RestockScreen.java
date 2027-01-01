@@ -25,6 +25,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -487,7 +488,7 @@ public final class RestockScreen extends SccContainerScreen<ContainerRestock> {
             drawPicker(mouseX, mouseY);
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             for (int i = 0; i < 9; i++) {
@@ -748,7 +749,7 @@ public final class RestockScreen extends SccContainerScreen<ContainerRestock> {
         SccGui.clippedText(fontRendererObj, text, left + 13, top + 23, panelW - 26, SccGui.TEXT);
         int gridX = left + 10;
         int gridY = top + 38;
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             int first = pickScroll * PICKER_COLS;

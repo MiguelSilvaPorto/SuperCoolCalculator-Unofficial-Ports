@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.crafter.ContainerGreatCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
@@ -151,7 +152,7 @@ public class GuiGreatCrafter extends SccContainerScreen<ContainerGreatCrafter> i
                 }
                 ItemStack icon = view.result();
                 if (icon != null) {
-                    RenderHelper.enableGUIStandardItemLighting();
+                    ItemLight.gui();
                     itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), icon, LIST_X + 1, y);
                     itemRender.renderItemOverlayIntoGUI(
                         fontRendererObj,

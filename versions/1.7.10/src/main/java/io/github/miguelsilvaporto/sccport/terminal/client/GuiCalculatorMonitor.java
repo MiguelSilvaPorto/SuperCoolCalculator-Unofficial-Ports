@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.terminal.CalculatorMonitorReport;
 import io.github.miguelsilvaporto.sccport.terminal.CalculatorMonitorState;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCalculatorMonitor;
@@ -241,7 +242,7 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
         if (stack == null || stack.getItem() == null || itemRender == null) {
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
         this.zLevel = 200.0F;

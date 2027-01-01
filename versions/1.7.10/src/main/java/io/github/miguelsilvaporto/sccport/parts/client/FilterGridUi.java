@@ -18,6 +18,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.parts.ItemFilter;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 
@@ -38,7 +39,7 @@ public final class FilterGridUi {
         if (filter == null) {
             return;
         }
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             for (int slot = 0; slot < ItemFilter.SLOTS; slot++) {

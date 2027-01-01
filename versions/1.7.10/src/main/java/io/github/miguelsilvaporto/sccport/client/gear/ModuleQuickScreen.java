@@ -26,6 +26,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.client.StarFx;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
@@ -175,7 +176,7 @@ public final class ModuleQuickScreen extends GuiScreen implements ItemUnderMouse
                     }
                 }
             }
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             RenderItem itemRenderer = RenderItem.getInstance();
             for (int i = 0; i < entries.size(); i++) {
                 ModuleHud.Active active = entries.get(i);

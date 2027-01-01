@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.tools.PocketActionMessage;
@@ -361,7 +362,7 @@ public final class GuiPocketWheel extends GuiScreen {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
             // Items on the ring, then the main-hand item in the middle, with item light.
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
             ITEM_RENDER.zLevel = 200.0F;
             for (int i = 0; i < visible; i++) {

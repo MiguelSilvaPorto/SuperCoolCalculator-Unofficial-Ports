@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.cosmos.StarLog;
 import io.github.miguelsilvaporto.sccport.cosmos.StarLogLayout;
 import io.github.miguelsilvaporto.sccport.cosmos.StarStats;
@@ -219,7 +220,7 @@ class GuiStarLog extends SizedScreen {
         } else {
             int size = StarLog.ALL.size();
             enableScissor(listX, listY, listW, listH);
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             for (int i = scroll / ROW; i < size; i++) {
                 int y = listY + i * ROW - scroll;
                 if (y >= listY + listH) {

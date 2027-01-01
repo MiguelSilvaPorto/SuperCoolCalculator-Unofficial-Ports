@@ -21,6 +21,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerNetworkAntenna;
 import io.github.miguelsilvaporto.sccport.terminal.LinkTargets;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
@@ -307,7 +308,7 @@ public final class NetworkAntennaScreen extends SccContainerScreen<ContainerNetw
         }
         SccButton.renderAll(localButtons, fontRendererObj, mouseX, mouseY);
         TileEntityNetworkAntenna antenna = antenna();
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             for (int i = 0; i < 3; i++) {

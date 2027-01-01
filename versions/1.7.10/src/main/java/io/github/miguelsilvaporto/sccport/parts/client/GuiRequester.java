@@ -20,6 +20,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.parts.PartsActions;
 import io.github.miguelsilvaporto.sccport.parts.PartsNetwork;
 import io.github.miguelsilvaporto.sccport.parts.RequesterMenu;
@@ -272,7 +273,7 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
         }
 
         // Item ghost icons and stored counts.
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             for (int i = 0; i < TileEntityRequester.ROWS; i++) {

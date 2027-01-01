@@ -25,6 +25,7 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.StandingOrders;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
@@ -75,7 +76,7 @@ public final class ControllerUi {
                 GL11.glScalef(scale, scale, 1.0F);
                 GL11.glTranslatef(-x, -y, 0.0F);
             }
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(true);

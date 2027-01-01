@@ -21,6 +21,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
 import io.github.miguelsilvaporto.sccport.ModNetwork;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerItemPickerModel;
@@ -1901,7 +1902,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             ItemStack stack = stackOf(itemId, damage);
             SccGui.slot(dx + 8, rowY + 3);
             if (stack != null) {
-                RenderHelper.enableGUIStandardItemLighting();
+                ItemLight.gui();
                 GL11.glEnable(GL12.GL_RESCALE_NORMAL);
                 itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, dx + 9, rowY + 4);
                 // an item leaves its light and depth on, which turned everything drawn later grey

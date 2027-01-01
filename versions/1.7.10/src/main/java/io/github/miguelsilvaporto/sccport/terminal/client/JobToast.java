@@ -28,6 +28,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.jobs.JobToastMessage;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
@@ -177,7 +178,7 @@ public final class JobToast {
         if (icon != null) {
             RenderItem itemRender = RenderItem.getInstance();
             if (itemRender != null) {
-                RenderHelper.enableGUIStandardItemLighting();
+                ItemLight.gui();
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
                 OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
                 itemRender.zLevel = 200.0F;

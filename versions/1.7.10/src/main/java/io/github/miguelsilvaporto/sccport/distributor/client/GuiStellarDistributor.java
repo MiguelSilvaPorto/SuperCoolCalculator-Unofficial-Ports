@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorConfig;
@@ -476,7 +477,7 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
     private void drawGhostModules() {
         ItemStack[] ghosts = { new ItemStack(TierItems.RANGE_UPGRADE, 1), new ItemStack(DistributorItems.FE_MODULE, 1),
             new ItemStack(DistributorItems.SOURCE_MODULE, 1), new ItemStack(DistributorItems.CHARGING_MODULE, 1) };
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glEnable(GL11.GL_BLEND);
             for (int i = 0; i < ghosts.length; i++) {
@@ -519,7 +520,7 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
         }
         List<DistributorRow> rows = tile.shown();
         int shown = Math.min(5, rows.size());
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glEnable(GL11.GL_BLEND);
             for (int i = 0; i < shown; i++) {
@@ -604,7 +605,7 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
             if (scroll > maxScroll) {
                 scroll = maxScroll;
             }
-            RenderHelper.enableGUIStandardItemLighting();
+            ItemLight.gui();
             try {
                 GL11.glEnable(GL11.GL_BLEND);
                 for (int i = 0; i < ROWS; i++) {

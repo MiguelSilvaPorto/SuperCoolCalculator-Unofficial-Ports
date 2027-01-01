@@ -47,7 +47,7 @@ class ManyMachinesTest {
         OrderShare.clear();
     }
 
-    static final class MultiHost implements ProcessingOrderHost {
+    static class MultiHost implements ProcessingOrderHost {
 
         final TestStore storage = new TestStore();
         final TestFluidStore fluids = new TestFluidStore();

@@ -20,6 +20,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemLight;
 import io.github.miguelsilvaporto.sccport.parts.EmitterMenu;
 import io.github.miguelsilvaporto.sccport.parts.PartsActions;
 import io.github.miguelsilvaporto.sccport.parts.PartsNetwork;
@@ -228,7 +229,7 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
         boolean lit = tile != null && tile.lit();
 
         // Slot contents.
-        RenderHelper.enableGUIStandardItemLighting();
+        ItemLight.gui();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             if (key != null) {
