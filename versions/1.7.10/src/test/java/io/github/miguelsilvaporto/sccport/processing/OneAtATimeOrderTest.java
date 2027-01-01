@@ -275,6 +275,12 @@ class OneAtATimeOrderTest {
                 for (int i = 0; i < 900 && !(first.isFinished() && second.isFinished()); i++) {
                     first.tick(host);
                     second.tick(host);
+                    if (i == 0 && !first.engine()
+                        .isActive()) {
+                        ProcessingOrderJob waits = first; // the turn of the other one came first
+                        first = second;
+                        second = waits;
+                    }
                     most = Math.max(most, machine.countIngredient(key(a)));
                     if (cancelSecond && i == 15) {
                         second.cancel(host);

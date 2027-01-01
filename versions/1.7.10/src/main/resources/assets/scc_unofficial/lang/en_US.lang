@@ -107,7 +107,6 @@ scc.gui.terminal.remember.tip=Remember the search text - it is back the next tim
 scc.settings.windowFade=Windows fade in
 scc.gui.terminal.fade.tip=Play the 160 ms fade and 420 ms light sweep when the terminal opens
 scc.settings.sounds=All SCC sounds
-scc.settings.starAnimations=Star animations
 scc.tip.wrench=Turn SCC blocks. Sneak-use to dismantle.
 scc.tip.wrench.mode=Mode: %s
 scc.gui.wrench.default=SCC Wrench

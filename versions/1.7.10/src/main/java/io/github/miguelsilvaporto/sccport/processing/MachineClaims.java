@@ -27,7 +27,7 @@ public final class MachineClaims {
         final ItemKey key;
         final int count;
 
-        private Behind(Object task, ItemKey key, int count) {
+        Behind(Object task, ItemKey key, int count) {
             this.task = task;
             this.key = key;
             this.count = count;
@@ -40,7 +40,12 @@ public final class MachineClaims {
         /** What a task behind has to make to fit in, null while nothing may be added. */
         private Object open;
         private Behind behind;
+        private long keptUntil;
     }
+
+    /** Stands in for an owner that has not come back yet after the world was loaded; its task may still claim. */
+    static final Object KEPT = new Object();
+    private static final long KEEP_MILLIS = 5000L;
 
     private static final Map<Object, Claim> CLAIMS = new WeakHashMap<Object, Claim>();
 
@@ -49,6 +54,10 @@ public final class MachineClaims {
     public static Object owner(Object host) {
         synchronized (CLAIMS) {
             Claim claim = host == null ? null : CLAIMS.get(host);
+            if (claim != null && claim.owner == KEPT && System.currentTimeMillis() > claim.keptUntil) {
+                CLAIMS.remove(host);
+                return null;
+            }
             return claim == null ? null : claim.owner;
         }
     }
@@ -59,7 +68,7 @@ public final class MachineClaims {
         }
         synchronized (CLAIMS) {
             Claim claim = CLAIMS.get(host);
-            if (claim == null) {
+            if (claim == null || claim.owner == KEPT) {
                 claim = new Claim();
                 claim.owner = owner;
                 CLAIMS.put(host, claim);
@@ -86,6 +95,24 @@ public final class MachineClaims {
             claim.behind = null;
             claim.open = null;
         }
+    }
+
+    /** A task that waits behind keeps others away until the one ahead is back. */
+    static void keep(Object host) {
+        synchronized (CLAIMS) {
+            Claim claim = host == null ? null : CLAIMS.get(host);
+            if (host != null && (claim == null || claim.owner == KEPT)) {
+                claim = new Claim();
+                claim.owner = KEPT;
+                claim.keptUntil = System.currentTimeMillis() + KEEP_MILLIS;
+                CLAIMS.put(host, claim);
+            }
+        }
+    }
+
+    /** Nobody is waited for any more. */
+    static void giveUp(Object host) {
+        release(host, KEPT);
     }
 
     /** The owner says what may be added behind its work, null for nothing. */
