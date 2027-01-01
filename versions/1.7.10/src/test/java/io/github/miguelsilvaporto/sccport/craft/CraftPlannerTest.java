@@ -266,6 +266,42 @@ class CraftPlannerTest {
     }
 
     @Test
+    void severalKindsTogetherAreEnoughWhenNoSingleOneIs() {
+        Item oakLog = TestItems.item();
+        Item birchLog = TestItems.item();
+        Item oak = TestItems.item();
+        Item birch = TestItems.item();
+        Item chest = TestItems.item();
+        Ingredient planks = Ingredient.of(stack(oak, 1), stack(birch, 1));
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(CraftRecipe.of(stack(chest, 1), planks, planks, planks, planks, planks, planks, planks, planks))
+            .add(recipe(stack(oak, 4), stack(oakLog, 1)))
+            .add(recipe(stack(birch, 4), stack(birchLog, 1)));
+
+        CraftPlan one = CraftPlanner.plan(stack(chest, 1), 1L, stock(stack(oakLog, 1), stack(birchLog, 1)), source);
+        assertTrue(one.isPossible(), one.getProblemMessage());
+        assertCount(one.getItemsTaken(), stack(oakLog, 1), 1L);
+        assertCount(one.getItemsTaken(), stack(birchLog, 1), 1L);
+
+        TestInventory inventory = new TestInventory(10);
+        inventory.put(0, stack(oakLog, 1));
+        inventory.put(1, stack(birchLog, 1));
+        ExecutionResult result = CraftExecutor.execute(one, CraftTestUtil.inventories(inventory));
+        assertTrue(result.isSuccess(), result.getReason());
+        assertCount(contents(inventory), stack(chest, 1), 1L);
+
+        CraftPlan many = CraftPlanner
+            .plan(stack(chest, 1), 10L, stock(stack(oakLog, 5), stack(birchLog, 15)), source);
+        assertTrue(many.isPossible(), many.getProblemMessage());
+        assertCount(many.getItemsTaken(), stack(oakLog, 1), 5L);
+        assertCount(many.getItemsTaken(), stack(birchLog, 1), 15L);
+
+        assertFalse(
+            CraftPlanner.plan(stack(chest, 1), 10L, stock(stack(oakLog, 5), stack(birchLog, 14)), source)
+                .isPossible());
+    }
+
+    @Test
     void ingotAndBlockLoopTerminatesWithoutCreatingItems() {
         Item ingot = TestItems.item();
         Item block = TestItems.item();

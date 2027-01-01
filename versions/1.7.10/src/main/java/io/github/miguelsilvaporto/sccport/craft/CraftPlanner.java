@@ -3395,6 +3395,12 @@ public final class CraftPlanner {
         if (bestState != null) {
             return Outcome.success(bestState, bestContribution);
         }
+        if (!collecting && !sharing && remaining > 1L && candidates.size() > 1) {
+            Outcome shared = supplyFromSeveral(work, contribution, candidates, remaining, depth, addRemainder);
+            if (shared != null) {
+                return shared;
+            }
+        }
         if (sawLimit) {
             return Outcome
                 .failure(Failure.of(limitProblem == null ? PlanProblem.VISITED_LIMIT : limitProblem, limitMessage));
@@ -3403,6 +3409,72 @@ public final class CraftPlanner {
             return Outcome.failure(firstFailure);
         }
         return Outcome.failure(Failure.cycle());
+    }
+
+    /** True while one need is being shared out among several kinds; what lies below is not shared out again. */
+    private boolean sharing;
+    private static final int MAX_SHARED_KINDS = 8;
+
+    /**
+     * No single kind is enough: one oak log and one birch log still make the eight planks of a chest. Every kind gives
+     * as much as it can. Null when even all together are not enough.
+     */
+    private Outcome supplyFromSeveral(State work, Contribution given, List<ItemKey> kinds, long needed, int depth,
+        boolean addRemainder) {
+        long visitedBefore = visited;
+        long workedBefore = worked;
+        long limitBefore = visitLimit;
+        sharing = true;
+        visitLimit = Math.min(limitBefore, visited + TOOL_ATTEMPT_VISITED);
+        try {
+            State state = work;
+            Contribution contribution = new Contribution();
+            contribution.merge(given);
+            long left = needed;
+            for (int i = 0; i < kinds.size() && i < MAX_SHARED_KINDS && left > 0L; i++) {
+                ItemKey kind = kinds.get(i);
+                State best = null;
+                long most = 0L;
+                long tooMuch = left + 1L;
+                for (long wanted = 1L; wanted > most && wanted < tooMuch;) {
+                    State trial = withMade(state, kind, wanted, depth);
+                    if (trial == null) {
+                        tooMuch = wanted;
+                    } else {
+                        best = trial;
+                        most = wanted;
+                    }
+                    wanted = tooMuch > left ? Math.min(left, Math.max(most + 1L, most * 2L))
+                        : most + (tooMuch - most) / 2L;
+                }
+                if (best == null) {
+                    continue;
+                }
+                long got = takeFromPool(best, kind, most);
+                if (got <= 0L) {
+                    continue;
+                }
+                state = best;
+                contribution.addItem(kind, got);
+                if (addRemainder) {
+                    addContainerRemainder(state, kind, got);
+                }
+                left -= got;
+            }
+            return left <= 0L ? Outcome.success(state, contribution) : null;
+        } catch (ArithmeticException tooLarge) {
+            return null;
+        } finally {
+            sharing = false;
+            visitLimit = limitBefore;
+            visited = Math.min(visited, visitedBefore);
+            worked = Math.min(worked, workedBefore + 8L);
+        }
+    }
+
+    private State withMade(State state, ItemKey kind, long amount, int depth) {
+        Outcome made = ensureAvailable(state.copy(), kind, amount, depth + 1);
+        return made.isSuccess() && available(made.state, kind) >= amount ? made.state : null;
     }
 
     private Outcome supplyFilledTemplate(State state, FilledTemplate filled, long uses, int depth) {

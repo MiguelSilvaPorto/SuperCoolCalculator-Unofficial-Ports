@@ -177,7 +177,7 @@ public final class MachineTierTab {
             }
             return;
         }
-        if (expanded && now - askedAt > ASK_MILLIS) {
+        if (expanded && now - askedAt > (checking() ? FIRST_ASK_MILLIS : ASK_MILLIS)) {
             ask(MachineTierMessage.INFO, 0);
         }
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
@@ -199,6 +199,15 @@ public final class MachineTierTab {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
+    }
+
+    private boolean checking() {
+        for (MachineTierInfo.Row row : info.rows) {
+            if (row.state == MachineTiers.State.UNKNOWN) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void drawTab(boolean hover) {
