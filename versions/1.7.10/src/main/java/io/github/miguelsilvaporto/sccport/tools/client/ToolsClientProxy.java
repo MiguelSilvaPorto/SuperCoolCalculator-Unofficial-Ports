@@ -10,6 +10,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import net.minecraftforge.common.MinecraftForge;
+
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -17,7 +19,10 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.KeyNames;
 import io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient;
+import io.github.miguelsilvaporto.sccport.tools.BlockDesignsMessage;
 import io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket;
+import io.github.miguelsilvaporto.sccport.tools.client.design.DesignBoard;
+import io.github.miguelsilvaporto.sccport.tools.client.design.DesignPaint;
 import io.github.miguelsilvaporto.sccport.tools.ContainerEnergizingSocket;
 import io.github.miguelsilvaporto.sccport.tools.ContainerPocket;
 import io.github.miguelsilvaporto.sccport.tools.DesignBrushItem;
@@ -41,6 +46,12 @@ public final class ToolsClientProxy extends ToolsCommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(new ToolsClientEvents());
+        DesignBoard.Events board = new DesignBoard.Events();
+        FMLCommonHandler.instance()
+            .bus()
+            .register(board);
+        MinecraftForge.EVENT_BUS.register(board);
+        MinecraftForge.EVENT_BUS.register(new DesignPaint());
         ItemModelClient.register(ToolsItems.DESIGN_BRUSH, "item/design_brush");
         ItemModelClient.register(ToolsItems.PORTABLE_SCANNER, "item/portable_scanner");
         ToolsClientHooks.OPEN_BRUSH = new Runnable() {
@@ -100,5 +111,17 @@ public final class ToolsClientProxy extends ToolsCommonProxy {
     @Override
     public void handleScannerView(ScannerViewMessage message) {
         GuiScanner.receive(message);
+    }
+
+    @Override
+    public void handleBlockDesigns(final BlockDesignsMessage message) {
+        Minecraft.getMinecraft()
+            .func_152344_a(new Runnable() {
+
+                @Override
+                public void run() {
+                    DesignPaint.receive(message);
+                }
+            });
     }
 }

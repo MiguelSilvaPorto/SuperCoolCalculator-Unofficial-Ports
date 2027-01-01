@@ -19,4 +19,6 @@ public class ToolsCommonProxy {
     public void postInit() {}
 
     public void handleScannerView(ScannerViewMessage message) {}
+
+    public void handleBlockDesigns(BlockDesignsMessage message) {}
 }

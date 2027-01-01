@@ -45,6 +45,7 @@ public final class ToolsMod {
         ToolsLang.register();
         ToolsNetwork.init();
         ToolsItems.register();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new BlockDesigns.Events());
         SocketCompat.registerTileEntities();
         NetworkRegistry.INSTANCE.registerGuiHandler(this, new ToolsGuiHandler());
         if (proxy != null) {

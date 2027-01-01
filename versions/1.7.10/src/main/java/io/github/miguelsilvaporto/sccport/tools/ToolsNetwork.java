@@ -27,6 +27,7 @@ public final class ToolsNetwork {
         NETWORK.registerMessage(ScannerViewHandler.class, ScannerViewMessage.class, 2, Side.CLIENT);
         NETWORK.registerMessage(BrushDesignHandler.class, BrushDesignMessage.class, 3, Side.SERVER);
         NETWORK.registerMessage(BrushPaintHandler.class, BrushPaintMessage.class, 4, Side.SERVER);
+        NETWORK.registerMessage(BlockDesignsMessage.Handler.class, BlockDesignsMessage.class, 5, Side.CLIENT);
     }
 
     public static void sendToServer(cpw.mods.fml.common.network.simpleimpl.IMessage message) {

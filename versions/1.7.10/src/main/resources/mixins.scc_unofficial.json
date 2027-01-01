@@ -18,7 +18,9 @@
     "GravityMotionMixin",
     "GravityPlacedMixin",
     "GravityCameraMixin",
-    "GravityBodyMixin"
+    "GravityBodyMixin",
+    "DesignTextureMixin",
+    "DesignBlockMixin"
   ],
   "server": []
 }

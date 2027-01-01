@@ -669,10 +669,7 @@ public class ClientProxy extends CommonProxy {
 
             @Override
             public void run() {
-                Minecraft minecraft = Minecraft.getMinecraft();
-                if (minecraft != null && minecraft.ingameGUI != null) {
-                    minecraft.ingameGUI.func_110326_a(component.getFormattedText(), false);
-                }
+                io.github.miguelsilvaporto.sccport.logic.client.LogicHud.show(component.getFormattedText());
             }
         });
     }
