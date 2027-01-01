@@ -240,6 +240,11 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
         if (worldObj == null || worldObj.isRemote) {
             return;
         }
+        io.github.miguelsilvaporto.sccport.storage.NetworkView shedView = io.github.miguelsilvaporto.sccport.storage.NetworkCache
+            .peek(worldObj, xCoord, yCoord, zCoord);
+        if (shedView != null && shedView.isShed(io.github.miguelsilvaporto.sccport.controller.PowerGroups.FORGE)) {
+            return;
+        }
         long now = worldObj.getTotalWorldTime();
         if (timer-- <= 0) {
             timer = 10;

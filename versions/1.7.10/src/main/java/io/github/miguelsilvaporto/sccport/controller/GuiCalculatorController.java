@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -19,7 +20,6 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
-import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerItemPickerModel;
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerMapView;
@@ -30,6 +30,7 @@ import io.github.miguelsilvaporto.sccport.controller.client.ControllerUi;
 import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.window.TextFit;
 import io.github.miguelsilvaporto.sccport.window.TooltipLayout;
 import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
@@ -65,6 +66,7 @@ public class GuiCalculatorController extends SizedScreen {
     private int top;
     private int tab = TAB_BLOCKS;
     private int scroll;
+    private final List<PowerArrow> powerArrows = new ArrayList<PowerArrow>();
     private boolean priorityOpen;
     private boolean dismissedPreview;
     private List<UpgradeGroup> localOrder = UpgradeGroup.defaults();
@@ -873,8 +875,53 @@ public class GuiCalculatorController extends SizedScreen {
         }
     }
 
+    private static final class PowerArrow {
+
+        final int x;
+        final int y;
+        final String group;
+        final int delta;
+
+        PowerArrow(int x, int y, String group, int delta) {
+            this.x = x;
+            this.y = y;
+            this.group = group;
+            this.delta = delta;
+        }
+    }
+
     private List<RailButton> railButtons(ControllerSyncData data) {
         List<RailButton> buttons = new ArrayList<RailButton>();
+        if (tab == TAB_POWER) {
+            net.minecraft.tileentity.TileEntity raw = world == null ? null : world.getTileEntity(x, y, z);
+            TileEntityCalculatorController te = raw instanceof TileEntityCalculatorController
+                ? (TileEntityCalculatorController) raw
+                : null;
+            boolean shedOn = te == null || te.powerView()
+                .enabled();
+            buttons.add(
+                new RailButton(
+                    "shed",
+                    "fuel",
+                    shedOn,
+                    java.util.Arrays.asList(
+                        "\u00a7f" + ControllerText.tr("scc.gui.power.shed", "Load shedding"),
+                        "\u00a77" + (shedOn ? ControllerText.tr("scc.gui.state.on", "On")
+                            : ControllerText.tr("scc.gui.state.off", "Off")),
+                        "\u00a77" + ControllerText.tr(
+                            "scc.gui.power.shed.tip",
+                            "On a power shortage, switch off groups in the order shown (Sky Harvesters first, Crafters last) instead of letting the whole network go offline."))));
+            buttons.add(
+                new RailButton(
+                    "powerreset",
+                    "refresh",
+                    false,
+                    java.util.Arrays.asList(
+                        "\u00a7f" + ControllerText.tr("scc.gui.power.reset", "Default order"),
+                        "\u00a77" + ControllerText.tr(
+                            "scc.gui.power.reset.tip",
+                            "Put the groups back in the default order: harvesters, distributor, charging, export, forge, accelerators, machines, crafters."))));
+        }
         if (tab == TAB_MAP) {
             buttons.add(
                 new RailButton(
@@ -1001,6 +1048,16 @@ public class GuiCalculatorController extends SizedScreen {
             } else if ("timeout".equals(spec.id)) {
                 int timeout = data == null ? 0 : data.getOrderTimeout();
                 ControllerNetwork.sendAction(x, y, z, "timeout:" + OrderTimeouts.next(timeout, button == 1));
+            } else if ("shed".equals(spec.id)) {
+                net.minecraft.tileentity.TileEntity raw = world == null ? null : world.getTileEntity(x, y, z);
+                TileEntityCalculatorController te = raw instanceof TileEntityCalculatorController
+                    ? (TileEntityCalculatorController) raw
+                    : null;
+                boolean shedOn = te == null || te.powerView()
+                    .enabled();
+                ControllerNetwork.sendAction(x, y, z, "power:" + (shedOn ? "off" : "on"));
+            } else if ("powerreset".equals(spec.id)) {
+                ControllerNetwork.sendAction(x, y, z, "power:reset");
             }
             return true;
         }
@@ -1062,33 +1119,34 @@ public class GuiCalculatorController extends SizedScreen {
     }
 
     private void drawPower(TileEntityCalculatorController te, int contentY, int contentH, int mouseX, int mouseY) {
+        powerArrows.clear();
         int x0 = left + 8;
         int w = W - 16;
-        long generation = te == null ? 0L : te.fedLastSecondValue();
-        long use = te == null ? 0L : te.usedLastSecond();
+        PowerLedger.View view = te == null ? PowerLedger.View.EMPTY : te.powerView();
         boolean powerOn = te == null || te.powerEnabled();
-        String gen = ControllerText.tr("scc.gui.power.gen", "Generation %s", formatRateSecond(generation));
-        String used = ControllerText.tr("scc.gui.power.use", "Use %s", formatRateSecond(use));
+        long generation = view.generation();
+        long use = view.consumption();
+        String gen = ControllerText.tr("scc.gui.power.gen", "Generation %s", formatPowerRate(generation));
+        String used = ControllerText.tr("scc.gui.power.use", "Use %s", formatPowerRate(use));
         SccGui.clipped(fontRendererObj, gen, x0, contentY, w - fontRendererObj.getStringWidth(used) - 6, SccGui.GOOD);
         fontRendererObj.drawString(used, left + W - 8 - fontRendererObj.getStringWidth(used), contentY, SccGui.WARN);
-        int y = contentY + 12;
+        int y = contentY + 11;
 
-        long max = Math.max(1L, Math.max(generation, use));
-        SccGui.inset(x0, y, w, 7);
-        int genW = (int) Math.round((w - 2) * Math.min(1.0, generation / (double) max));
-        if (genW > 0) {
-            SccGui.rect(x0 + 1, y + 1, x0 + 1 + genW, y + 6, SccGui.GOOD);
+        long barMax = Math.max(1L, Math.max(generation, use));
+        drawPowerBar(x0, y, w, view.sources(), barMax);
+        if (in(mouseX, mouseY, x0, y, w, 7)) {
+            hoverTooltip = powerSourceTooltip(view);
         }
-        y += 11;
-        SccGui.inset(x0, y, w, 7);
-        int useW = (int) Math.round((w - 2) * Math.min(1.0, use / (double) max));
-        if (useW > 0) {
-            SccGui.rect(x0 + 1, y + 1, x0 + 1 + useW, y + 6, SccGui.WARN);
+        y += 8;
+        drawPowerUseBar(x0, y, w, view, barMax);
+        if (in(mouseX, mouseY, x0, y, w, 7)) {
+            hoverTooltip = powerUseTooltip(view);
         }
-        y += 12;
+        y += 10;
 
         String balance;
         int balanceColour;
+        String exact = null;
         if (!powerOn) {
             balance = ControllerText.tr("scc.gui.power.nopowermode", "Power mode is off - nothing is charged");
             balanceColour = SccGui.MUTED;
@@ -1096,98 +1154,432 @@ public class GuiCalculatorController extends SizedScreen {
             balance = ControllerText.tr("scc.gui.power.balanced", "Balanced - generation equals use");
             balanceColour = SccGui.GOOD;
         } else if (generation > use) {
+            long surplus = generation - use;
             balance = ControllerText
-                .tr("scc.gui.power.surplus", "Surplus %s - the stock is growing", formatRateSecond(generation - use));
+                .tr("scc.gui.power.surplus", "Surplus %s - the stock is growing", formatPowerRate(surplus));
+            exact = formatPowerExact(surplus);
             balanceColour = SccGui.GOOD;
         } else {
             long deficit = use - generation;
             long stored = te == null ? 0L : te.stored() + te.batteryStored();
-            long seconds = deficit <= 0L ? 0L : stored / Math.max(1L, deficit);
+            long ticksLeft = deficit <= 0L ? 0L
+                : (stored > 92233720368547758L ? 461168601842738790L : stored * 100L / deficit);
             balance = ControllerText.tr(
                 "scc.gui.power.deficit",
                 "Deficit %s - empty in about %s",
-                formatRateSecond(deficit),
-                duration(seconds));
+                formatPowerRate(deficit),
+                duration(ticksLeft / 20L));
+            exact = "-" + formatPowerExact(deficit);
             balanceColour = SccGui.BAD;
         }
         SccGui.fitted(fontRendererObj, balance, x0, y, w, balanceColour);
-        y += 12;
+        if (exact != null && in(mouseX, mouseY, x0, y, w, 10)) {
+            hoverTooltip = java.util.Arrays
+                .asList("\u00a7f" + balance, "\u00a77" + ControllerText.tr("scc.gui.power.exact", "Exact: %s", exact));
+        }
+        y += 11;
 
-        long stored = te == null ? 0L : te.stored();
-        int capacity = te == null ? 0 : te.capacity();
-        y = drawEnergyRow(
-            x0,
-            y,
-            w,
-            ControllerText
-                .tr("scc.gui.power.buffer", "Controller: %s / %s FE", SccGui.num(stored), SccGui.num(capacity)),
-            stored,
-            capacity,
-            SccGui.ACCENT);
-        long battery = te == null ? 0L : te.batteryStored();
-        long batteryMax = te == null ? 0L : te.batteryCapacity();
-        if (batteryMax > 0L) {
-            y = drawEnergyRow(
+        if (!view.shed()
+            .isEmpty()) {
+            SccGui.fitted(
+                fontRendererObj,
+                ControllerText.tr(
+                    "scc.gui.power.shedding",
+                    "Power shortage: %s group(s) switched off",
+                    Integer.valueOf(
+                        view.shed()
+                            .size())),
                 x0,
                 y,
                 w,
-                ControllerText.tr(
-                    "scc.gui.power.storages",
-                    "Energy Storages: %s / %s FE",
-                    SccGui.num(battery),
-                    SccGui.num(batteryMax)),
-                battery,
-                batteryMax,
-                SccGui.GOOD);
-        } else {
-            String hint = ControllerText.tr(
-                "scc.gui.controller.energy.nostorage",
-                "No Energy Storage in the network - add one to store more power");
-            for (Object line : fontRendererObj.listFormattedStringToWidth(hint, w)) {
-                fontRendererObj.drawString((String) line, x0, y, SccGui.MUTED);
-                y += 10;
-            }
-            y += 2;
-        }
-
-        y += 2;
-        SccGui.fitted(
-            fontRendererObj,
-            ControllerText.tr("scc.gui.power.use.title", "Consumption by group"),
-            x0,
-            y,
-            w,
-            SccGui.ACCENT);
-        y += 12;
-        List<String[]> groups = breakdownRowsFrom(te == null ? "" : te.groupBreakdown());
-        long total = 0L;
-        for (String[] row : groups) {
-            total += parseLong(row[2]);
-        }
-        for (String[] row : groups) {
-            if (y + 12 > contentY + contentH) {
-                break;
-            }
-            long cost = parseLong(row[2]);
-            String name = ControllerText.groupName(row[0]) + " (" + parseLong(row[1]) + "×)";
-            String text = formatRate(cost);
-            SccGui.clipped(fontRendererObj, name, x0, y, w - 70, SccGui.TEXT);
-            fontRendererObj.drawString(text, left + W - 8 - fontRendererObj.getStringWidth(text), y, SccGui.MUTED);
-            int barW = total <= 0L ? 0 : (int) Math.round((w - 2) * Math.min(1.0, cost / (double) total));
-            if (barW > 0) {
-                SccGui.rect(x0, y + 9, x0 + barW, y + 10, groupColour(row[0]));
-            }
-            y += 12;
-        }
-        if (groups.isEmpty()) {
+                SccGui.WARN);
+            y += 11;
+        } else if (!view.enabled()) {
             SccGui.fitted(
                 fontRendererObj,
-                ControllerText.tr("scc.gui.controller.empty", "Nothing connected yet."),
+                ControllerText
+                    .tr("scc.gui.power.sheddingoff", "Load shedding is off - a shortage stops the whole network"),
                 x0,
                 y,
-                W - 16,
+                w,
                 SccGui.MUTED);
+            y += 11;
         }
+
+        y = drawPowerChart(x0, y, w, Math.min(38, Math.max(24, contentY + contentH - y - 60)), view, mouseX, mouseY);
+        y += 2;
+        y = drawPowerGroups(x0, y, w, contentY + contentH - y, view, mouseX, mouseY);
+    }
+
+    private void drawPowerBar(int x, int y, int w, Map<String, Long> sources, long max) {
+        SccGui.inset(x, y, w, 6);
+        int cx = x + 1;
+        for (Map.Entry<String, Long> entry : sources.entrySet()) {
+            long value = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            int fill = (int) Math.round((double) (w - 2) * value / (double) max);
+            if (fill > 0) {
+                int end = Math.min(x + w - 1, cx + fill);
+                SccGui.rect(cx, y + 1, end, y + 5, PowerGroups.sourceColour(entry.getKey()));
+                cx += fill;
+            }
+        }
+    }
+
+    private void drawPowerUseBar(int x, int y, int w, PowerLedger.View view, long max) {
+        SccGui.inset(x, y, w, 6);
+        int cx = x + 1;
+        for (String group : powerSortedGroups(view)) {
+            boolean shed = view.shed()
+                .contains(group);
+            long[] row = view.groups()
+                .get(group);
+            long base = row == null || row.length < 1 ? 0L : row[0];
+            long drawn = row == null || row.length < 2 ? 0L : row[1];
+            long value = (shed ? 0L : base) + drawn;
+            if (value <= 0L) {
+                continue;
+            }
+            int fill = (int) Math.round((double) (w - 2) * value / (double) max);
+            if (fill > 0) {
+                int end = Math.min(x + w - 1, cx + fill);
+                SccGui.rect(cx, y + 1, end, y + 5, PowerGroups.groupColour(group));
+                cx += fill;
+            }
+        }
+    }
+
+    private List<String> powerSourceTooltip(PowerLedger.View view) {
+        List<String> tip = new ArrayList<String>();
+        tip.add("\u00a7a" + ControllerText.tr("scc.gui.power.gen.title", "Generation"));
+        tip.add(
+            "\u00a7f" + ControllerText.tr("scc.gui.power.gen", "Generation %s", formatPowerExact(view.generation())));
+        tip.add("\u00a7f" + ControllerText.tr("scc.gui.power.use", "Use %s", formatPowerExact(view.consumption())));
+        for (Map.Entry<String, Long> entry : view.sources()
+            .entrySet()) {
+            String name = powerSourceName(entry.getKey());
+            tip.add(
+                "\u00a77" + name
+                    + "  "
+                    + formatPowerRate(
+                        entry.getValue() == null ? 0L
+                            : entry.getValue()
+                                .longValue()));
+        }
+        if (view.sources()
+            .isEmpty()) {
+            tip.add("\u00a78" + ControllerText.tr("scc.gui.power.gen.none", "No generation yet"));
+        }
+        tip.add(
+            "\u00a78" + ControllerText.tr(
+                "scc.gui.power.gen.tip",
+                "Generation from the Calculator Controller, batteries and what flows through Network Cables into the network."));
+        return tip;
+    }
+
+    private List<String> powerUseTooltip(PowerLedger.View view) {
+        List<String> tip = new ArrayList<String>();
+        tip.add("\u00a76" + ControllerText.tr("scc.gui.power.use.title", "Consumption"));
+        tip.add("\u00a7f" + ControllerText.tr("scc.gui.power.use", "Use %s", formatPowerExact(view.consumption())));
+        for (String group : powerSortedGroups(view)) {
+            long[] row = view.groups()
+                .get(group);
+            boolean shed = view.shed()
+                .contains(group);
+            long base = row == null || row.length < 1 ? 0L : row[0];
+            long drawn = row == null || row.length < 2 ? 0L : row[1];
+            long value = (shed ? 0L : base) + drawn;
+            if (value <= 0L) {
+                continue;
+            }
+            tip.add("\u00a77" + ControllerText.groupName(group) + "  " + formatPowerRate(value));
+        }
+        return tip;
+    }
+
+    private int drawPowerChart(int x, int y, int w, int h, PowerLedger.View view, int mouseX, int mouseY) {
+        SccGui.inset(x, y, w, h);
+        long[] gen = view.histGen();
+        long[] use = view.histUse();
+        int[] fill = view.histFill();
+        int count = Math.min(gen.length, Math.min(use.length, fill.length));
+        int ix = x + 2;
+        int iw = w - 4;
+        int iy = y + 2;
+        int ih = h - 4;
+        SccGui.rect(ix, iy + ih / 2, ix + iw, iy + ih / 2 + 1, 0x30606060);
+        fontRendererObj.drawString("-24h", x, y + h + 1, SccGui.MUTED);
+        String now = ControllerText.tr("scc.gui.power.now", "now");
+        fontRendererObj.drawString(now, x + w - fontRendererObj.getStringWidth(now), y + h + 1, SccGui.MUTED);
+        String mid = "-12h";
+        fontRendererObj.drawString(mid, x + (w - fontRendererObj.getStringWidth(mid)) / 2, y + h + 1, SccGui.MUTED);
+        if (count <= 0) {
+            SccGui.clipped(
+                fontRendererObj,
+                ControllerText.tr("scc.gui.power.nohistory", "No history yet (about one sample every 12 minutes)."),
+                ix + 2,
+                iy + ih / 2 - 4,
+                iw - 4,
+                SccGui.MUTED);
+            return y + h + 10;
+        }
+        long max = 1L;
+        for (int i = 0; i < count; i++) {
+            max = Math.max(max, Math.max(gen[i], use[i]));
+        }
+        int points = 96;
+        int offset = points - count;
+        int prevGen = -1;
+        int prevUse = -1;
+        int hover = -1;
+        for (int i = 0; i < count; i++) {
+            int bucket = offset + i;
+            int px = ix + bucket * iw / points;
+            int nx = ix + (bucket + 1) * iw / points;
+            int fillH = (int) Math.min((long) ih, (long) ih * fill[i] / 1000L);
+            if (nx > px) {
+                SccGui.rect(px, iy + ih - fillH, nx, iy + ih, 0x30448ED0);
+            }
+            int gy = iy + ih - 1 - (int) ((ih - 1) * gen[i] / max);
+            int uy = iy + ih - 1 - (int) ((ih - 1) * use[i] / max);
+            if (prevGen >= 0) {
+                SccGui.rect(px, Math.min(prevGen, gy), px + 1, Math.max(prevGen, gy) + 1, SccGui.GOOD);
+            }
+            if (prevUse >= 0) {
+                SccGui.rect(px, Math.min(prevUse, uy), px + 1, Math.max(prevUse, uy) + 1, SccGui.WARN);
+            }
+            SccGui.rect(px, gy, Math.max(nx, px + 1), gy + 1, SccGui.GOOD);
+            SccGui.rect(px, uy, Math.max(nx, px + 1), uy + 1, SccGui.WARN);
+            prevGen = gy;
+            prevUse = uy;
+            if (mouseX >= px && mouseX < Math.max(nx, px + 1) && mouseY >= y && mouseY < y + h) {
+                hover = i;
+            }
+        }
+        if (hover >= 0) {
+            int bucket = offset + hover;
+            int px = ix + bucket * iw / points;
+            SccGui.rect(px, iy, px + 1, iy + ih, 0x80FFFFFF);
+            long agoTicks = (count - 1 - hover) * 250L;
+            hoverTooltip = java.util.Arrays.asList(
+                "\u00a7f"
+                    + ControllerText.tr("scc.gui.power.chart.ago", "%.1f h ago", Double.valueOf(agoTicks / 1000.0D)),
+                "\u00a7a" + ControllerText.tr("scc.gui.power.gen", "Generation %s", formatPowerRate(gen[hover])),
+                "\u00a76" + ControllerText.tr("scc.gui.power.use", "Use %s", formatPowerRate(use[hover])),
+                "\u00a7b"
+                    + ControllerText.tr("scc.gui.power.chart.fill", "Buffer: %s%%", Integer.valueOf(fill[hover] / 10)));
+        }
+        return y + h + 10;
+    }
+
+    private int drawPowerGroups(int x, int y, int w, int h, PowerLedger.View view, int mouseX, int mouseY) {
+        fontRendererObj.drawString(ControllerText.tr("scc.gui.power.groups", "Groups"), x, y, SccGui.TEXT);
+        String orderLabel = ControllerText.tr("scc.gui.power.order", "Shortage order");
+        fontRendererObj.drawString(orderLabel, x + w - fontRendererObj.getStringWidth(orderLabel), y, SccGui.MUTED);
+        if (in(mouseX, mouseY, x + w - 120, y, 120, 9)) {
+            hoverTooltip = java.util.Arrays.asList(
+                "\u00a7f" + orderLabel,
+                "\u00a77" + ControllerText.tr(
+                    "scc.gui.power.order.tip",
+                    "On a power shortage the controller switches off the numbered groups one by one, number 1 first. They come back on in reverse once generation carries them again."));
+        }
+        y += 11;
+        List<String> groups = powerDisplayGroups(view);
+        int rowH = 11;
+        int visible = Math.max(1, (h - 11) / rowH);
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, groups.size() - visible)));
+        for (int i = 0; i < visible && i + scroll < groups.size(); i++) {
+            String group = groups.get(i + scroll);
+            long[] row = view.groups()
+                .get(group);
+            long base = row == null || row.length < 1 ? 0L : row[0];
+            long drawn = row == null || row.length < 2 ? 0L : row[1];
+            long count = row == null || row.length < 3 ? 0L : row[2];
+            boolean inOrder = view.order()
+                .contains(group);
+            boolean shed = view.shed()
+                .contains(group);
+            int rowY = y + i * rowH;
+            if (in(mouseX, mouseY, x, rowY - 1, w - 8, rowH)) {
+                SccGui.rect(x, rowY - 1, x + w - 8, rowY + rowH - 1, SccGui.ROW_HOVER);
+            }
+            SccGui.rect(x + 1, rowY + 1, x + 7, rowY + 7, PowerGroups.groupColour(group));
+            int orderIndex = view.order()
+                .indexOf(group);
+            String label = (inOrder ? (orderIndex + 1) + ". " : "") + ControllerText.groupName(group)
+                + (count > 0L ? "  \u00d7" + count : "");
+            String value = shed ? ControllerText.tr("scc.gui.power.off", "OFF") : formatPowerRate(base + drawn);
+            boolean dim = base <= 0L && drawn <= 0L && count <= 0L;
+            SccGui.clipped(
+                fontRendererObj,
+                label,
+                x + 10,
+                rowY,
+                w - 54 - fontRendererObj.getStringWidth(value),
+                !shed && !dim ? SccGui.TEXT : SccGui.MUTED);
+            fontRendererObj.drawString(
+                value,
+                x + w - 30 - fontRendererObj.getStringWidth(value),
+                rowY,
+                shed ? SccGui.BAD : SccGui.MUTED);
+            if (inOrder) {
+                int ax = x + w - 27;
+                drawPowerArrow(ax, rowY, true, in(mouseX, mouseY, ax - 1, rowY - 1, 9, 11));
+                drawPowerArrow(ax + 9, rowY, false, in(mouseX, mouseY, ax + 8, rowY - 1, 9, 11));
+                powerArrows.add(new PowerArrow(ax - 1, rowY - 1, group, -1));
+                powerArrows.add(new PowerArrow(ax + 8, rowY - 1, group, 1));
+                if (in(mouseX, mouseY, ax - 1, rowY - 1, 18, 11)) {
+                    hoverTooltip = java.util.Collections.singletonList(
+                        "\u00a77" + ControllerText.tr(
+                            in(mouseX, mouseY, ax - 1, rowY - 1, 9, 11) ? "scc.gui.power.arrow.up.tip"
+                                : "scc.gui.power.arrow.down.tip",
+                            in(mouseX, mouseY, ax - 1, rowY - 1, 9, 11) ? "Switch off later on a shortage"
+                                : "Switch off earlier on a shortage"));
+                }
+            } else {
+                SccGui.rect(x + w - 20, rowY + 2, x + w - 15, rowY + 7, SccGui.GOOD);
+            }
+            if (in(mouseX, mouseY, x, rowY - 1, w - 30, rowH)) {
+                List<String> tip = new ArrayList<String>();
+                tip.add("\u00a7f" + ControllerText.groupName(group));
+                tip.add(
+                    "\u00a77" + ControllerText.tr(
+                        "scc.gui.power.row.base",
+                        "Base: %s (%s blocks)",
+                        formatPowerRate(base),
+                        Long.valueOf(count)));
+                if (drawn > 0L) {
+                    tip.add(
+                        "\u00a77"
+                            + ControllerText.tr("scc.gui.power.row.draw", "Extra draw: %s", formatPowerRate(drawn)));
+                }
+                if (!inOrder) {
+                    tip.add(
+                        "\u00a78" + ControllerText.tr("scc.gui.power.row.core", "Core network: never switched off"));
+                } else if (shed) {
+                    tip.add("\u00a7c" + ControllerText.tr("scc.gui.power.row.shed", "Switched off: power shortage"));
+                } else {
+                    tip.add(
+                        "\u00a78" + ControllerText
+                            .tr("scc.gui.power.row.sheddable", "Switched off in this order on a shortage"));
+                }
+                hoverTooltip = tip;
+            }
+        }
+        drawScrollbar(x + w - 1, y, visible * rowH, groups.size(), visible, scroll);
+        return y + visible * rowH;
+    }
+
+    private static void drawPowerArrow(int x, int y, boolean up, boolean hover) {
+        int color = hover ? SccGui.ACCENT : SccGui.GLYPH;
+        for (int i = 0; i < 4; i++) {
+            int py = up ? y + 2 + i : y + 5 - i;
+            SccGui.rect(x + 3 - i, py, x + 4 + i, py + 1, color);
+        }
+    }
+
+    private static List<String> powerSortedGroups(PowerLedger.View view) {
+        List<String> result = new ArrayList<String>();
+        List<String> rest = new ArrayList<String>();
+        for (String group : view.order()) {
+            long[] row = view.groups()
+                .get(group);
+            boolean active = (row != null && (row[0] > 0L || row[1] > 0L || row[2] > 0L)) || view.shed()
+                .contains(group);
+            (active ? result : rest).add(group);
+        }
+        result.addAll(rest);
+        for (String group : view.groups()
+            .keySet()) {
+            if (!view.order()
+                .contains(group)) {
+                result.add(group);
+            }
+        }
+        return result;
+    }
+
+    private static List<String> powerDisplayGroups(PowerLedger.View view) {
+        List<String> result = new ArrayList<String>(view.order());
+        List<String> extras = new ArrayList<String>();
+        for (Map.Entry<String, long[]> entry : view.groups()
+            .entrySet()) {
+            String group = entry.getKey();
+            if (view.order()
+                .contains(group)) {
+                continue;
+            }
+            long[] row = entry.getValue();
+            if ((row != null && (row[0] > 0L || row[1] > 0L)) || view.shed()
+                .contains(group)) {
+                extras.add(group);
+            }
+        }
+        result.addAll(extras);
+        return result;
+    }
+
+    private static String powerSourceName(String id) {
+        if (id == null) {
+            return "?";
+        }
+        if (id.startsWith("transfer#")) {
+            return id.substring("transfer#".length());
+        }
+        if (id.startsWith("transfer@")) {
+            String raw = id.substring("transfer@".length());
+            int colon = raw.indexOf(':');
+            String name = colon >= 0 ? raw.substring(colon + 1) : raw;
+            return ControllerText.prettify(name);
+        }
+        String key = "scc.power.source." + id;
+        String fallback;
+        if ("controller".equals(id)) {
+            fallback = "Calculator Controller";
+        } else if ("transfer".equals(id)) {
+            fallback = "Transfer";
+        } else if ("other".equals(id)) {
+            fallback = "Other";
+        } else if ("stellar_cradle".equals(id)) {
+            fallback = "Stellar Cradle";
+        } else if ("photons".equals(id)) {
+            fallback = "Photons";
+        } else {
+            fallback = ControllerText.prettify(id);
+        }
+        return ControllerText.tr(key, fallback);
+    }
+
+    private static String formatPowerRate(long hundredthsPerTick) {
+        if (hundredthsPerTick == 0L) {
+            return "0 FE/t";
+        }
+        long abs = Math.abs(hundredthsPerTick / 100L);
+        String[] units = new String[] { "K", "M", "G", "T", "P", "E" };
+        if (abs < 1000L) {
+            return formatRate(hundredthsPerTick);
+        }
+        double value = Math.abs((double) hundredthsPerTick) / 100.0D;
+        int unit = -1;
+        while (value >= 999.995D && unit < units.length - 1) {
+            value /= 1000.0D;
+            unit++;
+        }
+        return (hundredthsPerTick < 0L ? "-" : "") + String.format(Locale.ROOT, "%.2f", value)
+            + " "
+            + units[unit]
+            + "FE/t";
+    }
+
+    private static String formatPowerExact(long hundredthsPerTick) {
+        long absFrac = Math.abs(hundredthsPerTick % 100L);
+        String whole = (hundredthsPerTick < 0L && hundredthsPerTick > -100L ? "-" : "")
+            + String.format(Locale.ROOT, "%,d", Long.valueOf(hundredthsPerTick / 100L));
+        if (absFrac == 0L) {
+            return whole + " FE/t";
+        }
+        return whole + "." + (absFrac < 10L ? "0" + absFrac : String.valueOf(absFrac)) + " FE/t";
     }
 
     private int drawEnergyRow(int x, int y, int w, String label, long stored, long capacity, int colour) {
@@ -1204,19 +1596,7 @@ public class GuiCalculatorController extends SizedScreen {
     }
 
     private static int groupColour(String group) {
-        if ("cables".equals(group)) {
-            return SccGui.ACCENT;
-        }
-        if ("storage".equals(group)) {
-            return SccGui.GOOD;
-        }
-        if ("machines".equals(group)) {
-            return SccGui.WARN;
-        }
-        if ("accelerators".equals(group)) {
-            return 0xFF9AE6FF;
-        }
-        return SccGui.MUTED;
+        return PowerGroups.groupColour(group);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -1788,6 +2168,15 @@ public class GuiCalculatorController extends SizedScreen {
                 return;
             }
         }
+        if (tab == TAB_POWER) {
+            for (int i = 0; i < powerArrows.size(); i++) {
+                PowerArrow arrow = powerArrows.get(i);
+                if (in(mouseX, mouseY, arrow.x, arrow.y, 9, 11)) {
+                    ControllerNetwork.sendAction(x, y, z, "power:" + (arrow.delta < 0 ? "up:" : "down:") + arrow.group);
+                    return;
+                }
+            }
+        }
         if (showFoot) {
             int footY = top + H - 30;
             String status = te.runStatus();
@@ -1927,6 +2316,8 @@ public class GuiCalculatorController extends SizedScreen {
             int visible = Math.max(1, contentH / 12);
             int max = Math.max(0, breakdownRows(te).size() - visible);
             scroll = Math.max(0, Math.min(max, scroll - (wheel > 0 ? 1 : -1)));
+        } else if (tab == TAB_POWER) {
+            scroll = Math.max(0, scroll - (wheel > 0 ? 1 : -1));
         } else if (tab == TAB_MAP) {
             mapView
                 .mouseScrolled(mapView.left() + mapView.width() / 2.0D, mapView.top() + mapView.height() / 2.0D, wheel);

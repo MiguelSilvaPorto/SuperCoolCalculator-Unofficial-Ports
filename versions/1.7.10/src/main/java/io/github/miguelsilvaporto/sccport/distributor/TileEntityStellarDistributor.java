@@ -695,6 +695,12 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
                 dirty = false;
                 lastPublish = Long.MIN_VALUE;
             }
+            io.github.miguelsilvaporto.sccport.storage.NetworkView shedView = io.github.miguelsilvaporto.sccport.storage.NetworkCache
+                .peek(worldObj, xCoord, yCoord, zCoord);
+            if (shedView != null
+                && shedView.isShed(io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)) {
+                return;
+            }
             tickPower(now);
             boolean publishNow = rescan || lastPublish == Long.MIN_VALUE
                 || now - lastPublish >= PUBLISH_EVERY

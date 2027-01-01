@@ -106,6 +106,11 @@ public class TileEntitySkyHarvester extends TileEntity implements IInventory, IS
         if (adapter == null) {
             adapter = new SkyHarvesterWorldImpl(worldObj, xCoord, yCoord, zCoord);
         }
+        io.github.miguelsilvaporto.sccport.storage.NetworkView shedView = io.github.miguelsilvaporto.sccport.storage.NetworkCache
+            .peek(worldObj, xCoord, yCoord, zCoord);
+        if (shedView != null && shedView.isShed(io.github.miguelsilvaporto.sccport.controller.PowerGroups.HARVESTERS)) {
+            return;
+        }
         core.tick(adapter);
         if (core.consumeDirty()) {
             markDirty();
