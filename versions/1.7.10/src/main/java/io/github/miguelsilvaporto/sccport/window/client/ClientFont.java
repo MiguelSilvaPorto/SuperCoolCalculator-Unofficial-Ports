@@ -55,6 +55,18 @@ public final class ClientFont {
         }
     }
 
+    /** A name in a row of 18 pixels: one line in the middle, two lines when it is too long for one. */
+    public static void drawInRow(FontRenderer font, String text, int x, int rowY, int maxWidth, int color) {
+        if (font == null || text == null) {
+            return;
+        }
+        if (width(font).of(text) <= maxWidth) {
+            font.drawString(text, x, rowY + 5, color, false);
+        } else {
+            drawWrapped(font, TextFit.wrap(text, maxWidth, 2, width(font)), x, rowY + 1, 8, color);
+        }
+    }
+
     public static void drawWrapped(FontRenderer font, TextFit.Wrapped wrapped, int x, int y, int lineHeight,
         int color) {
         if (font == null || wrapped == null) {

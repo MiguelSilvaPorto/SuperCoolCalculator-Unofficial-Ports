@@ -474,6 +474,10 @@ public final class OrderTreePanel {
         ItemStack stack = target.toStack(1);
         icons.add(new Icon(stack, x + 7, y + 2, true));
         String title = I18n.format("scc.gui.tree.title", SccGui.num(model.getAmount()), stack.getDisplayName());
+        if (font.getStringWidth(title) > 286) {
+            // The name matters more than the words in front of it.
+            title = SccGui.num(model.getAmount()) + "\u00d7 " + stack.getDisplayName();
+        }
         SccGui.fittedText(font, title, x + 25, y + 5, 286, SccGui.ACCENT);
     }
 
@@ -636,11 +640,11 @@ public final class OrderTreePanel {
                 rightEdge -= maxMachine + 6;
             }
             int maxText = Math.max(20, rightEdge - textX);
-            SccGui.fittedText(
+            io.github.miguelsilvaporto.sccport.window.client.ClientFont.drawInRow(
                 font,
                 text,
                 textX,
-                rowY + 5,
+                rowY,
                 maxText,
                 node.getKind() == OrderTreeData.NodeKind.MISSING ? SccGui.BAD : SccGui.TEXT);
             if (hover) {
