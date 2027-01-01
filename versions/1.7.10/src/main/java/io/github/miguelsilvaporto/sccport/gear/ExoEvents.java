@@ -36,6 +36,7 @@ import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import io.github.miguelsilvaporto.sccport.gear.gravity.GravityServer;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -247,6 +248,10 @@ public class ExoEvents {
         }
         EntityPlayer player = (EntityPlayer) event.entityLiving;
         if (player.worldObj.isRemote || event.distance <= 3.0F) {
+            return;
+        }
+        if (GravityServer.caughtFall(player)) {
+            event.setCanceled(true);
             return;
         }
         ItemStack boots = worn(player, GearEffect.Kind.EXO_BOOTS);

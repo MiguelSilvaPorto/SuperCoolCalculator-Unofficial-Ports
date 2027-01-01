@@ -5,7 +5,20 @@
   "refmap": "mixins.scc_unofficial.refmap.json",
   "target": "@env(DEFAULT)",
   "compatibilityLevel": "JAVA_8",
-  "mixins": [],
-  "client": ["BlockBreakableMixin"],
+  "mixins": [
+    "GravityPlayerMixin",
+    "GravityEntityMixin",
+    "GravityLivingMixin",
+    "GravityItemMixin",
+    "GravityServerMixin"
+  ],
+  "client": [
+    "BlockBreakableMixin",
+    "GravityOwnPlayerMixin",
+    "GravityMotionMixin",
+    "GravityPlacedMixin",
+    "GravityCameraMixin",
+    "GravityBodyMixin"
+  ],
   "server": []
 }

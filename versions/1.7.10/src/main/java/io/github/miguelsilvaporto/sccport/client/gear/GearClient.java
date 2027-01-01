@@ -68,6 +68,7 @@ public final class GearClient {
             .register(client);
         MinecraftForge.EVENT_BUS.register(client);
         MinecraftForge.EVENT_BUS.register(new ExoClient());
+        GravityClient.init();
         MinecraftForge.EVENT_BUS.register(new StarSightClient());
         MinecraftForge.EVENT_BUS.register(new HammerPreview());
         MinecraftForge.EVENT_BUS.register(new ModuleHud());

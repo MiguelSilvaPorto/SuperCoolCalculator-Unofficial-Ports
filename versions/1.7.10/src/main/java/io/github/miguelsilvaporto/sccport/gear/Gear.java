@@ -7,6 +7,7 @@ import net.minecraftforge.common.MinecraftForge;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
+import io.github.miguelsilvaporto.sccport.gear.gravity.GravityServer;
 import io.github.miguelsilvaporto.sccport.SccPort;
 
 /** Registration entry point of the Stellar Gear package. */
@@ -75,6 +76,12 @@ public final class Gear {
             .bus()
             .register(new QuietEffects());
         GearNetwork.init();
+        GravityServer.init();
+        GravityServer walls = new GravityServer();
+        MinecraftForge.EVENT_BUS.register(walls);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(walls);
         if (SccPort.instance != null) {
             EntityRegistry.registerModEntity(StarArrowEntity.class, "star_arrow", 0, SccPort.instance, 64, 20, true);
             EntityRegistry
