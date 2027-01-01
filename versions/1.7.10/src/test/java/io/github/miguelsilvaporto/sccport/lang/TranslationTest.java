@@ -144,6 +144,7 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.gui.blueprint.kind.worldedit", "proper name Schem");
         ALLOWED_EQUAL.put("scc.gui.orderlist.col.item", "short column label Item");
         ALLOWED_EQUAL.put("scc.msg.wireless.toggled", "symbolic format %s: %s");
+        ALLOWED_EQUAL.put("scc.gui.machinetier.row", "symbolic format %s -> %s");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */

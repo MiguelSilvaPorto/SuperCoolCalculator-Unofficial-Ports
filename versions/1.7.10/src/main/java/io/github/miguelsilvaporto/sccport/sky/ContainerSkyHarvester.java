@@ -231,4 +231,16 @@ public class ContainerSkyHarvester extends SccContainer {
             // nothing to drop: slots live in the tile entity
         }
     }
+
+    public int xCoord() {
+        return x;
+    }
+
+    public int yCoord() {
+        return y;
+    }
+
+    public int zCoord() {
+        return z;
+    }
 }

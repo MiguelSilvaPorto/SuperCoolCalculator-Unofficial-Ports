@@ -17,6 +17,7 @@ import net.minecraft.util.EnumChatFormatting;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.ModNetwork;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.sky.Conjunctions;
 import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
@@ -31,6 +32,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 @SideOnly(Side.CLIENT)
 public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
@@ -48,6 +50,7 @@ public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
     private boolean lastHidden;
     private boolean lastAllowed;
     private boolean buttonsBuilt;
+    private boolean lensTabExpanded;
 
     public GuiSkyHarvester(ContainerSkyHarvester container) {
         super(container);
@@ -423,6 +426,7 @@ public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
 
     @Override
     protected void drawOverlay(int mouseX, int mouseY) {
+        drawLensTab(mouseX, mouseY);
         if (modalOpen()) {
             return;
         }
@@ -433,6 +437,14 @@ public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
         if (lines != null && !lines.isEmpty()) {
             drawTooltip(lines, mouseX, mouseY);
         }
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (handleLensTabClick(mouseX, mouseY, mouseButton)) {
+            return;
+        }
+        super.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
     private List<String> hoverTip(int mouseX, int mouseY) {
@@ -606,5 +618,88 @@ public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
                             .id(),
                     SkyMapClient.duration(next.start() - now)));
         }
+    }
+
+    private void drawLensTab(int mouseX, int mouseY) {
+        LensItem current = lens();
+        if (current == null) {
+            return;
+        }
+        int tabX = guiLeft - 16;
+        int tabY = guiTop + 16;
+        drawRect(tabX, tabY, tabX + 20, tabY + 22, 0xC0182028);
+        fontRendererObj.drawString("L", tabX + 7, tabY + 7, 0xFFFFFF);
+        if (!lensTabExpanded) {
+            return;
+        }
+        java.util.List<SccTier> targets = lensTargets(current.tier());
+        if (targets.isEmpty()) {
+            return;
+        }
+        int panelW = 120;
+        int rowH = 14;
+        int panelH = 16 + targets.size() * rowH;
+        int px = tabX - panelW - 2;
+        int py = tabY;
+        drawRect(px, py, px + panelW, py + panelH, 0xE0182028);
+        fontRendererObj.drawString(SkyText.tr("scc.gui.lensup.title", "Lens upgrade"), px + 4, py + 4, 0xFFFFFF);
+        for (int i = 0; i < targets.size(); i++) {
+            SccTier t = targets.get(i);
+            int ry = py + 14 + i * rowH;
+            boolean hover = mouseX >= px && mouseX < px + panelW && mouseY >= ry && mouseY < ry + rowH;
+            drawRect(px + 2, ry, px + panelW - 2, ry + rowH - 2, hover ? 0x80505070 : 0x40303040);
+            String name = net.minecraft.client.resources.I18n.format("scc.tier." + t.id());
+            fontRendererObj.drawString(name, px + 4, ry + 2, 0xE0E0E0);
+        }
+    }
+
+    private boolean handleLensTabClick(int mouseX, int mouseY, int mouseButton) {
+        LensItem current = lens();
+        if (current == null) {
+            return false;
+        }
+        int tabX = guiLeft - 16;
+        int tabY = guiTop + 16;
+        if (mouseX >= tabX && mouseX < tabX + 20 && mouseY >= tabY && mouseY < tabY + 22) {
+            lensTabExpanded = !lensTabExpanded;
+            return true;
+        }
+        if (!lensTabExpanded) {
+            return false;
+        }
+        java.util.List<SccTier> targets = lensTargets(current.tier());
+        int panelW = 120;
+        int rowH = 14;
+        int px = tabX - panelW - 2;
+        int py = tabY;
+        for (int i = 0; i < targets.size(); i++) {
+            int ry = py + 14 + i * rowH;
+            if (mouseX >= px && mouseX < px + panelW && mouseY >= ry && mouseY < ry + rowH) {
+                SccTier t = targets.get(i);
+                ModNetwork.sendLensUpgrade(
+                    harvesterContainer.xCoord(),
+                    harvesterContainer.yCoord(),
+                    harvesterContainer.zCoord(),
+                    t.ordinal());
+                return true;
+            }
+        }
+        if (mouseX >= px && mouseX < px + panelW && mouseY >= py && mouseY < py + 16 + targets.size() * rowH) {
+            return true;
+        }
+        return false;
+    }
+
+    private static java.util.List<SccTier> lensTargets(SccTier now) {
+        java.util.List<SccTier> out = new java.util.ArrayList<SccTier>();
+        if (now == null) {
+            return out;
+        }
+        for (SccTier t : SccTier.values()) {
+            if (t.ordinal() > now.ordinal()) {
+                out.add(t);
+            }
+        }
+        return out;
     }
 }

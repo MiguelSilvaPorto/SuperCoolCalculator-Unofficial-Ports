@@ -27,6 +27,16 @@ public final class ModNetwork {
         channel.registerMessage(ConnectorActionMessage.Handler.class, ConnectorActionMessage.class, 0, Side.SERVER);
         channel.registerMessage(ConnectorInfoMessage.Handler.class, ConnectorInfoMessage.class, 1, Side.CLIENT);
         channel.registerMessage(
+            io.github.miguelsilvaporto.sccport.tier.MachineTierMessage.Handler.class,
+            io.github.miguelsilvaporto.sccport.tier.MachineTierMessage.class,
+            4,
+            Side.SERVER);
+        channel.registerMessage(
+            io.github.miguelsilvaporto.sccport.sky.LensUpgradeMessage.Handler.class,
+            io.github.miguelsilvaporto.sccport.sky.LensUpgradeMessage.class,
+            5,
+            Side.SERVER);
+        channel.registerMessage(
             io.github.miguelsilvaporto.sccport.parts.WrenchModeMessage.Handler.class,
             io.github.miguelsilvaporto.sccport.parts.WrenchModeMessage.class,
             2,
@@ -48,6 +58,24 @@ public final class ModNetwork {
     public static void sendInfo(EntityPlayerMP player, ConnectorInfoMessage message) {
         if (channel != null && player != null && message != null) {
             channel.sendTo(message, player);
+        }
+    }
+
+    public static void sendMachineTierUpgrade(int x, int y, int z, int targetOrdinal) {
+        if (channel != null) {
+            channel.sendToServer(
+                new io.github.miguelsilvaporto.sccport.tier.MachineTierMessage(
+                    x,
+                    y,
+                    z,
+                    io.github.miguelsilvaporto.sccport.tier.MachineTierMessage.ACTION_UPGRADE,
+                    targetOrdinal));
+        }
+    }
+
+    public static void sendLensUpgrade(int x, int y, int z, int targetOrdinal) {
+        if (channel != null) {
+            channel.sendToServer(new io.github.miguelsilvaporto.sccport.sky.LensUpgradeMessage(x, y, z, targetOrdinal));
         }
     }
 

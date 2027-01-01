@@ -105,6 +105,7 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
         for (int i = 0; i < ROWS; i++) {
             RequesterRow row = rows[i];
             row.item = null;
+            row.fluid = null;
             row.amount = RequesterRow.DEFAULT_AMOUNT;
             row.interval = RequesterRow.DEFAULT_INTERVAL;
             row.batch = 0;
@@ -130,6 +131,18 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                         "Requester operation failed",
                         ignored);
                     row.item = null;
+                }
+            }
+            if (entry.hasKey("fluidName")) {
+                String fname = entry.getString("fluidName");
+                if (fname != null && !fname.isEmpty()) {
+                    net.minecraftforge.fluids.Fluid f = net.minecraftforge.fluids.FluidRegistry.getFluid(fname);
+                    if (f != null) {
+                        net.minecraft.nbt.NBTTagCompound ftag = entry.hasKey("fluidTag")
+                            ? entry.getCompoundTag("fluidTag")
+                            : null;
+                        row.fluid = io.github.miguelsilvaporto.sccport.craft.FluidKey.of(f, ftag);
+                    }
                 }
             }
             row.amount = Math.max(1L, Math.min(row.maxAmount(), entry.getLong("amount")));
@@ -521,6 +534,15 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
             NBTTagCompound entry = new NBTTagCompound();
             String encoded = row.item == null ? "" : TerminalItemCodec.encodeKey(row.item);
             entry.setString("item", encoded == null ? "" : encoded);
+            if (row.fluid != null && row.fluid.getFluid() != null) {
+                entry.setString(
+                    "fluidName",
+                    row.fluid.getFluid()
+                        .getName());
+                if (row.fluid.getTag() != null) {
+                    entry.setTag("fluidTag", row.fluid.getTag());
+                }
+            }
             entry.setLong("amount", row.amount);
             entry.setInteger("interval", row.interval);
             entry.setInteger("batch", row.batch);
@@ -572,6 +594,7 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                 rows[i] = row = new RequesterRow();
             }
             row.item = null;
+            row.fluid = null;
             row.amount = RequesterRow.DEFAULT_AMOUNT;
             row.interval = RequesterRow.DEFAULT_INTERVAL;
             row.batch = 0;
@@ -599,6 +622,18 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                         "Requester operation failed",
                         ignored);
                     row.item = null;
+                }
+            }
+            if (entry.hasKey("fluidName")) {
+                String fname = entry.getString("fluidName");
+                if (fname != null && !fname.isEmpty()) {
+                    net.minecraftforge.fluids.Fluid f = net.minecraftforge.fluids.FluidRegistry.getFluid(fname);
+                    if (f != null) {
+                        net.minecraft.nbt.NBTTagCompound ftag = entry.hasKey("fluidTag")
+                            ? entry.getCompoundTag("fluidTag")
+                            : null;
+                        row.fluid = io.github.miguelsilvaporto.sccport.craft.FluidKey.of(f, ftag);
+                    }
                 }
             }
             row.amount = Math.max(1L, Math.min(row.maxAmount(), entry.getLong("amount")));
