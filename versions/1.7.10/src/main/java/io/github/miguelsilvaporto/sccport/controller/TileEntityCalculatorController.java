@@ -154,7 +154,9 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     }
 
     public void setNetworkTags(io.github.miguelsilvaporto.sccport.tag.NetworkTags tags) {
-        this.networkTags.setAll(tags == null ? java.util.Collections.<io.github.miguelsilvaporto.sccport.tag.NetworkTag>emptyList() : new java.util.ArrayList<io.github.miguelsilvaporto.sccport.tag.NetworkTag>(tags.getTags()));
+        this.networkTags.setAll(
+            tags == null ? java.util.Collections.<io.github.miguelsilvaporto.sccport.tag.NetworkTag>emptyList()
+                : new java.util.ArrayList<io.github.miguelsilvaporto.sccport.tag.NetworkTag>(tags.getTags()));
     }
 
     /** Farm watch histories saved on this controller. */
@@ -1816,7 +1818,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (tag.hasKey("networkTags", 10)) {
             io.github.miguelsilvaporto.sccport.tag.NetworkTags loaded = io.github.miguelsilvaporto.sccport.tag.NetworkTags
                 .read(tag.getCompoundTag("networkTags"));
-            networkTags.setAll(new java.util.ArrayList<io.github.miguelsilvaporto.sccport.tag.NetworkTag>(loaded.getTags()));
+            networkTags
+                .setAll(new java.util.ArrayList<io.github.miguelsilvaporto.sccport.tag.NetworkTag>(loaded.getTags()));
         }
         powerLedger.load(tag);
         if (tag.hasKey("UpgradeRun")) {

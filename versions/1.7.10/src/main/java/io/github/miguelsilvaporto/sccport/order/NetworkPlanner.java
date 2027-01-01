@@ -22,6 +22,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.tag.NetworkTags;
 
 /**
  * What a network can work with at this moment: its machines, the Star Forge, its crafters and all recipes for them.
@@ -33,12 +34,15 @@ public final class NetworkPlanner {
     private final Set<ItemKey> tools;
     private final Set<String> circuits;
     private final PlanEnvironment environment;
+    private final NetworkTags tags;
 
-    private NetworkPlanner(RecipeSource source, NetworkMachines.Info machines, PlanEnvironment environment) {
+    private NetworkPlanner(RecipeSource source, NetworkMachines.Info machines, PlanEnvironment environment,
+        NetworkTags tags) {
         this.source = source;
         this.tools = new LinkedHashSet<ItemKey>(machines.heldTools());
         this.circuits = machines.selectableCircuitTypes();
         this.environment = environment;
+        this.tags = tags;
     }
 
     /** Null while the recipes are not ready. */
@@ -51,7 +55,8 @@ public final class NetworkPlanner {
         return new NetworkPlanner(
             machines.source(preparer),
             machines,
-            OrderServer.planEnvironment(world, view, machines));
+            OrderServer.planEnvironment(world, view, machines),
+            io.github.miguelsilvaporto.sccport.controller.ControllerRules.networkTags(world, view));
     }
 
     public RecipeSource source() {
@@ -73,6 +78,7 @@ public final class NetworkPlanner {
             choices,
             environment,
             rules,
+            tags,
             null);
     }
 }

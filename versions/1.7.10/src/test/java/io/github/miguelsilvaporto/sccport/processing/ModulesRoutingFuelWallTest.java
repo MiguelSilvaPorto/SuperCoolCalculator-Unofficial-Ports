@@ -26,8 +26,8 @@ import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.controller.ControllerJoin;
-import io.github.miguelsilvaporto.sccport.controller.UpgradeGroup;
 import io.github.miguelsilvaporto.sccport.controller.EnergyEndpoint;
+import io.github.miguelsilvaporto.sccport.controller.UpgradeGroup;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -183,8 +183,7 @@ class ModulesRoutingFuelWallTest {
         assertTrue(
             tile.settings()
                 .fuelEnergy());
-        assertTrue(
-            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CHOOSE_FUEL, 0, 0, 0).applyTo(tile));
+        assertTrue(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CHOOSE_FUEL, 0, 0, 0).applyTo(tile));
         for (int id : new int[] { -1, 31999, Integer.MAX_VALUE, Integer.MIN_VALUE }) {
             assertFalse(
                 new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CHOOSE_FUEL, 1, id, 0).applyTo(tile),
@@ -396,10 +395,7 @@ class ModulesRoutingFuelWallTest {
         assertEquals(4L, untouched.count(coalKey));
         assertEquals(0, refusing.fuelCount);
 
-        assertEquals(
-            64L,
-            items.count(ProcessingTestSupport.key(planks)),
-            "planks burn too, but nobody chose them");
+        assertEquals(64L, items.count(ProcessingTestSupport.key(planks)), "planks burn too, but nobody chose them");
         settings.setFuelFluidKeep(600);
         Fluid fluid = testFluid("scc_fuel_fluid");
         FluidKey key = fluidKey(fluid);

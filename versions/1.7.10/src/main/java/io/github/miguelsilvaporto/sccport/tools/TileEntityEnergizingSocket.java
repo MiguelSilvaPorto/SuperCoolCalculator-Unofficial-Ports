@@ -47,7 +47,12 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
                 return 0L;
             }
             NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-            return GearNetworkEnergy.draw(worldObj, view, amount, false, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
+            return GearNetworkEnergy.draw(
+                worldObj,
+                view,
+                amount,
+                false,
+                io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
         }
     };
 
@@ -176,7 +181,11 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
         if (amount > 0L && worldObj != null && !worldObj.isRemote) {
             try {
                 NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-                GearNetworkEnergy.giveBack(worldObj, view, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
+                GearNetworkEnergy.giveBack(
+                    worldObj,
+                    view,
+                    amount,
+                    io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
             } catch (Throwable ignored) {
                 // Original dropped leftovers when the grid could not take them.
             }

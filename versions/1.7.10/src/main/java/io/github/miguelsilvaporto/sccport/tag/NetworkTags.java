@@ -193,7 +193,10 @@ public final class NetworkTags {
                 losers.add(tag);
             }
         }
-        return new RuleDecision(winnerRule, winner, winnerIndex,
+        return new RuleDecision(
+            winnerRule,
+            winner,
+            winnerIndex,
             losers == null ? Collections.<NetworkTag>emptyList() : losers);
     }
 
@@ -270,7 +273,8 @@ public final class NetworkTags {
         if (remaining == ToolUses.UNLIMITED) {
             return ToolUses.UNLIMITED;
         }
-        if (rule == null || !rule.decidesAutomaticUse() || rule.getKind() == TagRule.Kind.ALLOW
+        if (rule == null || !rule.decidesAutomaticUse()
+            || rule.getKind() == TagRule.Kind.ALLOW
             || rule.getKind() == TagRule.Kind.NONE) {
             return remaining;
         }
@@ -352,7 +356,9 @@ public final class NetworkTags {
         NBTTagCompound tag = new NBTTagCompound();
         NBTTagList list = new NBTTagList();
         for (int i = 0; i < tags.size(); i++) {
-            list.appendTag(tags.get(i).write());
+            list.appendTag(
+                tags.get(i)
+                    .write());
         }
         tag.setTag("tags", list);
         tag.setInteger("version", version);
@@ -385,13 +391,20 @@ public final class NetworkTags {
                 .append('|')
                 .append(Integer.toHexString(tag.getColor() & 0xFFFFFF))
                 .append('|')
-                .append(tag.getRule().toText())
+                .append(
+                    tag.getRule()
+                        .toText())
                 .append('|')
                 .append(TagEntry.itemToText(tag.getIcon()))
                 .append('\n');
             List<TagEntry> entries = tag.getEntries();
             for (int j = 0; j < entries.size(); j++) {
-                sb.append("entry|").append(escape(entries.get(j).toText())).append('\n');
+                sb.append("entry|")
+                    .append(
+                        escape(
+                            entries.get(j)
+                                .toText()))
+                    .append('\n');
             }
         }
         sb.append("end\n");
@@ -421,7 +434,8 @@ public final class NetworkTags {
             } else if (line.startsWith("entry|") && current != null) {
                 String[] parts = split(line, 2);
                 TagEntry entry = parts.length > 1 ? TagEntry.fromText(unescape(parts[1])) : null;
-                if (entry != null && current.getEntries().size() < MAX_ENTRIES_PER_TAG) {
+                if (entry != null && current.getEntries()
+                    .size() < MAX_ENTRIES_PER_TAG) {
                     current.addEntry(entry);
                 }
             } else if ("end".equals(line)) {
@@ -438,7 +452,10 @@ public final class NetworkTags {
         if (text == null || text.isEmpty()) {
             return "";
         }
-        return text.replace("\\", "\\\\").replace("|", "\\p").replace("\n", "\\n").replace("\r", "\\r");
+        return text.replace("\\", "\\\\")
+            .replace("|", "\\p")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r");
     }
 
     private static String unescape(String text) {
@@ -501,6 +518,7 @@ public final class NetworkTags {
     }
 
     public static final class ToolUses {
+
         public static final long UNKNOWN = -1L;
         public static final long UNLIMITED = Long.MAX_VALUE;
 
@@ -509,6 +527,7 @@ public final class NetworkTags {
 
     /** Cached per-match context so we don't recompute mod/ores/name per tag. */
     private static final class MatchContext {
+
         final String modId;
         final List<String> oreNames;
         final String displayName;
@@ -577,7 +596,7 @@ public final class NetworkTags {
     /** Default mod-provided tag set (own port addition). Can be created by the player with one button. */
     public static NetworkTags defaultSet() {
         NetworkTags tags = new NetworkTags();
-        NetworkTag tools = new NetworkTag("Tools", null, 0x6B8E9C, TagRule.NONE);
+        NetworkTag tools = new NetworkTag("scc.gui.tags.default.tools", null, 0x6B8E9C, TagRule.NONE);
         tools.addEntry(TagEntry.search(true, "wrench"));
         tools.addEntry(TagEntry.search(true, "hammer"));
         tools.addEntry(TagEntry.search(true, "screwdriver"));
@@ -588,19 +607,15 @@ public final class NetworkTags {
         tools.addEntry(TagEntry.search(true, "mortar"));
         tags.add(tools);
 
-        NetworkTag ores = new NetworkTag("Ores", null, 0x8A7A5A, TagRule.NONE);
-        ores.addEntry(TagEntry.oreDict(true, "oreIron"));
-        ores.addEntry(TagEntry.oreDict(true, "oreCopper"));
-        ores.addEntry(TagEntry.oreDict(true, "oreTin"));
-        ores.addEntry(TagEntry.oreDict(true, "oreGold"));
-        ores.addEntry(TagEntry.search(true, "ore"));
+        NetworkTag ores = new NetworkTag("scc.gui.tags.default.ores", null, 0x8A7A5A, TagRule.NONE);
+        ores.addEntry(TagEntry.oreDict(true, "ore*"));
         tags.add(ores);
 
-        NetworkTag ingots = new NetworkTag("Ingots", null, 0xC0C0C0, TagRule.NONE);
-        ingots.addEntry(TagEntry.search(true, "ingot"));
+        NetworkTag ingots = new NetworkTag("scc.gui.tags.default.ingots", null, 0xC0C0C0, TagRule.NONE);
+        ingots.addEntry(TagEntry.oreDict(true, "ingot*"));
         tags.add(ingots);
 
-        NetworkTag storage = new NetworkTag("Storage", null, 0x4A90D9, TagRule.NONE);
+        NetworkTag storage = new NetworkTag("scc.gui.tags.default.storage", null, 0x4A90D9, TagRule.NONE);
         storage.addEntry(TagEntry.mod(true, "AppliedEnergistics2"));
         storage.addEntry(TagEntry.search(true, "chest"));
         storage.addEntry(TagEntry.search(true, "barrel"));

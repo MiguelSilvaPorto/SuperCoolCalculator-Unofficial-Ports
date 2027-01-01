@@ -844,8 +844,11 @@ public final class StandingOrders {
             final RecipeRules rulesSnapshot = rules == null ? RecipeRules.EMPTY : rules.copy();
             final ItemStack target = outputKey.toStack(1);
             final int jobWant = (int) want;
-            final io.github.miguelsilvaporto.sccport.tag.NetworkTags tagsSnapshot = controller.networkTags().size() <= 0 ? null
-                : io.github.miguelsilvaporto.sccport.tag.NetworkTags.read(controller.networkTags().write());
+            final io.github.miguelsilvaporto.sccport.tag.NetworkTags tagsSnapshot = controller.networkTags()
+                .size() <= 0 ? null
+                    : io.github.miguelsilvaporto.sccport.tag.NetworkTags.read(
+                        controller.networkTags()
+                            .write());
             final PendingPlan pending = new PendingPlan(
                 rule.id,
                 rule,

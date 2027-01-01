@@ -76,9 +76,21 @@ public final class TagEntry {
                 if (value == null || value.isEmpty() || oreNames == null) {
                     return false;
                 }
+                java.util.regex.Pattern orePattern = null;
+                if (value.indexOf('*') >= 0) {
+                    orePattern = io.github.miguelsilvaporto.sccport.storage.ItemFilter.glob(value);
+                }
                 for (int i = 0; i < oreNames.size(); i++) {
                     String ore = oreNames.get(i);
-                    if (ore != null && ore.equalsIgnoreCase(value)) {
+                    if (ore == null) {
+                        continue;
+                    }
+                    if (orePattern != null) {
+                        if (orePattern.matcher(ore)
+                            .matches()) {
+                            return true;
+                        }
+                    } else if (ore.equalsIgnoreCase(value)) {
                         return true;
                     }
                 }
@@ -87,15 +99,48 @@ public final class TagEntry {
                 if (value == null || value.isEmpty()) {
                     return false;
                 }
-                String needle = value.toLowerCase(java.util.Locale.ROOT);
-                String hay = displayName == null ? "" : displayName.toLowerCase(java.util.Locale.ROOT);
-                if (hay.contains(needle)) {
-                    return true;
+                String needle = value.toLowerCase(java.util.Locale.ROOT)
+                    .trim();
+                if (needle.isEmpty()) {
+                    return false;
                 }
+                java.util.List<String> haystacks = new java.util.ArrayList<String>();
                 String id = Item.itemRegistry.getNameForObject(stack.getItem());
-                return id != null && id.toLowerCase(java.util.Locale.ROOT).contains(needle);
+                if (id != null) {
+                    haystacks.add(id);
+                }
+                try {
+                    String unloc = stack.getItem()
+                        .getUnlocalizedName(stack);
+                    if (unloc != null) {
+                        haystacks.add(unloc);
+                    }
+                } catch (Throwable ignored) {}
+                for (String h : haystacks) {
+                    if (h != null && containsWordStart(h.toLowerCase(java.util.Locale.ROOT), needle)) {
+                        return true;
+                    }
+                }
+                return false;
             default:
                 return false;
+        }
+    }
+
+    private static boolean containsWordStart(String hay, String needle) {
+        if (hay == null || needle == null || needle.isEmpty()) {
+            return false;
+        }
+        int idx = 0;
+        while (true) {
+            int found = hay.indexOf(needle, idx);
+            if (found < 0) {
+                return false;
+            }
+            if (found == 0 || !Character.isLetterOrDigit(hay.charAt(found - 1))) {
+                return true;
+            }
+            idx = found + 1;
         }
     }
 
@@ -137,7 +182,8 @@ public final class TagEntry {
             }
         }
         // Plain damageable item (vanilla-style tool/armor): damage is wear, not identity.
-        if (copy.getItem().isDamageable() && copy.getMaxDamage() > 0) {
+        if (copy.getItem()
+            .isDamageable() && copy.getMaxDamage() > 0) {
             copy.setItemDamage(0);
         }
         return copy;
@@ -221,17 +267,22 @@ public final class TagEntry {
         boolean include = true;
         if (t.startsWith("+")) {
             include = true;
-            t = t.substring(1).trim();
+            t = t.substring(1)
+                .trim();
         } else if (t.startsWith("-")) {
             include = false;
-            t = t.substring(1).trim();
+            t = t.substring(1)
+                .trim();
         }
         int colon = t.indexOf(':');
         if (colon < 0) {
             return search(include, t);
         }
-        String kind = t.substring(0, colon).trim().toLowerCase(java.util.Locale.ROOT);
-        String value = t.substring(colon + 1).trim();
+        String kind = t.substring(0, colon)
+            .trim()
+            .toLowerCase(java.util.Locale.ROOT);
+        String value = t.substring(colon + 1)
+            .trim();
         if ("item".equals(kind)) {
             ItemStack stack = itemFromText(value);
             return stack == null ? null : item(include, stack);
@@ -258,15 +309,18 @@ public final class TagEntry {
         }
         StringBuilder sb = new StringBuilder();
         sb.append(name);
-        sb.append('@').append(stack.getItemDamage());
+        sb.append('@')
+            .append(stack.getItemDamage());
         if (stack.stackTagCompound != null && !stack.stackTagCompound.hasNoTags()) {
-            sb.append('@').append(stack.stackTagCompound.toString());
+            sb.append('@')
+                .append(stack.stackTagCompound.toString());
         }
         return sb.toString();
     }
 
     static ItemStack itemFromText(String text) {
-        if (text == null || text.trim().isEmpty()) {
+        if (text == null || text.trim()
+            .isEmpty()) {
             return null;
         }
         String t = text.trim();
@@ -287,7 +341,8 @@ public final class TagEntry {
                 damage = 0;
             }
             if (secondAt >= 0) {
-                String nbtText = rest.substring(secondAt + 1).trim();
+                String nbtText = rest.substring(secondAt + 1)
+                    .trim();
                 if (!nbtText.isEmpty()) {
                     try {
                         nbt = (NBTTagCompound) net.minecraft.nbt.JsonToNBT.func_150315_a(nbtText);

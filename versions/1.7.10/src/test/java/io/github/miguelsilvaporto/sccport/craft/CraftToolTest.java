@@ -236,13 +236,10 @@ class CraftToolTest {
         ItemStack worn3 = variant.withRemaining(tool, maxUses, 3);
         ItemStack worn5 = variant.withRemaining(tool, maxUses, 5);
         ItemStack fresh = variant.fresh(tool);
-        CraftPlan plan = CraftPlanner.plan(
-            stack(out, 1),
-            4L,
-            stock(worn3, worn5, fresh, stack(base, 4)),
-            source);
+        CraftPlan plan = CraftPlanner.plan(stack(out, 1), 4L, stock(worn3, worn5, fresh, stack(base, 4)), source);
         assertTrue(plan.isPossible(), String.valueOf(plan.getProblem()) + " " + plan.getProblemMessage());
-        ToolSummary summary = plan.getTools().get(0);
+        ToolSummary summary = plan.getTools()
+            .get(0);
         assertEquals(4L, summary.getUsesNeeded());
         assertEquals(2L, summary.getToolsTaken());
         assertEquals(0L, summary.getToolsCrafted());
@@ -281,13 +278,10 @@ class CraftToolTest {
         // 3 + 2 = 5 uses total, but 6 are needed. No recipe makes the tool.
         ItemStack worn3 = variant.withRemaining(tool, maxUses, 3);
         ItemStack worn2 = variant.withRemaining(tool, maxUses, 2);
-        CraftPlan plan = CraftPlanner.plan(
-            stack(out, 1),
-            6L,
-            stock(worn3, worn2, stack(base, 6)),
-            source);
+        CraftPlan plan = CraftPlanner.plan(stack(out, 1), 6L, stock(worn3, worn2, stack(base, 6)), source);
         assertFalse(plan.isPossible(), "plan must fail when total tool uses are not enough");
-        assertTrue(plan.hasMissing() || plan.getProblem() != PlanProblem.NONE,
+        assertTrue(
+            plan.hasMissing() || plan.getProblem() != PlanProblem.NONE,
             "plan must explain why: " + plan.getProblem() + " " + plan.getProblemMessage());
 
         // Nothing taken: executing an impossible plan is refused.

@@ -31,17 +31,23 @@ public final class TagActionMessage implements IMessage {
     private int action;
     private NBTTagCompound payload;
     private String text = "";
+    private int expectedVersion = -1;
     private boolean valid = true;
 
     public TagActionMessage() {}
 
     public TagActionMessage(int x, int y, int z, int action, NBTTagCompound payload, String text) {
+        this(x, y, z, action, payload, text, -1);
+    }
+
+    public TagActionMessage(int x, int y, int z, int action, NBTTagCompound payload, String text, int expectedVersion) {
         this.x = x;
         this.y = y;
         this.z = z;
         this.action = action;
         this.payload = payload;
         this.text = text == null ? "" : text;
+        this.expectedVersion = expectedVersion;
     }
 
     public static TagActionMessage refresh(int x, int y, int z) {
@@ -49,11 +55,26 @@ public final class TagActionMessage implements IMessage {
     }
 
     public static TagActionMessage setAll(int x, int y, int z, NetworkTags tags) {
-        return new TagActionMessage(x, y, z, ACTION_SET_ALL, tags == null ? new NetworkTags().write() : tags.write(), "");
+        return setAll(x, y, z, tags, tags == null ? 0 : tags.getVersion());
+    }
+
+    public static TagActionMessage setAll(int x, int y, int z, NetworkTags tags, int expectedVersion) {
+        return new TagActionMessage(
+            x,
+            y,
+            z,
+            ACTION_SET_ALL,
+            tags == null ? new NetworkTags().write() : tags.write(),
+            "",
+            expectedVersion);
     }
 
     public static TagActionMessage importText(int x, int y, int z, String text) {
-        return new TagActionMessage(x, y, z, ACTION_IMPORT, null, text);
+        return importText(x, y, z, text, -1);
+    }
+
+    public static TagActionMessage importText(int x, int y, int z, String text, int expectedVersion) {
+        return new TagActionMessage(x, y, z, ACTION_IMPORT, null, text, expectedVersion);
     }
 
     public static TagActionMessage resetDefault(int x, int y, int z) {
@@ -79,7 +100,11 @@ public final class TagActionMessage implements IMessage {
             if (text == null) {
                 text = "";
             }
-            if (text.length() > MAX_TEXT || action < ACTION_REFRESH || action > ACTION_RESET_DEFAULT
+            if (buf.readableBytes() >= 4) {
+                expectedVersion = buf.readInt();
+            }
+            if (text.length() > MAX_TEXT || action < ACTION_REFRESH
+                || action > ACTION_RESET_DEFAULT
                 || buf.readableBytes() != 0) {
                 valid = false;
                 return;
@@ -143,7 +168,8 @@ public final class TagActionMessage implements IMessage {
                         return false;
                     }
                     // Basic sanity: NBT item stacks should not be enormous. Count keys roughly.
-                    if (item.func_150296_c().size() > 32) {
+                    if (item.func_150296_c()
+                        .size() > 32) {
                         return false;
                     }
                 }
@@ -152,7 +178,8 @@ public final class TagActionMessage implements IMessage {
         // icon
         if (tag.hasKey("icon", 10)) {
             NBTTagCompound icon = tag.getCompoundTag("icon");
-            if (icon != null && icon.func_150296_c().size() > 32) {
+            if (icon != null && icon.func_150296_c()
+                .size() > 32) {
                 return false;
             }
         }
@@ -170,6 +197,11 @@ public final class TagActionMessage implements IMessage {
             ByteBufUtils.writeTag(buf, payload);
         }
         ByteBufUtils.writeUTF8String(buf, text == null ? "" : text);
+        buf.writeInt(expectedVersion);
+    }
+
+    public int expectedVersion() {
+        return expectedVersion;
     }
 
     public boolean isValid() {
@@ -213,6 +245,13 @@ public final class TagActionMessage implements IMessage {
                 // Security Terminal decides who may change them.
                 if (!SccSecurity.mayManage(player, controller)) {
                     SccSecurity.warn(player, "scc.msg.security.notowner");
+                    return new TagViewMessage(message.x, message.y, message.z, controller.networkTags());
+                }
+                int currentVersion = controller.networkTags() == null ? 0
+                    : controller.networkTags()
+                        .getVersion();
+                if (message.expectedVersion() >= 0 && message.expectedVersion() != currentVersion) {
+                    // Concurrent change: answer with the new state, do not wipe it.
                     return new TagViewMessage(message.x, message.y, message.z, controller.networkTags());
                 }
                 boolean changed = false;
@@ -277,7 +316,8 @@ public final class TagActionMessage implements IMessage {
                 }
                 NetworkTag copy = new NetworkTag(name, t.getIcon(), t.getColor(), t.getRule());
                 java.util.List<TagEntry> entries = t.getEntries();
-                for (int j = 0; j < entries.size() && copy.getEntries().size() < NetworkTags.MAX_ENTRIES_PER_TAG; j++) {
+                for (int j = 0; j < entries.size() && copy.getEntries()
+                    .size() < NetworkTags.MAX_ENTRIES_PER_TAG; j++) {
                     TagEntry e = entries.get(j);
                     if (e == null) {
                         continue;

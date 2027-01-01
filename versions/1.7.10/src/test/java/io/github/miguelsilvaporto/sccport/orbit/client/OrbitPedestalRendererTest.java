@@ -59,7 +59,8 @@ class OrbitPedestalRendererTest {
             double[] a = minus(corner[1], corner[0]);
             double[] b = minus(corner[2], corner[1]);
             int normal = raw[quad * 32 + 6];
-            double facing = (a[1] * b[2] - a[2] * b[1]) * (byte) normal + (a[2] * b[0] - a[0] * b[2]) * (byte) (normal >> 8)
+            double facing = (a[1] * b[2] - a[2] * b[1]) * (byte) normal
+                + (a[2] * b[0] - a[0] * b[2]) * (byte) (normal >> 8)
                 + (a[0] * b[1] - a[1] * b[0]) * (byte) (normal >> 16);
             assertTrue(facing > 0.0D, "face " + quad + " looks inwards");
         }

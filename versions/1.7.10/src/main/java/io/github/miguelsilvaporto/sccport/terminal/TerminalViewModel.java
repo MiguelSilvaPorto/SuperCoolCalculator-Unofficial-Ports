@@ -340,6 +340,7 @@ public final class TerminalViewModel {
     }
 
     private static final TagGrouping.EntryAccess<TerminalEntry> ENTRY_STACK = new TagGrouping.EntryAccess<TerminalEntry>() {
+
         @Override
         public net.minecraft.item.ItemStack stack(TerminalEntry entry) {
             return entry == null ? null : entry.getIcon();

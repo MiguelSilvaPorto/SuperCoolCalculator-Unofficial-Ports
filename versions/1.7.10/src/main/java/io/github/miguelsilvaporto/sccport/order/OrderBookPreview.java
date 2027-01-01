@@ -25,6 +25,7 @@ import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorControl
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
@@ -34,6 +35,7 @@ import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.tag.NetworkTags;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 
@@ -118,12 +120,15 @@ public final class OrderBookPreview {
         final FluidStore fluids;
         final NetworkMachines.Info machines;
         final RecipeRules rules;
+        final NetworkTags tags;
 
-        PreviewSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines, RecipeRules rules) {
+        PreviewSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines, RecipeRules rules,
+            NetworkTags tags) {
             this.stock = stock;
             this.fluids = fluids;
             this.machines = machines;
             this.rules = rules;
+            this.tags = tags;
         }
     }
 
@@ -198,7 +203,49 @@ public final class OrderBookPreview {
     /** Same with the network's machine-held tools and free circuit types. */
     public static List<Row> computeRows(List<OrderBook.Line> lines, int from, boolean topUp, Map<ItemKey, Long> stock,
         Map<ItemKey, Long> onOrder, RecipeSource source, FluidStore fluids, RecipeRules rules, RecipeChoices choices,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, NetworkTags tags) {
+        List<Row> rows = new ArrayList<Row>();
+        if (lines == null || from >= lines.size()) {
+            return rows;
+        }
+        // delegate to existing implementation by storing tags? We'll just call a helper.
+        return computeRowsImpl(
+            lines,
+            from,
+            topUp,
+            stock,
+            onOrder,
+            source,
+            fluids,
+            rules,
+            choices,
+            machineTools,
+            freeCircuitTypes,
+            tags);
+    }
+
+    public static List<Row> computeRows(List<OrderBook.Line> lines, int from, boolean topUp, Map<ItemKey, Long> stock,
+        Map<ItemKey, Long> onOrder, RecipeSource source, FluidStore fluids, RecipeRules rules, RecipeChoices choices,
         Set<ItemKey> machineTools, Set<String> freeCircuitTypes) {
+        return computeRowsImpl(
+            lines,
+            from,
+            topUp,
+            stock,
+            onOrder,
+            source,
+            fluids,
+            rules,
+            choices,
+            machineTools,
+            freeCircuitTypes,
+            null);
+    }
+
+    private static List<Row> computeRowsImpl(List<OrderBook.Line> lines, int from, boolean topUp,
+        Map<ItemKey, Long> stock, Map<ItemKey, Long> onOrder, RecipeSource source, FluidStore fluids, RecipeRules rules,
+        RecipeChoices choices, Set<ItemKey> machineTools, Set<String> freeCircuitTypes, NetworkTags tags) {
+
         List<Row> rows = new ArrayList<Row>();
         if (lines == null || from >= lines.size()) {
             return rows;
@@ -250,7 +297,10 @@ public final class OrderBookPreview {
                     machineTools == null ? Collections.<ItemKey>emptySet() : machineTools,
                     freeCircuitTypes == null ? Collections.<String>emptySet() : freeCircuitTypes,
                     safeChoices,
-                    safeRules);
+                    PlanEnvironment.DEFAULT,
+                    safeRules,
+                    tags,
+                    null);
                 if (plan.isPossible()) {
                     int steps = plan.getSteps()
                         .size();
@@ -351,6 +401,7 @@ public final class OrderBookPreview {
         final Map<ItemKey, Long> onOrder = OrderInFlight.onOrder(world, view);
         final FluidStore fluids = snapshot.fluids;
         final RecipeRules rules = snapshot.rules;
+        final NetworkTags tags = snapshot.tags;
         final RecipeChoices choices = OrderChoices.choicesFor(player);
         final boolean topUp = list.topUp();
         final Set<ItemKey> machineTools = snapshot.machines.heldTools();
@@ -387,7 +438,8 @@ public final class OrderBookPreview {
                     rules,
                     choices,
                     machineTools,
-                    freeCircuitTypes);
+                    freeCircuitTypes,
+                    tags);
                 List<Row> fixed = new ArrayList<Row>(computed.size());
                 for (Row row : computed) {
                     fixed.add(
@@ -452,7 +504,8 @@ public final class OrderBookPreview {
         FluidStore fluids = NetworkFluidStore.snapshot(new NetworkFluids(view));
         NetworkMachines.Info machines = NetworkMachines.scan(world, view);
         RecipeRules rules = ControllerRules.recipeRules(world, view);
-        PreviewSnapshot snapshot = new PreviewSnapshot(stock, fluids, machines, rules);
+        NetworkTags tags = ControllerRules.networkTags(world, view);
+        PreviewSnapshot snapshot = new PreviewSnapshot(stock, fluids, machines, rules, tags);
         cachedWorld = world;
         cachedView = view;
         cachedTick = now;

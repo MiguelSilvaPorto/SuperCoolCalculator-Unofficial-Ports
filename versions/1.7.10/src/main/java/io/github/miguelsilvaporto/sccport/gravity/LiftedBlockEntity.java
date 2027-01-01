@@ -179,10 +179,10 @@ public class LiftedBlockEntity extends Entity implements IEntityAdditionalSpawnD
         double best = Double.MAX_VALUE;
         int bestX = x;
         int bestZ = z;
-        for (int cx = MathHelper.floor_double(boundingBox.minX); cx <= MathHelper
-            .floor_double(boundingBox.maxX); cx++) {
-            for (int cz = MathHelper.floor_double(boundingBox.minZ); cz <= MathHelper
-                .floor_double(boundingBox.maxZ); cz++) {
+        for (int cx = MathHelper.floor_double(boundingBox.minX); cx
+            <= MathHelper.floor_double(boundingBox.maxX); cx++) {
+            for (int cz = MathHelper.floor_double(boundingBox.minZ); cz
+                <= MathHelper.floor_double(boundingBox.maxZ); cz++) {
                 if (cx == x && cz == z || !worldObj.getBlock(cx, y - 1, cz)
                     .isNormalCube(worldObj, cx, y - 1, cz)) {
                     continue;

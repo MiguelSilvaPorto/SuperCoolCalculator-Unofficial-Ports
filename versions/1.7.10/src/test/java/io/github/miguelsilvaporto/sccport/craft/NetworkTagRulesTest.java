@@ -19,14 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
-import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
-import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
-import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
-import io.github.miguelsilvaporto.sccport.craft.Ingredient;
-import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
-import io.github.miguelsilvaporto.sccport.craft.ToolLogic;
-import io.github.miguelsilvaporto.sccport.craft.ToolSummary;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.tag.NetworkTag;
 import io.github.miguelsilvaporto.sccport.tag.NetworkTags;
@@ -36,7 +28,8 @@ import io.github.miguelsilvaporto.sccport.tag.TagRule;
 class NetworkTagRulesTest {
 
     static Stream<ToolVariant> variants() {
-        return ToolVariant.all().stream();
+        return ToolVariant.all()
+            .stream();
     }
 
     private static ItemStack stack(Item item, int count) {
@@ -69,12 +62,22 @@ class NetworkTagRulesTest {
 
     private static CraftPlan planWithTags(ItemStack target, long amount, Map<ItemKey, Long> stock,
         TestRecipeSource source, NetworkTags tags) {
-        return CraftPlanner.plan(target, amount, stock, source, io.github.miguelsilvaporto.sccport.craft.FluidStore.empty(),
-            io.github.miguelsilvaporto.sccport.craft.FluidOption.AUTO, java.util.Collections.<ItemKey>emptyList(),
-            java.util.Collections.<ItemKey, Long>emptyMap(), java.util.Collections.<ItemKey>emptySet(),
-            java.util.Collections.<String>emptySet(), io.github.miguelsilvaporto.sccport.craft.RecipeChoices.NONE,
+        return CraftPlanner.plan(
+            target,
+            amount,
+            stock,
+            source,
+            io.github.miguelsilvaporto.sccport.craft.FluidStore.empty(),
+            io.github.miguelsilvaporto.sccport.craft.FluidOption.AUTO,
+            java.util.Collections.<ItemKey>emptyList(),
+            java.util.Collections.<ItemKey, Long>emptyMap(),
+            java.util.Collections.<ItemKey>emptySet(),
+            java.util.Collections.<String>emptySet(),
+            io.github.miguelsilvaporto.sccport.craft.RecipeChoices.NONE,
             io.github.miguelsilvaporto.sccport.craft.PlanEnvironment.DEFAULT,
-            io.github.miguelsilvaporto.sccport.craft.RecipeRules.EMPTY, tags, null);
+            io.github.miguelsilvaporto.sccport.craft.RecipeRules.EMPTY,
+            tags,
+            null);
     }
 
     private static CraftPlan planNoTags(ItemStack target, long amount, Map<ItemKey, Long> stock,
@@ -98,16 +101,20 @@ class NetworkTagRulesTest {
         CraftPlan plan = planWithTags(stack(out, 1), 1L, stock(fresh, stack(base, 1)), source, tags);
         assertFalse(plan.isPossible(), "never-tagged tool must not be used automatically");
         assertEquals(PlanProblem.TAG_RULE, plan.getProblem());
-        assertTrue(plan.getProblemMessage() != null && plan.getProblemMessage().contains("Protected"),
+        assertTrue(
+            plan.getProblemMessage() != null && plan.getProblemMessage()
+                .contains("Protected"),
             "reason must name the tag: " + plan.getProblemMessage());
-        assertTrue(plan.getProblemMessage().contains("never"),
+        assertTrue(
+            plan.getProblemMessage()
+                .contains("never"),
             "reason must name the rule: " + plan.getProblemMessage());
 
         TestInventory inventory = new TestInventory(10);
         inventory.put(0, fresh.copy());
         inventory.put(1, stack(base, 1));
-        ExecutionResult result = io.github.miguelsilvaporto.sccport.craft.CraftExecutor.execute(plan,
-            inventories(inventory));
+        ExecutionResult result = io.github.miguelsilvaporto.sccport.craft.CraftExecutor
+            .execute(plan, inventories(inventory));
         assertFalse(result.isSuccess());
         assertCount(contents(inventory), fresh, 1L);
         assertCount(contents(inventory), stack(base, 1), 1L);
@@ -132,7 +139,11 @@ class NetworkTagRulesTest {
 
         CraftPlan ok = planWithTags(stack(out, 1), 5L, stock(worn5, worn4, stack(base, 5)), source, tags);
         assertTrue(ok.isPossible(), String.valueOf(ok.getProblem()) + " " + ok.getProblemMessage());
-        assertEquals(5L, ok.getTools().get(0).getUsesNeeded());
+        assertEquals(
+            5L,
+            ok.getTools()
+                .get(0)
+                .getUsesNeeded());
 
         TestInventory inv = new TestInventory(10);
         inv.put(0, worn5.copy());
@@ -199,7 +210,10 @@ class NetworkTagRulesTest {
         assertEquals("Allow", decision.tag.getName());
         assertEquals(TagRule.Kind.ALLOW, decision.rule.getKind());
         assertEquals(1, decision.losingTags.size());
-        assertEquals("Never", decision.losingTags.get(0).getName());
+        assertEquals(
+            "Never",
+            decision.losingTags.get(0)
+                .getName());
 
         CraftPlan plan = planWithTags(stack(out, 1), 1L, stock(stack(base, 1)), source, tags);
         assertTrue(plan.isPossible(), "first tag rule (allow) must win: " + plan.getProblemMessage());

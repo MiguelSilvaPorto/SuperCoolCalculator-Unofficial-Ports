@@ -39,18 +39,29 @@ class TagGroupingTest {
         tags.add(goldTag);
 
         List<ItemStack> entries = Arrays.asList(stack(dirt), stack(gold), stack(iron));
-        TagGrouping.Result<ItemStack> result = TagGrouping.group(entries, tags, new TagGrouping.EntryAccess<ItemStack>() {
-            @Override
-            public ItemStack stack(ItemStack entry) {
-                return entry;
-            }
-        });
+        TagGrouping.Result<ItemStack> result = TagGrouping
+            .group(entries, tags, new TagGrouping.EntryAccess<ItemStack>() {
+
+                @Override
+                public ItemStack stack(ItemStack entry) {
+                    return entry;
+                }
+            });
 
         assertEquals(3, result.flatEntries.size());
         // first tag group (Iron) comes first, then Gold, then untagged (dirt) last
-        assertSame(iron, result.flatEntries.get(0).getItem());
-        assertSame(gold, result.flatEntries.get(1).getItem());
-        assertSame(dirt, result.flatEntries.get(2).getItem());
+        assertSame(
+            iron,
+            result.flatEntries.get(0)
+                .getItem());
+        assertSame(
+            gold,
+            result.flatEntries.get(1)
+                .getItem());
+        assertSame(
+            dirt,
+            result.flatEntries.get(2)
+                .getItem());
         assertEquals(3, result.sections.size());
         assertEquals("Iron", result.sections.get(0).tag.getName());
         assertEquals("Gold", result.sections.get(1).tag.getName());
@@ -69,8 +80,9 @@ class TagGroupingTest {
         List<ItemStack> entries = Arrays.asList(stack(iron), stack(dirt));
         Set<Integer> collapsed = new HashSet<Integer>();
         collapsed.add(Integer.valueOf(0)); // collapse Iron
-        TagGrouping.Result<ItemStack> result = TagGrouping.group(entries, tags, collapsed,
-            new TagGrouping.EntryAccess<ItemStack>() {
+        TagGrouping.Result<ItemStack> result = TagGrouping
+            .group(entries, tags, collapsed, new TagGrouping.EntryAccess<ItemStack>() {
+
                 @Override
                 public ItemStack stack(ItemStack entry) {
                     return entry;
@@ -80,7 +92,10 @@ class TagGroupingTest {
         assertEquals(2, result.flatEntries.size());
         // visible only contains untagged dirt (Iron was collapsed)
         assertEquals(1, result.visibleEntries.size());
-        assertSame(dirt, result.visibleEntries.get(0).getItem());
+        assertSame(
+            dirt,
+            result.visibleEntries.get(0)
+                .getItem());
         // headers still present
         assertEquals(2, result.visibleHeaders.size());
     }
@@ -97,12 +112,14 @@ class TagGroupingTest {
         tags.add(second);
 
         List<ItemStack> entries = Collections.singletonList(stack(item));
-        TagGrouping.Result<ItemStack> result = TagGrouping.group(entries, tags, new TagGrouping.EntryAccess<ItemStack>() {
-            @Override
-            public ItemStack stack(ItemStack entry) {
-                return entry;
-            }
-        });
+        TagGrouping.Result<ItemStack> result = TagGrouping
+            .group(entries, tags, new TagGrouping.EntryAccess<ItemStack>() {
+
+                @Override
+                public ItemStack stack(ItemStack entry) {
+                    return entry;
+                }
+            });
         assertEquals(1, result.sections.size());
         assertEquals("First", result.sections.get(0).tag.getName());
     }

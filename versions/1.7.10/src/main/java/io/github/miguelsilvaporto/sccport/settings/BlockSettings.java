@@ -177,7 +177,8 @@ public final class BlockSettings {
             return true;
         }
         // Processing Calculator root state.
-        if (root.hasKey("settings", 10) || root.hasKey("recipes", 9) || root.hasKey("activeSlot")
+        if (root.hasKey("settings", 10) || root.hasKey("recipes", 9)
+            || root.hasKey("activeSlot")
             || root.hasKey("keptFluids", 10)) {
             ProcessingSettings defaults = ProcessingSettings.ofNewCalculator();
             boolean defaultSettings = !root.hasKey("settings", 10) || defaults.writeToNBT()

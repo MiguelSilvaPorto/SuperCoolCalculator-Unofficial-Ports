@@ -33,6 +33,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
+import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
@@ -170,6 +171,7 @@ public final class LogicOrders {
         final NetworkMachines.Info machines;
         final RecipeChoices choices;
         final RecipeRules rules;
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
         final RecipeSource base;
         final RecipeSource source;
         final List<LogicPlan.RouteEntry> routes;
@@ -185,6 +187,7 @@ public final class LogicOrders {
             RecipeChoices raw = owner == null ? RecipeChoices.NONE : OrderChoices.choicesFor(world, owner);
             choices = stripRouteOutputs(raw, routes);
             rules = ControllerRules.recipeRules(world, view);
+            tags = ControllerRules.networkTags(world, view);
         } catch (RuntimeException exception) {
             LOG.warn("Could not snapshot network for logic order", exception);
             return false;
@@ -221,7 +224,10 @@ public final class LogicOrders {
                         tools,
                         circuits,
                         choices,
-                        rules);
+                        PlanEnvironment.DEFAULT,
+                        rules,
+                        tags,
+                        null);
                     if (plan != null && plan.isPossible()) {
                         return PlanOutcome.success(plan);
                     }

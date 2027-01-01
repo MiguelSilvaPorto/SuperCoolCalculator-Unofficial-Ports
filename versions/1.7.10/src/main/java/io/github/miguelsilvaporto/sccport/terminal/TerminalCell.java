@@ -10,6 +10,7 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidEntry;
 public final class TerminalCell {
 
     public static final class Header {
+
         public final String name;
         public final net.minecraft.item.ItemStack icon;
         public final int color;
@@ -17,7 +18,8 @@ public final class TerminalCell {
         public final boolean collapsed;
         public final int count;
 
-        public Header(String name, net.minecraft.item.ItemStack icon, int color, int tagIndex, boolean collapsed, int count) {
+        public Header(String name, net.minecraft.item.ItemStack icon, int color, int tagIndex, boolean collapsed,
+            int count) {
             this.name = name == null ? "" : name;
             this.icon = icon;
             this.color = color;

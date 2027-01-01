@@ -2,7 +2,6 @@ package io.github.miguelsilvaporto.sccport.tag;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -13,6 +12,7 @@ import java.util.Set;
 public final class TagGrouping {
 
     public static final class Section {
+
         public final NetworkTag tag; // null = "untagged"
         public final int tagIndex; // -1 = untagged
         public final int start; // index in flatEntries
@@ -31,6 +31,7 @@ public final class TagGrouping {
     }
 
     public static final class Result<T> {
+
         public final List<T> flatEntries;
         public final List<Section> sections;
         public final List<T> visibleEntries;
@@ -55,6 +56,7 @@ public final class TagGrouping {
     private TagGrouping() {}
 
     public interface EntryAccess<T> {
+
         net.minecraft.item.ItemStack stack(T entry);
     }
 
@@ -118,8 +120,12 @@ public final class TagGrouping {
                 visible.addAll(untagged);
             }
         }
-        return new Result<T>(Collections.unmodifiableList(flat), Collections.unmodifiableList(sections),
-            Collections.unmodifiableList(visible), Collections.unmodifiableList(visibleHeaders), tags.getVersion());
+        return new Result<T>(
+            Collections.unmodifiableList(flat),
+            Collections.unmodifiableList(sections),
+            Collections.unmodifiableList(visible),
+            Collections.unmodifiableList(visibleHeaders),
+            tags.getVersion());
     }
 
     /** Convenience for the common case: no collapse state. */

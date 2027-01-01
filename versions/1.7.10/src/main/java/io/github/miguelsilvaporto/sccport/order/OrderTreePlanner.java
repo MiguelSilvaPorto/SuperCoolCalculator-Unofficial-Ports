@@ -111,10 +111,30 @@ public final class OrderTreePlanner {
             RecipeRules.EMPTY);
     }
 
-    /** Builds the tree of the plan that an order would get with machines and recipe rules. */
     public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules) {
+        return planAndBuild(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            environment,
+            rules,
+            null);
+    }
+
+    /** Builds the tree of the plan that an order would get with machines and recipe rules. */
+    public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules,
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags) {
         ItemKey targetKey = ItemKey.of(target);
         if (targetKey == null || source == null) {
             return OrderTreeData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
@@ -134,6 +154,7 @@ public final class OrderTreePlanner {
             choices,
             environment,
             rules == null ? RecipeRules.EMPTY : rules,
+            tags,
             null);
         return OrderTreeBuilder
             .build(nonce, target, amount, plan, planning, source, choices, rules == null ? RecipeRules.EMPTY : rules);

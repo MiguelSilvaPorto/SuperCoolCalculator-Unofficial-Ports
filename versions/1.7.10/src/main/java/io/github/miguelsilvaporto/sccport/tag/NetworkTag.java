@@ -87,7 +87,8 @@ public final class NetworkTag {
         }
         boolean hasInclude = false;
         for (int i = 0; i < entries.size(); i++) {
-            if (entries.get(i).isInclude()) {
+            if (entries.get(i)
+                .isInclude()) {
                 hasInclude = true;
                 break;
             }
@@ -114,7 +115,9 @@ public final class NetworkTag {
         tag.setTag("rule", getRule().write());
         NBTTagList list = new NBTTagList();
         for (int i = 0; i < entries.size(); i++) {
-            list.appendTag(entries.get(i).write());
+            list.appendTag(
+                entries.get(i)
+                    .write());
         }
         tag.setTag("entries", list);
         return tag;

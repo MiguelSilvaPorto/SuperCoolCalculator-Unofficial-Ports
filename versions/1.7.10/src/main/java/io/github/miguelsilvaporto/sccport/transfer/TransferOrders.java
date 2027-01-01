@@ -434,8 +434,7 @@ public final class TransferOrders {
         while (iterator.hasNext()) {
             Entry entry = iterator.next()
                 .getValue();
-            if (!entry.inFlight && entry.waitUntil <= now
-                && (entry.working == null || !entry.working.getAsBoolean())) {
+            if (!entry.inFlight && entry.waitUntil <= now && (entry.working == null || !entry.working.getAsBoolean())) {
                 iterator.remove();
             }
         }

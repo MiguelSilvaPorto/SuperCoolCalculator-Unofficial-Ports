@@ -89,6 +89,7 @@ public final class NetworkBuilder {
             .hasWorkingCrafter(world, view);
         final PlanEnvironment environment = OrderServer.planEnvironment(world, view, machines);
         final RecipeRules rules = ControllerRules.recipeRules(world, view);
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags = ControllerRules.networkTags(world, view);
         worker().submit(new OrderWorker.Job<AvailabilityChecker.Result>() {
 
             @Override
@@ -101,6 +102,7 @@ public final class NetworkBuilder {
                     stock,
                     fluids,
                     rules,
+                    tags,
                     new AvailableServer.ComputeToken(),
                     new AvailabilityChecker.Cache());
             }
@@ -132,6 +134,7 @@ public final class NetworkBuilder {
         final NetworkMachines.Info machines = NetworkMachines.scanOwn(world, view);
         final PlanEnvironment environment = OrderServer.planEnvironment(world, view, machines);
         final RecipeRules rules = ControllerRules.recipeRules(world, view);
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags = ControllerRules.networkTags(world, view);
         final RecipeSource source = machines.source(preparer);
         worker().submit(new OrderWorker.Job<CraftPlan>() {
 
@@ -150,6 +153,7 @@ public final class NetworkBuilder {
                     RecipeChoices.NONE,
                     environment,
                     rules,
+                    tags,
                     null);
             }
         }, new OrderWorker.Done<CraftPlan>() {

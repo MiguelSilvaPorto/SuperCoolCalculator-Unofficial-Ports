@@ -6,6 +6,7 @@ import net.minecraft.nbt.NBTTagCompound;
 public final class TagRule {
 
     public enum Kind {
+
         /** No rule: this tag is passed over when deciding automatic use. */
         NONE,
         /** Explicitly allowed for automatic use. */
@@ -117,7 +118,8 @@ public final class TagRule {
         if (text == null) {
             return NONE;
         }
-        String t = text.trim().toLowerCase(java.util.Locale.ROOT);
+        String t = text.trim()
+            .toLowerCase(java.util.Locale.ROOT);
         if (t.isEmpty() || "none".equals(t)) {
             return NONE;
         }

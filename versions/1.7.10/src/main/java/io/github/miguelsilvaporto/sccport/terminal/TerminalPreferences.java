@@ -962,7 +962,11 @@ public final class TerminalPreferences {
                 continue;
             }
             try {
-                result.add(new String(Base64.getUrlDecoder().decode(trimmed), StandardCharsets.UTF_8));
+                result.add(
+                    new String(
+                        Base64.getUrlDecoder()
+                            .decode(trimmed),
+                        StandardCharsets.UTF_8));
             } catch (RuntimeException ignored) {
                 // Skip broken entries from old or hand-edited config files.
             }

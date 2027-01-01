@@ -71,8 +71,7 @@ final class Ae2Crafter implements OutsideCrafter {
             }
             TileEntity tile = connector.world()
                 .getTileEntity(x, y, z);
-            IGridNode node = Ae2Compat.isNetworkBlock(tile)
-                ? Ae2Compat.nodeOf((IGridHost) tile, connector.targetSide())
+            IGridNode node = Ae2Compat.isNetworkBlock(tile) ? Ae2Compat.nodeOf((IGridHost) tile, connector.targetSide())
                 : null;
             if (node != null && node.isActive() && node.getGrid() != null && !nodes.containsKey(node.getGrid())) {
                 nodes.put(node.getGrid(), node);
@@ -241,8 +240,7 @@ final class Ae2Crafter implements OutsideCrafter {
 
         /** Counts the finished items and leaves them to the ME storage, where this network finds them. */
         private void count(IAEStack<?> items, Actionable mode) {
-            if (mode == Actionable.MODULATE && items instanceof IAEItemStack
-                && what.isSameType((IAEItemStack) items)) {
+            if (mode == Actionable.MODULATE && items instanceof IAEItemStack && what.isSameType((IAEItemStack) items)) {
                 delivered += items.getStackSize();
             }
         }

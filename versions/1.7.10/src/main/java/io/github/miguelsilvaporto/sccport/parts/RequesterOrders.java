@@ -154,7 +154,8 @@ public final class RequesterOrders {
                 Collections.<ItemKey>emptySet(),
                 Collections.<String>emptySet(),
                 choices,
-                rules);
+                rules,
+                tags);
             int partial = Math.min(partialAmount(max.getMaxAmount(), batchSize), amount);
             if (partial > 0 && partial < amount) {
                 CraftPlan retry = OrderPlanning.planCraft(

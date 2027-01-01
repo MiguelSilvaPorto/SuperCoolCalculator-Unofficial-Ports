@@ -74,26 +74,39 @@ public final class TagViewMessage implements IMessage {
             return;
         }
         java.util.List<NetworkTag> src = new java.util.ArrayList<NetworkTag>(tags.getTags());
-        java.util.List<NetworkTag> cleaned = new java.util.ArrayList<NetworkTag>(Math.min(src.size(), NetworkTags.MAX_TAGS));
+        java.util.List<NetworkTag> cleaned = new java.util.ArrayList<NetworkTag>(
+            Math.min(src.size(), NetworkTags.MAX_TAGS));
         for (int i = 0; i < src.size() && cleaned.size() < NetworkTags.MAX_TAGS; i++) {
             NetworkTag t = src.get(i);
             if (t == null) continue;
-            String name = t.getName() == null ? "" : t.getName().trim();
+            String name = t.getName() == null ? ""
+                : t.getName()
+                    .trim();
             if (name.length() > 64) name = name.substring(0, 64);
             NetworkTag copy = new NetworkTag(name, t.getIcon(), t.getColor(), t.getRule());
             java.util.List<TagEntry> entries = t.getEntries();
-            for (int j = 0; j < entries.size() && copy.getEntries().size() < NetworkTags.MAX_ENTRIES_PER_TAG; j++) {
+            for (int j = 0; j < entries.size() && copy.getEntries()
+                .size() < NetworkTags.MAX_ENTRIES_PER_TAG; j++) {
                 TagEntry e = entries.get(j);
                 if (e == null) continue;
                 String value = e.getValue();
                 if (value != null && value.length() > 256) value = value.substring(0, 256);
                 TagEntry safe = null;
                 switch (e.getType()) {
-                    case ITEM: safe = e.getItem() == null ? null : TagEntry.item(e.isInclude(), e.getItem()); break;
-                    case MOD: safe = TagEntry.mod(e.isInclude(), value); break;
-                    case OREDICT: safe = TagEntry.oreDict(e.isInclude(), value); break;
-                    case SEARCH: safe = TagEntry.search(e.isInclude(), value); break;
-                    default: break;
+                    case ITEM:
+                        safe = e.getItem() == null ? null : TagEntry.item(e.isInclude(), e.getItem());
+                        break;
+                    case MOD:
+                        safe = TagEntry.mod(e.isInclude(), value);
+                        break;
+                    case OREDICT:
+                        safe = TagEntry.oreDict(e.isInclude(), value);
+                        break;
+                    case SEARCH:
+                        safe = TagEntry.search(e.isInclude(), value);
+                        break;
+                    default:
+                        break;
                 }
                 if (safe != null) copy.addEntry(safe);
             }

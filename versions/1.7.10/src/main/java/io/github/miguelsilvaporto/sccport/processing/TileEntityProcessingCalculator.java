@@ -2398,12 +2398,27 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
         @Override
         public long insert(long amount, boolean simulate) {
-            return simulate ? amount : SkyPower.giveBack(worldObj, xCoord, yCoord, zCoord, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
+            return simulate ? amount
+                : SkyPower.giveBack(
+                    worldObj,
+                    xCoord,
+                    yCoord,
+                    zCoord,
+                    amount,
+                    io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
         }
 
         @Override
         public long extract(long amount, boolean simulate) {
-            return SkyPower.draw(worldObj, xCoord, yCoord, zCoord, amount, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES)
+            return SkyPower
+                .draw(
+                    worldObj,
+                    xCoord,
+                    yCoord,
+                    zCoord,
+                    amount,
+                    simulate,
+                    io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES)
                 .drawn();
         }
     }
@@ -2645,7 +2660,8 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
     private void flushPendingFluidsToAdjacent() {
         if (engine.pendingFluidItems()
-            .isEmpty() || worldObj == null || worldObj.isRemote) {
+            .isEmpty() || worldObj == null
+            || worldObj.isRemote) {
             return;
         }
         FluidStore sink = new FluidStore() {

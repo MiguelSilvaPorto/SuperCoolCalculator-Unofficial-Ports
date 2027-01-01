@@ -548,8 +548,7 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void handleLocate(
-        final io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage message) {
+    public void handleLocate(final io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage message) {
         onClientThread(new Runnable() {
 
             @Override
@@ -602,7 +601,8 @@ public class ClientProxy extends CommonProxy {
             @Override
             public void run() {
                 if (message != null) {
-                    io.github.miguelsilvaporto.sccport.tag.client.TagClientState.put(message.x(), message.y(), message.z(), message.tags());
+                    io.github.miguelsilvaporto.sccport.tag.client.TagClientState
+                        .put(message.x(), message.y(), message.z(), message.tags());
                 }
                 io.github.miguelsilvaporto.sccport.tag.client.GuiTagEditor.receive(message);
             }

@@ -142,7 +142,12 @@ public final class CradleNetwork {
             if (remaining <= 0L) {
                 break;
             }
-            SkyPower.Draw result = SkyPower.draw(world, view, remaining, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER);
+            SkyPower.Draw result = SkyPower.draw(
+                world,
+                view,
+                remaining,
+                simulate,
+                io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER);
             long got = Math.max(0L, result.drawn());
             if (got > remaining) {
                 got = remaining;

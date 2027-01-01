@@ -567,7 +567,8 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
                 if (carried != null && carried.stackSize > 0 && carried.getItem() != null) {
                     setItemClient(row, carried);
                 } else {
-                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(this, stack -> setItemClient(row, stack));
+                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick
+                        .open(this, stack -> setItemClient(row, stack));
                 }
                 return;
             }

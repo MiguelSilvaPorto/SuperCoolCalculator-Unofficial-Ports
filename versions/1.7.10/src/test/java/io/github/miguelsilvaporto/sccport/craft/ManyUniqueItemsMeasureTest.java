@@ -64,12 +64,15 @@ class ManyUniqueItemsMeasureTest {
         assertEquals(n, sorted.size());
 
         // Plan with a tool among 20k unrelated unique items.
-        ToolVariant variant = ToolVariant.all().get(0);
+        ToolVariant variant = ToolVariant.all()
+            .get(0);
         Item tool = variant.newTool(100);
         Item base = TestItems.item();
         Item out = TestItems.item();
         TestRecipeSource source = new TestRecipeSource();
-        source.add(CraftRecipe.of(new ItemStack(out, 1), Ingredient.of(new ItemStack(base, 1)), Ingredient.of(variant.fresh(tool))));
+        source.add(
+            CraftRecipe
+                .of(new ItemStack(out, 1), Ingredient.of(new ItemStack(base, 1)), Ingredient.of(variant.fresh(tool))));
         Map<ItemKey, Long> planStock = new HashMap<ItemKey, Long>(stock);
         ItemStack freshTool = variant.fresh(tool);
         planStock.put(ItemKey.of(freshTool), 1L);
@@ -93,6 +96,7 @@ class ManyUniqueItemsMeasureTest {
         System.out.println("MEASURE_20K sortMs=" + (sortNs / 1000000.0));
         System.out.println("MEASURE_20K planMs=" + (planNs / 1000000.0));
         System.out.println("MEASURE_20K takePutBackPlanMs=" + (takePutBackNs / 1000000.0));
-        System.out.println("MEASURE_20K note=no split applied (measurement only; no in-game slowdown observed by this unit-level path)");
+        System.out.println(
+            "MEASURE_20K note=no split applied (measurement only; no in-game slowdown observed by this unit-level path)");
     }
 }

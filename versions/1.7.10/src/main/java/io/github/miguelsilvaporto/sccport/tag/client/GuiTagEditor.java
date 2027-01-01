@@ -61,6 +61,7 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
     private boolean refreshSent;
     private List<String> tipLines = Collections.emptyList();
     private String status = "";
+    private int baseVersion;
 
     public GuiTagEditor(int x, int y, int z) {
         this.cx = x;
@@ -101,6 +102,7 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         if (selected >= tags.size()) {
             selected = tags.isEmpty() ? -1 : tags.size() - 1;
         }
+        baseVersion = networkTags == null ? 0 : networkTags.getVersion();
         clampScroll();
         syncFieldsFromSelected();
         rebuildButtons();
@@ -146,61 +148,81 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         int editW = left + W - 8 - editX;
         int y = top + 82;
         buttons.add(new SccButton(tr("scc.gui.tags.rule"), new Runnable() {
+
             @Override
             public void run() {
                 cycleRule();
             }
-        }).bounds(editX, y, editW, BTN_H).icon("cycle").tipLines(Collections.singletonList(tr("scc.gui.tags.rule.tip"))));
+        }).bounds(editX, y, editW, BTN_H)
+            .icon("cycle")
+            .tipLines(Collections.singletonList(tr("scc.gui.tags.rule.tip"))));
         buttons.add(new SccButton(tr("scc.gui.tags.add"), new Runnable() {
+
             @Override
             public void run() {
                 addTag();
             }
-        }).bounds(left + 8, top + LIST_Y + ROWS * ROW_H + 4, 40, BTN_H).icon("add"));
+        }).bounds(left + 8, top + LIST_Y + ROWS * ROW_H + 4, 40, BTN_H)
+            .icon("add"));
         buttons.add(new SccButton(tr("scc.gui.tags.remove"), new Runnable() {
+
             @Override
             public void run() {
                 removeSelected();
             }
-        }).bounds(left + 52, top + LIST_Y + ROWS * ROW_H + 4, 50, BTN_H).icon("close"));
+        }).bounds(left + 52, top + LIST_Y + ROWS * ROW_H + 4, 50, BTN_H)
+            .icon("close"));
         buttons.add(new SccButton(tr("scc.gui.tags.default"), new Runnable() {
+
             @Override
             public void run() {
                 TagNetwork.sendAction(TagActionMessage.resetDefault(cx, cy, cz));
                 status = tr("scc.gui.tags.default.sent");
             }
-        }).bounds(left + 106, top + LIST_Y + ROWS * ROW_H + 4, 54, BTN_H).icon("cycle").tipLines(Collections.singletonList(tr("scc.gui.tags.default.tip"))));
+        }).bounds(left + 106, top + LIST_Y + ROWS * ROW_H + 4, 54, BTN_H)
+            .icon("cycle")
+            .tipLines(Collections.singletonList(tr("scc.gui.tags.default.tip"))));
 
         buttons.add(new SccButton(tr("scc.gui.tags.entry.add"), new Runnable() {
+
             @Override
             public void run() {
                 addEntryFromField();
             }
-        }).bounds(editX + editW - 40, top + 126, 40, BTN_H).icon("add"));
+        }).bounds(editX + editW - 40, top + 126, 40, BTN_H)
+            .icon("add"));
         buttons.add(new SccButton(tr("scc.gui.tags.save"), new Runnable() {
+
             @Override
             public void run() {
                 saveAll();
             }
-        }).bounds(left + W - 188, top + H - 18, 44, BTN_H).icon("save"));
+        }).bounds(left + W - 188, top + H - 18, 44, BTN_H)
+            .icon("save"));
         buttons.add(new SccButton(tr("scc.gui.tags.export"), new Runnable() {
+
             @Override
             public void run() {
                 exportText();
             }
-        }).bounds(left + W - 140, top + H - 18, 44, BTN_H).icon("copy"));
+        }).bounds(left + W - 140, top + H - 18, 44, BTN_H)
+            .icon("copy"));
         buttons.add(new SccButton(tr("scc.gui.tags.import"), new Runnable() {
+
             @Override
             public void run() {
                 importText();
             }
-        }).bounds(left + W - 92, top + H - 18, 44, BTN_H).icon("paste"));
+        }).bounds(left + W - 92, top + H - 18, 44, BTN_H)
+            .icon("paste"));
         buttons.add(new SccButton(tr("scc.gui.report.close"), new Runnable() {
+
             @Override
             public void run() {
                 mc.displayGuiScreen(null);
             }
-        }).bounds(left + W - 44, top + H - 18, 36, BTN_H).icon("close"));
+        }).bounds(left + W - 44, top + H - 18, 36, BTN_H)
+            .icon("close"));
     }
 
     private void addTag() {
@@ -237,7 +259,8 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         }
         TagRule current = tag.getRule();
         TagRule.Kind[] kinds = TagRule.Kind.values();
-        int next = (current.getKind().ordinal() + 1) % kinds.length;
+        int next = (current.getKind()
+            .ordinal() + 1) % kinds.length;
         TagRule.Kind kind = kinds[next];
         int amount = current.getAmount();
         if (kind == TagRule.Kind.KEEP_TOOL_PERCENT && amount <= 0) amount = 10;
@@ -253,10 +276,12 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
             return;
         }
         String text = entryField.getText();
-        if (text == null || text.trim().isEmpty()) {
+        if (text == null || text.trim()
+            .isEmpty()) {
             return;
         }
-        if (tag.getEntries().size() >= NetworkTags.MAX_ENTRIES_PER_TAG) {
+        if (tag.getEntries()
+            .size() >= NetworkTags.MAX_ENTRIES_PER_TAG) {
             status = tr("scc.gui.tags.entries.full");
             return;
         }
@@ -274,9 +299,11 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         applyEditorToSelected();
         NetworkTags out = new NetworkTags();
         for (int i = 0; i < tags.size(); i++) {
-            out.add(tags.get(i).copy());
+            out.add(
+                tags.get(i)
+                    .copy());
         }
-        TagNetwork.sendAction(TagActionMessage.setAll(cx, cy, cz, out));
+        TagNetwork.sendAction(TagActionMessage.setAll(cx, cy, cz, out, baseVersion));
         status = tr("scc.gui.tags.saved");
     }
 
@@ -284,7 +311,9 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         applyEditorToSelected();
         NetworkTags out = new NetworkTags();
         for (int i = 0; i < tags.size(); i++) {
-            out.add(tags.get(i).copy());
+            out.add(
+                tags.get(i)
+                    .copy());
         }
         String text = out.toExportText();
         if (importField != null) {
@@ -299,12 +328,13 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
             return;
         }
         String text = importField.getText();
-        if (text == null || text.trim().isEmpty()) {
+        if (text == null || text.trim()
+            .isEmpty()) {
             status = tr("scc.gui.tags.import.empty");
             return;
         }
         String normalized = text.replace("\\n", "\n");
-        TagNetwork.sendAction(TagActionMessage.importText(cx, cy, cz, normalized));
+        TagNetwork.sendAction(TagActionMessage.importText(cx, cy, cz, normalized, baseVersion));
         status = tr("scc.gui.tags.import.sent");
     }
 
@@ -321,13 +351,18 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
                 tag.setName(name);
             }
         }
-        TagRule.Kind kind = tag.getRule().getKind();
-        int amount = tag.getRule().getAmount();
+        TagRule.Kind kind = tag.getRule()
+            .getKind();
+        int amount = tag.getRule()
+            .getAmount();
         if (amountField != null && kind.hasAmount()) {
             try {
-                amount = Integer.parseInt(amountField.getText().trim());
+                amount = Integer.parseInt(
+                    amountField.getText()
+                        .trim());
             } catch (RuntimeException ignored) {
-                amount = tag.getRule().getAmount();
+                amount = tag.getRule()
+                    .getAmount();
             }
             if (amount < 0) amount = 0;
             if (kind == TagRule.Kind.KEEP_TOOL_PERCENT && amount > 100) amount = 100;
@@ -342,7 +377,11 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
             nameField.setText(tag == null ? "" : tag.getName());
         }
         if (amountField != null) {
-            amountField.setText(tag == null ? "0" : String.valueOf(tag.getRule().getAmount()));
+            amountField.setText(
+                tag == null ? "0"
+                    : String.valueOf(
+                        tag.getRule()
+                            .getAmount()));
         }
     }
 
@@ -412,7 +451,8 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
             fontRendererObj.drawString("=", left + LIST_X + 3, y + 3, SccGui.MUTED);
             fontRendererObj.drawString("=", left + LIST_X + 3, y + 6, SccGui.MUTED);
             // name
-            String name = tag.getName() == null || tag.getName().isEmpty() ? tr("scc.gui.tags.unnamed") : tag.getName();
+            String name = tag.getName() == null || tag.getName()
+                .isEmpty() ? tr("scc.gui.tags.unnamed") : tag.getName();
             int nameW = LIST_W - 86;
             String shown = fontRendererObj.trimStringToWidth(name, nameW);
             fontRendererObj.drawStringWithShadow(shown, left + LIST_X + 14, y + 3, sel ? SccGui.ACCENT : SccGui.TEXT);
@@ -423,8 +463,13 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
             // up/down
             boolean upHover = over(mouseX, mouseY, left + LIST_X + LIST_W - 34, y + 1, 14, 12);
             boolean downHover = over(mouseX, mouseY, left + LIST_X + LIST_W - 18, y + 1, 14, 12);
-            fontRendererObj.drawStringWithShadow("^", left + LIST_X + LIST_W - 30, y + 3, upHover ? SccGui.ACCENT : SccGui.MUTED);
-            fontRendererObj.drawStringWithShadow("v", left + LIST_X + LIST_W - 14, y + 3, downHover ? SccGui.ACCENT : SccGui.MUTED);
+            fontRendererObj
+                .drawStringWithShadow("^", left + LIST_X + LIST_W - 30, y + 3, upHover ? SccGui.ACCENT : SccGui.MUTED);
+            fontRendererObj.drawStringWithShadow(
+                "v",
+                left + LIST_X + LIST_W - 14,
+                y + 3,
+                downHover ? SccGui.ACCENT : SccGui.MUTED);
 
             if (over(mouseX, mouseY, left + LIST_X + 2, y + 1, 10, 12)) {
                 tipLines = Collections.singletonList(tr("scc.gui.tags.drag.tip"));
@@ -438,7 +483,8 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         }
         SccGui.verticalScrollbar(left + LIST_X + LIST_W - 2, top + LIST_Y, ROWS * ROW_H, tags.size(), 1, ROWS, scroll);
         if (dragging && dragFrom >= 0 && dragFrom < tags.size()) {
-            String name = tags.get(dragFrom).getName();
+            String name = tags.get(dragFrom)
+                .getName();
             fontRendererObj.drawStringWithShadow(name == null ? "" : name, mouseX + 6, mouseY - 4, SccGui.ACCENT);
         }
     }
@@ -459,10 +505,13 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
 
         fontRendererObj.drawString(tr("scc.gui.tags.rule.label"), editX, top + 52, SccGui.MUTED);
         fontRendererObj.drawStringWithShadow(ruleLabel(tag.getRule()), editX, top + 68, SccGui.TEXT);
-        if (tag.getRule().getKind().hasAmount()) {
+        if (tag.getRule()
+            .getKind()
+            .hasAmount()) {
             fontRendererObj.drawString(tr("scc.gui.tags.amount"), editX + 70, top + 52, SccGui.MUTED);
             drawField(amountField, editX + 70, top + 66, 40, 12);
-            if (tag.getRule().getKind() == TagRule.Kind.KEEP_TOOL_PERCENT) {
+            if (tag.getRule()
+                .getKind() == TagRule.Kind.KEEP_TOOL_PERCENT) {
                 fontRendererObj.drawString("%", editX + 114, top + 68, SccGui.MUTED);
             }
         }
@@ -646,7 +695,8 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         for (GuiTextField field : fields) {
             if (field == null) continue;
             boolean over = mouseX >= field.xPosition && mouseX < field.xPosition + field.width
-                && mouseY >= field.yPosition && mouseY < field.yPosition + field.height;
+                && mouseY >= field.yPosition
+                && mouseY < field.yPosition + field.height;
             field.mouseClicked(mouseX, mouseY, mouseButton);
             if (over) {
                 // focus this one, unfocus others
@@ -671,8 +721,11 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
             }
         }
         if (amountField != null && amountField.isFocused()) {
-            if (Character.isDigit(typedChar) || keyCode == Keyboard.KEY_BACK || keyCode == Keyboard.KEY_DELETE
-                || keyCode == Keyboard.KEY_LEFT || keyCode == Keyboard.KEY_RIGHT || keyCode == Keyboard.KEY_HOME
+            if (Character.isDigit(typedChar) || keyCode == Keyboard.KEY_BACK
+                || keyCode == Keyboard.KEY_DELETE
+                || keyCode == Keyboard.KEY_LEFT
+                || keyCode == Keyboard.KEY_RIGHT
+                || keyCode == Keyboard.KEY_HOME
                 || keyCode == Keyboard.KEY_END) {
                 if (amountField.textboxKeyTyped(typedChar, keyCode)) {
                     return;
@@ -734,26 +787,40 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
     private static String shortRule(TagRule rule) {
         if (rule == null) return "-";
         switch (rule.getKind()) {
-            case NONE: return "-";
-            case ALLOW: return "allow";
-            case NEVER: return "never";
-            case KEEP_ITEMS: return "keep " + rule.getAmount();
-            case KEEP_TOOL_USES: return "uses " + rule.getAmount();
-            case KEEP_TOOL_PERCENT: return rule.getAmount() + "%";
-            default: return "-";
+            case NONE:
+                return "-";
+            case ALLOW:
+                return "allow";
+            case NEVER:
+                return "never";
+            case KEEP_ITEMS:
+                return "keep " + rule.getAmount();
+            case KEEP_TOOL_USES:
+                return "uses " + rule.getAmount();
+            case KEEP_TOOL_PERCENT:
+                return rule.getAmount() + "%";
+            default:
+                return "-";
         }
     }
 
     private static String ruleLabel(TagRule rule) {
         if (rule == null) return tr("scc.gui.tags.rule.none");
         switch (rule.getKind()) {
-            case NONE: return tr("scc.gui.tags.rule.none");
-            case ALLOW: return tr("scc.gui.tags.rule.allow");
-            case NEVER: return tr("scc.gui.tags.rule.never");
-            case KEEP_ITEMS: return tr("scc.gui.tags.rule.keep_items");
-            case KEEP_TOOL_USES: return tr("scc.gui.tags.rule.keep_uses");
-            case KEEP_TOOL_PERCENT: return tr("scc.gui.tags.rule.keep_percent");
-            default: return tr("scc.gui.tags.rule.none");
+            case NONE:
+                return tr("scc.gui.tags.rule.none");
+            case ALLOW:
+                return tr("scc.gui.tags.rule.allow");
+            case NEVER:
+                return tr("scc.gui.tags.rule.never");
+            case KEEP_ITEMS:
+                return tr("scc.gui.tags.rule.keep_items");
+            case KEEP_TOOL_USES:
+                return tr("scc.gui.tags.rule.keep_uses");
+            case KEEP_TOOL_PERCENT:
+                return tr("scc.gui.tags.rule.keep_percent");
+            default:
+                return tr("scc.gui.tags.rule.none");
         }
     }
 
