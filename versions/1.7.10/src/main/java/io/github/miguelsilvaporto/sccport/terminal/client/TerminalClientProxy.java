@@ -86,12 +86,14 @@ public class TerminalClientProxy extends TerminalCommonProxy {
             || id == TerminalGuiHandler.GUI_WIRELESS_CRAFTING_TERMINAL
             || (id >= TerminalGuiHandler.GUI_WALL_CRAFTING_TERMINAL_BASE
                 && id < TerminalGuiHandler.GUI_WALL_CRAFTING_TERMINAL_BASE + 6)) {
-            return new GuiCraftingTerminal(player, x, y, z);
+            GuiTerminal window = new GuiCraftingTerminal(player, x, y, z);
+            return id == TerminalGuiHandler.GUI_WIRELESS_CRAFTING_TERMINAL ? window.wireless() : window;
         }
         if (id == TerminalGuiHandler.GUI_WALL_TERMINAL || id == TerminalGuiHandler.GUI_WIRELESS_TERMINAL
             || (id >= TerminalGuiHandler.GUI_WALL_TERMINAL_BASE
                 && id < TerminalGuiHandler.GUI_WALL_TERMINAL_BASE + 6)) {
-            return new GuiTerminal(player, x, y, z);
+            GuiTerminal window = new GuiTerminal(player, x, y, z);
+            return id == TerminalGuiHandler.GUI_WIRELESS_TERMINAL ? window.wireless() : window;
         }
         if (id == TerminalGuiHandler.GUI_RESTOCK) {
             return new RestockScreen(new ContainerRestock(player.inventory), player);

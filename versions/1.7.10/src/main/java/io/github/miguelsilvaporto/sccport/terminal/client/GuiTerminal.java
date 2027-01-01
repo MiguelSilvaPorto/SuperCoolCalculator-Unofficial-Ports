@@ -49,7 +49,6 @@ import io.github.miguelsilvaporto.sccport.order.client.OrderRecentRow;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
-import io.github.miguelsilvaporto.sccport.terminal.ContainerWirelessTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCell;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClick;
@@ -1431,7 +1430,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
             }
         })
             .help(I18n.format("scc.gui.terminal.bar.settings.tip")));
-        if (container instanceof ContainerWirelessTerminal) {
+        if (wirelessWindow()) {
             addRadioEntries(entries);
         }
         bar.layout(
@@ -1468,10 +1467,16 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
     protected void buildExtraEntries(List<TerminalBar.Entry> entries) {}
 
     /** True when this window was opened with a wireless terminal. */
+    private boolean wireless;
+
     private boolean wirelessWindow() {
-        return inventorySlots instanceof ContainerWirelessTerminal
-            || inventorySlots instanceof ContainerCraftingTerminal
-                && ((ContainerCraftingTerminal) inventorySlots).wirelessCrafting();
+        return wireless;
+    }
+
+    /** The container of the player's side is the same for all terminals, so the window itself has to know. */
+    GuiTerminal wireless() {
+        wireless = true;
+        return this;
     }
 
     /** What the carried wireless terminal does on its own, and the middle mouse button in the world. */

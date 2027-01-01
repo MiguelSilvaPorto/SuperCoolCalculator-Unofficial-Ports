@@ -330,11 +330,17 @@ class BlueprintTest {
                 .get(keyOf(itemName("planks"), 0)));
 
         // Legacy MCEdit/WorldEdit .schematic with numeric ids and packed nibble data
+        // Other tests of the same run may have added blocks of their own.
+        int free = 255;
+        while (free > 200 && net.minecraft.block.Block.blockRegistry.getObjectById(free) != null
+            && net.minecraft.block.Block.blockRegistry.getObjectById(free) != net.minecraft.init.Blocks.air) {
+            free--;
+        }
         NBTTagCompound legacy = new NBTTagCompound();
         legacy.setInteger("Width", 2);
         legacy.setInteger("Height", 2);
         legacy.setInteger("Length", 1);
-        legacy.setTag("Blocks", new NBTTagByteArray(new byte[] { 1, 0, 44, (byte) 250 }));
+        legacy.setTag("Blocks", new NBTTagByteArray(new byte[] { 1, 0, 44, (byte) free }));
         legacy.setTag("Data", new NBTTagByteArray(new byte[] { 0x00, 0x03 }));
         Path legacyFile = dir.resolve("legacy.schematic");
         try (FileOutputStream out = new FileOutputStream(legacyFile.toFile())) {
@@ -351,6 +357,6 @@ class BlueprintTest {
                 .get(keyOf(itemName("stone_slab"), 3)));
         assertTrue(
             legacied.unknown()
-                .contains("block:250"));
+                .contains("block:" + free));
     }
 }
