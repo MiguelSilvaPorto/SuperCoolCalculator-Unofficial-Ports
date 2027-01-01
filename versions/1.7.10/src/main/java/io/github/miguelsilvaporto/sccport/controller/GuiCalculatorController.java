@@ -2281,20 +2281,20 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                 }
                 return;
             }
-                for (int i = 0; i < TARGETS.length; i++) {
-                    ControllerTier tier = TARGETS[i];
-                    int bx = left + 8 + i * (tabW + 1);
-                    int by = footY + 13;
-                    if (in(mouseX, mouseY, bx, by, tabW, 14)) {
-                        int[] counts = surveyCounts(surveyRows(te), tier);
-                        if (counts != null && counts[0] > 0) {
-                            dismissedPreview = false;
-                            priorityOpen = false;
-                            send("?" + tier.id());
-                        }
-                        return;
+            for (int i = 0; i < TARGETS.length; i++) {
+                ControllerTier tier = TARGETS[i];
+                int bx = left + 8 + i * (tabW + 1);
+                int by = footY + 13;
+                if (in(mouseX, mouseY, bx, by, tabW, 14)) {
+                    int[] counts = surveyCounts(surveyRows(te), tier);
+                    if (counts != null && counts[0] > 0) {
+                        dismissedPreview = false;
+                        priorityOpen = false;
+                        send("?" + tier.id());
                     }
+                    return;
                 }
+            }
         }
     }
 

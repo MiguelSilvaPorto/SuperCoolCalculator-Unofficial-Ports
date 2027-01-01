@@ -390,8 +390,8 @@ class OneAtATimeOrderTest {
                         machines[i].inputCapacity = 64;
                         ProcessingSettings settings = new ProcessingSettings();
                         settings.setLockMode(ProcessingSettings.LockMode.OFF);
-                        host.slots.add(
-                            new ProcessingOrderHost.MachineSlot(1, 2, 3 + i, machines[i], settings, false, tier));
+                        host.slots
+                            .add(new ProcessingOrderHost.MachineSlot(1, 2, 3 + i, machines[i], settings, false, tier));
                     }
                     ProcessingOrderJob first = ProcessingOrderJob
                         .create(301L, 10, 64, 0, "player", plan(stack(b, 1), 8, stock, recipe));
@@ -422,7 +422,9 @@ class OneAtATimeOrderTest {
                         continue;
                     }
                     assertEquals(16L, host.storage.count(key(b)), name);
-                    String shares = machines[0].runsFinished + " " + machines[1].runsFinished + " "
+                    String shares = machines[0].runsFinished + " "
+                        + machines[1].runsFinished
+                        + " "
                         + machines[2].runsFinished;
                     for (FaithfulMachine machine : machines) {
                         assertTrue(machine.runsFinished >= 4 && machine.runsFinished <= 6, name + ": " + shares);

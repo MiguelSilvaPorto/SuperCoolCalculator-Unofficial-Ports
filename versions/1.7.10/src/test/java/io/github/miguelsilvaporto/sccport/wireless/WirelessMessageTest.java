@@ -87,7 +87,8 @@ class WirelessMessageTest {
     @Test
     void toolMessageAcceptsOnlyTheKnownActions() {
         for (int action : new int[] { WirelessToolMessage.OPEN_RESTOCK, WirelessToolMessage.TOGGLE_MAGNET,
-            WirelessToolMessage.TOGGLE_FEED, WirelessToolMessage.OPEN_CONTROLLER, WirelessToolMessage.REFRESH_CONTROLLER }) {
+            WirelessToolMessage.TOGGLE_FEED, WirelessToolMessage.OPEN_CONTROLLER,
+            WirelessToolMessage.REFRESH_CONTROLLER }) {
             WirelessToolMessage in = roundTrip(
                 new WirelessToolMessage(action),
                 new WirelessToolMessage(),
