@@ -83,6 +83,7 @@ scc.gui.tree.tool.used=(usada)
 scc.gui.tree.tool.made.tip=Fabricada para este pedido - o custo de material aparece abaixo
 scc.gui.tree.tool.used.tip=Apenas usada do armazenamento - não consumida, uma basta para o pedido inteiro
 scc.gui.tree.tool.material=Material: %s
+scc.gui.tree.noforge=Falta uma Forja Estelar na rede - vermelho está faltando
 scc.gui.tree.wish=Nenhum plano viável - vermelho está faltando. Clique direito para escolher uma receita.
 scc.gui.tree.pick.title=Receitas para %s
 scc.gui.tree.pick.auto=Automático - a calculadora escolhe

@@ -38,6 +38,8 @@ public final class OrderTreeBuilder {
 
     public static final int MAX_DEPTH = 12;
     public static final String NOTE_WISH = "scc.gui.tree.wish";
+    /** Our own: the recipes of the Star Forge are shown although the network has none. */
+    public static final String NOTE_FORGE = "scc.gui.tree.noforge";
     public static final String NOTE_PINNED = "scc.gui.order.missing.pinned";
 
     private final RecipeSource source;

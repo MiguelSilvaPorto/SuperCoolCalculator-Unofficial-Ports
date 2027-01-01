@@ -83,6 +83,7 @@ scc.gui.tree.tool.used=(used)
 scc.gui.tree.tool.made.tip=Made for this order - its material cost is shown under it
 scc.gui.tree.tool.used.tip=Only used from storage - not consumed, one is enough for the whole order
 scc.gui.tree.tool.material=Material: %s
+scc.gui.tree.noforge=Needs a Star Forge in the network - red is missing
 scc.gui.tree.wish=No working plan - red is missing. Right-click to pick a recipe.
 scc.gui.tree.pick.title=Recipes for %s
 scc.gui.tree.pick.auto=Automatic - let the calculator choose
