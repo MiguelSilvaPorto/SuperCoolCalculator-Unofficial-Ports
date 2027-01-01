@@ -9,11 +9,11 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.oredict.OreDictionary;
 
-import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.processing.InventoryMachineTarget;
 import io.github.miguelsilvaporto.sccport.processing.RecipeIngredient;
 import io.github.miguelsilvaporto.sccport.processing.TaughtRecipe;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
  * The Star Forge as a machine of the network. Like the original's own network processor, a formed forge that is joined

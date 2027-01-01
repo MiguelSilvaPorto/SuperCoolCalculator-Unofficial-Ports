@@ -248,13 +248,11 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         }
         if (facing == ForgeDirection.UP.ordinal()) {
             return worldSide == ForgeDirection.NORTH.ordinal() ? 4
-                : worldSide == ForgeDirection.SOUTH.ordinal() ? 5
-                    : worldSide == ForgeDirection.WEST.ordinal() ? 2 : 3;
+                : worldSide == ForgeDirection.SOUTH.ordinal() ? 5 : worldSide == ForgeDirection.WEST.ordinal() ? 2 : 3;
         }
         if (facing == ForgeDirection.DOWN.ordinal()) {
             return worldSide == ForgeDirection.NORTH.ordinal() ? 5
-                : worldSide == ForgeDirection.SOUTH.ordinal() ? 4
-                    : worldSide == ForgeDirection.WEST.ordinal() ? 2 : 3;
+                : worldSide == ForgeDirection.SOUTH.ordinal() ? 4 : worldSide == ForgeDirection.WEST.ordinal() ? 2 : 3;
         }
         int rotation = rotationOf(facing);
         int[] horizontal = { ForgeDirection.NORTH.ordinal(), ForgeDirection.EAST.ordinal(),

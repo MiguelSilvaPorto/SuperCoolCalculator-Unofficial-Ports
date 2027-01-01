@@ -6215,7 +6215,8 @@ public final class CraftPlanner {
                 betterWork = Math.min(betterWork, beforeBetter);
                 continue;
             }
-            Quality candidate = quality(made.state).withRank(rankWithFlow(recipe, rules.recipeRank(recipe.getOutputKey(), recipe)));
+            Quality candidate = quality(made.state)
+                .withRank(rankWithFlow(recipe, rules.recipeRank(recipe.getOutputKey(), recipe)));
             if (bestQuality == null || candidate.betterThan(bestQuality)) {
                 bestState = made.state;
                 bestQuality = candidate;

@@ -440,8 +440,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
                 if (other == this || other == null || other.capacity() <= 0) {
                     continue;
                 }
-                long open = Math
-                    .min(job.remaining(), job.stepCrafts(job.stepIndex()) - job.stepDone(job.stepIndex()));
+                long open = Math.min(job.remaining(), job.stepCrafts(job.stepIndex()) - job.stepDone(job.stepIndex()));
                 if (open <= 0L) {
                     break;
                 }

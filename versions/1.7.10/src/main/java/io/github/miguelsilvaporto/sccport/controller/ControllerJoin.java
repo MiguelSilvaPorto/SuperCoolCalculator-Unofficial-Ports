@@ -555,8 +555,7 @@ public final class ControllerJoin {
             return network == null ? recipes : network.source();
         }
 
-        CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, FluidStore fluids,
-            RecipeRules rules) {
+        CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, FluidStore fluids, RecipeRules rules) {
             if (network != null) {
                 return network.plan(
                     target,
@@ -828,8 +827,8 @@ public final class ControllerJoin {
                 states.finishStale(item, token);
                 return;
             }
-            if (items instanceof NetworkView
-                && io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.lacksCrafter((NetworkView) items, plan)) {
+            if (items instanceof NetworkView && io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
+                .lacksCrafter((NetworkView) items, plan)) {
                 states.finishFailed(item, token);
                 return;
             }

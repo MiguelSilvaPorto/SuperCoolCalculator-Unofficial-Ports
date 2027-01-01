@@ -25,8 +25,8 @@ public final class ProcessingFuel {
             return false;
         }
         if (settings.fuelItem() != null) {
-            return items != null && topUpItem(target, items, settings.fuelItem(), settings.fuelKeep(), Long.MAX_VALUE)
-                > 0;
+            return items != null
+                && topUpItem(target, items, settings.fuelItem(), settings.fuelKeep(), Long.MAX_VALUE) > 0;
         }
         return settings.fuelFluid() != null && fluids != null
             && topUpFluid(target, fluids, settings.fuelFluid(), settings.fuelFluidKeep()) > 0;
@@ -37,7 +37,13 @@ public final class ProcessingFuel {
         if (target == null || fuel == null || !target.hasFuelSlot() || !target.acceptsFuelItem(fuel)) {
             return 0;
         }
-        return Math.max(0, Math.min(keep, fuel.toStack(1).getMaxStackSize()) - target.countFuelItems());
+        return Math.max(
+            0,
+            Math.min(
+                keep,
+                fuel.toStack(1)
+                    .getMaxStackSize())
+                - target.countFuelItems());
     }
 
     /** Moves fuel into the machine, never more than {@code free}; returns how many arrived. */

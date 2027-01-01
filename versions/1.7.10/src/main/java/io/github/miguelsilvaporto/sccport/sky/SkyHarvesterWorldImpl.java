@@ -16,7 +16,6 @@ import io.github.miguelsilvaporto.sccport.sparks.StarBurstPayload;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
-import io.github.miguelsilvaporto.sccport.cosmos.StarLog;
 import io.github.miguelsilvaporto.sccport.structure.StructureKind;
 import io.github.miguelsilvaporto.sccport.structure.StructureSurvey;
 import io.github.miguelsilvaporto.sccport.structure.StructureWorld;
@@ -134,7 +133,15 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
 
     @Override
     public long drawPower(long wanted, boolean simulate) {
-        return SkyPower.draw(world, x, y, z, wanted, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.HARVESTERS)
+        return SkyPower
+            .draw(
+                world,
+                x,
+                y,
+                z,
+                wanted,
+                simulate,
+                io.github.miguelsilvaporto.sccport.controller.PowerGroups.HARVESTERS)
             .drawn();
     }
 
@@ -151,7 +158,8 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
 
     @Override
     public long givePower(long amount) {
-        return SkyPower.feed(world, x, y, z, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.SRC_PHOTONS);
+        return SkyPower
+            .feed(world, x, y, z, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.SRC_PHOTONS);
     }
 
     @Override

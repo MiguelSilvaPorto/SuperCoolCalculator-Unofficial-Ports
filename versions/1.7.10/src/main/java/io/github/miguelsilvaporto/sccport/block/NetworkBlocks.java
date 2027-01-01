@@ -42,10 +42,10 @@ public final class NetworkBlocks {
         ItemStack held = player == null ? null : player.getCurrentEquippedItem();
         return held != null && player.isSneaking()
             && (held.getItem() instanceof ItemCable || held.getItem() instanceof ItemStorageConnector
-            || held.getItem() instanceof ItemTerminalPanel
-            || held.getItem() instanceof ItemMonitor
-            || held.getItem() instanceof io.github.miguelsilvaporto.sccport.facade.FacadeItem
-            || held.getItem() instanceof io.github.miguelsilvaporto.sccport.security.ItemSecurityTerminal);
+                || held.getItem() instanceof ItemTerminalPanel
+                || held.getItem() instanceof ItemMonitor
+                || held.getItem() instanceof io.github.miguelsilvaporto.sccport.facade.FacadeItem
+                || held.getItem() instanceof io.github.miguelsilvaporto.sccport.security.ItemSecurityTerminal);
     }
 
     /**

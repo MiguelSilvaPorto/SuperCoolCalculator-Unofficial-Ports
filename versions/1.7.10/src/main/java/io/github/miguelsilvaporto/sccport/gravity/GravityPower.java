@@ -33,10 +33,13 @@ final class GravityPower {
             return false;
         }
         NetworkView view = view(world, x, y, z);
-        long drawn = SkyPower.draw(world, view, cost, false, io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER)
+        long drawn = SkyPower
+            .draw(world, view, cost, false, io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER)
             .drawn();
         if (drawn < cost) {
-            view.bookDraw(io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER, -SkyPower.give(world, view, drawn));
+            view.bookDraw(
+                io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER,
+                -SkyPower.give(world, view, drawn));
             return false;
         }
         return true;

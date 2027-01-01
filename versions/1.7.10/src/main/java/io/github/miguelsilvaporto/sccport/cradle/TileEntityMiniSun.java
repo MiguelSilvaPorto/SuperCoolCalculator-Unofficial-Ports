@@ -118,7 +118,15 @@ public class TileEntityMiniSun extends TileEntity implements IEnergyReceiver {
         }
         if (energy < RECHARGE_BELOW) {
             long wanted = Math.min(CAPACITY - energy, NET_PER_SECOND);
-            long drawn = SkyPower.draw(worldObj, xCoord, yCoord, zCoord, wanted, false, io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER)
+            long drawn = SkyPower
+                .draw(
+                    worldObj,
+                    xCoord,
+                    yCoord,
+                    zCoord,
+                    wanted,
+                    false,
+                    io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER)
                 .drawn();
             if (drawn > 0L) {
                 setEnergy((int) Math.min(CAPACITY, energy + drawn));

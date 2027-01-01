@@ -136,9 +136,7 @@ public abstract class BlockPartMachine extends SettingsBlockContainer {
     @Override
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
-        if (player == null || world == null
-            || player.isSneaking()
-            || NetworkBlocks.placesPart(player)) {
+        if (player == null || world == null || player.isSneaking() || NetworkBlocks.placesPart(player)) {
             return false;
         }
         if (world.isRemote) {

@@ -508,7 +508,8 @@ class WindowLayoutTest {
 
     /** The name a player saw cut in the order window. */
     private static String longestUpgradeName(LangText text) {
-        return text.text("scc.tier.red_dwarf") + " - " + text.text("scc.tier.neutron_star")
+        return text.text("scc.tier.red_dwarf") + " - "
+            + text.text("scc.tier.neutron_star")
             + " - "
             + text.text("tile.calculator_controller.name");
     }

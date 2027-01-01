@@ -552,12 +552,7 @@ public final class AvailabilityChecker {
         if (verdict == Verdict.YES && (ctx.baseStockCount(key) >= amount || isTrivialPlan(ctx, key))) {
             return Verdict.YES;
         }
-        PlannerAnswer confirmed = confirmWithPlanner(
-            ctx,
-            target,
-            amount,
-            false,
-            new PassCancel(cancel, deadlineNanos));
+        PlannerAnswer confirmed = confirmWithPlanner(ctx, target, amount, false, new PassCancel(cancel, deadlineNanos));
         return confirmed == PlannerAnswer.YES ? Verdict.YES
             : confirmed == PlannerAnswer.NO ? Verdict.NO : Verdict.LIMIT;
     }

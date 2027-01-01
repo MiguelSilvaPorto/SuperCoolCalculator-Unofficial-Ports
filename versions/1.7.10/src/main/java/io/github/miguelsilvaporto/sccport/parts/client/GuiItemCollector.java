@@ -361,7 +361,8 @@ public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
                         setFilterClient(slot, entry);
                     }
                 } else {
-                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(this, stack -> setFilterClient(slot, ItemFilter.entryFor(stack)));
+                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick
+                        .open(this, stack -> setFilterClient(slot, ItemFilter.entryFor(stack)));
                 }
                 return;
             }

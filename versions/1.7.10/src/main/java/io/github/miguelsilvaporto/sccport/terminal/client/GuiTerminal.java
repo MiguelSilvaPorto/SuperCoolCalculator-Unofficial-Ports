@@ -692,7 +692,14 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         java.util.Set<ItemKey> above = pinRows() > 0 && searchField.getText()
             .trim()
             .isEmpty() ? pinRow.keys() : Collections.<ItemKey>emptySet();
-        String look = searchField.getText() + '|' + sortMode + '|' + category + '|' + filterMod + '|' + above.hashCode();
+        String look = searchField.getText() + '|'
+            + sortMode
+            + '|'
+            + category
+            + '|'
+            + filterMod
+            + '|'
+            + above.hashCode();
         if (items != cellItems || !fluids.equals(cellFluids) || !look.equals(cellLook)) {
             cellItems = items;
             cellFluids = fluids;
@@ -1213,8 +1220,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             })
                 .help(I18n.format("scc.gui.terminal.explain.tip")));
         buildExtraEntries(entries);
-        entries
-            .add(TerminalBar.entry("recentrow", "history", I18n.format("scc.gui.terminal.bar.recentrow"), new Runnable() {
+        entries.add(
+            TerminalBar.entry("recentrow", "history", I18n.format("scc.gui.terminal.bar.recentrow"), new Runnable() {
 
                 @Override
                 public void run() {

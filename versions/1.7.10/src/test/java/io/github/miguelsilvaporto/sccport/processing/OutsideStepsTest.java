@@ -221,7 +221,8 @@ class OutsideStepsTest {
             CraftPlan plan = OrderPlanning.planCraft(
                 plate.toStack(1),
                 20,
-                ingots == 0L ? Collections.<ItemKey, Long>emptyMap() : Collections.singletonMap(ItemKey.of(ingot), ingots),
+                ingots == 0L ? Collections.<ItemKey, Long>emptyMap()
+                    : Collections.singletonMap(ItemKey.of(ingot), ingots),
                 source,
                 FluidStore.empty(),
                 null,
@@ -241,8 +242,10 @@ class OutsideStepsTest {
                     .getMachineType());
             assertEquals(20L, step.getTimes());
             ProcessingOrderJob job = ProcessingOrderJob.create(1L, 0, 0, 0, "", plan, 0);
-            assertEquals(OutsideCrafter.AE2, job.stepList()
-                .get(0).machineType);
+            assertEquals(
+                OutsideCrafter.AE2,
+                job.stepList()
+                    .get(0).machineType);
         }
     }
 }

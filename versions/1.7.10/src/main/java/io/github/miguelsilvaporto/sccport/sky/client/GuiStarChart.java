@@ -13,13 +13,11 @@ import java.util.Comparator;
 import java.util.List;
 
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.sky.Conjunctions;
 import io.github.miguelsilvaporto.sccport.sky.LensItem;
 import io.github.miguelsilvaporto.sccport.sky.LensStats;
@@ -31,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.sky.SkyText;
 import io.github.miguelsilvaporto.sccport.sky.SkyWorld;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Star Chart: sky map, object altitudes, conjunction, moon countdown and photon forecast. */

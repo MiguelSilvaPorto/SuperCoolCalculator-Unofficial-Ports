@@ -131,7 +131,15 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
             if (allowed <= 0L) {
                 return 0L;
             }
-            long got = SkyPower.draw(worldObj, xCoord, yCoord, zCoord, allowed, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)
+            long got = SkyPower
+                .draw(
+                    worldObj,
+                    xCoord,
+                    yCoord,
+                    zCoord,
+                    allowed,
+                    simulate,
+                    io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)
                 .drawn();
             got = Math.min(allowed, Math.max(0L, got));
             if (!simulate) {
@@ -146,7 +154,13 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
                 return;
             }
             long back = Math.min(amount, drawn);
-            long accepted = SkyPower.giveBack(worldObj, xCoord, yCoord, zCoord, back, io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR);
+            long accepted = SkyPower.giveBack(
+                worldObj,
+                xCoord,
+                yCoord,
+                zCoord,
+                back,
+                io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR);
             drawn = Math.max(0L, drawn - Math.min(back, Math.max(0L, accepted)));
         }
     }
@@ -182,7 +196,17 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
             if (simulate) {
                 return amount;
             }
-            return Math.max(0L, Math.min(amount, SkyPower.giveBack(worldObj, xCoord, yCoord, zCoord, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)));
+            return Math.max(
+                0L,
+                Math.min(
+                    amount,
+                    SkyPower.giveBack(
+                        worldObj,
+                        xCoord,
+                        yCoord,
+                        zCoord,
+                        amount,
+                        io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)));
         }
 
         @Override
@@ -194,7 +218,15 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
                 0L,
                 Math.min(
                     amount,
-                    SkyPower.draw(worldObj, xCoord, yCoord, zCoord, amount, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)
+                    SkyPower
+                        .draw(
+                            worldObj,
+                            xCoord,
+                            yCoord,
+                            zCoord,
+                            amount,
+                            simulate,
+                            io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)
                         .drawn()));
         }
     }

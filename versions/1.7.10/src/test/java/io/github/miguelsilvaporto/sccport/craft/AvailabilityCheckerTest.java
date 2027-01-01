@@ -77,14 +77,7 @@ class AvailabilityCheckerTest {
             boolean solver = solverSaysAvailable(graph, target, stock, fluids, option, seedStock, machineTools);
             assertEquals(planner, solver, "canMake disagrees for " + key);
             // The list asks for one more of an item, as an order does: what is there already is no answer.
-            if (plannerSaysAvailable(
-                target,
-                without(stock, key),
-                source,
-                fluids,
-                option,
-                seedStock,
-                machineTools)) {
+            if (plannerSaysAvailable(target, without(stock, key), source, fluids, option, seedStock, machineTools)) {
                 expected.add(key);
             }
         }

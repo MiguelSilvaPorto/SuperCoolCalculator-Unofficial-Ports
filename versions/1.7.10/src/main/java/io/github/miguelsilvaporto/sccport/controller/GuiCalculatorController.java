@@ -1363,8 +1363,10 @@ public class GuiCalculatorController extends SizedScreen {
             SccGui.rect(px, iy, px + 1, iy + ih, 0x80FFFFFF);
             long agoTicks = (count - 1 - hover) * 250L;
             hoverTooltip = java.util.Arrays.asList(
-                "\u00a7f"
-                    + ControllerText.tr("scc.gui.power.chart.ago", "%s game hours ago", String.format("%.1f", Double.valueOf(agoTicks / 1000.0D))),
+                "\u00a7f" + ControllerText.tr(
+                    "scc.gui.power.chart.ago",
+                    "%s game hours ago",
+                    String.format("%.1f", Double.valueOf(agoTicks / 1000.0D))),
                 "\u00a7a" + ControllerText.tr("scc.gui.power.gen", "Generation %s", formatPowerRate(gen[hover])),
                 "\u00a76" + ControllerText.tr("scc.gui.power.use", "Use %s", formatPowerRate(use[hover])),
                 "\u00a7b"
@@ -1434,7 +1436,8 @@ public class GuiCalculatorController extends SizedScreen {
                         "\u00a77" + ControllerText.tr(
                             in(mouseX, mouseY, ax - 1, rowY - 1, 9, 11) ? "scc.gui.power.arrow.up.tip"
                                 : "scc.gui.power.arrow.down.tip",
-                            in(mouseX, mouseY, ax - 1, rowY - 1, 9, 11) ? "Earlier in the shortage order - switched off sooner."
+                            in(mouseX, mouseY, ax - 1, rowY - 1, 9, 11)
+                                ? "Earlier in the shortage order - switched off sooner."
                                 : "Later in the shortage order - switched off later."));
                 }
             } else {

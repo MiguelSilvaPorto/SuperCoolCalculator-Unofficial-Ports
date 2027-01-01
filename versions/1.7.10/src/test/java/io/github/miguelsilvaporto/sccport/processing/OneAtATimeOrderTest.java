@@ -18,7 +18,6 @@ import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
@@ -28,6 +27,7 @@ import io.github.miguelsilvaporto.sccport.processing.OneAtATimeTest.FaithfulMach
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Asynchronous orders on one machine: serialised, batched by calculator settings, reload-safe. */
 class OneAtATimeOrderTest {
@@ -289,8 +289,7 @@ class OneAtATimeOrderTest {
                 machines[i].inputCapacity = 64;
                 ProcessingSettings settings = new ProcessingSettings();
                 settings.setLockMode(ProcessingSettings.LockMode.OFF);
-                host.slots
-                    .add(new ProcessingOrderHost.MachineSlot(1, 2, 3 + i, machines[i], settings, false, tier));
+                host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3 + i, machines[i], settings, false, tier));
             }
             ProcessingOrderJob job = ProcessingOrderJob.create(108L, 10, 64, 0, "player", plan);
             assertNotNull(job);

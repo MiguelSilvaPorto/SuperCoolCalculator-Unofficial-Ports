@@ -25,7 +25,6 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityChecker;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityIndex;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityRecipes;
-import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
@@ -34,6 +33,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
@@ -379,9 +379,9 @@ public final class AvailableServer {
     }
 
     /** What can be ordered with this stock; for the terminal and for an ME network. Runs on a worker thread. */
-    static AvailabilityChecker.Result compute(RecipeCache cache, NetworkMachines.Info machineInfo,
-        boolean crafter, PlanEnvironment environment, Map<ItemKey, Long> stock, FluidStore fluids, RecipeRules rules,
-        ComputeToken token, AvailabilityChecker.Cache passCache) {
+    static AvailabilityChecker.Result compute(RecipeCache cache, NetworkMachines.Info machineInfo, boolean crafter,
+        PlanEnvironment environment, Map<ItemKey, Long> stock, FluidStore fluids, RecipeRules rules, ComputeToken token,
+        AvailabilityChecker.Cache passCache) {
         if (token.isCancelled() || Thread.currentThread()
             .isInterrupted()) {
             return null;
@@ -401,10 +401,9 @@ public final class AvailableServer {
                 // Like an order: a machine without power or with too little voltage makes nothing.
                 List<CraftRecipe> extraRecipes = new ArrayList<CraftRecipe>();
                 for (CraftRecipe recipe : ((MachineRecipeSource) machineSource).extraRecipes()) {
-                    if (environment.machineTiming(
-                        recipe.getMachineType(),
-                        recipe.getDurationTicks(),
-                        recipe.getEuPerTick()) != null) {
+                    if (environment
+                        .machineTiming(recipe.getMachineType(), recipe.getDurationTicks(), recipe.getEuPerTick())
+                        != null) {
                         extraRecipes.add(recipe);
                     }
                 }

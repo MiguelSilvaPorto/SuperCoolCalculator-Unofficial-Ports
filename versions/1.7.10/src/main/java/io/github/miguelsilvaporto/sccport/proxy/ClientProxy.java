@@ -552,8 +552,7 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void handleLocate(
-        final io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage message) {
+    public void handleLocate(final io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage message) {
         onClientThread(new Runnable() {
 
             @Override

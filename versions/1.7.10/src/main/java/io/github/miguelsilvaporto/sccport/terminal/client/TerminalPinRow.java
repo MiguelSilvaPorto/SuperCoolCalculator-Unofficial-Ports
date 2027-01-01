@@ -215,8 +215,9 @@ public final class TerminalPinRow {
     }
 
     public boolean isOrder(int index) {
-        return index >= 0 && index < view.size() && view.get(index)
-            .order();
+        return index >= 0 && index < view.size()
+            && view.get(index)
+                .order();
     }
 
     /** The amount ordered last, to order as much again; 0 for a pin without an order. */

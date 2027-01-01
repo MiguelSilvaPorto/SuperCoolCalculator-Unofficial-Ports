@@ -104,7 +104,8 @@ public final class CrafterOrderRouting {
     }
 
     /**
-     * Hands work for crafters and machines to the queue, where it is done in its own time. Returns the number of the order,
+     * Hands work for crafters and machines to the queue, where it is done in its own time. Returns the number of the
+     * order,
      * 0 when the queue is full, or -1 when this plan needs neither or there is no queue.
      */
     public static long queue(World world, NetworkView network, int x, int y, int z,
@@ -127,8 +128,10 @@ public final class CrafterOrderRouting {
         request.quiet = quiet;
         request.plan = plan;
         request.view = network;
-        io.github.miguelsilvaporto.sccport.order.OrderQueue.Outcome outcome = io.github.miguelsilvaporto.sccport.order.OrderQueue.submit(world, request, plan);
-        return outcome == io.github.miguelsilvaporto.sccport.order.OrderQueue.Outcome.STARTED || outcome == io.github.miguelsilvaporto.sccport.order.OrderQueue.Outcome.QUEUED ? request.assignedId : 0L;
+        io.github.miguelsilvaporto.sccport.order.OrderQueue.Outcome outcome = io.github.miguelsilvaporto.sccport.order.OrderQueue
+            .submit(world, request, plan);
+        return outcome == io.github.miguelsilvaporto.sccport.order.OrderQueue.Outcome.STARTED
+            || outcome == io.github.miguelsilvaporto.sccport.order.OrderQueue.Outcome.QUEUED ? request.assignedId : 0L;
     }
 
     /** Pure decision over a known crafter list; unit tests call this directly. */

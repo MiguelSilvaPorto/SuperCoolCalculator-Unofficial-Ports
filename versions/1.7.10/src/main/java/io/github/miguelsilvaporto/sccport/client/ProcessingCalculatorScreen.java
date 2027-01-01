@@ -481,8 +481,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             machineMeta = meta;
             machine = null;
             try {
-                machine = block
-                    .getPickBlock(new MovingObjectPosition(x, y, z, 1, Vec3.createVectorHelper(x, y, z), true), world, x, y, z, mc.thePlayer);
+                machine = block.getPickBlock(
+                    new MovingObjectPosition(x, y, z, 1, Vec3.createVectorHelper(x, y, z), true),
+                    world,
+                    x,
+                    y,
+                    z,
+                    mc.thePlayer);
             } catch (Throwable ignored) {
                 // A foreign block that cannot be picked is shown by its plain item.
             }
@@ -574,7 +579,11 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             } else {
                 batchText = "";
             }
-        }, ProcessingCalculatorLayout.BATCH_X, ProcessingCalculatorLayout.BATCH_Y, ProcessingCalculatorLayout.BATCH_W, 14);
+        },
+            ProcessingCalculatorLayout.BATCH_X,
+            ProcessingCalculatorLayout.BATCH_Y,
+            ProcessingCalculatorLayout.BATCH_W,
+            14);
         priorityButton = button(
             null,
             () -> stepPriority(1),
@@ -658,7 +667,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 tr("scc_processing.gui.routing.all_auto"),
                 () -> sendAction(
                     isShiftKeyDown() ? ProcessingActionMessage.SIDES_OFF
-                        : isCtrlKeyDown() ? ProcessingActionMessage.CYCLE_ALL_SIDES : ProcessingActionMessage.SIDES_AUTO,
+                        : isCtrlKeyDown() ? ProcessingActionMessage.CYCLE_ALL_SIDES
+                            : ProcessingActionMessage.SIDES_AUTO,
                     ROUTE_KINDS[routeKind],
                     0,
                     0)).icon("wand")
@@ -1136,7 +1146,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             int direction = wheel > 0 ? 1 : -1;
             if (!batchButton.isHidden() && batchButton.isOver(mouseX, mouseY)) {
                 batchText = null;
-                setBatch(viewSettings().batchMultiplier() + direction * (isCtrlKeyDown() ? 64 : isShiftKeyDown() ? 8 : 1));
+                setBatch(
+                    viewSettings().batchMultiplier() + direction * (isCtrlKeyDown() ? 64 : isShiftKeyDown() ? 8 : 1));
                 return;
             }
             if (!priorityButton.isHidden() && priorityButton.isOver(mouseX, mouseY)) {
@@ -1325,10 +1336,20 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         int x = guiLeft + 8;
         int y = guiTop + ProcessingCalculatorLayout.STATION_Y - 2;
         SccGui.slot(x, y);
-        icon(station.item() == null ? null : station.item().toStack(1), x + 1, y + 1);
+        icon(
+            station.item() == null ? null
+                : station.item()
+                    .toStack(1),
+            x + 1,
+            y + 1);
         if (kind == TableStation.ANVIL) {
             SccGui.slot(x, y + 20);
-            icon(station.extra() == null ? null : station.extra().toStack(1), x + 1, y + 21);
+            icon(
+                station.extra() == null ? null
+                    : station.extra()
+                        .toStack(1),
+                x + 1,
+                y + 21);
         }
     }
 
@@ -1523,8 +1544,10 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             boolean fluid = shown.fuelFluid() != null;
             fuelButton.hidden(!supplyTab);
             fuelButton.active(ready);
-            fuelButton
-                .describe(tr("scc_processing.gui.supply.fuel"), fuelName(shown), tr("scc_processing.gui.supply.fuel.tip"));
+            fuelButton.describe(
+                tr("scc_processing.gui.supply.fuel"),
+                fuelName(shown),
+                tr("scc_processing.gui.supply.fuel.tip"));
             String keeps = keepText(shown);
             fuelMinus.hidden(!supplyTab);
             fuelMinus.active(
@@ -1549,8 +1572,10 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private int sideMode(ProcessingSettings shown, int face) {
         int kind = ROUTE_KINDS[routeKind];
         return shown.sides()
-            .manual(kind) ? shown.sides()
-                .get(kind, face) : SideModes.AUTO;
+            .manual(kind)
+                ? shown.sides()
+                    .get(kind, face)
+                : SideModes.AUTO;
     }
 
     private static boolean stationStatusTakesArg(String key) {
@@ -1624,12 +1649,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private void drawInfoTab() {
         ProcessingClientState.Snapshot state = snapshot();
         if (state == null) {
-            text().text(
-                tr("scc_processing.info.empty"),
-                8,
-                19,
-                IMAGE_W - 16,
-                SccGui.MUTED);
+            text().text(tr("scc_processing.info.empty"), 8, 19, IMAGE_W - 16, SccGui.MUTED);
             return;
         }
         String block = state.structureBlock();
@@ -1639,29 +1659,14 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             block = blockDisplayName(block);
         }
         String title = tr("scc_processing.info.title", block.isEmpty() ? tr("scc_processing.gui.nomachine") : block);
-        text().text(
-            title,
-            8,
-            19,
-            IMAGE_W - 16 - 22,
-            SccGui.TEXT);
+        text().text(title, 8, 19, IMAGE_W - 16 - 22, SccGui.TEXT);
         String stateKey = state.structureState();
         String stateText = stateKey.isEmpty() ? tr("scc_processing.info.empty") : tr(stateKey);
         int stateColor = "scc_processing.structure.formed".equals(stateKey) ? SccGui.GOOD : SccGui.WARN;
-        text().text(
-            tr("scc_processing.info.state", stateText),
-            8,
-            30,
-            IMAGE_W - 16,
-            stateColor);
+        text().text(tr("scc_processing.info.state", stateText), 8, 30, IMAGE_W - 16, stateColor);
         List<ProcessingClientState.StructurePart> parts = state.structureParts();
         if (parts.isEmpty()) {
-            text().text(
-                tr("scc_processing.info.empty"),
-                8,
-                45,
-                IMAGE_W - 16,
-                SccGui.MUTED);
+            text().text(tr("scc_processing.info.empty"), 8, 45, IMAGE_W - 16, SccGui.MUTED);
             return;
         }
         int max = Math.max(0, parts.size() - INFO_ROWS);
@@ -1714,8 +1719,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     Integer.valueOf(part.z),
                     joined.toString());
             }
-            text()
-                .text(line, 8, y, IMAGE_W - 16, SccGui.TEXT);
+            text().text(line, 8, y, IMAGE_W - 16, SccGui.TEXT);
         }
         if (parts.size() > INFO_ROWS) {
             text().text(
@@ -1774,7 +1778,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             ProcessingCalculatorLayout.moduleSlotX(0) - 12,
             SccGui.MUTED);
         if (station == TableStation.NONE) {
-            text().text(tr("scc_processing.gui.batch.name"), 8, ProcessingCalculatorLayout.BATCH_Y + 3, 40, SccGui.MUTED);
+            text()
+                .text(tr("scc_processing.gui.batch.name"), 8, ProcessingCalculatorLayout.BATCH_Y + 3, 40, SccGui.MUTED);
             text().text(
                 tr("scc_processing.gui.priority.name"),
                 ProcessingCalculatorLayout.PRIORITY_LABEL_X,
@@ -1869,8 +1874,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 if (recipe == null) {
                     continue;
                 }
-                int y = ProcessingCalculatorLayout.PATTERN_ROW_Y
-                    + row * ProcessingCalculatorLayout.PATTERN_ROW_STEP;
+                int y = ProcessingCalculatorLayout.PATTERN_ROW_Y + row * ProcessingCalculatorLayout.PATTERN_ROW_STEP;
                 text().text(Integer.toString(recipe.outputCount()), 12, y + 5, 14, SccGui.COUNT_TEXT);
                 if (recipe.ingredients()
                     .size() > 3) {
@@ -1954,8 +1958,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     }
 
     private static String keepText(ProcessingSettings shown) {
-        return shown.fuelFluid() != null
-            ? tr("scc_processing.gui.supply.keep_fluid", SccGui.num(shown.fuelFluidKeep()))
+        return shown.fuelFluid() != null ? tr("scc_processing.gui.supply.keep_fluid", SccGui.num(shown.fuelFluidKeep()))
             : tr("scc_processing.gui.supply.keep", Integer.valueOf(shown.fuelKeep()));
     }
 
@@ -2110,8 +2113,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         boolean fluid = shown.fuelFluid() != null;
         boolean chosen = fluid || shown.fuelItem() != null;
         text().centered(
-            fluid ? shown.fuelFluidKeep() % 1000 == 0 ? shown.fuelFluidKeep() / 1000 + "B"
-                : String.format(java.util.Locale.ROOT, "%.1fB", Double.valueOf(shown.fuelFluidKeep() / 1000.0D))
+            fluid
+                ? shown.fuelFluidKeep() % 1000 == 0 ? shown.fuelFluidKeep() / 1000 + "B"
+                    : String.format(java.util.Locale.ROOT, "%.1fB", Double.valueOf(shown.fuelFluidKeep() / 1000.0D))
                 : Integer.toString(shown.fuelKeep()),
             ProcessingCalculatorLayout.SUPPLY_MINUS_X + 14,
             ProcessingCalculatorLayout.SUPPLY_FUEL_Y + 3,
@@ -2163,7 +2167,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             drawTooltip(
                 Arrays.asList(
                     "\u00a7f" + tr("scc_processing.module." + MODULE_KEYS[module]),
-                    (in ? "\u00a76" : "\u00a7b") + tr(in ? "scc_processing.module.in" : "scc_processing.module.missing"),
+                    (in ? "\u00a76" : "\u00a7b")
+                        + tr(in ? "scc_processing.module.in" : "scc_processing.module.missing"),
                     "\u00a77" + tr("scc_processing.module." + MODULE_KEYS[module] + ".tip"),
                     "\u00a78" + tr(in ? "scc_processing.module.remove" : "scc_processing.module.add")),
                 mouseX,
@@ -2173,8 +2178,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         ProcessingClientState.Snapshot supply = tab == TAB_SUPPLY ? snapshot() : null;
         if (supply != null && supply.feRoom() > 0L
             && mouseX >= guiLeft + ProcessingCalculatorLayout.SUPPLY_BAR_X
-            && mouseX
-                < guiLeft + ProcessingCalculatorLayout.SUPPLY_BAR_X + ProcessingCalculatorLayout.SUPPLY_BAR_W
+            && mouseX < guiLeft + ProcessingCalculatorLayout.SUPPLY_BAR_X + ProcessingCalculatorLayout.SUPPLY_BAR_W
             && mouseY >= guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y
             && mouseY < guiTop + ProcessingCalculatorLayout.SUPPLY_FE_Y + 14) {
             drawTooltip(
@@ -2234,16 +2238,14 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 }
             }
             if (mouseY >= guiTop + ProcessingCalculatorLayout.PATTERN_NEW_Y
-                && mouseY
-                    < guiTop + ProcessingCalculatorLayout.PATTERN_NEW_Y + ProcessingCalculatorLayout.PATTERN_NEW_H
+                && mouseY < guiTop + ProcessingCalculatorLayout.PATTERN_NEW_Y + ProcessingCalculatorLayout.PATTERN_NEW_H
                 && mouseX >= guiLeft + ProcessingCalculatorLayout.PATTERN_NEW_X
-                && mouseX < guiLeft + ProcessingCalculatorLayout.PATTERN_NEW_X
-                    + ProcessingCalculatorLayout.PATTERN_NEW_W) {
+                && mouseX
+                    < guiLeft + ProcessingCalculatorLayout.PATTERN_NEW_X + ProcessingCalculatorLayout.PATTERN_NEW_W) {
                 boolean full = usedSlots().size() >= slotsForTier();
                 drawTooltip(
                     java.util.Collections.singletonList(
-                        full ? "\u00a77"
-                            + tr("scc_processing.gui.proc.recipes.full", Integer.valueOf(slotsForTier()))
+                        full ? "\u00a77" + tr("scc_processing.gui.proc.recipes.full", Integer.valueOf(slotsForTier()))
                             : "\u00a77" + tr("scc_processing.gui.proc.recipes.new.tip")),
                     mouseX,
                     mouseY);
