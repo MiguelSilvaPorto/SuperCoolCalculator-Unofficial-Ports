@@ -16,6 +16,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.terminal.BlockMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
 import io.github.miguelsilvaporto.sccport.terminal.BlockTerminalPanel;
@@ -34,7 +35,6 @@ import io.github.miguelsilvaporto.sccport.wireless.client.WirelessClientEvents;
 import io.github.miguelsilvaporto.sccport.wireless.client.WirelessKeys;
 import io.github.miguelsilvaporto.sccport.wireless.network.RemoteControllerMessage;
 import io.github.miguelsilvaporto.sccport.wireless.network.TransmitterViewMessage;
-import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 
 /** Client side proxy of scc_terminals. */
 @SideOnly(Side.CLIENT)

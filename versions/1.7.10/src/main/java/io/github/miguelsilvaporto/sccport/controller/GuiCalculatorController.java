@@ -107,8 +107,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
 
             @Override
             public void sendAction(String action) {
-                send(
-                    action);
+                send(action);
             }
 
             @Override
@@ -126,8 +125,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
 
             @Override
             public void sendRecipeOp(String op) {
-                send(
-                    "recipe:" + op);
+                send("recipe:" + op);
             }
 
             @Override
@@ -189,8 +187,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
     public void updateScreen() {
         super.updateScreen();
         if (far != null && ++farAge % 20 == 0) {
-            WirelessNetwork
-                .sendToServer(new WirelessToolMessage(WirelessToolMessage.REFRESH_CONTROLLER), mc.thePlayer);
+            WirelessNetwork.sendToServer(new WirelessToolMessage(WirelessToolMessage.REFRESH_CONTROLLER), mc.thePlayer);
         }
     }
 
@@ -305,7 +302,8 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         hoverTooltip = Collections.emptyList();
         TileEntityCalculatorController te = controller();
         drawMain(te, mouseX, mouseY);
-        boolean previewOpen = far == null && te != null && te.previewTier() != null
+        boolean previewOpen = far == null && te != null
+            && te.previewTier() != null
             && !te.previewTier()
                 .isEmpty()
             && !dismissedPreview;

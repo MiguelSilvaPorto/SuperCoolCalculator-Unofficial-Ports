@@ -32,10 +32,10 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
+import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentLine;
 import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
@@ -1507,15 +1507,14 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
                 .keepOpen()
                 .radio());
         entries.add(
-            TerminalBar
-                .entry("controller", "controller", I18n.format("scc.gui.terminal.controller"), new Runnable() {
+            TerminalBar.entry("controller", "controller", I18n.format("scc.gui.terminal.controller"), new Runnable() {
 
-                    @Override
-                    public void run() {
-                        GuiCalculatorController
-                            .openRemote(mc.thePlayer, inventorySlots instanceof ContainerCraftingTerminal);
-                    }
-                })
+                @Override
+                public void run() {
+                    GuiCalculatorController
+                        .openRemote(mc.thePlayer, inventorySlots instanceof ContainerCraftingTerminal);
+                }
+            })
                 .help(I18n.format("scc.gui.terminal.controller.tip"))
                 .radio());
         final TerminalPreferences own = preferences;

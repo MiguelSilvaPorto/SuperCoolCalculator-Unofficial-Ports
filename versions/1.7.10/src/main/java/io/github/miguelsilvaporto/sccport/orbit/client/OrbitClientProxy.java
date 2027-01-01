@@ -16,6 +16,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.logic.client.LogicHud;
 import io.github.miguelsilvaporto.sccport.orbit.ConstellationPedestalBlock;
 import io.github.miguelsilvaporto.sccport.orbit.OrbitClientData;
 import io.github.miguelsilvaporto.sccport.orbit.OrbitCommonProxy;
@@ -56,12 +57,9 @@ public final class OrbitClientProxy extends OrbitCommonProxy {
 
             @Override
             public void run() {
-                if (minecraft.ingameGUI != null) {
-                    minecraft.ingameGUI.func_110326_a(
-                        notice.colour()
-                            + StatCollector.translateToLocalFormatted(notice.key(), (Object[]) notice.arguments()),
-                        false);
-                }
+                LogicHud.show(
+                    notice.colour()
+                        + StatCollector.translateToLocalFormatted(notice.key(), (Object[]) notice.arguments()));
             }
         });
     }
