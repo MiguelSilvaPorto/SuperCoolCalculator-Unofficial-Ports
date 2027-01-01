@@ -260,6 +260,8 @@ public final class AvailabilityIndex {
     private final List<RecipeNode> nodes;
     private final Map<ItemKey, List<RecipeNode>> byOutput;
     private final Map<Item, List<RecipeNode>> byOutputItem;
+    /** Large packs put thousands of things into one item, so a fixed damage must not look at all of them. */
+    private final Map<Item, Map<Integer, List<RecipeNode>>> byOutputDamage;
     private final Map<Item, List<SlotRef>> anyDamage;
     private final Map<Item, Map<Integer, List<SlotRef>>> fixedDamage;
     private final List<FluidKey> fluidKeys;
@@ -273,6 +275,7 @@ public final class AvailabilityIndex {
         }
         this.byOutput = Collections.unmodifiableMap(copy);
         IdentityHashMap<Item, List<RecipeNode>> byItem = new IdentityHashMap<Item, List<RecipeNode>>();
+        IdentityHashMap<Item, Map<Integer, List<RecipeNode>>> byDamage = new IdentityHashMap<Item, Map<Integer, List<RecipeNode>>>();
         for (RecipeNode node : nodes) {
             Item item = node.output == null ? null : node.output.getItem();
             if (item == null) {
@@ -284,8 +287,21 @@ public final class AvailabilityIndex {
                 byItem.put(item, list);
             }
             list.add(node);
+            Map<Integer, List<RecipeNode>> damages = byDamage.get(item);
+            if (damages == null) {
+                damages = new HashMap<Integer, List<RecipeNode>>(4);
+                byDamage.put(item, damages);
+            }
+            Integer damage = Integer.valueOf(node.output.getDamage());
+            List<RecipeNode> same = damages.get(damage);
+            if (same == null) {
+                same = new ArrayList<RecipeNode>(2);
+                damages.put(damage, same);
+            }
+            same.add(node);
         }
         this.byOutputItem = byItem;
+        this.byOutputDamage = byDamage;
         this.anyDamage = anyDamage;
         this.fixedDamage = fixedDamage;
         LinkedHashSet<FluidKey> fluids = new LinkedHashSet<FluidKey>();
@@ -496,14 +512,21 @@ public final class AvailabilityIndex {
         if (pattern == null || pattern.getItem() == null) {
             return Collections.emptyList();
         }
-        List<RecipeNode> candidates = byOutputItem.get(pattern.getItem());
+        int damage = pattern.getItemDamage();
+        List<RecipeNode> candidates;
+        if (damage == OreDictionary.WILDCARD_VALUE) {
+            candidates = byOutputItem.get(pattern.getItem());
+        } else {
+            Map<Integer, List<RecipeNode>> damages = byOutputDamage.get(pattern.getItem());
+            candidates = damages == null ? null : damages.get(Integer.valueOf(damage));
+        }
         if (candidates == null || candidates.isEmpty()) {
             return Collections.emptyList();
         }
         List<RecipeNode> result = new ArrayList<RecipeNode>(2);
         for (int i = 0; i < candidates.size(); i++) {
             RecipeNode node = candidates.get(i);
-            if (node.output != null && RecipeSource.patternMatches(pattern, node.output)) {
+            if (pattern.stackTagCompound == null || node.output.sameTag(pattern.stackTagCompound)) {
                 result.add(node);
             }
         }

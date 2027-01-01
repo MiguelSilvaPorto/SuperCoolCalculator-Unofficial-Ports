@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -28,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.CraftCredit;
 import io.github.miguelsilvaporto.sccport.jobs.JobCatalog;
 import io.github.miguelsilvaporto.sccport.jobs.JobDetails;
 import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
@@ -655,6 +657,10 @@ public class TileEntityCalculationCrafter extends TileEntity {
                 pace = 0.0D;
             }
             noteEnded(job, true, false, "done", "done", view);
+            EntityPlayer player = CraftCredit.playerNamed(job.playerName());
+            for (int i = 0; player != null && i < job.stepCount(); i++) {
+                CraftCredit.made(player, job.stepType(i), job.stepOutput(i), job.stepCrafts(i), job.stepOutputCount(i));
+            }
             return true;
         }
         if ("failed".equals(job.status()) && !"failed".equals(beforeStatus)) {

@@ -271,6 +271,24 @@ class CraftingGridLogicTest {
         assertEquals(3, state.stack(0).stackSize);
     }
 
+    /** From play: six planks drawn over six slots beside a stick. */
+    @Test
+    void theDragIsShownAsItWillEndAndChangesNothingYet() {
+        ItemStack[] slots = new ItemStack[9];
+        ItemStack kept = new ItemStack(stick, 1, 0);
+        slots[5] = kept;
+        ItemStack held = new ItemStack(planks, 6, 0);
+        int chosen = 1 | 1 << 1 | 1 << 3 | 1 << 4 | 1 << 6 | 1 << 7;
+        assertNull(CraftingGridLogic.previewSpread(slots, held, chosen, 0));
+        for (int slot : new int[] { 0, 1, 3, 4, 6, 7 }) {
+            assertEquals(1, slots[slot].stackSize);
+        }
+        assertNull(slots[2]);
+        assertEquals(1, slots[5].stackSize);
+        assertEquals(6, held.stackSize);
+        assertEquals(1, kept.stackSize);
+    }
+
     @Test
     void gridClicksMoveStacksWithoutCopying() {
         CraftingGridState state = new CraftingGridState();

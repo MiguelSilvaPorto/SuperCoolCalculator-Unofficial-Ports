@@ -689,8 +689,12 @@ public final class AvailabilityChecker {
     private static PlannerAnswer confirmWithPlanner(RunContext ctx, ItemStack target, long amount, boolean oneMore,
         PassCancel cancellation) {
         try {
-            Set<Item> relevant = relevantItems(ctx, ItemKey.of(target));
-            Map<ItemKey, Long> stock = stockFor(ctx, relevant);
+            // With the finished graph the whole stock is as good as its useful part, and finding that part costs far
+            // more.
+            boolean whole = ctx.graph.recipeSource() instanceof ReachabilitySource;
+            Set<Item> relevant = whole ? null : relevantItems(ctx, ItemKey.of(target));
+            Map<ItemKey, Long> stock = whole ? new LinkedHashMap<ItemKey, Long>(ctx.baseStock)
+                : stockFor(ctx, relevant);
             if (oneMore) {
                 stock.remove(ItemKey.of(target));
             }
@@ -702,8 +706,8 @@ public final class AvailabilityChecker {
                 ctx.fluids,
                 ctx.option,
                 Collections.<ItemKey>emptyList(),
-                seedFor(ctx, relevant),
-                toolsFor(ctx, relevant),
+                whole ? ctx.seedStock : seedFor(ctx, relevant),
+                whole ? ctx.machineTools : toolsFor(ctx, relevant),
                 ctx.freeCircuitTypes,
                 RecipeChoices.NONE,
                 ctx.rules,

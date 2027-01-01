@@ -19,8 +19,9 @@ whenever a fault found in play is fixed.
 | --- | --- | --- | --- |
 | A wooden pickaxe asks for a rare root although seven logs are stored | With one stick stored, sticks counted as nearer than planks, so the way over planks was left out as "taking something apart" | A shortcut may put a recipe last, but never leave it out. Test with none, one and enough of the product stored | `CraftPlannerTest.oneStoredPieceDoesNotHideTheWayToTheNextOne` |
 | Every item has a plus, even those that cannot be made | What was not worked out in time was shown as makeable | Show only what was proved; keep the rest for the next pass | `AvailabilityCheckerTest.budgetExpiryOffersNothingThatIsNotProved` |
-| After that, no item has a plus | For every item the recipes around it were collected again: seconds each with 72,000 recipes, and slow items were then given up | The list and the orders share one finished recipe graph | `AvailabilityCheckerTest.theFinishedGraphIsHandedToThePlannerAndGivesTheSameAnswers` |
+| After that, no item has a plus | For every item the recipes around it were collected again: seconds each with 72,000 recipes, as some items hold thousands of things and were compared one by one | The list and the orders share one finished recipe graph | `AvailabilityCheckerTest.theFinishedGraphIsHandedToThePlannerAndGivesTheSameAnswers` |
 | "Recipes are missing" in the recipe window | The simple recipe was 18th of 26, pages away | List first what can be made from the stock | `RecipeWindowOrderTest` |
+| A quest "craft a wooden sword" stays open when the network made the sword | Quest books count the event of crafting by hand | A finished order raises the crafting or smelting event for the player who placed it, for every step | `CraftCreditTest` |
 
 ## Building and windows
 
@@ -29,6 +30,7 @@ whenever a fault found in play is fixed.
 | Connectors, cable and terminals cannot share a block | The click opened the chest instead, and the client refused the place before the server was asked | Test placing in every order, on a chest, without sneaking, on client and server | `PartPlacingTest` |
 | A connector placed alone already shows a cable | An addition of ours, not in the original | Compare the look with the original before adding to it | `everyWireRendererDrawsThePlannedWires` |
 | Typing goes into the search field although it was not clicked | The field took keys without focus | Without focus a field leaves every key to the game and to other mods | `TerminalSearchFieldTest` |
+| The recipe key does nothing over the row of recent orders | Two functions answered "what is under the mouse", and only one knew that row | One function for the tooltip, the recipe key and other mods | Not covered |
 | A held stack cannot be dragged over the crafting grid | The grid is drawn by the terminal, so the game's own dragging does not reach it | A grid of our own needs click, drag left and drag right | `CraftingGridLogicTest`, `CraftingMessagesTest` |
 | The achievement notice is drawn wrongly when its icon is a block | The block was drawn without depth test | Look at each notice that has a block as its icon | Not covered |
 | Items and names are misplaced on the Star Forge recipe page | Places were set for one kind of recipe only | Check every kind of recipe page | `NeiSlotPlacesTest` |

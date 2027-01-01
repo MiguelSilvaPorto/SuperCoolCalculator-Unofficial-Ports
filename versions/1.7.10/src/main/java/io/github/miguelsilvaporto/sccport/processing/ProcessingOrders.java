@@ -412,6 +412,15 @@ public final class ProcessingOrders {
                             .add(player, io.github.miguelsilvaporto.sccport.cosmos.StarStats.ORDERS, 1L);
                         io.github.miguelsilvaporto.sccport.cosmos.StarStats
                             .add(player, io.github.miguelsilvaporto.sccport.cosmos.StarStats.CRAFTED, job.amount());
+                        for (ProcessingOrderJob.Step step : job.steps()) {
+                            io.github.miguelsilvaporto.sccport.jobs.CraftCredit.made(
+                                player,
+                                step.machine ? step.machineType
+                                    : io.github.miguelsilvaporto.sccport.jobs.CraftCredit.TABLE,
+                                step.output,
+                                step.times,
+                                step.outputCount);
+                        }
                     }
                 }
                 LogicJobLog.note(world, job.anchorX(), job.anchorY(), job.anchorZ(), job.target(), ok, cancelled);

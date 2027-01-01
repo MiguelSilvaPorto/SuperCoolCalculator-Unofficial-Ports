@@ -344,6 +344,25 @@ class CraftingClickTickTest {
         AvailableServer.reset();
     }
 
+    /** From play: a held stack drawn over several slots, all the way through the server's window. */
+    @Test
+    void aDragOverTheGridEndsInTheServersWindow() {
+        Fixture fixture = new Fixture(false);
+        for (int slot = 0; slot < 9; slot++) {
+            fixture.tile.gridState()
+                .setStackAndPattern(slot, null);
+        }
+        fixture.player.inventory.setItemStack(new ItemStack(fixture.planks, 6));
+        int chosen = 1 | 1 << 1 | 1 << 3 | 1 << 4 | 1 << 6 | 1 << 8;
+        fixture.container.handleCraftingAction(CraftingActionMessage.ACTION_SPREAD, chosen, 0, false);
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = fixture.tile.gridState()
+                .stack(slot);
+            assertEquals((chosen & 1 << slot) != 0 ? 1 : 0, stack == null ? 0 : stack.stackSize, "slot " + slot);
+        }
+        assertEquals(null, fixture.player.inventory.getItemStack());
+    }
+
     @Test
     void listGridAndInventoryChangeInTheSameTickAfterAShiftClick() {
         Fixture fixture = new Fixture(false);

@@ -47,6 +47,8 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
     private int spreadButton = -1;
     private int spreadFirst;
     private int spreadSlots;
+    /** The real held stack while the cursor is drawn with what is left over. */
+    private ItemStack drawnHeld;
 
     public GuiCraftingTerminal(EntityPlayer player, int x, int y, int z) {
         this(new ContainerCraftingTerminal(player, null, x, y, z, null, false), x, y, z);
@@ -196,6 +198,8 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
         int gy = CraftingTerminalLayout.gridY(rows);
         int rx = CraftingTerminalLayout.resultX(columns);
         int ry = CraftingTerminalLayout.resultY(rows);
+        ItemStack[] shown = new ItemStack[CraftingGridState.SLOTS];
+        spreadPreview(shown);
         boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         ItemLight.gui();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -203,7 +207,7 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
         this.zLevel = 200.0F;
         this.itemRender.zLevel = 200.0F;
         for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
-            ItemStack stack = grid[slot];
+            ItemStack stack = shown[slot];
             if (stack == null || stack.getItem() == null) {
                 continue;
             }
@@ -232,7 +236,7 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
             }
         }
         for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
-            ItemStack stack = grid[slot];
+            ItemStack stack = shown[slot];
             if (stack != null && stack.stackSize > 1) {
                 int col = slot % 3;
                 int row = slot / 3;
@@ -315,7 +319,43 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
         super.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
+    /** Fills in what the grid would hold after letting go now, and returns what would stay on the cursor. */
+    private ItemStack spreadPreview(ItemStack[] shown) {
+        System.arraycopy(grid, 0, shown, 0, Math.min(grid.length, shown.length));
+        ItemStack held = heldStack();
+        if (spreadButton < 0 || held == null || Integer.bitCount(spreadSlots) < 2) {
+            return held;
+        }
+        return CraftingGridLogic.previewSpread(shown, held, spreadSlots, spreadButton);
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        ItemStack held = heldStack();
+        if (spreadButton < 0 || held == null) {
+            super.drawScreen(mouseX, mouseY, partialTicks);
+            return;
+        }
+        // As in the game's own crafting table the cursor shows what is left over during a drag.
+        ItemStack rest = spreadPreview(new ItemStack[CraftingGridState.SLOTS]);
+        ItemStack picture = held.copy();
+        picture.stackSize = rest == null ? 0 : rest.stackSize;
+        drawnHeld = held;
+        this.mc.thePlayer.inventory.setItemStack(picture);
+        try {
+            super.drawScreen(mouseX, mouseY, partialTicks);
+        } finally {
+            drawnHeld = null;
+            if (this.mc.thePlayer != null && this.mc.thePlayer.inventory.getItemStack() == picture) {
+                this.mc.thePlayer.inventory.setItemStack(held);
+            }
+        }
+    }
+
     private ItemStack heldStack() {
+        if (drawnHeld != null) {
+            return drawnHeld;
+        }
         return this.mc.thePlayer == null ? null : this.mc.thePlayer.inventory.getItemStack();
     }
 

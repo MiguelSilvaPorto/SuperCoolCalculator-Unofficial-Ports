@@ -513,6 +513,21 @@ public final class CraftingGridLogic {
         return rest;
     }
 
+    /** What {@link #spread} would do to these nine slots, for drawing; nothing given in is changed. */
+    public static ItemStack previewSpread(ItemStack[] slots, ItemStack cursor, int chosen, int button) {
+        CraftingGridState state = new CraftingGridState();
+        for (int slot = 0; slot < CraftingGridState.SLOTS && slot < slots.length; slot++) {
+            if (slots[slot] != null) {
+                state.setStackAndPattern(slot, slots[slot].copy());
+            }
+        }
+        ItemStack rest = spread(state, cursor == null ? null : cursor.copy(), chosen, button);
+        for (int slot = 0; slot < CraftingGridState.SLOTS && slot < slots.length; slot++) {
+            slots[slot] = state.stack(slot);
+        }
+        return rest;
+    }
+
     /** One click on a crafting grid slot. Returns the cursor stack after the click. */
     public static ItemStack clickGridSlot(CraftingGridState state, ItemStack cursor, int slot, int button,
         boolean shift, IInventory playerMain, ItemStore network) {

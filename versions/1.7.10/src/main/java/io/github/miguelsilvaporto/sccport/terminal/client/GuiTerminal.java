@@ -1007,22 +1007,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
     private ItemStack stackAtMouse() {
         int mouseX = Mouse.getX() * width / mc.displayWidth;
         int mouseY = height - Mouse.getY() * height / mc.displayHeight - 1;
-        int localX = mouseX - guiLeft;
-        int localY = mouseY - guiTop;
-        int pin = pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + pinRowY());
-        if (pin >= 0) {
-            ItemKey pinned = pinRow.keyAt(pin);
-            return pinned == null ? null : pinned.toStack(1);
-        }
-        if (isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
-            TerminalCell cell = cellAt((localY - listY()) / CELL, (localX - TerminalLayout.GRID_X) / CELL);
-            TerminalEntry entry = cell == null ? null : cell.item();
-            return entry == null ? null
-                : entry.getKey()
-                    .toStack(1);
-        }
-        Slot slot = findPlayerSlot(mouseX, mouseY);
-        return slot == null ? null : slot.getStack();
+        // The same answer as for every other question about the mouse, so that no row is forgotten here.
+        return itemUnderMouse(mouseX, mouseY);
     }
 
     @Override
