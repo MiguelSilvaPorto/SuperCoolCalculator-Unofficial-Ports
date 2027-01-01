@@ -21,7 +21,10 @@ import io.github.miguelsilvaporto.sccport.Tags;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwork;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
+import io.github.miguelsilvaporto.sccport.wireless.MagnetPickup;
+import io.github.miguelsilvaporto.sccport.wireless.RestockTicker;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessItems;
+import io.github.miguelsilvaporto.sccport.wireless.network.WirelessNetwork;
 
 @Mod(
     modid = TerminalMod.MODID,
@@ -99,6 +102,15 @@ public class TerminalMod {
         GameRegistry.registerBlock(calculatorMonitor, ItemMonitor.class, "calculator_monitor");
         GameRegistry.registerTileEntity(TileEntityMonitor.class, MODID + ":monitor");
         MinecraftForge.EVENT_BUS.register(new MonitorEvents());
+        MagnetPickup magnet = new MagnetPickup();
+        MinecraftForge.EVENT_BUS.register(magnet);
+        cpw.mods.fml.common.FMLCommonHandler.instance()
+            .bus()
+            .register(magnet);
+        cpw.mods.fml.common.FMLCommonHandler.instance()
+            .bus()
+            .register(new RestockTicker());
+        WirelessNetwork.init();
 
         WirelessItems.register(SccPort.tabStorage);
 

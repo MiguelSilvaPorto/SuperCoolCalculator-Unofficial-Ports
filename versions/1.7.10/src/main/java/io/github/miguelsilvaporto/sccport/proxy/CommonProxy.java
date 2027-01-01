@@ -92,6 +92,8 @@ public class CommonProxy {
 
     public void openStarChart() {}
 
+    public void openSurvey(net.minecraft.item.ItemStack stack) {}
+
     public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {}
 
     /** Client side report trigger; the server proxy has no client file to write. */

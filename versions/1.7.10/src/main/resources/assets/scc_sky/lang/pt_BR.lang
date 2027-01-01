@@ -1,12 +1,8 @@
-
-# Sky objects
 scc.sky.red_dwarf=Anã Vermelha
 scc.sky.yellow_star=Estrela Amarela
 scc.sky.blue_giant=Gigante Azul
 scc.sky.neutron_star=Estrela de Nêutrons
 scc.sky.singularity=Singularidade
-
-# Lenses
 item.lens_basic.name=Lente da Colheitadeira (Básico)
 item.lens_red_dwarf.name=Lente da Colheitadeira (Anã Vermelha)
 item.lens_yellow_star.name=Lente da Colheitadeira (Estrela Amarela)
@@ -25,8 +21,6 @@ scc.lens.objects=Alcança %s dos cinco objetos celestes:
 scc.lens.speed=Colhe %sx mais rápido
 scc.lens.energy=Usa %s FE/t enquanto colhe
 scc.lens.photons=Gera %s FE/t no modo fótons
-
-# Star Chart and harvester windows
 scc.gui.chart.title=Carta Celeste
 scc.gui.chart.sky=No céu
 scc.gui.chart.peak=Mais alto em
@@ -69,8 +63,6 @@ scc.gui.harvester.moon.7=Crescente gibosa
 scc.gui.harvester.moon.tip=A lua cheia dobra a Estrela de Nêutrons; a lua nova, a Singularidade.
 scc.gui.harvester.map=Mapa do céu
 scc.gui.harvester.map.tip=O céu inteiro visto de baixo: o centro é o zênite, a borda é o horizonte, norte no topo. As linhas pontilhadas são os feixes ativos.
-
-# Blocks and items
 tile.sky_harvester.name=Colheitadeira Celeste
 tile.big_sky_harvester.name=Colheitadeira Celeste Grande
 tile.huge_sky_harvester.name=Colheitadeira Celeste Enorme
@@ -91,8 +83,6 @@ item.quarry_card_fill.name=Cartão de Pedreira: Preencher Buracos
 item.quarry_card_orbital.name=Cartão de Pedreira: Mineração Orbital
 item.quarry_card_filter.name=Cartão de Pedreira: Filtro
 item.quarry_survey_tool.name=Ferramenta de Medição da Pedreira
-
-# Sky Harvester window
 scc.gui.harvester.title=Colheitadeira Celeste
 scc.gui.harvester.lens=Lente
 scc.gui.harvester.lens.tip=Insira uma lente de colheitadeira aqui.
@@ -135,8 +125,6 @@ scc.gui.harvester.state.photonoff=Modo fótons desativado neste servidor
 scc.gui.harvester.state.photons=Gerando energia
 scc.gui.harvester.state.nonetwork=Sem rede para alimentar
 scc.gui.harvester.state.powerfull=Rede cheia
-
-# Star Quarry window and messages
 scc.gui.quarry.title=Pedreira Estelar
 scc.gui.quarry.f.0=Largura
 scc.gui.quarry.f.1=Compr.
@@ -217,7 +205,7 @@ scc.gui.quarry.st.unloaded=Aguardando chunks carregados
 scc.gui.quarry.st.orbital=Coleta orbital
 scc.quarry.notice.done=A Pedreira Estelar em %s %s %s terminou.
 scc.quarry.notice.filled=A Pedreira Estelar em %s %s %s terminou e preencheu a cova.
-scc.msg.survey.linked=Vinculado a %s em %s %s %s (máx %s por lado).
+scc.msg.survey.linked=Vinculada à Pedreira Estelar %s em %s %s %s - a caixa brilhante mostra o alcance (áreas até %s×%s).
 scc.tip.quarry_survey.unlinked=Desvinculado. Shift+clique direito numa Pedreira Estelar para vincular.
 scc.tip.quarry_survey.linked=Vinculado a %s %s %s %s
 scc.tip.quarry_survey.size=Permite até %s blocos por lado
@@ -235,14 +223,39 @@ scc.tip.quarry_card.filter.black=Lista negra: itens listados são ignorados
 scc.tip.quarry_card.filter.white=Lista branca: só itens listados são minerados
 scc.tip.quarry_card.cost=+%s%% de energia por bloco
 scc.tip.quarry_card.orbital_cost=Cada coleta custa %s FE
-
-# Sounds
 subtitles.scc.harvester_beam=Colheitadeira Celeste zumbe
 subtitles.scc.harvester_collect=Matéria estelar chega
 subtitles.scc.harvester_pulse=Estrela de Nêutrons pulsa
 subtitles.scc.lens_insert=Lente se encaixa
-
-# Contêineres e padrões
 container.scc_sky.harvester=Colheitadeira Celeste
 container.scc_sky.quarry=Pedreira Estelar
 scc.gui.quarry.fill.default=Pedregulho
+scc.gui.survey.area=Área %s × %s × %s · Y %s até %s
+scc.gui.survey.hint=Coloque-a no slot de medição da pedreira para aplicar.
+scc.gui.survey.limits=Lado até %s (nível %s) · prof. %s
+scc.gui.survey.linked=Pedreira Estelar %s em %s %s %s
+scc.gui.survey.map=Vista de cima
+scc.gui.survey.map.tip=Norte para cima. Moldura: o alcance da pedreira. Verde: a área. Dourado: o núcleo - a seta aponta para onde vai o buraco.
+scc.gui.survey.offset=Deslocamento
+scc.gui.survey.range=De %s a %s
+scc.gui.survey.reset=Área da pedreira
+scc.gui.survey.reset.tip=Volta à área que a pedreira tem agora (ou aos pontos A e B, se ela não estiver carregada).
+scc.gui.survey.size=Tamanho
+scc.gui.survey.step=Arraste o controle, gire a roda do mouse (Shift ±16, Ctrl ±64) ou clique no número para digitar.
+scc.msg.survey.a=Ponto A em %s %s %s - agora marque o canto oposto (no máximo %s×%s).
+scc.msg.survey.b=Área definida: %s × %s, %s de profundidade, camada superior Y %s. Coloque a ferramenta no slot de medição da pedreira.
+scc.msg.survey.dimension=A pedreira vinculada está em outra dimensão.
+scc.msg.survey.reach=Fora do alcance da pedreira (%s) - escolha um bloco dentro da caixa brilhante.
+scc.msg.survey.reset=Pontos apagados.
+scc.msg.survey.toofar=Longe demais do ponto A - a área pode ter no máximo %s×%s.
+scc.msg.survey.unlinked=Primeiro dê Shift + clique direito numa Pedreira Estelar para vincular a ferramenta.
+scc.tip.survey.area=Área: %s × %s, %s de profundidade, camada superior Y %s
+scc.tip.survey.link=Shift + clique direito numa Pedreira Estelar: vincula e mostra o alcance dela.
+scc.tip.survey.linked=Vinculada: Pedreira Estelar %s em %s %s %s
+scc.tip.survey.max=Até %s×%s com o bônus de medição (nível: %s), %s camadas de profundidade
+scc.tip.survey.none=Não vinculada - Shift + clique direito numa Pedreira Estelar.
+scc.tip.survey.pointa=Ponto A em %s %s %s - agora marque o canto oposto.
+scc.tip.survey.points=Shift + clique direito em dois blocos: os cantos da área (topo = o mais alto, tão fundo quanto o nível permite).
+scc.tip.survey.reset=Shift + clique direito no ar: apaga os pontos.
+scc.tip.survey.slot=Coloque-a no slot de medição da pedreira para aplicar a área - enquanto estiver lá, a área pode ser maior (bônus de medição).
+scc.tip.survey.window=Clique direito: ajuste fino de deslocamento e tamanho numa janela.

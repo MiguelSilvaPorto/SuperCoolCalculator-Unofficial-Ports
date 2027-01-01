@@ -19,6 +19,7 @@ import net.minecraft.tileentity.TileEntity;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessRange;
+import io.github.miguelsilvaporto.sccport.wireless.WirelessReceivers;
 
 /** Wireless Transmitter: range upgrades, known receivers and the wireless heartbeat table. */
 public class TileEntityWirelessTransmitter extends TileEntity {
@@ -31,6 +32,7 @@ public class TileEntityWirelessTransmitter extends TileEntity {
     private final Map<WirelessLink, Long> live = new LinkedHashMap<WirelessLink, Long>();
     private final Map<WirelessLink, Boolean> known = new LinkedHashMap<WirelessLink, Boolean>();
     private boolean active;
+    private boolean bookedKnown;
 
     public WirelessRange rangeState() {
         return range;
@@ -135,6 +137,10 @@ public class TileEntityWirelessTransmitter extends TileEntity {
             markDirty();
             NetworkCache.invalidate(worldObj);
         }
+        if (addedKnown) {
+            WirelessReceivers
+                .noteKnown(worldObj, link, new WirelessLink(xCoord, yCoord, zCoord, transmitterDimension()));
+        }
         if (!active) {
             active = true;
             updateActiveMetadata(true);
@@ -165,7 +171,35 @@ public class TileEntityWirelessTransmitter extends TileEntity {
     }
 
     public int receiverCount() {
-        return live.size();
+        return liveReceivers().size();
+    }
+
+    /** Known receivers that reported in during the last timeout window. */
+    public List<WirelessLink> liveReceivers() {
+        ArrayList<WirelessLink> result = new ArrayList<WirelessLink>();
+        if (worldObj == null) {
+            return result;
+        }
+        long now = worldObj.getTotalWorldTime();
+        for (Map.Entry<WirelessLink, Long> entry : live.entrySet()) {
+            Long seen = entry.getValue();
+            if (entry.getKey() != null && seen != null && now - seen.longValue() <= HEARTBEAT_TIMEOUT) {
+                result.add(entry.getKey());
+            }
+        }
+        return result;
+    }
+
+    public boolean isLive(WirelessLink link) {
+        if (link == null || worldObj == null) {
+            return false;
+        }
+        Long seen = live.get(link);
+        return seen != null && worldObj.getTotalWorldTime() - seen.longValue() <= HEARTBEAT_TIMEOUT;
+    }
+
+    private int transmitterDimension() {
+        return worldObj != null && worldObj.provider != null ? worldObj.provider.dimensionId : 0;
     }
 
     public boolean active() {
@@ -243,6 +277,13 @@ public class TileEntityWirelessTransmitter extends TileEntity {
         }
         if (worldObj.getTotalWorldTime() % HEARTBEAT_EVERY == 0L) {
             prune();
+            if (!bookedKnown) {
+                bookedKnown = true;
+                WirelessLink here = new WirelessLink(xCoord, yCoord, zCoord, transmitterDimension());
+                for (WirelessLink link : known.keySet()) {
+                    WirelessReceivers.noteKnown(worldObj, link, here);
+                }
+            }
         }
     }
 

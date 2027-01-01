@@ -481,6 +481,9 @@ public final class SecurityTestSupport {
         public void addStat(net.minecraft.stats.StatBase stat, int amount) {}
 
         @Override
+        public void onItemPickup(net.minecraft.entity.Entity entity, int amount) {}
+
+        @Override
         public void addExhaustion(float amount) {}
 
         @Override

@@ -22,6 +22,8 @@ public final class TerminalGuiHandler implements IGuiHandler {
     public static final int GUI_WIRELESS_TERMINAL = 15;
     public static final int GUI_WIRELESS_CRAFTING_TERMINAL = 16;
     // High ids keep clear of the terminal/crafting-monitor ids owned by the other monitor task.
+    public static final int GUI_RESTOCK = 17;
+    public static final int GUI_NETWORK_ANTENNA = 18;
     public static final int GUI_CALCULATOR_MONITOR = 30;
     public static final int GUI_CALCULATOR_MONITOR_BASE = 31;
 
@@ -119,6 +121,24 @@ public final class TerminalGuiHandler implements IGuiHandler {
             }
             return crafting ? ContainerCraftingTerminal.forWireless(player, world, x, y, z, true)
                 : ContainerWirelessTerminal.forWireless(player, world, x, y, z, false, true);
+        }
+        if (id == GUI_RESTOCK) {
+            if (io.github.miguelsilvaporto.sccport.wireless.WirelessAccess.findAny(player) == null) {
+                return null;
+            }
+            return new ContainerRestock(player.inventory);
+        }
+        if (id == GUI_NETWORK_ANTENNA) {
+            if (!validBlock(world, x, y, z) || !(world.getTileEntity(x, y, z) instanceof TileEntityNetworkAntenna)) {
+                return null;
+            }
+            if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
+                return null;
+            }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return null;
+            }
+            return new ContainerNetworkAntenna(player.inventory, world, x, y, z);
         }
         if (id == GUI_CALCULATOR_MONITOR) {
             if (!validBlock(world, x, y, z) || player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {

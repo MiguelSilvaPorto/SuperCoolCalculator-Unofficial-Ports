@@ -172,6 +172,10 @@ public class BlockNetworkAntenna extends SettingsBlockContainer {
             WirelessUpgradeUse.tellAntennaStatus(player, antenna.rangeState());
             return true;
         }
+        if (held == null && !player.isSneaking() && player instanceof net.minecraft.entity.player.EntityPlayerMP) {
+            player.openGui(TerminalMod.instance, TerminalGuiHandler.GUI_NETWORK_ANTENNA, world, x, y, z);
+            return true;
+        }
         WirelessUpgradeUse.tellAntennaStatus(player, antenna.rangeState());
         return true;
     }

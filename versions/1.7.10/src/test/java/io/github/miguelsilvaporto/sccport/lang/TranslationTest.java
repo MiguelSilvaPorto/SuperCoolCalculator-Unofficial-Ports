@@ -143,6 +143,7 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.gui.blueprint.kind.structure", "proper name NBT");
         ALLOWED_EQUAL.put("scc.gui.blueprint.kind.worldedit", "proper name Schem");
         ALLOWED_EQUAL.put("scc.gui.orderlist.col.item", "short column label Item");
+        ALLOWED_EQUAL.put("scc.msg.wireless.toggled", "symbolic format %s: %s");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */
@@ -958,6 +959,7 @@ class TranslationTest {
         if (!(candidate.startsWith("scc.") || candidate.startsWith("scc_processing.")
             || candidate.startsWith("scc_order.")
             || candidate.startsWith("scc_parts.")
+            || candidate.startsWith("block.")
             || candidate.startsWith("tile.")
             || candidate.startsWith("item.")
             || candidate.startsWith("container.")

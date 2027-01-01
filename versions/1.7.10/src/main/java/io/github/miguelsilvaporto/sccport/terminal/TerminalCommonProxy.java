@@ -9,6 +9,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.MonitorSyncMessage;
+import io.github.miguelsilvaporto.sccport.wireless.network.TransmitterViewMessage;
 
 public class TerminalCommonProxy {
 
@@ -21,4 +22,6 @@ public class TerminalCommonProxy {
     public void handleCraftingGridSync(CraftingGridSyncMessage message) {}
 
     public void handleMonitorSync(MonitorSyncMessage message) {}
+
+    public void handleTransmitterView(TransmitterViewMessage message) {}
 }

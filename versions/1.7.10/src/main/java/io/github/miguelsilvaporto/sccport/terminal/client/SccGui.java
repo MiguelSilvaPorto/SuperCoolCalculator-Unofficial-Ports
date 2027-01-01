@@ -664,11 +664,30 @@ public final class SccGui {
     }
 
     public static void section(int x, int y, int right, int rgb) {
-        if (x < right) {
-            // The original draws four pixels below y, in the gap between two parts of a window.
-            rect(x, y + 4, right, y + 5, argb(rgb, 0.35F));
-            rect(x, y + 4, Math.min(right, x + 12), y + 5, argb(rgb, 0.7F));
+        section(null, null, x, y, right, rgb);
+    }
+
+    /**
+     * Section heading with its rule after the text, as in the original StarFx.section: the label
+     * is drawn at {@code x, y} and the line starts four pixels after it, never through it.
+     */
+    public static void section(FontRenderer font, String label, int x, int y, int right, int rgb) {
+        int labelWidth = font == null || label == null || label.isEmpty() ? 0 : font.getStringWidth(label);
+        if (labelWidth > 0) {
+            font.drawString(label, x, y, 0xFF000000 | rgb, false);
         }
+        int lineX = sectionLineX(x, labelWidth);
+        if (lineX < right) {
+            // The original draws four pixels below y, in the gap between two parts of a window.
+            rect(lineX, y + 4, right, y + 5, argb(rgb, 0.35F));
+            rect(lineX, y + 4, Math.min(right, lineX + 12), y + 5, argb(rgb, 0.7F));
+        }
+    }
+
+    /** Left end of a section rule after a label of the given width. */
+    public static int sectionLineX(int x, int labelWidth) {
+        int width = Math.max(0, labelWidth);
+        return x + width + (width > 0 ? 4 : 0);
     }
 
     public static void verticalScrollbar(int x, int y, int height, int count, int columns, int rows, int scroll) {

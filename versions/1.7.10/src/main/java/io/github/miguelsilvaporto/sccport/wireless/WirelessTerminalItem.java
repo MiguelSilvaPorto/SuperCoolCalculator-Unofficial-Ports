@@ -17,6 +17,8 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalGuiHandler;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalMod;
 
 /** The Wireless Terminal and Wireless Crafting Terminal items. */
 public class WirelessTerminalItem extends Item {
@@ -37,7 +39,19 @@ public class WirelessTerminalItem extends Item {
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
         if (stack != null && player != null && world != null && !world.isRemote) {
-            WirelessAccess.open(player, stack, crafting);
+            if (player.isSneaking()) {
+                if (WirelessAccess.findAny(player) != null) {
+                    player.openGui(
+                        TerminalMod.instance,
+                        TerminalGuiHandler.GUI_RESTOCK,
+                        world,
+                        (int) Math.floor(player.posX),
+                        (int) Math.floor(player.posY),
+                        (int) Math.floor(player.posZ));
+                }
+            } else {
+                WirelessAccess.open(player, stack, crafting);
+            }
         }
         return stack;
     }
@@ -62,5 +76,40 @@ public class WirelessTerminalItem extends Item {
             tooltip,
             EnumChatFormatting.GRAY + StatCollector
                 .translateToLocal(crafting ? "scc.tip.wireless_crafting_terminal" : "scc.tip.wireless_terminal"));
+        RestockConfig restock = RestockConfig.of(stack);
+        if (restock.active()) {
+            StringBuilder summary = new StringBuilder();
+            if (!restock.items()
+                .isEmpty()) {
+                summary.append(
+                    restock.items()
+                        .size())
+                    .append("x ")
+                    .append(StatCollector.translateToLocal("scc.gui.restock.kinds"));
+            }
+            appendSummary(summary, restock.fluids(), "scc.gui.restock.fluids");
+            appendSummary(summary, restock.energy(), "scc.gui.restock.energy");
+            appendSummary(summary, restock.repair(), "scc.gui.restock.repair");
+            appendSummary(summary, restock.quests(), "scc.gui.restock.quests");
+            appendSummary(summary, restock.feed(), "scc.gui.restock.feed");
+            appendSummary(summary, restock.magnet(), "scc.gui.restock.magnet");
+            TooltipLines.add(
+                tooltip,
+                EnumChatFormatting.AQUA
+                    + StatCollector.translateToLocalFormatted("scc.tip.restock.on", summary.toString()));
+        } else {
+            TooltipLines
+                .add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.tip.restock.off"));
+        }
+    }
+
+    private static void appendSummary(StringBuilder summary, boolean on, String key) {
+        if (!on) {
+            return;
+        }
+        if (summary.length() > 0) {
+            summary.append(", ");
+        }
+        summary.append(StatCollector.translateToLocal(key));
     }
 }

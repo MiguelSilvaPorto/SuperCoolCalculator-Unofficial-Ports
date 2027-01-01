@@ -32,7 +32,9 @@ import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
+import io.github.miguelsilvaporto.sccport.wireless.TransmitterPanel;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
+import io.github.miguelsilvaporto.sccport.wireless.WirelessReceivers;
 
 /** Wireless Transmitter: sends the network by radio to bound Wireless Receivers. */
 public class BlockWirelessTransmitter extends SettingsBlockContainer {
@@ -129,6 +131,10 @@ public class BlockWirelessTransmitter extends SettingsBlockContainer {
             return false;
         }
         TileEntityWirelessTransmitter transmitter = (TileEntityWirelessTransmitter) tile;
+        if (receiverItem && player.isSneaking()) {
+            WirelessReceivers.toggle(player, transmitter);
+            return true;
+        }
         if (receiverItem) {
             ItemStack bound;
             if (held.stackSize <= 1) {
@@ -170,6 +176,10 @@ public class BlockWirelessTransmitter extends SettingsBlockContainer {
                 }
             });
             WirelessUpgradeUse.tellTransmitterStatus(player, transmitter.rangeState(), transmitter.receiverCount());
+            return true;
+        }
+        if (held == null && !player.isSneaking() && player instanceof net.minecraft.entity.player.EntityPlayerMP) {
+            TransmitterPanel.send((net.minecraft.entity.player.EntityPlayerMP) player, transmitter, null);
             return true;
         }
         WirelessUpgradeUse.tellTransmitterStatus(player, transmitter.rangeState(), transmitter.receiverCount());

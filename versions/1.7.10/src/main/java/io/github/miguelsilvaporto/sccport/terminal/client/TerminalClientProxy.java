@@ -21,6 +21,8 @@ import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
 import io.github.miguelsilvaporto.sccport.terminal.BlockTerminalPanel;
 import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessReceiver;
 import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerNetworkAntenna;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerRestock;
 import io.github.miguelsilvaporto.sccport.terminal.MonitorKind;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCommonProxy;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalGuiHandler;
@@ -28,6 +30,9 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.MonitorSyncMessage;
+import io.github.miguelsilvaporto.sccport.wireless.client.WirelessClientEvents;
+import io.github.miguelsilvaporto.sccport.wireless.client.WirelessKeys;
+import io.github.miguelsilvaporto.sccport.wireless.network.TransmitterViewMessage;
 
 /** Client side proxy of scc_terminals. */
 @SideOnly(Side.CLIENT)
@@ -65,6 +70,10 @@ public class TerminalClientProxy extends TerminalCommonProxy {
 
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityMonitor.class, new MonitorTileRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityCable.class, new CableMonitorRenderer());
+        WirelessKeys.init();
+        cpw.mods.fml.common.FMLCommonHandler.instance()
+            .bus()
+            .register(new WirelessClientEvents());
     }
 
     @Override
@@ -80,6 +89,14 @@ public class TerminalClientProxy extends TerminalCommonProxy {
                 && id < TerminalGuiHandler.GUI_WALL_TERMINAL_BASE + 6)) {
             return new GuiTerminal(player, x, y, z);
         }
+        if (id == TerminalGuiHandler.GUI_RESTOCK) {
+            return new RestockScreen(new ContainerRestock(player.inventory), player);
+        }
+        if (id == TerminalGuiHandler.GUI_NETWORK_ANTENNA) {
+            return new NetworkAntennaScreen(
+                new ContainerNetworkAntenna(player.inventory, world, x, y, z),
+                player.inventory);
+        }
         if (id == TerminalGuiHandler.GUI_CALCULATOR_MONITOR) {
             return new GuiCalculatorMonitor(player, world, x, y, z, -1);
         }
@@ -94,6 +111,26 @@ public class TerminalClientProxy extends TerminalCommonProxy {
                 id - TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE);
         }
         return null;
+    }
+
+    @Override
+    public void handleTransmitterView(final TransmitterViewMessage message) {
+        if (message == null || !message.isValid()) {
+            return;
+        }
+        Runnable action = new Runnable() {
+
+            @Override
+            public void run() {
+                TransmitterScreen.receive(message);
+            }
+        };
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) {
+            action.run();
+        } else {
+            mc.func_152344_a(action);
+        }
     }
 
     @Override
