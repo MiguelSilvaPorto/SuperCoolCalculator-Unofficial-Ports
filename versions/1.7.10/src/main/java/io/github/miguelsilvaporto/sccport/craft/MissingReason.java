@@ -15,7 +15,8 @@ public final class MissingReason {
     /** Followed by the type of a machine that makes it and is not on this network. */
     public static final String MACHINE = "machine:";
 
-    private static final String[] GATHERED = { "ore", "log", "crop", "sand", "gravel", "cobblestone", "treeSapling" };
+    private static final String[] GATHERED = { "ore", "log", "crop", "sand", "gravel", "cobblestone", "treeSapling",
+        "gem" };
 
     private MissingReason() {}
 

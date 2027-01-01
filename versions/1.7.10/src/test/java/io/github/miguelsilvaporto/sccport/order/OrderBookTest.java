@@ -34,7 +34,6 @@ class OrderBookTest {
         }
     }
 
-
     private static ItemKey key(int id) {
         Item item = OrderTestSupport.registeredItem();
         return ItemKey.of(OrderTestSupport.stack(item, 1, id));

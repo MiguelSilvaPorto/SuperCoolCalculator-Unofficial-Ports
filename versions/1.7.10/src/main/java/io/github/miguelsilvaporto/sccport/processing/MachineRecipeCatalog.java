@@ -380,6 +380,29 @@ public final class MachineRecipeCatalog {
         return made.get(ItemKey.of(new ItemStack(key.getItem(), 1, key.getDamage())));
     }
 
+    /** The same for what counts as the same thing in the ore dictionary, such as the steel ingot of another mod. */
+    static String makerOfKind(ItemKey key) {
+        String maker = makerOf(key);
+        if (maker != null) {
+            return maker;
+        }
+        try {
+            for (int id : net.minecraftforge.oredict.OreDictionary
+                .getOreIDs(new ItemStack(key.getItem(), 1, key.getDamage()))) {
+                for (ItemStack same : net.minecraftforge.oredict.OreDictionary
+                    .getOres(net.minecraftforge.oredict.OreDictionary.getOreName(id))) {
+                    maker = same == null || same.getItem() == null ? null : makerOf(ItemKey.of(same));
+                    if (maker != null) {
+                        return maker;
+                    }
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // Without an ore dictionary there is nothing that counts as the same.
+        }
+        return null;
+    }
+
     static void addMaker(Map<ItemKey, String> made, ItemKey output, String type) {
         String known = made.get(output);
         if (known == null || takesApart(known) && !takesApart(type)) {

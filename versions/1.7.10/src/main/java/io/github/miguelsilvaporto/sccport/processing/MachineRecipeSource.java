@@ -368,12 +368,20 @@ public final class MachineRecipeSource implements ReachabilitySource {
 
     @Override
     public String whyMissing(ItemKey key) {
+        if (MissingReason.isGathered(key)) {
+            return MissingReason.RAW;
+        }
         String reason = ReachabilitySource.super.whyMissing(key);
-        if (!lazy || !MissingReason.RAW.equals(reason) || MissingReason.isGathered(key)) {
+        // An ingot has table recipes too, but only those that take its block or its nuggets apart.
+        if (!lazy || MissingReason.NO_SOURCE.equals(reason) && missingKind(key) != MissingKind.RAW) {
             return reason;
         }
-        String maker = MachineRecipeCatalog.makerOf(key);
-        return maker == null ? reason : MissingReason.MACHINE + maker;
+        String maker = MachineRecipeCatalog.makerOfKind(key);
+        if (maker == null) {
+            return reason;
+        }
+        return java.util.Arrays.asList(lazyMachineTypes)
+            .contains(maker) ? MissingReason.NO_SOURCE : MissingReason.MACHINE + maker;
     }
 
     private static void addAll(List<CraftRecipe> target, List<CraftRecipe> source) {

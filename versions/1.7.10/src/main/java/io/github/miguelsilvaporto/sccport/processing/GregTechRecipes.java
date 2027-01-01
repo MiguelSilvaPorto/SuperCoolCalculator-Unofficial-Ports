@@ -478,6 +478,13 @@ public final class GregTechRecipes {
     }
 
     public static List<TaughtRecipe> recipes(Object map) {
+        return recipes(map, false);
+    }
+
+    /**
+     * With {@code shownOnly} also what GregTech lists for the recipe viewer alone, as no machine of its own does it.
+     */
+    static List<TaughtRecipe> recipes(Object map, boolean shownOnly) {
         if (map == null) {
             return Collections.emptyList();
         }
@@ -499,7 +506,7 @@ public final class GregTechRecipes {
         Object mapNameValue = field(map, "unlocalizedName");
         String mapName = mapNameValue == null ? "map" : String.valueOf(mapNameValue);
         for (Object recipe : all) {
-            TaughtRecipe taught = convert(recipe, type, mapName);
+            TaughtRecipe taught = convert(recipe, type, mapName, shownOnly);
             if (taught != null) {
                 result.add(taught);
             }
@@ -508,11 +515,15 @@ public final class GregTechRecipes {
     }
 
     public static TaughtRecipe convert(Object recipe, String machineType, String mapName) {
+        return convert(recipe, machineType, mapName, false);
+    }
+
+    private static TaughtRecipe convert(Object recipe, String machineType, String mapName, boolean shownOnly) {
         if (recipe == null) {
             return null;
         }
         try {
-            if (boolField(recipe, "mFakeRecipe") || boolField(recipe, "mHidden")
+            if (!shownOnly && boolField(recipe, "mFakeRecipe") || boolField(recipe, "mHidden")
                 || !boolFieldDefaultTrue(recipe, "mEnabled")) {
                 return null;
             }

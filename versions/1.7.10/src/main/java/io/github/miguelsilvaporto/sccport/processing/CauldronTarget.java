@@ -39,7 +39,7 @@ final class CauldronTarget extends InventoryMachineTarget {
     static List<TaughtRecipe> recipes() {
         Object map = MachineRecipeCatalog.gregTechMaps()
             .get(GREGTECH_LIST);
-        return map == null ? Collections.<TaughtRecipe>emptyList() : perPiece(GregTechRecipes.recipes(map));
+        return map == null ? Collections.<TaughtRecipe>emptyList() : perPiece(GregTechRecipes.recipes(map, true));
     }
 
     /**
