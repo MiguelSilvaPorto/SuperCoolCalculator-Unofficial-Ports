@@ -107,7 +107,6 @@ scc.gui.terminal.remember.tip=Lembrar o texto da busca - ele volta na próxima v
 scc.settings.windowFade=Janelas com fade-in
 scc.gui.terminal.fade.tip=Tocar o fade de 160 ms e a varredura de luz de 420 ms ao abrir o terminal
 scc.settings.sounds=Todos os sons do SCC
-scc.settings.starAnimations=Animações estelares
 scc.tip.wrench.mode=Modo: %s
 scc.gui.wrench.default=Chave Inglesa SCC
 scc.gui.wrench.hint=Clique em um modo de chave, ou pressione Esc

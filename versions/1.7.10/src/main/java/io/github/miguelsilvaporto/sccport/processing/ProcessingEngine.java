@@ -210,6 +210,9 @@ public final class ProcessingEngine {
     /** The ingredients are in the machine, behind the work of another task that still owns it. */
     private boolean behind;
     private int behindWait;
+    /** The task behind this one, also while the world was just loaded again and it has not come back yet. */
+    private MachineClaims.Behind seenBehind;
+    private Object seenClaim;
     /** Where the bound machine stands, {@link Integer#MIN_VALUE} when nobody told. */
     private int machineX = Integer.MIN_VALUE;
     private int machineY = Integer.MIN_VALUE;
@@ -1340,11 +1343,17 @@ public final class ProcessingEngine {
      */
     private boolean followMachine(MachineTarget next) {
         if (behind) {
-            leaveBehind();
-            behind = true;
-            behindWait = 0;
-            restoredMachineId = safeId(next);
-            machine = null;
+            if (machine.sharedClaim() != next.sharedClaim()) {
+                // The chunk was loaded again: wait there until the other task is back as well.
+                leaveBehind();
+                machine.release(ownerKey);
+                behind = true;
+                behindWait = 0;
+                restoredMachineId = safeId(next);
+                machine = null;
+                return true;
+            }
+            machine = next;
             return true;
         }
         Object owner = safeOwner(next);
@@ -1357,11 +1366,16 @@ public final class ProcessingEngine {
         if (!safeAvailable(next) || !safeClaim(next)) {
             return false;
         }
-        try {
-            machine.release(ownerKey);
-        } catch (Throwable ignored) {
-            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
-            // foreign machine
+        Object claim = machine.sharedClaim();
+        if (claim == null || claim != next.sharedClaim()) {
+            // Only another block: to give back the same one would hand it to the task behind.
+            try {
+                machine.release(ownerKey);
+            } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
+                // foreign machine
+            }
+            safeClaim(next);
         }
         machine = next;
         lastProgress = -1;
@@ -1433,13 +1447,15 @@ public final class ProcessingEngine {
         if (behind && !tickBehind(offers)) {
             return;
         }
+        seeBehind();
         tickOwned(offers);
         if (machine != null && !behind) {
+            seeBehind();
             boolean allSent = phase == Phase.WAITING_OUTPUT && runsSent >= runsPlanned;
             MachineClaims.open(
                 machine.sharedClaim(),
                 ownerKey,
-                allSent && !windingDown && !logicPaused && !flowRouted() && pipelineAllowed() ? pileOf(recipe) : null);
+                allSent && seenBehind == null && !windingDown && !logicPaused && !flowRouted() && pipelineAllowed() ? pileOf(recipe) : null);
         }
     }
 
@@ -1448,6 +1464,8 @@ public final class ProcessingEngine {
     // ---------------------------------------------------------------------------------------------
 
     private static final int BEHIND_WAIT_TICKS = 100;
+    /** For a task ahead whose own part of the world stays unloaded. */
+    private static final int BEHIND_GIVE_UP_TICKS = 1200;
 
     /** What has to be equal so that the ingredients of two tasks may lie in one pile; null when they never may. */
     private static Object pileOf(TaughtRecipe recipe) {
@@ -1533,6 +1551,7 @@ public final class ProcessingEngine {
         }
         if (Objects.equals(safeOwner(machine), ownerKey)) {
             behind = false;
+            foundAgain = true; // should nothing of ours be in there any more, the order goes on without it
             return true;
         }
         if (phase == Phase.STOPPING) {
@@ -1566,11 +1585,18 @@ public final class ProcessingEngine {
                 continue;
             }
             Object owner = safeOwner(offer.target);
-            if (owner == null) {
-                if (++behindWait < BEHIND_WAIT_TICKS) {
+            if (owner == null || owner == MachineClaims.KEPT) {
+                MachineClaims.keep(offer.target.sharedClaim());
+                if (++behindWait < (onlyOursIn(offer.target) ? BEHIND_WAIT_TICKS : BEHIND_GIVE_UP_TICKS)) {
                     return false;
                 }
+                MachineClaims.giveUp(offer.target.sharedClaim());
                 behind = false; // the other one was finished; the usual way takes the machine
+                foundAgain = true;
+                return true;
+            }
+            if (Objects.equals(owner, ownerKey)) {
+                behind = false; // it became ours just before
                 return true;
             }
             if (ownedInputs.isEmpty()) {
@@ -1593,6 +1619,21 @@ public final class ProcessingEngine {
         return false;
     }
 
+    /** False while the machine still holds work of the task that was ahead. */
+    private boolean onlyOursIn(MachineTarget target) {
+        if (ownedInputs.isEmpty() || recipe == null) {
+            return true;
+        }
+        Map.Entry<ItemKey, Long> mine = ownedInputs.entrySet()
+            .iterator()
+            .next();
+        long perRun = Math.max(1L, recipe.consumedPerRun(mine.getKey()));
+        Integer made = safeOutputContents(target).get(recipe.output());
+        long inside = safeCountIngredient(target, mine.getKey())
+            + perRun * ((made == null ? 0L : made) / Math.max(1, recipe.outputCount()));
+        return inside + (safeRunning(target) ? perRun : 0L) <= mine.getValue();
+    }
+
     private void leaveBehind() {
         if (behind && machine != null) {
             MachineClaims.leave(machine.sharedClaim(), ownerKey);
@@ -1600,16 +1641,37 @@ public final class ProcessingEngine {
         behind = false;
     }
 
-    /** What another task has waiting behind this one in the machine, or null. */
-    private MachineClaims.Behind behindMe(MachineTarget target) {
-        if (target == null || behind || target != machine) {
-            return null;
+    private void seeBehind() {
+        if (machine == null || behind) {
+            return;
         }
-        MachineClaims.Behind other = MachineClaims.behind(target.sharedClaim());
-        return other == null || Objects.equals(other.task, ownerKey) ? null : other;
+        Object claim = machine.sharedClaim();
+        MachineClaims.Behind other = MachineClaims.behind(claim);
+        if (other != null && !Objects.equals(other.task, ownerKey)) {
+            seenBehind = other;
+            seenClaim = claim;
+        } else if (claim == seenClaim || seenBehind != null && standsEmpty(machine)) {
+            seenBehind = null; // it took its ingredients and went, or another machine stands here now
+        }
     }
 
-    /** How much of this item in the machine is not ours. */
+    private boolean standsEmpty(MachineTarget target) {
+        try {
+            return !target.running() && target.outputContents()
+                .isEmpty()
+                && target.storedItemContents()
+                    .isEmpty();
+        } catch (Throwable broken) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", broken);
+            return false;
+        }
+    }
+
+    /** What another task has waiting behind this one in the machine, or null. */
+    private MachineClaims.Behind behindMe(MachineTarget target) {
+        return target == null || behind || target != machine ? null : seenBehind;
+    }
+
     private int notMine(MachineTarget target, ItemKey key) {
         MachineClaims.Behind other = behindMe(target);
         return other == null || !other.key.equals(key) ? 0
@@ -1692,7 +1754,8 @@ public final class ProcessingEngine {
                 if (restoredMachineId.equals(safeId(offer.target)) && samePlace(offer)
                     && (safeMatches(offer.target) || recoverableUnknownType(offer.target))) {
                     Object currentOwner = safeOwner(offer.target);
-                    if (currentOwner == null || Objects.equals(currentOwner, ownerKey)) {
+                    if (currentOwner == null || currentOwner == MachineClaims.KEPT
+                        || Objects.equals(currentOwner, ownerKey)) {
                         if (safeClaim(offer.target)) {
                             rebound = offer;
                             break;
@@ -5296,6 +5359,10 @@ public final class ProcessingEngine {
 
     private void tickStopping() {
         recoverFlowOwned();
+        if (behind) {
+            status = stoppingStatus(); // tickBehind takes ours out of the pile
+            return;
+        }
         if (machine != null) {
             boolean available = safeAvailable(machine);
             if (available) {
@@ -5699,6 +5766,13 @@ public final class ProcessingEngine {
         tag.setTag("problemItem", problemItem == null ? new NBTTagCompound() : RecipeNbt.writeKey(problemItem));
         tag.setBoolean("cancelRequested", cancelRequested);
         tag.setBoolean("windingDown", windingDown);
+        if (seenBehind != null) {
+            NBTTagCompound other = new NBTTagCompound();
+            seenBehind.key.toStack(1)
+                .writeToNBT(other);
+            tag.setTag("behindItem", other);
+            tag.setInteger("behindCount", seenBehind.count);
+        }
         if (behind) {
             tag.setBoolean("behind", true);
         }
@@ -5990,6 +6064,11 @@ public final class ProcessingEngine {
         savedGhostCircuit = ghostSaved ? RecipeNbt.readKey(tag.getCompoundTag("savedGhost")) : null;
         restoredMachineId = tag.getString("machineId");
         behind = tag.getBoolean("behind") && !restoredMachineId.isEmpty();
+        seenClaim = null;
+        ItemStack waiting = tag.hasKey("behindItem") ? ItemStack.loadItemStackFromNBT(tag.getCompoundTag("behindItem"))
+            : null;
+        seenBehind = waiting == null || restoredMachineId.isEmpty() ? null
+            : new MachineClaims.Behind(null, ItemKey.of(waiting), tag.getInteger("behindCount"));
         behindWait = 0;
         int[] place = tag.getIntArray("machinePlace");
         if (place.length == 3) {
@@ -6078,6 +6157,8 @@ public final class ProcessingEngine {
             return;
         }
         leaveBehind();
+        seenBehind = null;
+        seenClaim = null;
         restoreMachineMode(machine);
         restoreGhostSelection(machine);
         try {

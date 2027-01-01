@@ -286,10 +286,10 @@ scc.settings.upgradeParticles.reduced=Reduzido
 scc.settings.upgradeParticles.off=Desligado
 
 # Tags de rede (adição própria deste port)
-scc.gui.tags.title=Etiquetas
+scc.gui.tags.title=Tags
 scc.gui.tags.open.tip=Abrir tags da rede
 scc.gui.tags.list=Tags (ordem = prioridade)
-scc.gui.tags.editor=Etiqueta
+scc.gui.tags.editor=Tag
 scc.gui.tags.none=Selecione uma tag ou adicione uma.
 scc.gui.tags.name=Nome
 scc.gui.tags.rule=Regra
@@ -300,9 +300,9 @@ scc.gui.tags.rule.allow=Permitir
 scc.gui.tags.rule.never=Nunca usar
 scc.gui.tags.rule.keep_items=Manter itens
 scc.gui.tags.rule.keep_tool_uses=Manter usos
-scc.gui.tags.rule.keep_tool_percent=Manter % da ferramenta
+scc.gui.tags.rule.keep_tool_percent=Manter durabilidade
 scc.gui.tags.rule.keep_uses=Manter usos
-scc.gui.tags.rule.keep_percent=Manter % da ferramenta
+scc.gui.tags.rule.keep_percent=Manter durabilidade
 scc.gui.tags.amount=Qtd.
 scc.gui.tags.entries=Entradas
 scc.gui.tags.entry.hint=ferro, mod:id ou ore:nome (- exclui)
@@ -344,9 +344,9 @@ scc.gui.tags.default.ingots=Lingotes
 scc.gui.tags.default.storage=Armazenamento
 scc.tag.rule.never=nunca
 scc.tag.rule.allow=permitir
-scc.tag.rule.keep_items=manter  itens
-scc.tag.rule.keep_tool_uses=manter  usos
-scc.tag.rule.keep_tool_percent=manter % de durabilidade
+scc.tag.rule.keep_items=manter %s itens
+scc.tag.rule.keep_tool_uses=manter %s usos
+scc.tag.rule.keep_tool_percent=manter %s%% da durabilidade
 scc.gui.antenna.anywhere=(qualquer dimensão)
 scc.gui.antenna.hint=Insira um terminal ou um gadget
 scc.gui.antenna.link=Vincular

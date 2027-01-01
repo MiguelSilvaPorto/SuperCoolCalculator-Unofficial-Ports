@@ -2369,7 +2369,9 @@ public final class ProcessingOrderJob {
                 } else {
                     quota = cachedQuota.intValue();
                 }
-                if (held >= quota) {
+                // No machine is left for this order, but it may still wait inside one that does the same work.
+                boolean onlyBehind = held == 0 && quota == 0 && candidates.tierCapacity > 0;
+                if (held >= quota && !onlyBehind) {
                     continue;
                 }
                 if (candidates.free.isEmpty() || slotsById.isEmpty()) {
@@ -2391,7 +2393,8 @@ public final class ProcessingOrderJob {
                         quota = candidates.tierCapacity;
                     }
                     quotaCache.put(key, Integer.valueOf(quota));
-                    if (held >= quota) {
+                    onlyBehind = held == 0 && quota == 0 && candidates.tierCapacity > 0;
+                    if (held >= quota && !onlyBehind) {
                         continue;
                     }
                 }
@@ -2432,8 +2435,8 @@ public final class ProcessingOrderJob {
                         continue;
                     }
                     MachineTarget liveTarget = liveSlot.target;
-                    boolean usable = isUsable(liveTarget, step.recipe);
-                    if (!usable) {
+                    boolean usable = !onlyBehind && isUsable(liveTarget, step.recipe);
+                    if (!usable && !onlyBehind) {
                         // maybe only because a mould of an earlier step of this order is still in there
                         OrderLedger.Parked own = ledger.find(liveSlot);
                         MachineTarget idle = own == null ? null : idleMachineOf(host, own, slots);
