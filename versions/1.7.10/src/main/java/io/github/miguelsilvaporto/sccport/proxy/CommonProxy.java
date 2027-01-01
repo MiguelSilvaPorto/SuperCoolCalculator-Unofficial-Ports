@@ -120,5 +120,11 @@ public class CommonProxy {
         io.github.miguelsilvaporto.sccport.cradle.Cradle.init();
         TerminalFluidNetwork.register();
         io.github.miguelsilvaporto.sccport.block.TransferBootstrap.register();
+        io.github.miguelsilvaporto.sccport.achievement.SccAchievements.init();
+        io.github.miguelsilvaporto.sccport.achievement.SccAchievementEvents achievementEvents = new io.github.miguelsilvaporto.sccport.achievement.SccAchievementEvents();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(achievementEvents);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(achievementEvents);
     }
 }

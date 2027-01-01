@@ -701,6 +701,7 @@ public final class CradleCore {
             event(EVENT_IGNITE, world);
             world.playSound("forge_complete", x + 0.5D, y + 2.0D, z + 0.5D, 1.0F, 0.6F + born.ordinal() * 0.1F);
             burst(2, world);
+            world.awardStarLog("cradle");
             world.log("cradle", "ignited a " + born.id() + " at " + x + ", " + y + ", " + z);
         }
     }
@@ -828,6 +829,8 @@ public final class CradleCore {
         toStage(Stage.PULSAR, world);
         event(EVENT_NOVA_HELD, world);
         burst(3, world);
+        world.awardStarLog("supernova");
+        world.awardStarLog("pulsar");
         world.log("cradle", "supernova contained at " + x + ", " + y + ", " + z + " - a pulsar remains");
     }
 
@@ -908,6 +911,7 @@ public final class CradleCore {
             toStage(Stage.BLACK_HOLE, world);
             event(EVENT_COLLAPSE, world);
             burst(4, world);
+            world.awardStarLog("singularity");
             world.log("cradle", "a pulsar collapsed into a black hole at " + x + ", " + y + ", " + z);
         }
     }

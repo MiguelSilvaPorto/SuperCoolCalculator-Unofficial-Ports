@@ -204,6 +204,14 @@ public final class CradleWorldImpl implements CradleWorld {
         SccPort.LOG.info("[{}] {}", area, message);
     }
 
+    @Override
+    public void awardStarLog(String id) {
+        if (world == null || id == null) {
+            return;
+        }
+        io.github.miguelsilvaporto.sccport.cosmos.StarLog.awardNear(world, x, y, z, 32.0D, id);
+    }
+
     // ------------------------------------------------------------------ network
 
     @Override

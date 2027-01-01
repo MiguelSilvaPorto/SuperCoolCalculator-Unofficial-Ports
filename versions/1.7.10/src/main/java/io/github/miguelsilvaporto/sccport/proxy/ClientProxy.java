@@ -196,6 +196,10 @@ public class ClientProxy extends CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(this);
+        io.github.miguelsilvaporto.sccport.client.SccKeyMappings.init();
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new io.github.miguelsilvaporto.sccport.client.SccKeyHandler());
 
         int renderId = RenderingRegistry.getNextAvailableRenderId();
         BlockStorageTerminal.renderId = renderId;

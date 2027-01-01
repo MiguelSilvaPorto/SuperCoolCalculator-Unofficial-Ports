@@ -53,4 +53,9 @@ public interface SkyHarvesterWorld {
     void sync();
 
     boolean watched();
+
+    /** Awards the named Star Log milestone to players near this harvester (no-op if unknown). */
+    default void awardStarLog(String id) {
+        // Default: no world access (tests). Real implementation delegates to StarLog.
+    }
 }

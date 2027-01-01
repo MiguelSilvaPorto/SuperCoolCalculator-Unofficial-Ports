@@ -167,6 +167,9 @@ public class CommandNetwork extends CommandBase {
             }
             return;
         }
+        if (SccExtraCommands.handle(sender, args, operator)) {
+            return;
+        }
         if ("trust".equalsIgnoreCase(args[0]) || "untrust".equalsIgnoreCase(args[0])
             || "rights".equalsIgnoreCase(args[0])) {
             securityCommand(sender, args, operator);

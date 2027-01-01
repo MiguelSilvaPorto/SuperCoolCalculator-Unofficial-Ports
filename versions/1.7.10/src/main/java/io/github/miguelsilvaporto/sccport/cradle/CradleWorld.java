@@ -108,6 +108,11 @@ public interface CradleWorld {
 
     void log(String area, String message);
 
+    /** Awards the named Star Log milestone to players near this cradle (no-op if unknown). */
+    default void awardStarLog(String id) {
+        // Default: no world access (tests). Real implementation delegates to StarLog.
+    }
+
     // ------------------------------------------------------------------ network
 
     boolean hasNetwork();

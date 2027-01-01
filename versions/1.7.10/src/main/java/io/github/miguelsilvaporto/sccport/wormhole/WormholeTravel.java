@@ -491,6 +491,8 @@ public final class WormholeTravel {
         }
         gate.rememberTarget(targetDim, targetX, targetY, targetZ);
         gate.pulse();
+        io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardWormhole(player);
+        io.github.miguelsilvaporto.sccport.cosmos.StarLog.award(player, "wormhole");
         WormholeText
             .say(player, "scc.msg.wormhole.jumped", WormholeText.gateComponent(arrival.label()), Long.valueOf(cost));
         return true;
