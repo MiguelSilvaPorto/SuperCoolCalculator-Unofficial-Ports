@@ -125,6 +125,24 @@ public final class OrderDialog {
         return tree;
     }
 
+    /** Item drawn under the mouse in the order dialog or its craft tree, for the calculator key. */
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        if (!model.isOpen()) {
+            return null;
+        }
+        if (tree.isOpen()) {
+            return tree.itemUnderMouse(mouseX, mouseY);
+        }
+        int x = model.getX();
+        int y = model.getY();
+        if (mouseX >= x + 5 && mouseX < x + 23 && mouseY >= y + 16 && mouseY < y + 34) {
+            ItemKey target = model.getItem();
+            return target == null ? null : target.toStack(1);
+        }
+        ItemKey material = model.materialAt(mouseX, mouseY);
+        return material == null ? null : material.toStack(1);
+    }
+
     private void openTreeAt(ItemKey item, int amount, ItemKey focus) {
         if (item == null) {
             return;

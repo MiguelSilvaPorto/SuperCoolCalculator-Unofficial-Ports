@@ -11,6 +11,7 @@ package io.github.miguelsilvaporto.sccport.order;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.oredict.OreDictionary;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
@@ -46,17 +48,21 @@ public final class OrderTreeBuilder {
     private final Map<ItemKey, Long> missing;
     private final Map<ItemKey, List<CraftStep>> stepsByOutput = new LinkedHashMap<ItemKey, List<CraftStep>>();
     private final Map<FluidKey, List<CraftStep>> stepsByFluidOutput = new LinkedHashMap<FluidKey, List<CraftStep>>();
+    private final Map<CraftStep, Long> remainingStepRuns = new IdentityHashMap<CraftStep, Long>();
     private final Set<ItemKey> expanded = new LinkedHashSet<ItemKey>();
     private final List<ToolDetail> toolDetails;
     private final boolean planPossible;
+    private final boolean includeFluids;
+    private final boolean scopedExpansion;
+    private final Map<FluidKey, Long> missingFluids;
     private int nodes;
 
     private OrderTreeBuilder(RecipeSource source, RecipeChoices choices, CraftPlan plan, Map<ItemKey, Long> stock) {
-        this(source, choices, RecipeRules.EMPTY, plan, stock);
+        this(source, choices, RecipeRules.EMPTY, plan, stock, false);
     }
 
     private OrderTreeBuilder(RecipeSource source, RecipeChoices choices, RecipeRules rules, CraftPlan plan,
-        Map<ItemKey, Long> stock) {
+        Map<ItemKey, Long> stock, boolean includeFluids) {
         this.source = source;
         this.choices = choices == null ? RecipeChoices.NONE : choices;
         this.rules = rules == null ? RecipeRules.EMPTY : rules;
@@ -65,6 +71,9 @@ public final class OrderTreeBuilder {
         this.missing = plan == null ? Collections.<ItemKey, Long>emptyMap() : plan.getMissingItems();
         this.toolDetails = plan == null ? Collections.<ToolDetail>emptyList() : plan.getToolDetails();
         this.planPossible = plan != null && plan.isPossible();
+        this.includeFluids = includeFluids;
+        this.scopedExpansion = includeFluids;
+        this.missingFluids = plan == null ? Collections.<FluidKey, Long>emptyMap() : plan.getMissingFluids();
         if (plan != null) {
             for (CraftStep step : plan.getSteps()) {
                 if (step == null || step.getRecipe() == null) {
@@ -92,6 +101,7 @@ public final class OrderTreeBuilder {
                     stepsByOutput.put(output, list);
                 }
                 list.add(step);
+                remainingStepRuns.put(step, Long.valueOf(Math.max(0L, step.getTimes())));
             }
         }
     }
@@ -103,11 +113,17 @@ public final class OrderTreeBuilder {
 
     public static OrderTreeData build(int nonce, ItemStack targetStack, int amount, CraftPlan plan,
         Map<ItemKey, Long> planningStock, RecipeSource source, RecipeChoices choices, RecipeRules rules) {
+        return build(nonce, targetStack, amount, plan, planningStock, source, choices, rules, false);
+    }
+
+    public static OrderTreeData build(int nonce, ItemStack targetStack, int amount, CraftPlan plan,
+        Map<ItemKey, Long> planningStock, RecipeSource source, RecipeChoices choices, RecipeRules rules,
+        boolean includeFluids) {
         ItemKey target = ItemKey.of(targetStack);
         if (target == null || source == null) {
             return OrderTreeData.failed(nonce, target, amount, OrderKeys.REASON_FAILED);
         }
-        OrderTreeBuilder builder = new OrderTreeBuilder(source, choices, rules, plan, planningStock);
+        OrderTreeBuilder builder = new OrderTreeBuilder(source, choices, rules, plan, planningStock, includeFluids);
         OrderTreeData.Node root = builder.buildNode(target, Math.max(1, amount), true, false, null, false, false, 0);
         if (root == null) {
             return OrderTreeData.failed(nonce, target, amount, OrderKeys.REASON_FAILED);
@@ -173,7 +189,7 @@ public final class OrderTreeBuilder {
         if (item == null) {
             return null;
         }
-        if (nodes >= OrderLimits.MAX_TREE_NODES) {
+        if (nodes >= OrderLimits.MAX_TREE_NODES || choices.isBase(item)) {
             return leaf(
                 item,
                 safeAmount,
@@ -259,11 +275,12 @@ public final class OrderTreeBuilder {
                 0,
                 0);
         }
-        long totalRuns = 0L;
-        for (CraftStep step : steps) {
-            totalRuns = saturatedAdd(totalRuns, step.getTimes());
+        long totalRuns = runsForSteps(steps, amount);
+        boolean repeat = scopedExpansion ? expanded.contains(item) : !expanded.add(item);
+        boolean opened = scopedExpansion && !repeat && depth < MAX_DEPTH;
+        if (opened) {
+            expanded.add(item);
         }
-        boolean repeat = !expanded.add(item);
         String fixedId = choices.fixedRecipe(item);
         String networkPick = rules.preferredRecipe(item);
         boolean fixedRecipe = fixedId != null && fixedId.equals(recipe.getId())
@@ -294,23 +311,27 @@ public final class OrderTreeBuilder {
         if (steps.size() > 1) {
             List<OrderTreeData.Node> parts = new ArrayList<OrderTreeData.Node>(steps.size());
             int partIndex = 0;
+            long remaining = amount;
+            long allocatedRuns = 0L;
             for (CraftStep step : steps) {
                 partIndex++;
                 CraftRecipe partRecipe = step.getRecipe();
-                if (partRecipe == null) {
+                if (partRecipe == null || remaining <= 0L) {
                     continue;
                 }
-                long perRun = partRecipe.isSelfConsuming() && partRecipe.netGainPerRun() > 0L
-                    ? partRecipe.netGainPerRun()
-                    : Math.max(1L, partRecipe.getOutputCount());
-                long partAmount = saturatedMultiply(perRun, step.getTimes());
-                List<OrderTreeData.Node> partChildren = buildRecipeChildren(
-                    partRecipe,
-                    step.getTimes(),
-                    step,
-                    depth + 1);
+                long budget = remainingRuns(step);
+                if (budget <= 0L) {
+                    continue;
+                }
+                long capacity = saturatedMultiply(perRun(partRecipe), budget);
+                long partAmount = Math.min(remaining, Math.max(1L, capacity));
+                long partRuns = Math.min(runsForAmount(partRecipe, partAmount), budget);
+                remainingStepRuns.put(step, Long.valueOf(budget - partRuns));
+                List<OrderTreeData.Node> partChildren = buildRecipeChildren(partRecipe, partRuns, step, depth + 1);
                 boolean partFixed = fixedId != null && fixedId.equals(partRecipe.getId())
                     || networkPick != null && networkPick.equals(partRecipe.getId());
+                allocatedRuns = saturatedAdd(allocatedRuns, partRuns);
+                remaining -= partAmount;
                 parts.add(
                     new OrderTreeData.Node(
                         item,
@@ -318,7 +339,7 @@ public final class OrderTreeBuilder {
                         OrderTreeData.NodeKind.CRAFT,
                         partRecipe.getId(),
                         partRecipe.getMachineType(),
-                        step.getTimes(),
+                        partRuns,
                         tool,
                         partFixed,
                         false,
@@ -331,6 +352,10 @@ public final class OrderTreeBuilder {
                         steps.size(),
                         partChildren,
                         0));
+            }
+            totalRuns = allocatedRuns;
+            if (opened) {
+                expanded.remove(item);
             }
             return new OrderTreeData.Node(
                 item,
@@ -352,7 +377,19 @@ public final class OrderTreeBuilder {
                 parts,
                 0);
         }
-        List<OrderTreeData.Node> children = buildRecipeChildren(recipe, first.getTimes(), first, depth + 1);
+        long budget = remainingRuns(first);
+        long runs = Math.min(runsForAmount(recipe, amount), budget);
+        if (runs <= 0L) {
+            if (opened) {
+                expanded.remove(item);
+            }
+            return null;
+        }
+        remainingStepRuns.put(first, Long.valueOf(budget - runs));
+        List<OrderTreeData.Node> children = buildRecipeChildren(recipe, runs, first, depth + 1);
+        if (opened) {
+            expanded.remove(item);
+        }
         return new OrderTreeData.Node(
             item,
             amount,
@@ -480,7 +517,7 @@ public final class OrderTreeBuilder {
         long perRun = chosen.isSelfConsuming() && chosen.netGainPerRun() > 0L ? chosen.netGainPerRun()
             : Math.max(1, chosen.getOutputCount());
         long runs = Math.max(1L, ceilDiv(amount, perRun));
-        boolean repeat = !expanded.add(item);
+        boolean repeat = scopedExpansion ? expanded.contains(item) : !expanded.add(item);
         OrderTreeData.NodeKind kind = root ? OrderTreeData.NodeKind.TARGET : OrderTreeData.NodeKind.CRAFT;
         if (repeat || depth >= MAX_DEPTH) {
             return new OrderTreeData.Node(
@@ -503,7 +540,14 @@ public final class OrderTreeBuilder {
                 Collections.<OrderTreeData.Node>emptyList(),
                 0);
         }
+        boolean opened = scopedExpansion && !repeat && depth < MAX_DEPTH;
+        if (opened) {
+            expanded.add(item);
+        }
         List<OrderTreeData.Node> children = buildRecipeChildren(chosen, runs, null, depth + 1);
+        if (opened) {
+            expanded.remove(item);
+        }
         return new OrderTreeData.Node(
             item,
             amount,
@@ -824,7 +868,9 @@ public final class OrderTreeBuilder {
             long bestUsed = 0L;
             for (Map.Entry<ItemKey, Long> entry : step.getItemsUsed()
                 .entrySet()) {
-                if (entry.getKey() != null && accepted.contains(entry.getKey())
+                if (entry.getKey() != null && ingredient.matches(
+                    entry.getKey()
+                        .toStack(1))
                     && entry.getValue() != null
                     && entry.getValue()
                         .longValue() > bestUsed) {
@@ -920,8 +966,48 @@ public final class OrderTreeBuilder {
     }
 
     private List<CraftRecipe> recipesFor(ItemKey item) {
+        if (item == null) {
+            return Collections.emptyList();
+        }
         List<CraftRecipe> recipes = source.recipesFor(item);
         return recipes == null ? Collections.<CraftRecipe>emptyList() : recipes;
+    }
+
+    private long remainingRuns(CraftStep step) {
+        Long left = remainingStepRuns.get(step);
+        return left == null ? 0L : Math.max(0L, left.longValue());
+    }
+
+    private long runsForSteps(List<CraftStep> steps, long amount) {
+        long runs = 0L;
+        long remaining = amount;
+        for (CraftStep step : steps) {
+            if (step == null || step.getRecipe() == null || remaining <= 0L) {
+                continue;
+            }
+            long capacity = saturatedMultiply(perRun(step.getRecipe()), step.getTimes());
+            long partAmount = Math.min(remaining, Math.max(1L, capacity));
+            runs = saturatedAdd(runs, runsForAmount(step.getRecipe(), partAmount));
+            remaining -= partAmount;
+        }
+        return runs <= 0L ? 1L : runs;
+    }
+
+    private static long perRun(CraftRecipe recipe) {
+        return recipe.isSelfConsuming() && recipe.netGainPerRun() > 0L ? recipe.netGainPerRun()
+            : Math.max(1L, recipe.getOutputCount());
+    }
+
+    private static long runsForAmount(CraftRecipe recipe, long amount) {
+        return Math.max(1L, ceilDiv(Math.max(1L, amount), perRun(recipe)));
+    }
+
+    private static long valueFluid(Map<FluidKey, Long> map, FluidKey key) {
+        if (map == null || key == null) {
+            return 0L;
+        }
+        Long value = map.get(key);
+        return value == null ? 0L : Math.max(0L, value.longValue());
     }
 
     private OrderTreeData.Node leaf(ItemKey item, long amount, OrderTreeData.NodeKind kind, boolean tool,

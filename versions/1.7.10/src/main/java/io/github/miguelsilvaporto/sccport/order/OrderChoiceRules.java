@@ -78,7 +78,7 @@ public final class OrderChoiceRules {
         if (dropped.isEmpty()) {
             return new Pruned(choices, Collections.<Dropped>emptyList());
         }
-        RecipeChoices kept = new RecipeChoices(keptRecipes, choices.fixedIngredients());
+        RecipeChoices kept = new RecipeChoices(keptRecipes, choices.fixedIngredients(), choices.baseItems());
         return new Pruned(kept, dropped);
     }
 

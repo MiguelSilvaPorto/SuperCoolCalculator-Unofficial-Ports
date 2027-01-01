@@ -219,6 +219,7 @@ public final class OrderTreeData {
         public Node withChildren(List<Node> nextChildren, int nextOmitted) {
             return new Node(
                 item,
+                fluid,
                 amount,
                 kind,
                 recipeId,
@@ -241,6 +242,7 @@ public final class OrderTreeData {
         public Node withRecipeCount(int count) {
             return new Node(
                 item,
+                fluid,
                 amount,
                 kind,
                 recipeId,

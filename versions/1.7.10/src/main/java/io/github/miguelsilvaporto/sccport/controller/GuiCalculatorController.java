@@ -20,6 +20,7 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerItemPickerModel;
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerMapView;
@@ -41,7 +42,7 @@ import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
  * XxRonaldxX), CalculatorControllerScreen, UpgradeConfirmPanel, UpgradePriorityPanel and
  * ControllerPowerPanel.
  */
-public class GuiCalculatorController extends SizedScreen {
+public class GuiCalculatorController extends SizedScreen implements ItemUnderMouse {
 
     private static final int W = 230;
     private static final int H = 268;
@@ -757,6 +758,15 @@ public class GuiCalculatorController extends SizedScreen {
             hover ? SccGui.BTN_HOVER_BOT : SccGui.BTN_BOT,
             hover ? SccGui.ACCENT : SccGui.BORDER);
         SccGui.glyph(glyph, rect[0], rect[1], rect[2], rect[3], colour);
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        if (!itemPicker.isOpen()) {
+            return null;
+        }
+        ItemStack stack = itemPicker.hovered(mouseX, mouseY);
+        return stack != null && stack.getItem() != null ? stack.copy() : null;
     }
 
     private void drawItemPicker(int mouseX, int mouseY) {

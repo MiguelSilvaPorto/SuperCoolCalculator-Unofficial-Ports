@@ -138,6 +138,86 @@ public final class OrderTreePanel {
         return picker;
     }
 
+    /** Item drawn under the mouse in the tree header, rows, option menu or recipe picker. */
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        if (!model.isOpen()) {
+            return null;
+        }
+        int left = model.left();
+        int top = model.top();
+        if (picker.isOpen()) {
+            if (inRect(mouseX, mouseY, picker.left() + 5, picker.top() + 1, 18, 18)) {
+                ItemKey item = picker.getItem();
+                return item == null ? null : item.toStack(1);
+            }
+            if (picker.isLoading() || picker.getErrorKey() != null) {
+                return null;
+            }
+            int ax = picker.areaX();
+            int ay = picker.areaY();
+            int aw = picker.areaW();
+            int ah = picker.areaH();
+            if (!inRect(mouseX, mouseY, ax, ay, aw, ah)) {
+                return null;
+            }
+            for (OrderRecipePickerModel.CardLayout layout : picker.cards()) {
+                int cardY = picker.cardY(layout);
+                if (cardY + layout.height() < ay || cardY >= ay + ah) {
+                    continue;
+                }
+                List<OrderRecipeData.Slot> slots = layout.card()
+                    .getSlots();
+                for (int index = 0; index < slots.size(); index++) {
+                    if (picker.slotHovered(layout, index, mouseX, mouseY)) {
+                        ItemKey shown = slots.get(index)
+                            .getShownItem();
+                        return shown == null ? null : shown.toStack(1);
+                    }
+                }
+                if (picker.outputHovered(layout, mouseX, mouseY)) {
+                    ItemKey output = picker.getItem();
+                    return output == null ? null : output.toStack(1);
+                }
+                if (picker.machineHovered(layout, mouseX, mouseY)) {
+                    return machineStack(
+                        layout.card()
+                            .getMachineType());
+                }
+            }
+            return null;
+        }
+        if (model.optionMenuOpen()) {
+            int optionLeft = model.optionLeft();
+            int optionTop = model.optionTop();
+            int optionHeight = model.optionHeight();
+            if (!inRect(mouseX, mouseY, optionLeft, optionTop, OrderTreeModel.OPTION_W, optionHeight)) {
+                return null;
+            }
+            int row = (int) ((mouseY - (optionTop + 2)) / OrderTreeModel.OPTION_ROW);
+            if (row >= 0 && row < model.optionShown()) {
+                OrderTreeModel.OptionEntry entry = model.optionEntry(row);
+                if (entry != null && entry.getKind() == OrderTreeModel.OptionEntry.ITEM && entry.getItem() != null) {
+                    return entry.getItem()
+                        .toStack(1);
+                }
+            }
+            return null;
+        }
+        if (inRect(mouseX, mouseY, left + 5, top + 1, 18, 18)) {
+            ItemKey target = model.getTarget();
+            return target == null ? null : target.toStack(1);
+        }
+        OrderTreeModel.Row row = model.rowAt(mouseX, mouseY);
+        if (row != null && row.node() != null
+            && row.node()
+                .getItem() != null) {
+            return row.node()
+                .getItem()
+                .toStack(1);
+        }
+        return null;
+    }
+
     public void onChanged(Runnable callback) {
         this.onChanged = callback;
     }

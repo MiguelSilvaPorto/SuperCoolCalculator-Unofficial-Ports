@@ -41,6 +41,8 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorNetwork;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorServer;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfigFile;
@@ -324,6 +326,7 @@ public class SccPort {
         io.github.miguelsilvaporto.sccport.tag.TagNetwork.init();
         OrderNetwork.init();
         OrderBookNetwork.init();
+        CalculatorNetwork.init();
         TransferCalculatorNetwork.init();
         ProcessingNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
@@ -386,6 +389,7 @@ public class SccPort {
         VaultStorage.serverStarted(DimensionManager.getWorld(0));
         OrderServer.serverStarted();
         OrderBookServer.serverStarted();
+        CalculatorServer.serverStarted();
         WorkLoad.clear();
         StockLog.clear();
         ProcessingOrders.serverStarted();
@@ -398,6 +402,7 @@ public class SccPort {
     public void serverStopping(FMLServerStoppingEvent event) {
         OrderServer.serverStopping();
         OrderBookServer.serverStopping();
+        CalculatorServer.serverStopping();
         TransferOrders.shutdownShared();
         io.github.miguelsilvaporto.sccport.order.NetworkBuilder.shutdown();
         ProcessingOrders.serverStopping();
@@ -416,6 +421,7 @@ public class SccPort {
         StockLog.clear();
         OrderServer.serverStopping();
         OrderBookServer.serverStopping();
+        CalculatorServer.serverStopping();
         TransferOrders.shutdownShared();
         io.github.miguelsilvaporto.sccport.order.NetworkBuilder.shutdown();
         ProcessingOrders.serverStopping();
@@ -445,6 +451,7 @@ public class SccPort {
             recipeProgress.tick();
             OrderServer.tickServer();
             OrderBookServer.tickServer();
+            CalculatorServer.tickServer();
             ProcessingOrders.tickServer();
             VaultStorage.tickServer();
         }

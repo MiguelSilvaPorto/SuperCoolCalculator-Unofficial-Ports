@@ -189,6 +189,52 @@ public final class RecipePreparer implements RecipeSource {
         }
     }
 
+    /**
+     * Starts a fresh recipe preparation for the running server, optionally deleting the saved
+     * cache file first. Used by the analysis window's Start/Re-analyse and Clear cache actions.
+     */
+    public static boolean restart(boolean clearCache) {
+        synchronized (LOCK) {
+            RecipePreparer existing = CURRENT.get();
+            if (existing == null) {
+                return false;
+            }
+            File cacheFile = existing.cacheFile;
+            if (clearCache && cacheFile != null) {
+                try {
+                    if (cacheFile.exists() && !cacheFile.delete()) {
+                        LOG.warn("Could not delete the recipe cache file {}", cacheFile);
+                    }
+                } catch (SecurityException e) {
+                    LOG.warn("Could not delete the recipe cache file {}", cacheFile, e);
+                }
+            }
+            existing.stop();
+            RecipePreparer created = new RecipePreparer(
+                new LiveRecipeInput(),
+                cacheFile,
+                ItemNames.registry(),
+                LOG,
+                DEFAULT_SETTLE_TICKS,
+                DEFAULT_CHECK_TICKS);
+            CURRENT.set(created);
+            created.start();
+            return true;
+        }
+    }
+
+    /** Stops a running preparation (analysis window Cancel), keeping the index available to restart. */
+    public static boolean cancelCurrent() {
+        synchronized (LOCK) {
+            RecipePreparer existing = CURRENT.get();
+            if (existing == null || existing.state != State.PREPARING) {
+                return false;
+            }
+            existing.stop();
+            return true;
+        }
+    }
+
     /** Stops preparation when the server or single-player world is closing. */
     public static void serverStopping() {
         CraftingRecipeCache.recipesChanged();

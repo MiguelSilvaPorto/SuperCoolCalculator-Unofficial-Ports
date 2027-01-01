@@ -18,6 +18,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.client.StarFx;
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
@@ -40,7 +41,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
  * {@link ModuleActionMessage}.
  */
 @SideOnly(Side.CLIENT)
-public final class StellarModuleScreen extends SizedScreen {
+public final class StellarModuleScreen extends SizedScreen implements ItemUnderMouse {
 
     private static final int ROW_AVAILABLE = 21;
     private static final int ROW_INSTALLED = 40;
@@ -600,6 +601,21 @@ public final class StellarModuleScreen extends SizedScreen {
         if (item != null && stack != null) {
             icons.add(new Icon(stack.copy(), x, y));
         }
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        for (int i = icons.size() - 1; i >= 0; i--) {
+            Icon icon = icons.get(i);
+            if (icon.stack != null && icon.stack.getItem() != null
+                && mouseX >= icon.x
+                && mouseX < icon.x + 18
+                && mouseY >= icon.y
+                && mouseY < icon.y + 18) {
+                return icon.stack.copy();
+            }
+        }
+        return null;
     }
 
     private List<String> tooltipAt(int mouseX, int mouseY, ItemStack gear, EntityPlayer player) {

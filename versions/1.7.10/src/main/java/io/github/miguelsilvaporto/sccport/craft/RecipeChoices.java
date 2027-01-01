@@ -2,7 +2,9 @@ package io.github.miguelsilvaporto.sccport.craft;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -16,7 +18,8 @@ public final class RecipeChoices {
 
     public static final RecipeChoices NONE = new RecipeChoices(
         Collections.<ItemKey, String>emptyMap(),
-        Collections.<String, IngredientChoice>emptyMap());
+        Collections.<String, IngredientChoice>emptyMap(),
+        Collections.<ItemKey>emptySet());
 
     /** Marker written by persistence for an explicit "use any accepted item" choice. */
     public static final String ANY_MARK = "*";
@@ -82,8 +85,14 @@ public final class RecipeChoices {
 
     private final Map<ItemKey, String> recipes;
     private final Map<String, IngredientChoice> ingredients;
+    private final Set<ItemKey> bases;
 
     public RecipeChoices(Map<ItemKey, String> fixedRecipes, Map<String, IngredientChoice> fixedIngredients) {
+        this(fixedRecipes, fixedIngredients, Collections.<ItemKey>emptySet());
+    }
+
+    public RecipeChoices(Map<ItemKey, String> fixedRecipes, Map<String, IngredientChoice> fixedIngredients,
+        Set<ItemKey> fixedBases) {
         Map<ItemKey, String> recipeCopy = new LinkedHashMap<ItemKey, String>();
         if (fixedRecipes != null) {
             for (Map.Entry<ItemKey, String> entry : fixedRecipes.entrySet()) {
@@ -106,8 +115,17 @@ public final class RecipeChoices {
                 ingredientCopy.put(entry.getKey(), entry.getValue());
             }
         }
+        Set<ItemKey> baseCopy = new LinkedHashSet<ItemKey>();
+        if (fixedBases != null) {
+            for (ItemKey item : fixedBases) {
+                if (item != null) {
+                    baseCopy.add(item);
+                }
+            }
+        }
         this.recipes = Collections.unmodifiableMap(recipeCopy);
         this.ingredients = Collections.unmodifiableMap(ingredientCopy);
+        this.bases = Collections.unmodifiableSet(baseCopy);
     }
 
     public static RecipeChoices of(Map<ItemKey, String> fixedRecipes, Map<String, IngredientChoice> fixedIngredients) {
@@ -126,7 +144,21 @@ public final class RecipeChoices {
         } else {
             next.put(item, id);
         }
-        return new RecipeChoices(next, ingredients);
+        return new RecipeChoices(next, ingredients, bases);
+    }
+
+    /** Returns a new object with an item treated as a base resource (not crafted). */
+    public RecipeChoices withBase(ItemKey item, boolean base) {
+        if (item == null) {
+            return this;
+        }
+        Set<ItemKey> next = new LinkedHashSet<ItemKey>(bases);
+        if (base) {
+            next.add(item);
+        } else {
+            next.remove(item);
+        }
+        return new RecipeChoices(recipes, ingredients, next);
     }
 
     /** Returns a new object with an ingredient choice set (null clears it). */
@@ -140,7 +172,7 @@ public final class RecipeChoices {
         } else {
             next.put(ingredientKey, choice);
         }
-        return new RecipeChoices(recipes, next);
+        return new RecipeChoices(recipes, next, bases);
     }
 
     public String fixedRecipe(ItemKey item) {
@@ -167,7 +199,7 @@ public final class RecipeChoices {
     }
 
     public boolean hasChoices() {
-        return !recipes.isEmpty() || !ingredients.isEmpty();
+        return !recipes.isEmpty() || !ingredients.isEmpty() || !bases.isEmpty();
     }
 
     public Map<ItemKey, String> fixedRecipes() {
@@ -176,5 +208,13 @@ public final class RecipeChoices {
 
     public Map<String, IngredientChoice> fixedIngredients() {
         return ingredients;
+    }
+
+    public boolean isBase(ItemKey item) {
+        return item != null && bases.contains(item);
+    }
+
+    public Set<ItemKey> baseItems() {
+        return bases;
     }
 }

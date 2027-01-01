@@ -27,6 +27,7 @@ import org.lwjgl.opengl.GL12;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.guide.Guide;
 import io.github.miguelsilvaporto.sccport.guide.GuideRecipes;
 import io.github.miguelsilvaporto.sccport.guide.GuideSearch;
@@ -37,7 +38,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 
 @SideOnly(Side.CLIENT)
-public final class GuideScreen extends SizedScreen {
+public final class GuideScreen extends SizedScreen implements ItemUnderMouse {
 
     private static final int WANT_W = 352;
     private static final int WANT_H = 220;
@@ -62,6 +63,7 @@ public final class GuideScreen extends SizedScreen {
     private int panelH;
     private String query = "";
     private boolean searchFocused;
+    private ItemStack hoveredItem;
     private boolean searchDirty = true;
     private List<GuideSearch.Doc> searchDocs = Collections.emptyList();
     private String searchLanguage = "";
@@ -212,6 +214,7 @@ public final class GuideScreen extends SizedScreen {
             fontRendererObj.drawString(counter, contentLeft(), top + panelH - 14, SccGui.MUTED);
         }
         SccButton.renderAll(buttons, fontRendererObj, mouseX, mouseY);
+        hoveredItem = hovered == null ? null : hovered.copy();
         if (hovered != null) {
             List<String> tip = hoveredTooltip(hovered);
             SccGui.tooltip(fontRendererObj, tip, mouseX, mouseY, width, height);
@@ -298,6 +301,11 @@ public final class GuideScreen extends SizedScreen {
     private static ItemStack selectedIcon(Guide.Chapter chapter) {
         ItemStack icon = chapter.icon();
         return icon == null ? new ItemStack(io.github.miguelsilvaporto.sccport.guide.GuideIcons.fallback(), 1) : icon;
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        return hoveredItem == null ? null : hoveredItem.copy();
     }
 
     private ItemStack drawChapter(Guide.Chapter chapter, int mouseX, int mouseY) {

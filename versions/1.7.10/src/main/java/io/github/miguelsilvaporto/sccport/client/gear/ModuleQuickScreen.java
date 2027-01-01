@@ -26,6 +26,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.client.StarFx;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
 import io.github.miguelsilvaporto.sccport.gear.GearNetwork;
@@ -35,7 +36,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 
 /** Circular quick menu of the active modules; left click toggles, right click closes. */
 @SideOnly(Side.CLIENT)
-public final class ModuleQuickScreen extends GuiScreen {
+public final class ModuleQuickScreen extends GuiScreen implements ItemUnderMouse {
 
     private static final int HOVER_RADIUS_SQ = 196;
     private List<ModuleHud.Active> entries = new ArrayList<ModuleHud.Active>();
@@ -313,6 +314,18 @@ public final class ModuleQuickScreen extends GuiScreen {
 
     public List<ModuleHud.Active> entries() {
         return entries;
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        if (hovered < 0 || hovered >= entries.size()) {
+            return null;
+        }
+        ModuleHud.Active active = entries.get(hovered);
+        if (active == null || active.module == null) {
+            return null;
+        }
+        return new ItemStack(GearModules.item(active.module));
     }
 
     public int hovered() {

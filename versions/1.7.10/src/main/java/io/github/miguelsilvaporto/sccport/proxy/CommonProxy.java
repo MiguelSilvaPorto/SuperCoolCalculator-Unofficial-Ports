@@ -4,6 +4,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.FMLCommonHandler;
+import io.github.miguelsilvaporto.sccport.calculator.CalculatorAnswerMessage;
 import io.github.miguelsilvaporto.sccport.controller.ControllerSyncMessage;
 import io.github.miguelsilvaporto.sccport.forge.Forge;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
@@ -98,6 +99,9 @@ public class CommonProxy {
 
     /** Client side report trigger; the server proxy has no client file to write. */
     public void handleDiagnosticsReport() {}
+
+    /** Client side cost calculator answer; the server proxy ignores packets. */
+    public void handleCalculatorAnswer(CalculatorAnswerMessage message) {}
 
     public void handleSparkMessage(SparkMessage message) {}
 

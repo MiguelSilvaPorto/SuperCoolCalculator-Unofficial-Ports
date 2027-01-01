@@ -5353,6 +5353,9 @@ public final class CraftPlanner {
         if (key == null) {
             return Collections.emptyList();
         }
+        if (choices.isBase(key)) {
+            return Collections.emptyList();
+        }
         if (rules.isEmpty() && !choices.hasFixedRecipes()) {
             return recipesFor(key);
         }

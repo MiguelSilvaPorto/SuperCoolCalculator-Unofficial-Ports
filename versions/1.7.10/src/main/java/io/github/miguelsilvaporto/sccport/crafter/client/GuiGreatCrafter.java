@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.crafter.ContainerGreatCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterText;
@@ -22,7 +23,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** 176×170 Great Crafter window adapted from 1.7.3 client/screen/GreatCrafterScreen.java. */
 @SideOnly(Side.CLIENT)
-public class GuiGreatCrafter extends SccContainerScreen<ContainerGreatCrafter> {
+public class GuiGreatCrafter extends SccContainerScreen<ContainerGreatCrafter> implements ItemUnderMouse {
 
     private static final int LIST_X = 8;
     private static final int LIST_Y = 46;
@@ -40,6 +41,27 @@ public class GuiGreatCrafter extends SccContainerScreen<ContainerGreatCrafter> {
         this.ySize = ContainerGreatCrafter.HEIGHT;
         this.titleLabelX = 8;
         this.titleLabelY = 4;
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        TileEntityGreatCrafter tile = tile();
+        if (tile == null) {
+            return null;
+        }
+        int relX = mouseX - guiLeft;
+        int relY = mouseY - guiTop;
+        int row = (relY - LIST_Y) / ROW_H;
+        if (relX < LIST_X || relX > LIST_X + LIST_W || relY < LIST_Y || row < 0 || row >= VISIBLE_ROWS) {
+            return null;
+        }
+        List<CrafterJobView> views = tile.views();
+        int index = scroll + row;
+        if (index < 0 || index >= views.size()) {
+            return null;
+        }
+        return views.get(index)
+            .result();
     }
 
     private TileEntityGreatCrafter tile() {

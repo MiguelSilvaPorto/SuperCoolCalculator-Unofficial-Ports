@@ -51,7 +51,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierUpgrades;
 
 @SideOnly(Side.CLIENT)
-public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMenu> {
+public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMenu> implements ItemUnderMouse {
 
     private static final int IMAGE_W = 196;
     private static final int IMAGE_H = 206;
@@ -545,6 +545,27 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
     // ---------------------------------------------------------------------------------------------
     // Geometry
     // ---------------------------------------------------------------------------------------------
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        int field = fieldAt(mouseX, mouseY);
+        if (field < 0) {
+            return null;
+        }
+        ItemKey key = null;
+        if (field < 9) {
+            key = draft.ingredient(inPage * 9 + field);
+        } else if (field == 100) {
+            key = draft.mainItem();
+        } else if (field >= 110 && field < 110 + CustomRecipeDraft.MAX_BYPRODUCTS) {
+            key = draft.byproductItem(field - 110);
+        }
+        if (key == null) {
+            return null;
+        }
+        ItemStack stack = key.toStack(1);
+        return stack != null && stack.getItem() != null ? stack : null;
+    }
 
     private int fieldAt(int mouseX, int mouseY) {
         int lx = mouseX - guiLeft;

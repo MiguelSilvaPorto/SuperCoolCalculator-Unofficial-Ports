@@ -29,6 +29,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.logic.LogicItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
@@ -38,7 +39,7 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 
 /** Full-screen picker of every item and fluid of the game, for the Logic and the Processing Calculator. */
 @SideOnly(Side.CLIENT)
-public final class LogicItemPickerScreen extends SizedScreen {
+public final class LogicItemPickerScreen extends SizedScreen implements ItemUnderMouse {
 
     public interface Pick {
 
@@ -351,6 +352,16 @@ public final class LogicItemPickerScreen extends SizedScreen {
             SccGui.tooltip(fontRendererObj, tip, mouseX, mouseY, width, height);
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        int index = slotAt(mouseX, mouseY);
+        if (index < 0 || index >= shown.size()) {
+            return null;
+        }
+        ItemStack icon = shown.get(index).icon;
+        return icon != null && icon.getItem() != null ? icon.copy() : null;
     }
 
     private int slotAt(int mouseX, int mouseY) {

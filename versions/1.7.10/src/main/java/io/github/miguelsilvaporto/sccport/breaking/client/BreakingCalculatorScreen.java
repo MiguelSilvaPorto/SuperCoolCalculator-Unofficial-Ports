@@ -29,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.breaking.BreakingClientState;
 import io.github.miguelsilvaporto.sccport.breaking.BreakingFilters;
 import io.github.miguelsilvaporto.sccport.breaking.BreakingNetwork;
 import io.github.miguelsilvaporto.sccport.breaking.BreakingOverdrive;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
@@ -41,7 +42,8 @@ import io.github.miguelsilvaporto.sccport.tier.TierUpgrades;
 
 /** Client window of the Breaking Calculator. */
 @SideOnly(Side.CLIENT)
-public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingCalculatorMenu> {
+public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingCalculatorMenu>
+    implements ItemUnderMouse {
 
     private static final int IMAGE_W = BreakingCalculatorMenu.WIDTH;
     private static final int IMAGE_H = BreakingCalculatorMenu.HEIGHT;
@@ -532,6 +534,20 @@ public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingC
             return SccGui.WARN;
         }
         return SccGui.MUTED;
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        int slot = filterAt(mouseX, mouseY);
+        if (slot < 0) {
+            return null;
+        }
+        String entry = filter(slot);
+        if (entry == null) {
+            return null;
+        }
+        ItemStack icon = BreakingFilters.iconStack(entry);
+        return icon != null && icon.getItem() != null ? icon.copy() : null;
     }
 
     private int filterAt(int mouseX, int mouseY) {

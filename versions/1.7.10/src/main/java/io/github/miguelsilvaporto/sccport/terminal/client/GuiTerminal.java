@@ -34,6 +34,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentLine;
 import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
@@ -85,7 +86,7 @@ import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /** Client-only screen of the storage terminal, styled like the original 1.7.3 terminal. */
 @SideOnly(Side.CLIENT)
-public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implements TerminalScreens.Tracked {
+public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implements TerminalScreens.Tracked, ItemUnderMouse {
 
     private static final int SEARCH_X = TerminalLayout.SEARCH_X;
     private static final int SEARCH_Y = TerminalLayout.SEARCH_Y;
@@ -121,7 +122,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private final SccButton worldButton;
     private final TerminalPins pins;
     private final TerminalPinRow pinRow = new TerminalPinRow();
-    private final OrderDialog orderDialog;
+    protected final OrderDialog orderDialog;
     private final HoleDialog holeDialog;
     private final RecentOrdersScreen.Picker recentPicker = new RecentOrdersScreen.Picker() {
 
@@ -993,6 +994,49 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         }
         Slot slot = findPlayerSlot(mouseX, mouseY);
         return slot == null ? null : slot.getStack();
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        if (orderDialog.isOpen()) {
+            return orderDialog.itemUnderMouse(mouseX, mouseY);
+        }
+        if (modalOpen()) {
+            return null;
+        }
+        int localX = mouseX - guiLeft;
+        int localY = mouseY - guiTop;
+        int recent = recentIndexAt(localX, localY);
+        if (recent >= 0 && recent < recentLines.size()) {
+            ItemKey key = recentLines.get(recent)
+                .getKey();
+            if (key != null) {
+                return key.toStack(1);
+            }
+        }
+        int pin = pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + pinRowY());
+        if (pin >= 0) {
+            ItemKey pinned = pinRow.keyAt(pin);
+            if (pinned != null) {
+                return pinned.toStack(1);
+            }
+        }
+        TerminalCell cell = getHoveredCell(mouseX, mouseY);
+        if (cell != null && cell.item() != null
+            && cell.item()
+                .getKey() != null) {
+            return cell.item()
+                .getKey()
+                .toStack(1);
+        }
+        Slot playerSlot = findPlayerSlot(mouseX, mouseY);
+        if (playerSlot != null && playerSlot.getStack() != null
+            && playerSlot.getStack()
+                .getItem() != null) {
+            return playerSlot.getStack()
+                .copy();
+        }
+        return null;
     }
 
     private Slot findPlayerSlot(int mouseX, int mouseY) {

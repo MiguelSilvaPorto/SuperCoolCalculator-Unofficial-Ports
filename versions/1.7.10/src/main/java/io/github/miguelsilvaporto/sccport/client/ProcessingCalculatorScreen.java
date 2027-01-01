@@ -60,7 +60,8 @@ import io.github.miguelsilvaporto.sccport.tier.client.MachineTierTab;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 
 @SideOnly(Side.CLIENT)
-public final class ProcessingCalculatorScreen extends SccContainerScreen<ProcessingCalculatorMenu> {
+public final class ProcessingCalculatorScreen extends SccContainerScreen<ProcessingCalculatorMenu>
+    implements ItemUnderMouse {
 
     private static final int IMAGE_W = ProcessingCalculatorLayout.WIDTH;
     private static final int IMAGE_H = ProcessingCalculatorLayout.HEIGHT;
@@ -851,6 +852,30 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             }
         }
         return -1;
+    }
+
+    @Override
+    public ItemStack itemUnderMouse(int mouseX, int mouseY) {
+        if (tab == TAB_MAIN) {
+            int slot = recipeSlotAt(mouseX, mouseY);
+            RecipeBook book = recipes();
+            TaughtRecipe recipe = slot >= 0 && book != null ? book.get(slot) : null;
+            if (recipe != null && recipe.output() != null) {
+                ItemStack out = recipe.output()
+                    .toStack(1);
+                if (out != null && out.getItem() != null) {
+                    return out;
+                }
+            }
+            int module = moduleSlotAt(mouseX, mouseY);
+            if (module >= 0 && module < MODULE_BITS.length) {
+                int bit = MODULE_BITS[module];
+                if (ProcessingModules.isRegistered(bit)) {
+                    return new ItemStack(ProcessingModules.item(bit), 1);
+                }
+            }
+        }
+        return null;
     }
 
     private static String tabKey(int index) {

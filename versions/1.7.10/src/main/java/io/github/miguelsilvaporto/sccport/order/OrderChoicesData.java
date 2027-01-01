@@ -75,6 +75,8 @@ public final class OrderChoicesData extends WorldSavedData {
             .size()
             + choices.fixedIngredients()
                 .size()
+            + choices.baseItems()
+                .size()
             <= MAX_CHOICES_PER_PLAYER;
     }
 
@@ -96,7 +98,9 @@ public final class OrderChoicesData extends WorldSavedData {
         if (previous != null && previous.fixedRecipes()
             .equals(safe.fixedRecipes())
             && previous.fixedIngredients()
-                .equals(safe.fixedIngredients())) {
+                .equals(safe.fixedIngredients())
+            && previous.baseItems()
+                .equals(safe.baseItems())) {
             return;
         }
         byPlayer.put(player, safe);
@@ -117,6 +121,14 @@ public final class OrderChoicesData extends WorldSavedData {
         }
         RecipeChoices current = choices(player);
         setChoices(player, current.withIngredient(ingredientKey, choice));
+    }
+
+    public void setBase(String player, ItemKey item, boolean base) {
+        if (player == null || item == null) {
+            return;
+        }
+        RecipeChoices current = choices(player);
+        setChoices(player, current.withBase(item, base));
     }
 
     /** Removes fixed recipes that no longer exist in the current recipe source. */
@@ -189,7 +201,25 @@ public final class OrderChoicesData extends WorldSavedData {
                     // Skip one malformed choice.
                 }
             }
-            RecipeChoices choices = new RecipeChoices(recipes, ingredients);
+            java.util.Set<ItemKey> bases = new java.util.LinkedHashSet<ItemKey>();
+            NBTTagList baseList = entry.getTagList("bases", 10);
+            for (int j = 0; j < baseList.tagCount()
+                && recipes.size() + ingredients.size() + bases.size() < MAX_CHOICES_PER_PLAYER; j++) {
+                NBTTagCompound row = baseList.getCompoundTagAt(j);
+                String encoded = row.getString("k");
+                if (encoded == null || encoded.isEmpty() || encoded.length() > 65536) {
+                    continue;
+                }
+                try {
+                    ItemKey key = codec.decode(encoded);
+                    if (key != null) {
+                        bases.add(key);
+                    }
+                } catch (RuntimeException ignored) {
+                    // Skip one malformed base choice.
+                }
+            }
+            RecipeChoices choices = new RecipeChoices(recipes, ingredients, bases);
             if (choices.hasChoices()) {
                 byPlayer.put(who, choices);
             }
@@ -251,9 +281,23 @@ public final class OrderChoicesData extends WorldSavedData {
                     break;
                 }
             }
-            if (recipes.tagCount() > 0 || ingredients.tagCount() > 0) {
+            NBTTagList bases = new NBTTagList();
+            for (ItemKey item : choices.baseItems()) {
+                String encoded = codec.encode(item);
+                if (encoded == null || encoded.isEmpty() || encoded.length() > 65536) {
+                    continue;
+                }
+                NBTTagCompound row = new NBTTagCompound();
+                row.setString("k", encoded);
+                bases.appendTag(row);
+                if (bases.tagCount() >= MAX_CHOICES_PER_PLAYER) {
+                    break;
+                }
+            }
+            if (recipes.tagCount() > 0 || ingredients.tagCount() > 0 || bases.tagCount() > 0) {
                 playerTag.setTag("recipes", recipes);
                 playerTag.setTag("ingredients", ingredients);
+                playerTag.setTag("bases", bases);
                 players.appendTag(playerTag);
             }
         }
