@@ -31,6 +31,7 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.order.BlueprintFiles;
 import io.github.miguelsilvaporto.sccport.order.BlueprintMaterials;
@@ -47,7 +48,7 @@ import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 /** Blueprint import window: pick a file, paste a list or read the network's needs. */
 @SideOnly(Side.CLIENT)
-public final class BlueprintScreen extends GuiScreen {
+public final class BlueprintScreen extends SizedScreen {
 
     private static final int MAX_FILES = 300;
     private static final int MAX_DEPTH = 3;
@@ -136,6 +137,11 @@ public final class BlueprintScreen extends GuiScreen {
                 .displayGuiScreen(
                     new BlueprintScreen(list, terminal.terminalX(), terminal.terminalY(), terminal.terminalZ()));
         }
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override

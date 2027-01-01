@@ -203,6 +203,10 @@ public class ClientProxy extends CommonProxy {
         int transferId = RenderingRegistry.getNextAvailableRenderId();
         BlockTransferCalculator.renderId = transferId;
         RenderingRegistry.registerBlockHandler(new TransferCalculatorRenderer(transferId));
+        int processingId = RenderingRegistry.getNextAvailableRenderId();
+        io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator.modelRenderId = processingId;
+        RenderingRegistry.registerBlockHandler(
+            new io.github.miguelsilvaporto.sccport.client.ProcessingCalculatorRenderer(processingId));
         int wallProcessingId = RenderingRegistry.getNextAvailableRenderId();
         io.github.miguelsilvaporto.sccport.processing.BlockWallProcessingCalculator.renderId = wallProcessingId;
         RenderingRegistry.registerBlockHandler(
@@ -242,6 +246,7 @@ public class ClientProxy extends CommonProxy {
             .register(jobToast);
         MinecraftForge.EVENT_BUS.register(jobToast);
         MinecraftForge.EVENT_BUS.register(new JobLocate());
+        MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.terminal.client.LocateOverlay());
         MinecraftForge.EVENT_BUS.register(new ChatNumberClient());
     }
 
@@ -543,6 +548,18 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleLocate(
+        final io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                io.github.miguelsilvaporto.sccport.terminal.client.LocateOverlay.receive(message);
+            }
+        });
+    }
+
+    @Override
     public void handleMachineOverview(final MachineOverviewReplyMessage message) {
         onClientThread(new Runnable() {
 
@@ -668,6 +685,7 @@ public class ClientProxy extends CommonProxy {
         io.github.miguelsilvaporto.sccport.diagnostics.SccLog.flush(500L);
         JobToast.reset();
         JobLocate.clear();
+        io.github.miguelsilvaporto.sccport.terminal.client.LocateOverlay.clear();
     }
 
     @SubscribeEvent

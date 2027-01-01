@@ -25,6 +25,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.cosmos.StarLog;
 import io.github.miguelsilvaporto.sccport.cosmos.StarLogLayout;
 import io.github.miguelsilvaporto.sccport.cosmos.StarStats;
@@ -34,7 +35,7 @@ import io.github.miguelsilvaporto.sccport.window.TextFit;
 import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 @SideOnly(Side.CLIENT)
-class GuiStarLog extends GuiScreen {
+class GuiStarLog extends SizedScreen {
 
     private static final int ROW = 24;
     private static final int HEAD = 48;
@@ -55,6 +56,11 @@ class GuiStarLog extends GuiScreen {
 
     GuiStarLog() {
         this.statsTab = lastStats;
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override

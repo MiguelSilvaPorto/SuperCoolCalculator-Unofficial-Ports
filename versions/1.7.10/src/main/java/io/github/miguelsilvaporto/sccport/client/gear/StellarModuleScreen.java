@@ -18,6 +18,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.client.StarFx;
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
@@ -39,7 +40,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccSounds;
  * {@link ModuleActionMessage}.
  */
 @SideOnly(Side.CLIENT)
-public final class StellarModuleScreen extends GuiScreen {
+public final class StellarModuleScreen extends SizedScreen {
 
     private static final int ROW_AVAILABLE = 21;
     private static final int ROW_INSTALLED = 40;
@@ -102,6 +103,11 @@ public final class StellarModuleScreen extends GuiScreen {
     private ItemStack stack() {
         EntityPlayer player = mc == null ? null : mc.thePlayer;
         return player == null ? null : GearScreens.stack(player, where);
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override

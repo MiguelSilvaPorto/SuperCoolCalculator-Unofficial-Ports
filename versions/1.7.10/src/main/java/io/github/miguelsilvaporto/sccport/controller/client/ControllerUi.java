@@ -25,6 +25,7 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.StandingOrders;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
@@ -100,6 +101,9 @@ public final class ControllerUi {
     public static String machineName(String machineType) {
         if (machineType == null || machineType.isEmpty()) {
             return tr("tile.calculation_crafter.name", "Calculation Crafter");
+        }
+        if (CraftRecipe.AE2_TYPE.equals(machineType)) {
+            return tr("scc_processing.machine.ae2", "AE2 network");
         }
         try {
             Object block = Block.blockRegistry.getObject(machineType);

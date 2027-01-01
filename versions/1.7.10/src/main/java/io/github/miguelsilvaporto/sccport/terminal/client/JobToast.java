@@ -85,6 +85,11 @@ public final class JobToast {
         return failed || JobNoticeSettings.ALL.equals(level);
     }
 
+    /** Height that the box takes in the top right now, 0 when none is shown; other notices go below it. */
+    public static int room() {
+        return shown == null || System.currentTimeMillis() - shownAt >= SHOW_MILLIS ? 0 : H + 4;
+    }
+
     public static JobToastMessage last() {
         return last;
     }

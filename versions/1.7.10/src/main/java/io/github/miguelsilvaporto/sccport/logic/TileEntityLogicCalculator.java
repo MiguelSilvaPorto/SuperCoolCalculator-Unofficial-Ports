@@ -1782,7 +1782,8 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         }
         ExecutionResult result;
         try {
-            result = CraftExecutor.execute(craftPlan, view, new NetworkFluidStore(new NetworkFluids(view)));
+            result = CrafterOrderRouting.lacksCrafter(worldObj, view, craftPlan) ? null
+                : CraftExecutor.execute(craftPlan, view, new NetworkFluidStore(new NetworkFluids(view)));
         } catch (RuntimeException error) {
             LOG.warn("Logic order execution failed", error);
             result = null;
@@ -2305,5 +2306,12 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
             return positive ? Long.MAX_VALUE : Long.MIN_VALUE;
         }
         return result;
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

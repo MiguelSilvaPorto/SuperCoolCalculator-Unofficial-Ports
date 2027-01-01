@@ -103,10 +103,30 @@ final class ControllerText {
             fallback = "Cables";
         } else if ("storage".equals(groupId)) {
             fallback = "Storage";
-        } else if ("machines".equals(groupId)) {
-            fallback = "Machines";
+        } else if ("terminals".equals(groupId)) {
+            fallback = "Terminals";
+        } else if ("wireless".equals(groupId)) {
+            fallback = "Wireless";
+        } else if ("logistics".equals(groupId)) {
+            fallback = "Logistics";
+        } else if ("harvesters".equals(groupId)) {
+            fallback = "Sky Harvesters";
+        } else if ("distributor".equals(groupId)) {
+            fallback = "Stellar Distributor";
+        } else if ("charging".equals(groupId)) {
+            fallback = "Charging";
+        } else if ("export".equals(groupId)) {
+            fallback = "Export";
+        } else if ("forge".equals(groupId)) {
+            fallback = "Star Forge";
         } else if ("accelerators".equals(groupId)) {
             fallback = "Job Accelerators";
+        } else if ("machines".equals(groupId)) {
+            fallback = "Machines";
+        } else if ("crafters".equals(groupId)) {
+            fallback = "Crafters";
+        } else if ("defense".equals(groupId)) {
+            fallback = "Defense";
         } else if ("other".equals(groupId)) {
             fallback = "Other";
         } else {

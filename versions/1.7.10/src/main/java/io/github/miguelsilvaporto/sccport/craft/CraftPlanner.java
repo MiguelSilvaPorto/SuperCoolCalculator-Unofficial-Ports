@@ -2293,7 +2293,7 @@ public final class CraftPlanner {
                 }
                 comparing = wasComparing;
                 if (made.isSuccess()) {
-                    Quality quality = quality(made.state).withRank(rules.recipeRank(key, recipe));
+                    Quality quality = quality(made.state).withRank(rankWithFlow(recipe, rules.recipeRank(key, recipe)));
                     if (bestQuality == null || quality.betterThan(bestQuality)) {
                         bestState = made.state;
                         bestQuality = quality;
@@ -2762,8 +2762,8 @@ public final class CraftPlanner {
             }
         }
         Collections.sort(result, (first, second) -> {
-            int firstRank = rules.recipeRank(key, first);
-            int secondRank = rules.recipeRank(key, second);
+            int firstRank = rankWithFlow(first, rules.recipeRank(key, first));
+            int secondRank = rankWithFlow(second, rules.recipeRank(key, second));
             if (firstRank != secondRank) {
                 return Integer.compare(firstRank, secondRank);
             }
@@ -3230,6 +3230,17 @@ public final class CraftPlanner {
             ItemKey key = ItemKey.of(pattern);
             if (key != null && !candidates.contains(key)) {
                 candidates.add(key);
+            }
+            if (!collecting && template.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
+                // "Planks of any kind" can be made of birch too when there is no oak.
+                for (CraftRecipe recipe : recipesMatching(template)) {
+                    ItemKey kind = recipe.getOutputKey();
+                    if (candidates.size() < MAX_KINDS && kind != null
+                        && reachable.contains(kind)
+                        && !candidates.contains(kind)) {
+                        candidates.add(kind);
+                    }
+                }
             }
         }
         if (!collecting && candidates.size() > 1 && preferred.isEmpty()) {
@@ -4837,8 +4848,8 @@ public final class CraftPlanner {
             }
             final State empty = new State();
             Collections.sort(list, (first, second) -> {
-                int firstRank = rules.recipeRank(key, first);
-                int secondRank = rules.recipeRank(key, second);
+                int firstRank = rankWithFlow(first, rules.recipeRank(key, first));
+                int secondRank = rankWithFlow(second, rules.recipeRank(key, second));
                 if (firstRank != secondRank) {
                     return Integer.compare(firstRank, secondRank);
                 }
@@ -4959,7 +4970,7 @@ public final class CraftPlanner {
                     if (recipe == null || recipe.getOutputCount() <= 0) {
                         continue;
                     }
-                    int rank = rules.recipeRank(key, recipe);
+                    int rank = rankWithFlow(recipe, rules.recipeRank(key, recipe));
                     double score = recipeLowerBoundPerRun(recipe, empty) / (double) recipe.getOutputCount();
                     if (chosen == null || rank < chosenRank
                         || rank == chosenRank && (score < chosenScore
@@ -5345,6 +5356,9 @@ public final class CraftPlanner {
         }
         return null;
     }
+
+    /** So many kinds of one slot are tried at most. */
+    private static final int MAX_KINDS = 24;
 
     private List<CraftRecipe> recipesMatchingChoice(ItemStack pattern) {
         List<CraftRecipe> all = recipesMatching(pattern);
@@ -6517,7 +6531,7 @@ public final class CraftPlanner {
                 betterWork = Math.min(betterWork, beforeBetter);
                 continue;
             }
-            Quality candidate = quality(made.state).withRank(rules.recipeRank(recipe.getOutputKey(), recipe));
+            Quality candidate = quality(made.state).withRank(rankWithFlow(recipe, rules.recipeRank(recipe.getOutputKey(), recipe)));
             if (bestQuality == null || candidate.betterThan(bestQuality)) {
                 bestState = made.state;
                 bestQuality = candidate;
@@ -6621,8 +6635,8 @@ public final class CraftPlanner {
                 }
                 final State empty = new State();
                 Collections.sort(ordered, (first, second) -> {
-                    int firstRank = rules.recipeRank(first.getOutputKey(), first);
-                    int secondRank = rules.recipeRank(second.getOutputKey(), second);
+                    int firstRank = rankWithFlow(first, rules.recipeRank(first.getOutputKey(), first));
+                    int secondRank = rankWithFlow(second, rules.recipeRank(second.getOutputKey(), second));
                     if (firstRank != secondRank) {
                         return Integer.compare(firstRank, secondRank);
                     }
@@ -7797,6 +7811,21 @@ public final class CraftPlanner {
         static Failure of(PlanProblem problem, String message) {
             return new Failure(problem, false, null, message);
         }
+    }
+
+    /** Recipes nobody put in order share this rank; the room below it is for a negative priority. */
+    private static final int UNRANKED = Integer.MAX_VALUE - 1000;
+
+    /** Rank of a recipe with the player's own priority: above 0 it goes first, below 0 last. */
+    static int rankWithFlow(CraftRecipe recipe, int rank) {
+        int base = Math.min(rank, UNRANKED);
+        int priority = recipe == null || recipe.getFlow() == null ? 0
+            : recipe.getFlow()
+                .priority();
+        if (priority == 0) {
+            return base;
+        }
+        return priority > 0 ? base - (30 + 3 * priority) : base - 3 * priority;
     }
 
     private static final class Quality {

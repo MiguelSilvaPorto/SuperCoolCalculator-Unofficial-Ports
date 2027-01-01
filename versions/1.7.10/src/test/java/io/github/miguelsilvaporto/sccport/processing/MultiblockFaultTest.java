@@ -1076,7 +1076,7 @@ class MultiblockFaultTest {
             engine.setFluidStore(tanks);
             if (random.nextBoolean()) {
                 ProcessingSettings settings = new ProcessingSettings();
-                settings.setRepeatSame(true);
+                settings.setBatchMultiplier(2);
                 engine.applySettings(settings);
                 plant.controller.meta.parallel = 2;
             }

@@ -11,6 +11,7 @@ import net.minecraft.util.StatCollector;
 
 import org.lwjgl.opengl.GL11;
 
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.client.SccButton;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
@@ -23,7 +24,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarGear;
  * client/gear/StellarGearScreen.java and ExoScreen.java. Opened by sneak + use or by the
  * settings hook; every click is applied locally and sent to the server for the real check.
  */
-public final class StellarGearScreen extends GuiScreen {
+public final class StellarGearScreen extends SizedScreen {
 
     private final int where;
     private final GearPanel panel = new GearPanel();
@@ -51,6 +52,11 @@ public final class StellarGearScreen extends GuiScreen {
     private ItemStack stack() {
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
         return player == null ? null : GearScreens.stack(player, where);
+    }
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
     }
 
     @Override

@@ -31,6 +31,10 @@ public final class Gadgets {
 
     public static final double GAUNTLET_REACH = 6.0D;
     public static final double GAUNTLET_HOLD = 2.6D;
+    /** How far away a block in flight can be caught again. */
+    public static final double GAUNTLET_CATCH = 16.0D;
+    /** A throw aimed higher than this (about 15 degrees off straight up) goes straight up. */
+    public static final double GAUNTLET_UPRIGHT = 0.966D;
     public static final int FE_LIFT = 500;
     public static final int FE_HOLD = 5;
     public static final int FE_PULL = 1000;

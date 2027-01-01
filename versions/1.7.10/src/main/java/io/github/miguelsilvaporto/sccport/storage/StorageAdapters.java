@@ -6,6 +6,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.inventory.IInventory;
+import net.minecraft.tileentity.TileEntity;
+
+import io.github.miguelsilvaporto.sccport.fluid.FluidSide;
 
 /**
  * Guards all optional mod integrations. Classes that reference another mod are only loaded after
@@ -19,6 +22,8 @@ final class StorageAdapters {
         "powercrystals.minefactoryreloaded.api.IDeepStorageUnit");
     private static final boolean HAS_GREGTECH = classExists("gregtech.crossmod.ae2.IMEAwareItemInventory");
 
+    static final boolean HAS_AE2 = classExists("appeng.api.networking.storage.IStorageGrid")
+        && classExists("appeng.api.storage.ICellProvider");
     private static final Object NO_SHARED_STORAGE = new Object();
     private static final ConcurrentHashMap<Class<?>, Object> SHARED_STORAGE_METHODS = new ConcurrentHashMap<Class<?>, Object>();
 
@@ -51,6 +56,46 @@ final class StorageAdapters {
                 e);
         }
         return false;
+    }
+
+    /** The whole ME network behind a block of Applied Energistics 2, or null. */
+    static BulkStorage meNetwork(TileEntity tile, int side) {
+        if (!HAS_AE2) {
+            return null;
+        }
+        try {
+            return Ae2Compat.networkAt(tile, side);
+        } catch (RuntimeException e) {
+            StorageFailures.logOnce(StorageFailures.typeName(tile), e);
+        } catch (LinkageError e) {
+            StorageFailures.logOnce(StorageFailures.typeName(tile), e);
+        }
+        return null;
+    }
+
+    static FluidSide meFluids(TileEntity tile, int side) {
+        if (!HAS_AE2) {
+            return null;
+        }
+        try {
+            return Ae2Compat.fluidsAt(tile, side);
+        } catch (RuntimeException e) {
+            StorageFailures.logOnce(StorageFailures.typeName(tile), e);
+        } catch (LinkageError e) {
+            StorageFailures.logOnce(StorageFailures.typeName(tile), e);
+        }
+        return null;
+    }
+
+    static boolean isMeNetwork(BulkStorage storage) {
+        return HAS_AE2 && storage instanceof Ae2NetworkStorage;
+    }
+
+    /** Tells an ME network which storages are read without it, so that they are counted once. */
+    static void readDirectly(BulkStorage storage, Set<Object> identities) {
+        if (isMeNetwork(storage)) {
+            ((Ae2NetworkStorage) storage).readDirectly(identities);
+        }
     }
 
     static IInventory wrapKnownStorage(Object tileEntity, Set<Object> seenDrawers) {

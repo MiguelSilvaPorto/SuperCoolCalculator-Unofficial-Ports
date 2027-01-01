@@ -48,13 +48,13 @@ class TerminalOnNetworkTest {
     }
 
     @Test
-    void rightClickTakesHalfOfWhatIsThereAndNeverMoreThanHalfAStack() {
+    void rightClickTakesHalfOfWhatIsThereAndNeverMoreThanAStack() {
         chest.setInventorySlotContents(0, new ItemStack(item, 3));
         chest.setInventorySlotContents(1, new ItemStack(item, 4));
         assertEquals(4, click(network(), null, TerminalClick.BUTTON_RIGHT, false, key).stackSize);
         drawers.drawer(0)
             .put(new ItemStack(item, 1), 500);
-        assertEquals(32, click(network(), null, TerminalClick.BUTTON_RIGHT, false, key).stackSize);
+        assertEquals(64, click(network(), null, TerminalClick.BUTTON_RIGHT, false, key).stackSize);
     }
 
     @Test
@@ -91,7 +91,7 @@ class TerminalOnNetworkTest {
                 }
             });
         }
-        assertEquals(32, click(world.connected(), null, TerminalClick.BUTTON_RIGHT, false, key).stackSize);
+        assertEquals(64, click(world.connected(), null, TerminalClick.BUTTON_RIGHT, false, key).stackSize);
         assertEquals(0, reads[0], "the other chests need not be read");
     }
 }

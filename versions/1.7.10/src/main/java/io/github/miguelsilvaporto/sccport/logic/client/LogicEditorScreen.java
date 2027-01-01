@@ -44,6 +44,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.logic.LogicEditPayload;
 import io.github.miguelsilvaporto.sccport.logic.LogicItemKey;
 import io.github.miguelsilvaporto.sccport.logic.LogicLibrary;
@@ -52,7 +53,6 @@ import io.github.miguelsilvaporto.sccport.logic.LogicPayload;
 import io.github.miguelsilvaporto.sccport.logic.LogicPlan;
 import io.github.miguelsilvaporto.sccport.logic.LogicRouteInfo;
 import io.github.miguelsilvaporto.sccport.logic.LogicTemplates;
-import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
@@ -60,7 +60,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
 
 /** Full-screen node editor of the Logic Calculator. */
 @SideOnly(Side.CLIENT)
-public final class LogicEditorScreen extends GuiScreen implements ScaledWindow {
+public final class LogicEditorScreen extends SizedScreen {
 
     private static final LogicPlan.Kind[] KINDS = LogicPlan.Kind.values();
     private static final String[] HELP_KEYS = { "scc.logic.help.c1", "scc.logic.help.c2", "scc.logic.help.c3",
@@ -489,8 +489,13 @@ public final class LogicEditorScreen extends GuiScreen implements ScaledWindow {
     }
 
     @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
+    }
+
+    @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, 336, 216);
+        return SccGuiScale.wanted(chosenGuiScale(), 336, 216);
     }
 
     @Override

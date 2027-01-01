@@ -1,136 +1,102 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Supply module fuel top-up: keeps a machine's fuel slot stocked (item fuel) and tops up a fluid
- * tank that already holds fuel fluid to fuelFluidKeep, without losing or duplicating anything.
- * Adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
- * network/ProcessingCalculatorBlockEntity.java tickFuel/pushFuel.
+ * Supply Module, following Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
+ * network/ProcessingCalculatorBlockEntity.java (tickFuel, tickFluidFuel, tickEnergyFuel).
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
-import java.util.Collections;
-import java.util.Map;
-
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.controller.EnergyEndpoint;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
-/** Pure fuel supply logic for the Supply Module (no world or ticking code). */
+/** Keeps a machine supplied with the fuel its player chose, and with energy. No world in here. */
 public final class ProcessingFuel {
 
     private ProcessingFuel() {}
 
-    /**
-     * Tops up item fuel and/or fluid fuel according to the calculator settings. Returns true when
-     * anything moved. The supply module must be installed; otherwise nothing happens.
-     */
+    /** Tops up the chosen fuel. Without a choice nothing is taken: anything that burns could be meant. */
     public static boolean topUp(MachineTarget target, ItemStore items, FluidStore fluids, ProcessingSettings settings) {
         if (target == null || settings == null || !settings.supplyModule()) {
             return false;
         }
-        boolean changed = false;
-        changed |= topUpItems(target, items, settings);
-        changed |= topUpFluid(target, fluids, settings);
-        return changed;
+        if (settings.fuelItem() != null) {
+            return items != null && topUpItem(target, items, settings.fuelItem(), settings.fuelKeep(), Long.MAX_VALUE)
+                > 0;
+        }
+        return settings.fuelFluid() != null && fluids != null
+            && topUpFluid(target, fluids, settings.fuelFluid(), settings.fuelFluidKeep()) > 0;
     }
 
-    private static boolean topUpItems(MachineTarget target, ItemStore items, ProcessingSettings settings) {
-        if (!settings.fuelItem() || items == null || !target.hasFuelSlot()) {
-            return false;
+    /** How many more the machine should hold; 0 when it has enough or takes no such fuel. */
+    public static int missing(MachineTarget target, ItemKey fuel, int keep) {
+        if (target == null || fuel == null || !target.hasFuelSlot() || !target.acceptsFuelItem(fuel)) {
+            return 0;
         }
-        int keep = settings.fuelKeep();
-        int have = target.countFuelItems();
-        if (have >= keep) {
-            return false;
-        }
-        Map<ItemKey, Long> listing;
-        try {
-            listing = items.list();
-        } catch (Throwable ignored) {
-            listing = Collections.emptyMap();
-        }
-        int missing = keep - have;
-        boolean changed = false;
-        for (Map.Entry<ItemKey, Long> entry : listing.entrySet()) {
-            if (missing <= 0) {
-                break;
-            }
-            ItemKey key = entry.getKey();
-            Long amount = entry.getValue();
-            if (key == null || amount == null || amount.longValue() <= 0L || !target.acceptsFuelItem(key)) {
-                continue;
-            }
-            int want = (int) Math.min(missing, Math.min(Integer.MAX_VALUE, amount.longValue()));
-            ItemStack got;
-            try {
-                got = items.extract(key, want, false);
-            } catch (Throwable ignored) {
-                got = null;
-            }
-            if (got == null || got.stackSize <= 0) {
-                continue;
-            }
-            int accepted = Math.max(0, Math.min(got.stackSize, target.insertFuelItem(key, got.stackSize)));
-            if (accepted < got.stackSize) {
-                ItemStack left = got.copy();
-                left.stackSize = got.stackSize - accepted;
-                try {
-                    items.insert(left, false);
-                } catch (Throwable ignored) {
-                    // the network store is expected to accept its own extraction back
-                }
-            }
-            if (accepted > 0) {
-                missing -= accepted;
-                changed = true;
-            }
-        }
-        return changed;
+        return Math.max(0, Math.min(keep, fuel.toStack(1).getMaxStackSize()) - target.countFuelItems());
     }
 
-    private static boolean topUpFluid(MachineTarget target, FluidStore fluids, ProcessingSettings settings) {
-        if (!settings.fuelFluid() || fluids == null) {
-            return false;
+    /** Moves fuel into the machine, never more than {@code free}; returns how many arrived. */
+    static int topUpItem(MachineTarget target, ItemStore items, ItemKey fuel, int keep, long free) {
+        ItemStack empty = target.takeEmptyFuel(fuel);
+        if (empty != null) {
+            giveBack(target, items, empty);
         }
-        int keep = settings.fuelFluidKeep();
-        Map<FluidKey, Integer> tanks = target.inputFluids();
-        if (tanks == null || tanks.isEmpty()) {
-            return false;
+        int want = (int) Math.min(missing(target, fuel, keep), Math.min(free, items.count(fuel)));
+        ItemStack got = want <= 0 ? null : items.extract(fuel, want, false);
+        if (got == null || got.stackSize <= 0) {
+            return 0;
         }
-        for (Map.Entry<FluidKey, Integer> entry : tanks.entrySet()) {
-            FluidKey key = entry.getKey();
-            int have = entry.getValue() == null ? 0
-                : entry.getValue()
-                    .intValue();
-            if (key == null || have <= 0 || have >= keep) {
-                continue;
-            }
-            long want = keep - have;
-            long drained;
-            try {
-                drained = Math.max(0L, Math.min(want, fluids.drain(key, want, false)));
-            } catch (Throwable ignored) {
-                drained = 0L;
-            }
-            if (drained <= 0L) {
-                continue;
-            }
-            int offered = (int) Math.min(Integer.MAX_VALUE, drained);
-            int accepted = Math.max(0, Math.min(offered, target.insertFluid(key, offered)));
-            long leftover = drained - accepted;
-            if (leftover > 0L) {
-                try {
-                    fluids.fill(key, leftover, false);
-                } catch (Throwable ignored) {
-                    // storage is expected to take its own fluid back
-                }
-            }
-            if (accepted > 0) {
-                return true;
-            }
+        int accepted = Math.max(0, Math.min(got.stackSize, target.insertFuelItem(fuel, got.stackSize)));
+        if (accepted < got.stackSize) {
+            ItemStack left = got.copy();
+            left.stackSize -= accepted;
+            giveBack(target, items, left);
         }
-        return false;
+        return accepted;
+    }
+
+    private static void giveBack(MachineTarget target, ItemStore items, ItemStack stack) {
+        ItemStack rest = items.insert(stack, false);
+        if (rest != null && rest.stackSize > 0) {
+            target.dropFuel(rest);
+        }
+    }
+
+    static int topUpFluid(MachineTarget target, FluidStore fluids, FluidKey fuel, int keep) {
+        int missing = keep - target.countFluid(fuel);
+        long got = missing <= 0 ? 0L : fluids.drain(fuel, missing, false);
+        if (got <= 0L) {
+            return 0;
+        }
+        int accepted = Math.max(0, Math.min((int) got, target.insertFluid(fuel, (int) got)));
+        if (accepted < got) {
+            fluids.fill(fuel, got - accepted, false);
+        }
+        return accepted;
+    }
+
+    /**
+     * Moves energy from the network into the machine, at most {@code most} per call; returns what arrived. The network
+     * pays exactly that: what the machine does not take goes back.
+     */
+    public static long topUpEnergy(EnergyEndpoint machine, EnergyEndpoint network, long most) {
+        long want = machine == null || network == null || most <= 0L ? 0L : machine.insert(most, true);
+        want = want <= 0L ? 0L : Math.min(want, network.extract(want, true));
+        // A GregTech machine takes whole packets, so less energy can mean none at all.
+        want = want <= 0L ? 0L : machine.insert(want, true);
+        long drawn = want <= 0L ? 0L : network.extract(want, false);
+        if (drawn <= 0L) {
+            return 0L;
+        }
+        long accepted = Math.max(0L, Math.min(drawn, machine.insert(drawn, false)));
+        if (accepted < drawn) {
+            network.insert(drawn - accepted, false);
+        }
+        return accepted;
     }
 }

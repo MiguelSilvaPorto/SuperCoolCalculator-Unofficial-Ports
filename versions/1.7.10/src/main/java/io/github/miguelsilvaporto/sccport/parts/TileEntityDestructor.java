@@ -528,4 +528,11 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
     public boolean isItemValidForSlot(int slot, ItemStack stack) {
         return slot == 0 && stack != null && stack.getItem() != null && stack.stackSize > 0;
     }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
+    }
 }

@@ -662,7 +662,7 @@ public final class OrderPlanData {
                             .longValue()));
             }
         }
-        return new OrderPlanData(
+        OrderPlanData answer = new OrderPlanData(
             nonce,
             target,
             amount,
@@ -679,6 +679,8 @@ public final class OrderPlanData {
             fluidsUsed,
             0,
             new int[LIST_COUNT]);
+        answer.tableStep = io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.needsCrafter(plan);
+        return answer;
     }
 
     /** Maps an impossible plan to the reason text key shown by the dialog. */
@@ -888,6 +890,13 @@ public final class OrderPlanData {
 
     public Kind getKind() {
         return kind;
+    }
+
+    /** Known on the server only: some step is done on a crafting table, which takes a Calculation Crafter. */
+    private transient boolean tableStep;
+
+    public boolean hasTableStep() {
+        return tableStep;
     }
 
     public boolean isPossible() {

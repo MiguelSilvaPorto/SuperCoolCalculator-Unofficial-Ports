@@ -29,7 +29,6 @@ import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorControl
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
-import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
@@ -48,7 +47,6 @@ import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage;
 import io.github.miguelsilvaporto.sccport.jobs.JobDetails;
-import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
 import io.github.miguelsilvaporto.sccport.processing.FluidOutputStorage;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
@@ -618,6 +616,7 @@ public final class OrderServer {
         final Map<ItemKey, Long> seedStock = liveStock;
         final Set<ItemKey> machineTools = machines.heldTools();
         final boolean maxRequest = message.isMaxRequest();
+        final boolean crafter = CrafterOrderRouting.hasWorkingCrafter(world, network);
         final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
         final long epoch = EPOCH.get();
         final int planX = message.getX();
@@ -670,6 +669,10 @@ public final class OrderServer {
                                 environment,
                                 rules,
                                 search::isCancelled);
+                        }
+                        if (!crafter && answer.isPossible() && answer.hasTableStep()) {
+                            // Said before anybody presses the button, not after.
+                            answer = OrderPlanData.failed(nonce, targetKey, amount, "scc_order.reason.nocrafter");
                         }
                         byte[] data = encodeBoundedOrFallback(answer);
                         return new PlanTask(data, choices, pruned.dropped, !pruned.dropped.isEmpty());
@@ -905,6 +908,13 @@ public final class OrderServer {
                     deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
                     return;
                 }
+                if (CrafterOrderRouting.lacksCrafter(world, network, plan)) {
+                    deliverResult(
+                        player,
+                        OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_NO_CRAFTER),
+                        sink);
+                    return;
+                }
                 if (hasMachineStep(plan)) {
                     network.keepFresh(player);
                     if ((network.isDiscovering() || network.isRefreshing()) && !network.readMissing()) {
@@ -1028,49 +1038,7 @@ public final class OrderServer {
                     }
                     return;
                 }
-                ExecutionResult execution;
-                try {
-                    execution = OrderExecution
-                        .executeToPlayer(plan, network, new NetworkFluidStore(new NetworkFluids(network)), player);
-                } catch (RuntimeException e) {
-                    SccPort.LOG.warn("Order execution failed", e);
-                    deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
-                    return;
-                }
-                refreshTerminal(player, network, x, y, z);
-                boolean directOk = execution.isSuccess();
-                JobNotices.direct(
-                    world,
-                    "order",
-                    x,
-                    y,
-                    z,
-                    WorldOrderHost.networkKeyOf(network),
-                    targetKey,
-                    amount,
-                    player.getCommandSenderName(),
-                    directOk,
-                    directOk ? "done" : OrderKeys.REASON_EXECUTION);
-                OrderResultData result;
-                if (directOk) {
-                    long crafts = 0L;
-                    for (CraftStep step : plan.getSteps()) {
-                        crafts += step.getTimes();
-                    }
-                    result = OrderResultData.ordered(
-                        targetKey,
-                        amount,
-                        plan.getSteps()
-                            .size(),
-                        crafts);
-                    SccStory.record(network, SccStory.Kind.ORDER_PLACED, targetKey, amount);
-                    SccStory.record(network, SccStory.Kind.ORDER_FINISHED, targetKey, amount);
-                    RecentOrders.record(player, targetKey, amount);
-                } else {
-                    SccStory.record(network, SccStory.Kind.ORDER_STUCK, targetKey, execution.getReason());
-                    result = OrderResultData.executionFailed(targetKey, amount);
-                }
-                deliverResult(player, result, sink);
+                deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
             }
         });
     }

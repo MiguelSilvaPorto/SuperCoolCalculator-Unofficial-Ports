@@ -76,6 +76,11 @@ public final class MachineTargets {
         if (tile == null) {
             return null;
         }
+        if (tile instanceof io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge) {
+            return new io.github.miguelsilvaporto.sccport.forge.StarForgeTarget(
+                (io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge) tile,
+                id);
+        }
         String className = tile.getClass()
             .getName();
         if (className.startsWith("crazypants.enderio.machine.")) {

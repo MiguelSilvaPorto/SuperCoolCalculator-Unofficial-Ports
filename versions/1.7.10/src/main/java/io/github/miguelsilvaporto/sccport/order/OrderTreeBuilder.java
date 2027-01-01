@@ -10,6 +10,7 @@ package io.github.miguelsilvaporto.sccport.order;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -527,16 +528,50 @@ public final class OrderTreeBuilder {
     private List<OrderTreeData.Node> buildRecipeChildren(CraftRecipe recipe, long runs, CraftStep step, int depth) {
         List<OrderTreeData.Node> children = new ArrayList<OrderTreeData.Node>();
         int omitted = 0;
+        // Eight slots of planks are one row "8x planks", as in the original.
+        Map<String, Ingredient> slots = new LinkedHashMap<String, Ingredient>();
+        Map<String, Long> slotCounts = new HashMap<String, Long>();
         for (Ingredient ingredient : recipe.getIngredients()) {
             if (recipe.isSelfConsuming() && ingredient.takesOnly(recipe.getOutputKey())) {
+                continue;
+            }
+            String slot = RecipeIdentity.ingredientKey(ingredient);
+            Long before = slotCounts.get(slot);
+            slotCounts.put(slot, Long.valueOf(before == null ? 1L : before.longValue() + 1L));
+            if (before == null) {
+                slots.put(slot, ingredient);
+            }
+        }
+        Map<ItemKey, Long> planned = step == null ? Collections.<ItemKey, Long>emptyMap()
+            : new LinkedHashMap<ItemKey, Long>(step.getItemsUsed());
+        for (Map.Entry<String, Ingredient> slot : slots.entrySet()) {
+            Ingredient ingredient = slot.getValue();
+            boolean toolSlot = isToolIngredient(ingredient);
+            long open = toolSlot ? 1L
+                : saturatedMultiply(
+                    runs,
+                    slotCounts.get(slot.getKey())
+                        .longValue());
+            if (!toolSlot && choices.fixedIngredientKey(slot.getKey()) == null) {
+                // The plan may take oak and birch for the same slots; then each kind has its row.
+                for (ItemKey kind : variants(ingredient)) {
+                    long used = Math.min(open, value(planned, kind));
+                    if (used <= 0L || nodes >= OrderLimits.MAX_TREE_NODES) {
+                        continue;
+                    }
+                    planned.put(kind, Long.valueOf(value(planned, kind) - used));
+                    open -= used;
+                    children.add(ingredientNode(ingredient, false, used, kind, depth));
+                }
+            }
+            if (open <= 0L) {
                 continue;
             }
             if (nodes >= OrderLimits.MAX_TREE_NODES) {
                 omitted++;
                 continue;
             }
-            boolean toolSlot = isToolIngredient(ingredient);
-            OrderTreeData.Node child = ingredientNode(ingredient, toolSlot, toolSlot ? 1L : runs, step, depth);
+            OrderTreeData.Node child = ingredientNode(ingredient, toolSlot, open, step, depth);
             if (child != null) {
                 children.add(child);
             }
@@ -662,23 +697,36 @@ public final class OrderTreeBuilder {
 
     private OrderTreeData.Node ingredientNode(Ingredient ingredient, boolean tool, long runs, CraftStep step,
         int depth) {
+        return ingredientNode(
+            ingredient,
+            tool,
+            runs,
+            tool ? pickToolItem(ingredient, step) : pickIngredientItem(ingredient, step),
+            depth);
+    }
+
+    /** What this plan makes and what is stored: the kinds of an "any kind" slot worth asking for. */
+    private Set<ItemKey> known;
+
+    private Set<ItemKey> variants(Ingredient ingredient) {
+        if (known == null) {
+            known = new LinkedHashSet<ItemKey>(stepsByOutput.keySet());
+            known.addAll(stock.keySet());
+        }
+        return OrderIngredientOptions.variants(ingredient, known);
+    }
+
+    private OrderTreeData.Node ingredientNode(Ingredient ingredient, boolean tool, long runs, ItemKey picked,
+        int depth) {
         String ingredientKey = RecipeIdentity.ingredientKey(ingredient);
         RecipeChoices.IngredientChoice fixed = choices.fixedIngredientKey(ingredientKey);
         boolean fixedIngredient = fixed != null;
         boolean fixedAny = fixed != null && fixed.isAny();
-        ItemKey chosen;
-        if (fixed != null && fixed.isItem()) {
-            chosen = fixed.getItem();
-        } else if (tool) {
-            chosen = pickToolItem(ingredient, step);
-        } else {
-            chosen = pickIngredientItem(ingredient, step);
-        }
+        ItemKey chosen = fixed != null && fixed.isItem() ? fixed.getItem() : picked;
         if (chosen == null) {
             return null;
         }
-        int acceptedCount = ingredient.getAccepted()
-            .size();
+        int acceptedCount = variants(ingredient).size();
         long amount = Math.max(1L, runs);
         if (fixedIngredient && !fixedAny && !containsItem(ingredient, chosen)) {
             return new OrderTreeData.Node(
@@ -767,13 +815,7 @@ public final class OrderTreeBuilder {
     }
 
     private ItemKey pickIngredientItem(Ingredient ingredient, CraftStep step) {
-        Set<ItemKey> accepted = new LinkedHashSet<ItemKey>();
-        for (ItemStack stack : ingredient.getAccepted()) {
-            ItemKey key = ItemKey.of(stack);
-            if (key != null) {
-                accepted.add(key);
-            }
-        }
+        Set<ItemKey> accepted = variants(ingredient);
         if (accepted.isEmpty()) {
             return null;
         }
@@ -796,6 +838,13 @@ public final class OrderTreeBuilder {
             }
         }
         for (ItemKey key : accepted) {
+            if (value(missing, key) > 0L) {
+                return key;
+            }
+        }
+        for (ItemStack stack : ingredient.getAccepted()) {
+            // The planner may name what is missing as "any kind" too.
+            ItemKey key = ItemKey.of(stack);
             if (value(missing, key) > 0L) {
                 return key;
             }
@@ -851,8 +900,7 @@ public final class OrderTreeBuilder {
             }
             long score = 0L;
             for (Ingredient ingredient : recipe.getIngredients()) {
-                for (ItemStack accepted : ingredient.getAccepted()) {
-                    ItemKey key = ItemKey.of(accepted);
+                for (ItemKey key : variants(ingredient)) {
                     if (key != null && value(stock, key) > 0L) {
                         score++;
                         break;

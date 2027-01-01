@@ -138,6 +138,7 @@ public final class CradleMultiblock {
                         : meta & ~BlockStarForgeFrame.META_FORMED;
                     if (next != meta) {
                         world.setBlockMetadataWithNotify(bx, by, bz, next, 2);
+                        io.github.miguelsilvaporto.sccport.storage.NetworkCache.invalidate(world);
                         FacadeLight.refresh(world, bx, by, bz);
                     }
                 }

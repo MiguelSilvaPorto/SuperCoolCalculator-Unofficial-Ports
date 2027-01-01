@@ -8,7 +8,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 
@@ -139,13 +138,14 @@ public class BlockCalculationCrafter extends SettingsBlockContainer implements U
             new ChatComponentTranslation(
                 "scc.msg.crafter.info",
                 io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
-                    EnumChatFormatting.AQUA + tile.tier()
-                        .id() + EnumChatFormatting.RESET,
+                    io.github.miguelsilvaporto.sccport.tier.TierUpgrades.tierComponent(tile.tier()),
                     Integer.valueOf(cap),
                     Integer.valueOf(Math.max(0, cap - free)),
                     Integer.valueOf(speed))));
+        // There is one line above the hotbar: what the crafter is doing replaces what it can do.
         List<CrafterJobView> views = tile.views();
-        for (CrafterJobView view : views) {
+        if (!views.isEmpty()) {
+            CrafterJobView view = views.get(0);
             String name = view.result() == null ? "?"
                 : view.result()
                     .getDisplayName();

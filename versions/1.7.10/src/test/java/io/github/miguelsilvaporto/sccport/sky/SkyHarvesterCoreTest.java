@@ -314,8 +314,27 @@ class SkyHarvesterCoreTest {
         world.acceptNetwork = true;
         runSeconds(core, world, 2);
         assertTrue("full".equals(core.status()) || "harvesting".equals(core.status()));
-        assertEquals(1, world.network.size());
+        assertNull(core.getStack(SkyHarvesterCore.SLOT_FIRST_OUTPUT), "what was kept goes out as well");
+        int sent = 0;
+        for (ItemStack each : world.network) {
+            sent += each.stackSize;
+        }
+        assertEquals(65, sent);
         assertTrue(core.progress(SkyObject.RED_DWARF) < 1.0D);
+    }
+
+    @Test
+    void leftoversGoOutAlsoWhenNothingIsHarvested() {
+        FakeWorld world = new FakeWorld();
+        SkyHarvesterCore core = fresh(world, null);
+        core.setStack(SkyHarvesterCore.SLOT_FIRST_OUTPUT, new ItemStack(ForgeMaterials.RED_DWARF_EMBER, 40));
+        runSeconds(core, world, 3);
+        assertEquals(40, core.getStack(SkyHarvesterCore.SLOT_FIRST_OUTPUT).stackSize, "no room anywhere yet");
+        world.acceptAdjacent = true;
+        runSeconds(core, world, 2);
+        assertNull(core.getStack(SkyHarvesterCore.SLOT_FIRST_OUTPUT));
+        assertEquals(1, world.adjacent.size());
+        assertEquals(40, world.adjacent.get(0).stackSize);
     }
 
     @Test

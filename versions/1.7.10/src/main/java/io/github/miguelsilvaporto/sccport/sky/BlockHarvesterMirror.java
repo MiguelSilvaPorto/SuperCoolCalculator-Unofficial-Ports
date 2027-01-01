@@ -54,6 +54,7 @@ public class BlockHarvesterMirror extends Block {
         int next = formed ? meta | META_FORMED : meta & ~META_FORMED;
         if (next != meta) {
             world.setBlockMetadataWithNotify(x, y, z, next, 2);
+            io.github.miguelsilvaporto.sccport.storage.NetworkCache.invalidate(world);
         }
     }
 

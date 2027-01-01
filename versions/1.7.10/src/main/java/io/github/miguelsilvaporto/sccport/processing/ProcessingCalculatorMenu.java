@@ -17,8 +17,8 @@ import io.github.miguelsilvaporto.sccport.container.SccContainer;
 /** Container of the Processing Calculator: player inventory plus ghost recipe display. */
 public final class ProcessingCalculatorMenu extends SccContainer {
 
-    public static final int INV_Y = 148;
-    public static final int HOTBAR_Y = 206;
+    public static final int INV_Y = 160;
+    public static final int HOTBAR_Y = 218;
     public static final int PLAYER_SLOTS = 36;
 
     private final World world;
@@ -100,6 +100,16 @@ public final class ProcessingCalculatorMenu extends SccContainer {
     /** Shift-clicking a player item does nothing: recipe teaching never consumes the stack. */
     @Override
     public ItemStack transferStackInSlot(EntityPlayer player, int index) {
+        // Shift-click puts a module in, as in the original; only the server moves it.
+        TileEntityProcessingCalculator tile = world == null || world.isRemote || index < 0
+            || index >= inventorySlots.size() ? null : tile();
+        Slot slot = tile == null ? null : (Slot) inventorySlots.get(index);
+        if (slot != null && slot.getHasStack() && ProcessingModules.installFrom(player, tile, slot.getStack())) {
+            if (slot.getStack().stackSize <= 0) {
+                slot.putStack(null);
+            }
+            slot.onSlotChanged();
+        }
         return null;
     }
 

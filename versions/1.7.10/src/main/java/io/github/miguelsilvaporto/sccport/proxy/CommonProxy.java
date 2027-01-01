@@ -46,6 +46,8 @@ public class CommonProxy {
 
     public void handleNetCheck(io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyMessage message) {}
 
+    public void handleLocate(io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage message) {}
+
     public void handleMachineOverview(
         io.github.miguelsilvaporto.sccport.terminal.network.MachineOverviewReplyMessage message) {}
 

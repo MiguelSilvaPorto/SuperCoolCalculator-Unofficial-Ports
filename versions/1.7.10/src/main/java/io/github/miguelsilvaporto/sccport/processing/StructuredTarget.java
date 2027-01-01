@@ -240,10 +240,18 @@ public interface StructuredTarget extends MachineTarget {
 
     /** All recipe types of any target; a plain machine has exactly one. */
     static List<String> typesOf(MachineTarget target) {
+        if (target == null) {
+            return Collections.singletonList("");
+        }
+        String override = target.typeOverride();
+        if (override != null && !override.trim()
+            .isEmpty()) {
+            return Collections.singletonList(override);
+        }
         if (target instanceof StructuredTarget) {
             return ((StructuredTarget) target).machineTypes();
         }
-        String type = target == null ? null : target.machineType();
+        String type = target.machineType();
         return Collections.singletonList(type == null ? "" : type);
     }
 

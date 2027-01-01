@@ -28,6 +28,7 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.ToolMaterials;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
@@ -51,7 +52,15 @@ public final class OrderTreePanel {
         final int x;
         final int y;
 
+        /** Twelve pixels instead of sixteen: a title bar is lower than an item. */
+        final boolean small;
+
         Icon(ItemStack stack, int x, int y) {
+            this(stack, x, y, false);
+        }
+
+        Icon(ItemStack stack, int x, int y, boolean small) {
+            this.small = small;
             this.stack = stack;
             this.x = x;
             this.y = y;
@@ -67,6 +76,8 @@ public final class OrderTreePanel {
     private int pendingTreeNonce;
     private int pendingOptionsNonce;
     private boolean choicePending;
+    /** Opened from a missing item: the other items that fit are shown at once. */
+    private boolean offerOthers;
     private Runnable onChanged;
     private List<String> tooltipLines = Collections.emptyList();
     private final List<Runnable> itemOverlays = new ArrayList<Runnable>();
@@ -90,6 +101,14 @@ public final class OrderTreePanel {
                 }
                 if (wasChoice && onChanged != null) {
                     onChanged.run();
+                }
+                if (offerOthers) {
+                    offerOthers = false;
+                    OrderTreeModel.Row row = model.choiceRow();
+                    if (row != null
+                        && model.openOptions(row, model.left() + OrderTreeModel.WIDTH / 3, model.rowY(row) + 18)) {
+                        requestOptions();
+                    }
                 }
             }
 
@@ -138,6 +157,7 @@ public final class OrderTreePanel {
         top = Math.max(0, Math.min(top, Math.max(0, screenHeight - OrderTreeModel.HEIGHT)));
         picker.close();
         model.openLoading(target, Math.max(1, amount), left, top, focus);
+        offerOthers = focus != null;
         pendingOptionsNonce = 0;
         choicePending = false;
         tooltipLines = Collections.emptyList();
@@ -245,12 +265,10 @@ public final class OrderTreePanel {
         choicePending = true;
     }
 
-    private void pickIngredient(OrderTreeModel.OptionEntry entry) {
+    private void pickIngredient(OrderTreeModel.OptionEntry entry, ItemKey requestItem, String ingredientKey) {
         if (entry == null || model.getTarget() == null) {
             return;
         }
-        ItemKey requestItem = model.optionRequestItem();
-        String ingredientKey = model.optionIngredientKey();
         if (requestItem == null || ingredientKey == null) {
             return;
         }
@@ -318,9 +336,12 @@ public final class OrderTreePanel {
             return true;
         }
         if (model.optionMenuOpen()) {
+            // The click closes the menu, and with it goes the answer to what was being chosen for.
+            ItemKey requestItem = model.optionRequestItem();
+            String ingredientKey = model.optionIngredientKey();
             OrderTreeModel.OptionEntry entry = model.clickOptions(mouseX, mouseY);
             if (entry != null) {
-                pickIngredient(entry);
+                pickIngredient(entry, requestItem, ingredientKey);
             }
             return true;
         }
@@ -451,9 +472,9 @@ public final class OrderTreePanel {
             return;
         }
         ItemStack stack = target.toStack(1);
-        icons.add(new Icon(stack, x + 5, y + 1));
+        icons.add(new Icon(stack, x + 7, y + 2, true));
         String title = I18n.format("scc.gui.tree.title", SccGui.num(model.getAmount()), stack.getDisplayName());
-        SccGui.clippedText(font, title, x + 25, y + 5, 286, SccGui.ACCENT);
+        SccGui.fittedText(font, title, x + 25, y + 5, 286, SccGui.ACCENT);
     }
 
     private void drawRows(FontRenderer font, int x, int y, int mouseX, int mouseY, List<Icon> icons) {
@@ -615,7 +636,7 @@ public final class OrderTreePanel {
                 rightEdge -= maxMachine + 6;
             }
             int maxText = Math.max(20, rightEdge - textX);
-            SccGui.clippedText(
+            SccGui.fittedText(
                 font,
                 text,
                 textX,
@@ -656,7 +677,16 @@ public final class OrderTreePanel {
     private void drawLegend(FontRenderer font, int x, int y) {
         int ty = y + OrderTreeModel.HEIGHT - OrderTreeModel.FOOTER + 5;
         if (model.getNoteKey() != null) {
-            SccGui.clippedText(font, I18n.format(model.getNoteKey()), x + 8, ty, 304, SccGui.WARN);
+            // The long explanation does not fit one line; its short form does.
+            String note = model.getNoteKey();
+            String shortNote = I18n.format(note + ".short");
+            SccGui.fittedText(
+                font,
+                shortNote.equals(note + ".short") ? I18n.format(note) : shortNote,
+                x + 8,
+                ty,
+                304,
+                SccGui.WARN);
             return;
         }
         int tx = x + 8;
@@ -901,7 +931,7 @@ public final class OrderTreePanel {
         SccGui.header(left + 1, top + 1, width - 2, 15);
         ItemKey item = picker.getItem();
         if (item != null) {
-            headerIcons.add(new Icon(item.toStack(1), left + 5, top + 1));
+            headerIcons.add(new Icon(item.toStack(1), left + 7, top + 2, true));
         }
         int badgeX = -1;
         int badgeW = 0;
@@ -1371,7 +1401,15 @@ public final class OrderTreePanel {
             beginItems();
             try {
                 for (Icon icon : icons) {
-                    renderItem(font, icon.stack, icon.x, icon.y);
+                    if (icon.small) {
+                        GL11.glPushMatrix();
+                        GL11.glTranslatef(icon.x, icon.y, 0.0F);
+                        GL11.glScalef(0.75F, 0.75F, 1.0F);
+                        renderItem(font, icon.stack, 0, 0);
+                        GL11.glPopMatrix();
+                    } else {
+                        renderItem(font, icon.stack, icon.x, icon.y);
+                    }
                 }
             } finally {
                 endItems();
@@ -1455,6 +1493,9 @@ public final class OrderTreePanel {
     private static String machineName(String machineType) {
         if (machineType == null || machineType.isEmpty()) {
             return I18n.format("tile.calculation_crafter.name");
+        }
+        if (CraftRecipe.AE2_TYPE.equals(machineType)) {
+            return I18n.format("scc_processing.machine.ae2");
         }
         try {
             Object block = Block.blockRegistry.getObject(machineType);

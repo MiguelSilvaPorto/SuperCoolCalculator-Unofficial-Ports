@@ -27,7 +27,7 @@ scc.tip.crafter.lattice=Deck ring block of the Big and Huge Calculation Crafters
 scc.tip.crafter.spire=Corner spire of the Big and Huge Calculation Crafters.
 
 scc.msg.crafter.info=%s Calculation Crafter: %s capacity, %s busy, %s ticks per run.
-scc.msg.crafter.job=%s x%s - step %s of %s, %s (%s/%s)
+scc.msg.crafter.job=%s - step %s of %s, %s (%s/%s)
 scc.job.status.start=Crafting
 scc.job.status.missing=Waiting for ingredients
 scc.job.status.storagefull=Output storage full

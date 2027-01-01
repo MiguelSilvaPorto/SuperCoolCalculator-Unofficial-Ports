@@ -236,6 +236,9 @@ public class BlockStellarCradle extends SettingsBlockContainer {
     @Override
     public void onBlockAdded(World world, int x, int y, int z) {
         super.onBlockAdded(world, x, y, z);
+        if (world != null && !world.isRemote) {
+            io.github.miguelsilvaporto.sccport.storage.NetworkCache.invalidate(world);
+        }
         notifyTile(world, x, y, z);
     }
 
@@ -284,6 +287,7 @@ public class BlockStellarCradle extends SettingsBlockContainer {
     public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
         if (world != null && !world.isRemote) {
             CradleMultiblock.unformParts(world, x, y, z, size);
+            io.github.miguelsilvaporto.sccport.storage.NetworkCache.invalidate(world);
             TileEntity tile = world.getTileEntity(x, y, z);
             if (tile instanceof TileEntityStellarCradle) {
                 TileEntityStellarCradle cradle = (TileEntityStellarCradle) tile;

@@ -633,6 +633,27 @@ final class ProcessingTestSupport {
         }
 
         @Override
+        public int insertIngredientAt(int slot, ItemKey key, int count) {
+            if (slot < 0 || count <= 0) {
+                return 0;
+            }
+            events.add("insertIngredientAt:" + slot + ":" + key + ":" + count);
+            if (!available || refuseAll) {
+                return 0;
+            }
+            int total = 0;
+            for (Integer value : inputs.values()) {
+                total += value == null ? 0 : value.intValue();
+            }
+            int room = Math.max(0, inputCapacity - total);
+            int accepted = Math.min(Math.min(count, room), 64);
+            if (accepted > 0) {
+                add(inputs, key, accepted);
+            }
+            return accepted;
+        }
+
+        @Override
         public int takeIngredient(ItemKey key, int count) {
             if (count <= 0) {
                 return 0;

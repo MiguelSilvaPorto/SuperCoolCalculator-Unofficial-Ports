@@ -246,16 +246,26 @@ public class MachinePartsTest {
 
         TestStore small = new TestStore(4L);
         small.add(keyA, 2L);
+        final java.util.ArrayList<ItemStack> sunk = new java.util.ArrayList<ItemStack>();
         boolean delivered = PartMachineLogic
             .deliverDrops(small, java.util.Arrays.asList(new ItemStack(a, 3, 0)), new PartMachineLogic.Sink() {
 
                 @Override
-                public void drop(ItemStack stack) {}
+                public void drop(ItemStack stack) {
+                    sunk.add(stack.copy());
+                }
             });
+        // Two of the three fit, the third falls to the ground.
         assertFalse(delivered);
-        assertEquals(2L, small.count(keyA));
+        assertEquals(4L, small.count(keyA));
         assertEquals(0L, small.count(keyB));
-        assertEquals(2L, small.total());
+        assertEquals(4L, small.total());
+        int sunkCount = 0;
+        for (ItemStack stack : sunk) {
+            sunkCount += stack.stackSize;
+        }
+        assertEquals(1, sunkCount);
+        assertEquals(5L, small.count(keyA) + sunkCount);
     }
 
     @Test

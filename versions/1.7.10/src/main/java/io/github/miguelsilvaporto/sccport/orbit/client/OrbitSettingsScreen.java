@@ -8,12 +8,12 @@ package io.github.miguelsilvaporto.sccport.orbit.client;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.orbit.OrbitHide;
 import io.github.miguelsilvaporto.sccport.orbit.OrbitWindowLayouts;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
@@ -23,7 +23,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.TerminalClientConfig;
 
 /** F7 settings window: the orbit client choices, saved in the client config file. */
 @SideOnly(Side.CLIENT)
-public final class OrbitSettingsScreen extends GuiScreen {
+public final class OrbitSettingsScreen extends SizedScreen {
 
     private static final int W = OrbitWindowLayouts.SETTINGS_W;
     private static final int H = OrbitWindowLayouts.SETTINGS_H;
@@ -34,6 +34,11 @@ public final class OrbitSettingsScreen extends GuiScreen {
     private final List<SccButton> buttons = new ArrayList<SccButton>();
     private int left;
     private int top;
+
+    @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, W, H };
+    }
 
     @Override
     public void initGui() {

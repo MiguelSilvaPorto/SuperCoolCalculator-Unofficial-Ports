@@ -1253,7 +1253,7 @@ class MultiblockEngineTest {
         assertEquals(1, countIn(one.input(), key(ingot)));
         assertEquals(2L, oneStore.count(key(ingot)));
 
-        // Repeat requests up to the real parallel in one round.
+        // Unlocked the machine is filled up to its real parallel in one round.
         Standard rep = standard();
         rep.tile().meta.parallel = 3;
         ProcessingTestSupport.TestStore repStore = new ProcessingTestSupport.TestStore();
@@ -1261,7 +1261,7 @@ class MultiblockEngineTest {
         TestMultiTarget repTarget = rep.wrap("par-repeat");
         ProcessingEngine repEngine = new ProcessingEngine(repStore);
         ProcessingSettings repSettings = new ProcessingSettings();
-        repSettings.setRepeatSame(true);
+        repSettings.setLockMode(ProcessingSettings.LockMode.OFF);
         repEngine.applySettings(repSettings);
         assertTrue(repEngine.start(parRecipe, 3));
         repEngine.tick(Collections.singletonList(repTarget));

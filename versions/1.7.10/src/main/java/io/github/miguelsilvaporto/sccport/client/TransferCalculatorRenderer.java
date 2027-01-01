@@ -46,13 +46,13 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
     /** The wall model's single 12x12x1.8 plate, in the original JSON's model pixels. */
     private static final float[][] WALL_BOXES = { { 2, 2, 0.2F, 14, 14, 2 } };
 
-    private static final class Face {
+    static final class Face {
 
         private final int texture;
         private final float[] uv;
         private final boolean fullbright;
 
-        private Face(int texture, float[] uv, boolean fullbright) {
+        Face(int texture, float[] uv, boolean fullbright) {
             this.texture = texture;
             this.uv = uv;
             this.fullbright = fullbright;
@@ -199,7 +199,7 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
         }
     }
 
-    private static void addFace(Tessellator tessellator, IIcon icon, Face face, float[] box, int direction, int facing,
+    static void addFace(Tessellator tessellator, IIcon icon, Face face, float[] box, int direction, int facing,
         double originX, double originY, double originZ, double scale) {
         float x1 = box[0];
         float y1 = box[1];
@@ -311,7 +311,7 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
         }
     }
 
-    private static float[] rotateNormal(float x, float y, float z, int facing) {
+    static float[] rotateNormal(float x, float y, float z, int facing) {
         switch (facing) {
             case 0:
                 return new float[] { x, z, -y };
@@ -371,7 +371,7 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
         return faces;
     }
 
-    private static float[] defaultUv(float[] box, int direction) {
+    static float[] defaultUv(float[] box, int direction) {
         float x1 = box[0];
         float y1 = box[1];
         float z1 = box[2];

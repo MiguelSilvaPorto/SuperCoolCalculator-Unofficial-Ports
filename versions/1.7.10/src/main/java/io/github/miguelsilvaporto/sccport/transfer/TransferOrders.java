@@ -76,6 +76,14 @@ public final class TransferOrders {
             return null;
         }
 
+        /**
+         * Leaves table work to a Calculation Crafter. Null when the plan is carried out by {@link #execute} instead;
+         * otherwise it says whether the order is still being worked on, or was refused from the start.
+         */
+        default java.util.function.BooleanSupplier queue(ItemKey key, int amount, boolean quiet, CraftPlan plan) {
+            return null;
+        }
+
         /** Executes the plan on the live network on the server thread. Null means failure. */
         ExecutionResult execute(CraftPlan plan);
 
@@ -120,6 +128,8 @@ public final class TransferOrders {
         long waitUntil;
         boolean cancelled;
         JobActivity.Entry activity;
+        /** Order in the queue: no second one for the item while it is worked on. */
+        java.util.function.BooleanSupplier working;
     }
 
     private final OrderWorker worker;
@@ -147,6 +157,12 @@ public final class TransferOrders {
         }
         if (entry.inFlight) {
             return true;
+        }
+        if (entry.working != null) {
+            if (entry.working.getAsBoolean()) {
+                return true;
+            }
+            entry.working = null;
         }
         long remaining = entry.waitUntil - now;
         if (remaining > 0L && remaining <= FAILURE_WAIT_TICKS) {
@@ -300,8 +316,10 @@ public final class TransferOrders {
                 return;
             }
             ExecutionResult result = null;
+            java.util.function.BooleanSupplier queued = null;
             try {
-                result = backend.execute(plan);
+                queued = backend.queue(key, amount, quiet, plan);
+                result = queued == null ? backend.execute(plan) : null;
             } catch (Throwable ignored) {
                 io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
                     io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
@@ -322,7 +340,8 @@ public final class TransferOrders {
                     // The caller already tried the network; a broken drop sink must not kill the tick.
                 }
             }
-            boolean success = result != null && result.isSuccess();
+            boolean success = queued != null ? queued.getAsBoolean() : result != null && result.isSuccess();
+            entry.working = success ? queued : null;
             entry.inFlight = false;
             entry.waitUntil = backend.now() + (success ? SUCCESS_WAIT_TICKS : FAILURE_WAIT_TICKS);
             if (activity != null) {
@@ -415,7 +434,8 @@ public final class TransferOrders {
         while (iterator.hasNext()) {
             Entry entry = iterator.next()
                 .getValue();
-            if (!entry.inFlight && entry.waitUntil <= now) {
+            if (!entry.inFlight && entry.waitUntil <= now
+                && (entry.working == null || !entry.working.getAsBoolean())) {
                 iterator.remove();
             }
         }

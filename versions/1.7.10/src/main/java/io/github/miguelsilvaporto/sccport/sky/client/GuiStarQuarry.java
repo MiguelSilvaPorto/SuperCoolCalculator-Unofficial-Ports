@@ -704,9 +704,12 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
             SccGui.rect(x, y, x + 16, y + 16, SccGui.SLOT_BG);
             String entry = filter.entry(i);
             if (entry != null) {
-                Item item = ItemFilter.iconOf(entry);
+                ItemStack item = io.github.miguelsilvaporto.sccport.client.FilterIcons.icon(entry);
+                if (item == null && fontRendererObj != null) {
+                    fontRendererObj.drawString("?", x + 5, y + 4, 0xFFFF5555);
+                }
                 if (item != null) {
-                    drawItemIcon(new ItemStack(item, 1, 0), x, y);
+                    drawItemIcon(item, x, y);
                     if (ItemFilter.tagOf(entry) != null && fontRendererObj != null) {
                         SccGui.rect(x + 8, y + 8, x + 16, y + 16, SccGui.ITEM_SHADE);
                         fontRendererObj.drawString("#", x + 10, y + 9, SccGui.ACCENT);
@@ -771,7 +774,8 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
     private int fieldAt(int mouseX, int mouseY) {
         int x = mouseX - guiLeft;
         int y = mouseY - guiTop;
-        if (x >= 8 && x < 112) {
+        // Only the number itself: the buttons beside it have clicks of their own.
+        if (x >= NUM_X && x < NUM_X + NUM_W) {
             for (int i = 0; i < QuarryEngine.FIELDS; i++) {
                 int rowTop = ROW_Y + i * ROW_H;
                 if (y >= rowTop && y < rowTop + 11) {
@@ -858,6 +862,7 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
                 lines.add(
                     EnumChatFormatting.AQUA
                         + (tag != null ? "#" + tag : (item != null ? new ItemStack(item).getDisplayName() : entry)));
+                lines.addAll(io.github.miguelsilvaporto.sccport.client.FilterIcons.lines(entry));
                 lines.add(
                     EnumChatFormatting.DARK_GRAY + SkyText
                         .tr("scc.gui.quarry.filter.clear", "Right-click to clear; Shift-click to cycle ore tags."));
@@ -1038,7 +1043,8 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
 
     private void beginTyping(int field) {
         typingField = field;
-        typed = core() == null ? "0" : String.valueOf(core().effective(field));
+        // Empty, as in the original: what is typed takes the place of the old number.
+        typed = "";
     }
 
     private void commitTyping() {
@@ -1107,13 +1113,22 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
             return;
         }
         if (held != null && held.getItem() != null) {
-            String entry = ItemFilter.itemEntry(held.getItem());
+            String entry = ItemFilter.chosenEntry(held);
             if (entry != null) {
                 quarryContainer.sendAction(ContainerStarQuarry.ACTION_FILTER + slot, 0, entry);
             }
             return;
         }
         String existing = filter.entry(slot);
+        if (existing == null || existing.isEmpty()) {
+            io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(this, stack -> {
+                String entry = ItemFilter.chosenEntry(stack);
+                if (entry != null) {
+                    quarryContainer.sendAction(ContainerStarQuarry.ACTION_FILTER + slot, 0, entry);
+                }
+            });
+            return;
+        }
         Item icon = ItemFilter.iconOf(existing);
         if (icon == null) {
             quarryContainer.sendAction(ContainerStarQuarry.ACTION_FILTER + slot, 0, "");

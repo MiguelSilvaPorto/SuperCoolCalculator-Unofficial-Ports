@@ -5,8 +5,13 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 
 /**
@@ -86,15 +91,18 @@ public final class ProcessingSettings {
     private boolean drainAny = false;
     private int batchMultiplier = 1;
     private int priority = 0;
+    /** The careful one for an engine without a calculator; a calculator starts without a lock. */
     private LockMode lockMode = LockMode.RESULT;
     private boolean reverseInsert = false;
-    private boolean repeatSame = false;
     private int fuelKeep = 8;
     private int fuelFluidKeep = 1000;
     private int modules = 0;
     private boolean alsoJei = false;
-    private boolean fuelItem = true;
-    private boolean fuelFluid = false;
+    private boolean ownBook = false;
+    /** What the player chose; an item or a fluid, never both. */
+    private ItemKey fuelItem;
+    private FluidKey fuelFluid;
+    private boolean fuelEnergy;
     private final SideModes sides = new SideModes();
 
     public boolean autoPull() {
@@ -146,7 +154,7 @@ public final class ProcessingSettings {
     }
 
     public void setLockMode(LockMode value) {
-        lockMode = value == null ? LockMode.RESULT : value;
+        lockMode = value == null ? LockMode.OFF : value;
     }
 
     public LockMode cycleLockMode() {
@@ -160,15 +168,6 @@ public final class ProcessingSettings {
 
     public void setReverseInsert(boolean value) {
         reverseInsert = value;
-    }
-
-    /** Repeat the same recipe up to the machine's real parallel in one round (default off). */
-    public boolean repeatSame() {
-        return repeatSame;
-    }
-
-    public void setRepeatSame(boolean value) {
-        repeatSame = value;
     }
 
     public int fuelKeep() {
@@ -229,6 +228,14 @@ public final class ProcessingSettings {
         return hasModule(MODULE_SUPPLY);
     }
 
+    public boolean ownBook() {
+        return ownBook;
+    }
+
+    public void setOwnBook(boolean value) {
+        ownBook = value;
+    }
+
     public boolean alsoJei() {
         return alsoJei;
     }
@@ -237,20 +244,32 @@ public final class ProcessingSettings {
         alsoJei = value;
     }
 
-    public boolean fuelItem() {
+    /** The chosen fuel; null when none is chosen or it is a fluid. */
+    public ItemKey fuelItem() {
         return fuelItem;
     }
 
-    public void setFuelItem(boolean value) {
+    public void setFuelItem(ItemKey value) {
         fuelItem = value;
+        fuelFluid = null;
     }
 
-    public boolean fuelFluid() {
+    public FluidKey fuelFluid() {
         return fuelFluid;
     }
 
-    public void setFuelFluid(boolean value) {
+    public void setFuelFluid(FluidKey value) {
         fuelFluid = value;
+        fuelItem = null;
+    }
+
+    /** Is the machine kept full of energy from the network? */
+    public boolean fuelEnergy() {
+        return fuelEnergy;
+    }
+
+    public void setFuelEnergy(boolean value) {
+        fuelEnergy = value;
     }
 
     public SideModes sides() {
@@ -266,6 +285,13 @@ public final class ProcessingSettings {
         return false;
     }
 
+    /** What a newly placed calculator is set to: like the original, nothing is locked. */
+    public static ProcessingSettings ofNewCalculator() {
+        ProcessingSettings settings = new ProcessingSettings();
+        settings.reset();
+        return settings;
+    }
+
     public void reset() {
         autoPull = true;
         pullAny = false;
@@ -273,15 +299,16 @@ public final class ProcessingSettings {
         drainAny = false;
         batchMultiplier = 1;
         priority = 0;
-        lockMode = LockMode.RESULT;
+        lockMode = LockMode.OFF;
         reverseInsert = false;
-        repeatSame = false;
         fuelKeep = 8;
         fuelFluidKeep = 1000;
         modules = 0;
         alsoJei = false;
-        fuelItem = true;
-        fuelFluid = false;
+        ownBook = false;
+        fuelItem = null;
+        fuelFluid = null;
+        fuelEnergy = false;
         for (int kind = 0; kind < SideModes.TYPES; kind++) {
             sides.reset(kind);
         }
@@ -296,15 +323,16 @@ public final class ProcessingSettings {
             && !autoDrain
             && batchMultiplier == 1
             && priority == 0
-            && lockMode == LockMode.RESULT
+            && lockMode == LockMode.OFF
             && !reverseInsert
-            && !repeatSame
             && fuelKeep == 8
             && fuelFluidKeep == 1000
             && modules == 0
             && !alsoJei
-            && fuelItem
-            && !fuelFluid
+            && !ownBook
+            && fuelItem == null
+            && fuelFluid == null
+            && !fuelEnergy
             && !sidesManual();
     }
 
@@ -326,13 +354,21 @@ public final class ProcessingSettings {
         tag.setInteger("priority", priority);
         tag.setString("lockMode", lockMode.id());
         tag.setBoolean("reverseInsert", reverseInsert);
-        tag.setBoolean("repeatSame", repeatSame);
         tag.setInteger("fuelKeep", fuelKeep);
         tag.setInteger("fuelFluidKeep", fuelFluidKeep);
         tag.setInteger("modules", modules);
         tag.setBoolean("alsoJei", alsoJei);
-        tag.setBoolean("fuelItem", fuelItem);
-        tag.setBoolean("fuelFluid", fuelFluid);
+        tag.setBoolean("ownBook", ownBook);
+        if (fuelItem != null) {
+            tag.setTag(
+                "fuel",
+                fuelItem.toStack(1)
+                    .writeToNBT(new NBTTagCompound()));
+        }
+        if (fuelFluid != null) {
+            tag.setString("fuelFluidName", fuelFluid.getName());
+        }
+        tag.setBoolean("fuelEnergy", fuelEnergy);
         sides.writeToNBT(tag, "sides");
     }
 
@@ -361,9 +397,6 @@ public final class ProcessingSettings {
         if (tag.hasKey("reverseInsert")) {
             reverseInsert = tag.getBoolean("reverseInsert");
         }
-        if (tag.hasKey("repeatSame")) {
-            repeatSame = tag.getBoolean("repeatSame");
-        }
         if (tag.hasKey("fuelKeep")) {
             setFuelKeep(tag.getInteger("fuelKeep"));
         }
@@ -376,12 +409,17 @@ public final class ProcessingSettings {
         if (tag.hasKey("alsoJei")) {
             alsoJei = tag.getBoolean("alsoJei");
         }
-        if (tag.hasKey("fuelItem")) {
-            fuelItem = tag.getBoolean("fuelItem");
+        if (tag.hasKey("ownBook")) {
+            ownBook = tag.getBoolean("ownBook");
         }
-        if (tag.hasKey("fuelFluid")) {
-            fuelFluid = tag.getBoolean("fuelFluid");
+        // Older versions only had switches and burnt whatever they found; those have to be chosen anew.
+        if (tag.hasKey("fuel", 10)) {
+            setFuelItem(ItemKey.of(ItemStack.loadItemStackFromNBT(tag.getCompoundTag("fuel"))));
+        } else if (tag.hasKey("fuelFluidName")) {
+            Fluid fluid = FluidRegistry.getFluid(tag.getString("fuelFluidName"));
+            setFuelFluid(fluid == null ? null : FluidKey.of(fluid, null));
         }
+        fuelEnergy = tag.getBoolean("fuelEnergy");
         sides.readFromNBT(tag, "sides");
     }
 

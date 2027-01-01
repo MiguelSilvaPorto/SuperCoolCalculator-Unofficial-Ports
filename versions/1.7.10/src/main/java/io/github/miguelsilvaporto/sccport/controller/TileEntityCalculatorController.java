@@ -66,6 +66,10 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         .synchronizedMap(new WeakHashMap<NetworkView, String>());
 
     private final ControllerEnergy energy = new ControllerEnergy();
+    private final PowerLedger powerLedger = new PowerLedger();
+    private Map<String, Long> lastGroupCosts = Collections.<String, Long>emptyMap();
+    private Map<String, Integer> lastGroupCounts = Collections.<String, Integer>emptyMap();
+    private PowerLedger.View powerView = PowerLedger.View.EMPTY;
     private final RecipeRules recipeRules = new RecipeRules();
     private final StandingOrders standingOrders = new StandingOrders();
     private final OrderBook orderBook = new OrderBook();
@@ -188,6 +192,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             stockWatch.save(watchTag);
             tag.setTag("stockwatch", watchTag.getTag("stockwatch"));
         }
+        powerLedger.saveSettings(tag);
         return tag.hasNoTags() ? null : tag;
     }
 
@@ -201,6 +206,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         upgradePriority = tag.getString("UpgradePriority");
         orderBook.load(tag);
         stockWatch.load(tag);
+        powerLedger.loadSettings(tag);
         markDirty();
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidate(worldObj);
@@ -535,6 +541,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         this.nodeCount = costs.nodes;
         this.breakdown = costs.breakdown;
         this.groupBreakdown = costs.groupBreakdown;
+        this.lastGroupCosts = costs.groupCosts;
+        this.lastGroupCounts = costs.groupCounts;
         this.survey = surveyCached(view, config);
 
         List<BatteryPool.Entry> entries = ControllerHooks.batteries(worldObj, view);
@@ -566,8 +574,9 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                     others.add(ref.te.energy);
                 }
             }
-            ControllerEnergy.BillResult result = energy.bill(costs.rate, pool, others);
-            this.ratePerTick = costs.rate;
+            long effectiveRate = effectiveRate(costs.groupCosts, powerLedger);
+            ControllerEnergy.BillResult result = energy.bill(effectiveRate, pool, others);
+            this.ratePerTick = effectiveRate;
             this.online = !config.power() || energy.isOnline();
             if (wasOnline && !this.online) {
                 SccStory.record(view, SccStory.Kind.CONTROLLER_OFF, xCoord, yCoord, zCoord);
@@ -581,21 +590,47 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             long fedNow = this.fedLastSecond;
             this.fedLastSecond = 0L;
             this.fedReport = fedNow;
+            if (fedNow > 0L) {
+                powerLedger.fed(PowerGroups.SRC_CONTROLLER, fedNow);
+            }
             this.stored = energy.stored();
             this.capacity = energy.capacity();
             this.transfer = energy.transfer();
             this.powerEnabled = config.power();
+            boolean overloaded = result.shortfall() > 0L;
+            long storedTotal = this.stored + this.batteryStored;
+            long capacityTotal = (long) this.capacity + this.batteryCapacity;
+            for (ControllerEnergy other : others) {
+                storedTotal += other.stored();
+                capacityTotal += other.capacity();
+            }
+            powerLedger.second(
+                costs.groupCosts,
+                result.paid(),
+                storedTotal,
+                capacityTotal,
+                overloaded,
+                worldObj == null ? 0L : worldObj.getTotalWorldTime(),
+                config.power());
+            view.setShedGroups(powerLedger.shed());
+            view.setPowerBook(powerLedger);
+            this.powerView = readPowerView();
         } else {
             this.leadAt = leaderNode == null ? "" : leaderNode.label();
             this.ratePerTick = 0L;
             this.online = !config.power() || leader.energy.isOnline();
             this.usedLastSecond = leader.usedLastSecond;
             this.fedReport = leader.fedReport;
+            leader.powerLedger.fed(PowerGroups.SRC_CONTROLLER, this.fedLastSecond);
             this.fedLastSecond = 0L;
             this.stored = energy.stored();
             this.capacity = energy.capacity();
             this.transfer = energy.transfer();
             this.powerEnabled = config.power();
+            this.lastGroupCosts = leader.lastGroupCosts;
+            this.lastGroupCounts = leader.lastGroupCounts;
+            this.powerView = leader.powerView;
+            view.setShedGroups(leader.powerLedger.shed());
         }
 
         if (run != null && (run.isRunning() || run.hasPendingGiveBacks())) {
@@ -855,6 +890,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         long rate;
         String breakdown = "";
         String groupBreakdown = "";
+        Map<String, Long> groupCosts = Collections.<String, Long>emptyMap();
+        Map<String, Integer> groupCounts = Collections.<String, Integer>emptyMap();
     }
 
     private CountHolder recount(NetworkView view, ControllerConfig config) {
@@ -913,7 +950,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                                 break;
                         }
                         long panelCost = ControllerEnergy.costOf(rawPanel, config.powerFactor());
-                        addCost(byName, byGroup, panelName, "machines", panelCost);
+                        addCost(byName, byGroup, panelName, PowerGroups.TERMINALS, panelCost);
                         rate += panelCost;
                     }
                 }
@@ -929,17 +966,12 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             }
             long cost = ControllerEnergy.costOf((int) Math.min(Integer.MAX_VALUE, raw), config.powerFactor());
             if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockStorageConnector) {
-                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "storage", cost);
+                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", PowerGroups.STORAGE, cost);
                 rate += cost;
             } else if (block instanceof BlockCalculatorController) {
-                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "other", cost);
+                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", PowerGroups.OTHER, cost);
             } else if (raw > 0) {
-                String group = block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter
-                    ? "crafters"
-                    : block instanceof io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator
-                        ? io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators.POWER_GROUP
-                        : block instanceof io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate ? "other"
-                            : "machines";
+                String group = groupOfBlock(block);
                 addCost(byName, byGroup, block.getUnlocalizedName() + ".name", group, cost);
                 rate += cost;
             }
@@ -949,6 +981,14 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         holder.rate = rate;
         holder.breakdown = encodeCosts(byName);
         holder.groupBreakdown = encodeCosts(byGroup);
+        Map<String, Long> groupCosts = new LinkedHashMap<String, Long>();
+        Map<String, Integer> groupCounts = new LinkedHashMap<String, Integer>();
+        for (Map.Entry<String, long[]> entry : byGroup.entrySet()) {
+            groupCounts.put(entry.getKey(), Integer.valueOf((int) Math.min(Integer.MAX_VALUE, entry.getValue()[0])));
+            groupCosts.put(entry.getKey(), Long.valueOf(entry.getValue()[1]));
+        }
+        holder.groupCosts = groupCosts;
+        holder.groupCounts = groupCounts;
         return holder;
     }
 
@@ -968,6 +1008,51 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
         groupRow[0]++;
         groupRow[1] += cost;
+    }
+
+    private static String groupOfBlock(net.minecraft.block.Block block) {
+        if (block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter) {
+            return PowerGroups.CRAFTERS;
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator) {
+            return PowerGroups.ACCELERATORS;
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter
+            || block instanceof io.github.miguelsilvaporto.sccport.terminal.BlockWirelessReceiver
+            || block instanceof io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna) {
+            return PowerGroups.WIRELESS;
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.terminal.BlockCraftingTerminal
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockRedstoneEmitter) {
+            return PowerGroups.TERMINALS;
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester
+            || block instanceof io.github.miguelsilvaporto.sccport.sky.BlockGreatHarvester) {
+            return PowerGroups.HARVESTERS;
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor) {
+            return PowerGroups.DISTRIBUTOR;
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.forge.BlockStarForge) {
+            return PowerGroups.FORGE;
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator
+            || block instanceof io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator) {
+            return PowerGroups.MACHINES;
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockRequester
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockInterface
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockConstructor
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockDestructor
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockItemCollector
+            || block instanceof io.github.miguelsilvaporto.sccport.logic.BlockLogicCalculator) {
+            return PowerGroups.LOGISTICS;
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate) {
+            return PowerGroups.OTHER;
+        }
+        return PowerGroups.MACHINES;
     }
 
     private static String encodeCosts(Map<String, long[]> rows) {
@@ -1149,7 +1234,40 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     private static boolean isSharedAction(String action) {
         return action.startsWith("rule:") || action.startsWith("recipe:")
             || action.startsWith("compress:")
-            || action.startsWith("timeout:");
+            || action.startsWith("timeout:")
+            || action.startsWith("power:");
+    }
+
+    private boolean applyPowerAction(String op) {
+        if (op == null) {
+            return false;
+        }
+        boolean changed;
+        if ("on".equals(op)) {
+            powerLedger.setEnabled(true);
+            changed = true;
+        } else if ("off".equals(op)) {
+            powerLedger.setEnabled(false);
+            changed = true;
+        } else if ("reset".equals(op)) {
+            powerLedger.resetOrder();
+            changed = true;
+        } else if (op.startsWith("up:")) {
+            changed = powerLedger.move(op.substring(3), -1);
+        } else if (op.startsWith("down:")) {
+            changed = powerLedger.move(op.substring(5), 1);
+        } else {
+            return false;
+        }
+        if (!changed) {
+            return false;
+        }
+        NetworkView view = networkView();
+        if (view != null) {
+            view.setShedGroups(powerLedger.shed());
+        }
+        this.powerView = readPowerView();
+        return true;
     }
 
     private boolean handleSharedAction(EntityPlayer player, String action) {
@@ -1190,6 +1308,15 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                             .trim()));
             } catch (NumberFormatException ignored) {
                 return true;
+            }
+            return true;
+        }
+        if (action.startsWith("power:")) {
+            String op = action.substring("power:".length());
+            if (applyPowerAction(op)) {
+                markDirty();
+                syncViewersNow();
+                syncNow();
             }
             return true;
         }
@@ -1486,7 +1613,9 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             + "|"
             + runResultKind
             + "|"
-            + runFinishedAt;
+            + runFinishedAt
+            + "|"
+            + powerLedger.signature();
     }
 
     private void syncIfChanged() {
@@ -1542,6 +1671,9 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         tag.setString("CRKind", runResultKind);
         tag.setLong("CRAt", runFinishedAt);
         tag.setLong("CNow", worldObj == null ? 0L : worldObj.getTotalWorldTime());
+        NBTTagCompound pw = new NBTTagCompound();
+        powerLedger.writeView(pw, lastGroupCosts, lastGroupCounts);
+        tag.setTag("CPower", pw);
     }
 
     private void readSync(NBTTagCompound tag) {
@@ -1581,6 +1713,11 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         runSkipped = tag.getInteger("CRSkipped");
         runResultKind = tag.getString("CRKind");
         runFinishedAt = tag.getLong("CRAt");
+        if (tag.hasKey("CPower")) {
+            powerView = PowerLedger.View.read(tag.getCompoundTag("CPower"));
+        } else {
+            powerView = PowerLedger.View.EMPTY;
+        }
     }
 
     @Override
@@ -1624,6 +1761,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (networkTags.size() > 0) {
             tag.setTag("networkTags", networkTags.write());
         }
+        powerLedger.save(tag);
         String imported = recipeRules.importedText();
         if (!imported.isEmpty()) {
             tag.setString("rrimported", imported);
@@ -1680,6 +1818,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 .read(tag.getCompoundTag("networkTags"));
             networkTags.setAll(new java.util.ArrayList<io.github.miguelsilvaporto.sccport.tag.NetworkTag>(loaded.getTags()));
         }
+        powerLedger.load(tag);
         if (tag.hasKey("UpgradeRun")) {
             run = UpgradeRun.load(
                 tag.getCompoundTag("UpgradeRun"),
@@ -1794,6 +1933,35 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         return groupBreakdown;
     }
 
+    public PowerLedger.View powerView() {
+        return powerView;
+    }
+
+    public PowerLedger powerLedger() {
+        return powerLedger;
+    }
+
+    private PowerLedger.View readPowerView() {
+        NBTTagCompound tag = new NBTTagCompound();
+        powerLedger.writeView(tag, lastGroupCosts, lastGroupCounts);
+        return PowerLedger.View.read(tag);
+    }
+
+    private static long effectiveRate(Map<String, Long> groupCosts, PowerLedger ledger) {
+        if (groupCosts == null || groupCosts.isEmpty()) {
+            return 0L;
+        }
+        long rate = 0L;
+        for (Map.Entry<String, Long> entry : groupCosts.entrySet()) {
+            if (ledger == null || !ledger.isShed(entry.getKey())) {
+                rate += entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
+            }
+        }
+        return rate;
+    }
+
     public String survey() {
         return survey;
     }
@@ -1897,5 +2065,12 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     @Override
     public int getMaxEnergyStored(ForgeDirection from) {
         return getMaxEnergyStored();
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

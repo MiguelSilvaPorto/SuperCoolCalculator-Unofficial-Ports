@@ -238,14 +238,7 @@ public final class NetworkCache {
             boolean isSite = false;
             try {
                 if (world.blockExists(nx, ny, nz)) {
-                    net.minecraft.block.Block block = world.getBlock(nx, ny, nz);
-                    isSite = NetworkBlocks.isNetworkBlock(block)
-                        && !(block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice
-                            && !io.github.miguelsilvaporto.sccport.crafter.CrafterMeta
-                                .formed(world.getBlockMetadata(nx, ny, nz)))
-                        && !(block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire
-                            && !io.github.miguelsilvaporto.sccport.crafter.CrafterMeta
-                                .formed(world.getBlockMetadata(nx, ny, nz)));
+                    isSite = NetworkBlocks.isNode(world.getBlock(nx, ny, nz), world.getBlockMetadata(nx, ny, nz));
                 }
             } catch (RuntimeException ignored) {
                 isSite = wasSite;

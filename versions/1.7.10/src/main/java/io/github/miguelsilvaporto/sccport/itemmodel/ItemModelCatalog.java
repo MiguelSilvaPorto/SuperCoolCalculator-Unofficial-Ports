@@ -21,6 +21,7 @@ public final class ItemModelCatalog {
         GUIDE,
         DESIGN_BRUSH,
         PORTABLE_SCANNER,
+        WORMHOLE_REMOTE,
         FACADE
     }
 
@@ -67,11 +68,16 @@ public final class ItemModelCatalog {
         "item/portable_scanner",
         false,
         Kind.PORTABLE_SCANNER);
+    public static final Entry WORMHOLE_REMOTE = new Entry(
+        "wormhole_remote",
+        "item/wormhole_remote",
+        false,
+        Kind.WORMHOLE_REMOTE);
     /** The facade item: the original builtin/entity renderer draws facade_frame.json plus a stamped block cube. */
     public static final Entry FACADE = new Entry("facade", "item/facade_frame", false, Kind.FACADE);
 
     public static final Entry[] ALL = { WIRELESS_TERMINAL, WIRELESS_CRAFTING_TERMINAL, WRENCH, NETWORK_TOOL,
-        SETTINGS_CARD, DRILL, BLADE, BOW, GUIDE, DESIGN_BRUSH, PORTABLE_SCANNER, FACADE };
+        SETTINGS_CARD, DRILL, BLADE, BOW, GUIDE, DESIGN_BRUSH, PORTABLE_SCANNER, WORMHOLE_REMOTE, FACADE };
 
     private ItemModelCatalog() {}
 

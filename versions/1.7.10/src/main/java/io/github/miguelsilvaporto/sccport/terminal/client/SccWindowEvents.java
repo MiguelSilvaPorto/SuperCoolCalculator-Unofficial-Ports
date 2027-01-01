@@ -67,6 +67,16 @@ public final class SccWindowEvents {
         }
     }
 
+    /** The resize corner lies above everything the window draws. */
+    @SubscribeEvent
+    public void onWindowDrawn(net.minecraftforge.client.event.GuiScreenEvent.DrawScreenEvent.Post event) {
+        if (event != null && event.gui instanceof SizedWindow) {
+            SizedWindow window = (SizedWindow) event.gui;
+            window.sizeGrip()
+                .draw(event.gui, window, event.mouseX, event.mouseY);
+        }
+    }
+
     @SubscribeEvent
     public void onGuiOpen(GuiOpenEvent event) {
         if (event != null && !(event.gui instanceof ScaledWindow) && SccGuiScale.touched()) {

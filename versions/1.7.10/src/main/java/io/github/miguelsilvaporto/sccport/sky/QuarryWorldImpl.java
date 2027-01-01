@@ -254,7 +254,7 @@ public final class QuarryWorldImpl implements QuarryWorld {
 
     @Override
     public long drawPower(long wanted, boolean simulate) {
-        return SkyPower.draw(world, coreX, coreY, coreZ, wanted, simulate)
+        return SkyPower.draw(world, coreX, coreY, coreZ, wanted, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES)
             .drawn();
     }
 

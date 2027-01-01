@@ -29,16 +29,16 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.logic.LogicItemKey;
-import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 
-/** Full-screen item/fluid picker of the Logic Calculator. */
+/** Full-screen picker of every item and fluid of the game, for the Logic and the Processing Calculator. */
 @SideOnly(Side.CLIENT)
-public final class LogicItemPickerScreen extends GuiScreen implements ScaledWindow {
+public final class LogicItemPickerScreen extends SizedScreen {
 
     public interface Pick {
 
@@ -51,6 +51,9 @@ public final class LogicItemPickerScreen extends GuiScreen implements ScaledWind
     private final GuiScreen parent;
     private final Pick callback;
     private final boolean allowFluids;
+    /** Every item with all its variants takes a moment to name in a big pack, so it is done once per language. */
+    private static List<Entry> cached;
+    private static String cachedFor;
     private final List<Entry> all = new ArrayList<Entry>();
     private final List<Entry> shown = new ArrayList<Entry>();
     private GuiTextField search;
@@ -96,38 +99,32 @@ public final class LogicItemPickerScreen extends GuiScreen implements ScaledWind
     }
 
     @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, panelW, panelH };
+    }
+
+    @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, ITEM_W + 8, ITEM_H + 8);
+        return SccGuiScale.wanted(chosenGuiScale(), ITEM_W + 8, ITEM_H + 8);
     }
 
     @SuppressWarnings("unchecked")
     private void buildEntries() {
         all.clear();
+        String wanted = allowFluids + " " + net.minecraft.client.Minecraft.getMinecraft().gameSettings.language;
+        if (cached != null && wanted.equals(cachedFor)) {
+            all.addAll(cached);
+            refresh();
+            return;
+        }
         java.util.LinkedHashMap<String, Entry> unique = new java.util.LinkedHashMap<String, Entry>();
         try {
             for (Object object : Item.itemRegistry) {
                 if (!(object instanceof Item)) {
                     continue;
                 }
-                Item item = (Item) object;
-                LogicItemKey key = null;
-                String name = null;
-                ItemStack stack = null;
-                try {
-                    stack = new ItemStack(item, 1, 0);
-                    key = LogicItemKey.ofStack(stack);
-                    name = stack.getDisplayName();
-                } catch (Throwable ignored) {
-                    key = null;
-                }
-                if (key == null || !key.isItem()) {
-                    continue;
-                }
-                if (name == null || name.isEmpty()) {
-                    name = key.encode();
-                }
-                if (!unique.containsKey(key.encode())) {
-                    unique.put(key.encode(), new Entry(key, name, stack));
+                for (ItemStack stack : variants((Item) object)) {
+                    addItem(unique, stack);
                 }
             }
         } catch (Throwable ignored) {
@@ -162,7 +159,9 @@ public final class LogicItemPickerScreen extends GuiScreen implements ScaledWind
                 // no fluids registered
             }
         }
-        all.addAll(unique.values());
+        for (Entry entry : unique.values()) {
+            all.add(entry);
+        }
         Collections.sort(all, new Comparator<Entry>() {
 
             @Override
@@ -173,7 +172,42 @@ public final class LogicItemPickerScreen extends GuiScreen implements ScaledWind
                         .compareTo(b.key.encode());
             }
         });
+        cached = new ArrayList<Entry>(all);
+        cachedFor = wanted;
         refresh();
+    }
+
+    /** The item as the creative inventory shows it: charcoal beside coal, every plate of a material item. */
+    @SuppressWarnings("unchecked")
+    private static List<ItemStack> variants(Item item) {
+        List<ItemStack> found = new ArrayList<ItemStack>();
+        try {
+            for (net.minecraft.creativetab.CreativeTabs tab : item.getCreativeTabs()) {
+                item.getSubItems(item, tab, found);
+            }
+        } catch (RuntimeException ignored) {
+            // an item of another mod that cannot list itself still has its plain form
+        } catch (LinkageError ignored) {
+            // the same
+        }
+        if (found.isEmpty()) {
+            found.add(new ItemStack(item, 1, 0));
+        }
+        return found;
+    }
+
+    private static void addItem(Map<String, Entry> unique, ItemStack stack) {
+        try {
+            LogicItemKey key = stack == null || stack.getItem() == null ? null : LogicItemKey.ofStack(stack);
+            if (key != null && key.isItem() && !unique.containsKey(key.encode())) {
+                String name = stack.getDisplayName();
+                unique.put(key.encode(), new Entry(key, name == null || name.isEmpty() ? key.encode() : name, stack));
+            }
+        } catch (RuntimeException ignored) {
+            // one broken item must not empty the list
+        } catch (LinkageError ignored) {
+            // the same
+        }
     }
 
     private void refresh() {
@@ -395,9 +429,9 @@ public final class LogicItemPickerScreen extends GuiScreen implements ScaledWind
         super.keyTyped(typedChar, keyCode);
     }
 
-    private void scrollBy(int rows) {
+    private void scrollBy(int lines) {
         int max = Math.max(0, (shown.size() + columns - 1) / columns - rows);
-        scroll = Math.max(0, Math.min(max, scroll + rows));
+        scroll = Math.max(0, Math.min(max, scroll + lines));
     }
 
     @Override

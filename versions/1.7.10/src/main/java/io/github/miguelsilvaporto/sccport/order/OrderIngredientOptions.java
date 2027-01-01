@@ -1,14 +1,19 @@
 package io.github.miguelsilvaporto.sccport.order;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.oredict.OreDictionary;
 
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
@@ -19,13 +24,54 @@ final class OrderIngredientOptions {
 
     private OrderIngredientOptions() {}
 
+    /**
+     * The real items one slot takes. A recipe often says "planks of any kind" with damage 32767, which is no item:
+     * looked up in a plan or in the storage it is never found.
+     */
+    static Set<ItemKey> variants(Ingredient ingredient, Collection<ItemKey> known) {
+        Set<ItemKey> found = new LinkedHashSet<ItemKey>();
+        if (ingredient == null) {
+            return found;
+        }
+        for (ItemStack accepted : ingredient.getAccepted()) {
+            ItemKey key = ItemKey.of(accepted);
+            if (key == null) {
+                continue;
+            }
+            if (key.getDamage() != OreDictionary.WILDCARD_VALUE) {
+                found.add(key);
+                continue;
+            }
+            Item item = key.getItem();
+            if (known != null) {
+                for (ItemKey one : known) {
+                    if (one != null && one.getItem() == item && ingredient.matches(one.toStack(1))) {
+                        found.add(one);
+                    }
+                }
+            }
+            Set<String> names = new HashSet<String>();
+            for (int damage = 0; damage < (item.getHasSubtypes() ? 16 : 1); damage++) {
+                ItemStack stack = new ItemStack(item, 1, damage);
+                try {
+                    // An unused number answers with the name of another one.
+                    if (names.add(String.valueOf(item.getUnlocalizedName(stack)))) {
+                        found.add(ItemKey.of(stack));
+                    }
+                } catch (RuntimeException unknown) {
+                    break;
+                }
+            }
+        }
+        return found;
+    }
+
     static List<OrderIngredientData.Option> build(Ingredient ingredient, RecipeChoices.IngredientChoice fixed,
         Map<ItemKey, Long> stock, int max, int[] totalOut) {
         Map<ItemKey, Long> haveByKey = new LinkedHashMap<ItemKey, Long>();
         if (ingredient != null) {
-            for (ItemStack accepted : ingredient.getAccepted()) {
-                ItemKey key = ItemKey.of(accepted);
-                if (key != null && !haveByKey.containsKey(key)) {
+            for (ItemKey key : variants(ingredient, stock == null ? null : stock.keySet())) {
+                if (!haveByKey.containsKey(key)) {
                     Long have = stock == null ? null : stock.get(key);
                     haveByKey.put(key, Long.valueOf(have == null ? 0L : Math.max(0L, have.longValue())));
                 }

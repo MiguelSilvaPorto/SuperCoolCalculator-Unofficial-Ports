@@ -404,4 +404,11 @@ public class TileEntityWormholeGate extends TileEntity implements FacadeHost {
         return AxisAlignedBB
             .getBoundingBox(xCoord - 2.0D, yCoord, zCoord - 2.0D, xCoord + 3.0D, yCoord + 5.0D, zCoord + 3.0D);
     }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
+    }
 }

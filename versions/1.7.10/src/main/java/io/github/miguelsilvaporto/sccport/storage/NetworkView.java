@@ -24,6 +24,54 @@ import net.minecraft.item.ItemStack;
  */
 public final class NetworkView implements ItemStore {
 
+    private volatile Set<String> shedGroups = Collections.<String>emptySet();
+
+    public void setShedGroups(Set<String> groups) {
+        if (groups == null || groups.isEmpty()) {
+            this.shedGroups = Collections.<String>emptySet();
+        } else {
+            this.shedGroups = Collections.unmodifiableSet(new LinkedHashSet<String>(groups));
+        }
+    }
+
+    public boolean isShed(String group) {
+        Set<String> shed = this.shedGroups;
+        return shed != null && !shed.isEmpty() && shed.contains(group);
+    }
+
+    public Set<String> shedGroups() {
+        return shedGroups;
+    }
+
+    /** Where the leading controller writes down who feeds the network and who uses its power. */
+    public interface PowerBook {
+
+        void fed(String source, long amount);
+
+        void drew(String group, long amount);
+    }
+
+    private volatile PowerBook powerBook;
+
+    public void setPowerBook(PowerBook book) {
+        this.powerBook = book;
+    }
+
+    /** Power taken out by a group; a negative amount is power it gave back. */
+    public void bookDraw(String group, long amount) {
+        PowerBook book = powerBook;
+        if (book != null && group != null && amount != 0L) {
+            book.drew(group, amount);
+        }
+    }
+
+    public void bookFed(String source, long amount) {
+        PowerBook book = powerBook;
+        if (book != null && source != null && amount > 0L) {
+            book.fed(source, amount);
+        }
+    }
+
     public static final class Site {
 
         private final Object worldKey;
@@ -1460,6 +1508,51 @@ public final class NetworkView implements ItemStore {
         return version;
     }
 
+    /** A storage that holds something of what was looked for. */
+    public static final class Place {
+
+        public final ConnectorRef storage;
+        public final long count;
+
+        Place(ConnectorRef storage, long count) {
+            this.storage = storage;
+            this.count = count;
+        }
+    }
+
+    /** Where these items lie, the fullest storage first. Every storage is read once. */
+    public List<Place> locate(Set<ItemKey> wanted) {
+        List<Place> places = new ArrayList<Place>();
+        if (wanted == null || wanted.isEmpty()) {
+            return places;
+        }
+        Set<Object> seen = StorageAccess.newSeen();
+        for (ConnectorRef connector : storages) {
+            Map<ItemKey, Long> here = new HashMap<ItemKey, Long>();
+            connector.collect(here, seen);
+            long total = 0L;
+            for (Map.Entry<ItemKey, Long> entry : here.entrySet()) {
+                if (wanted.contains(entry.getKey())) {
+                    total += Math.max(
+                        0L,
+                        entry.getValue()
+                            .longValue());
+                }
+            }
+            if (total > 0L) {
+                places.add(new Place(connector, total));
+            }
+        }
+        Collections.sort(places, new java.util.Comparator<Place>() {
+
+            @Override
+            public int compare(Place first, Place second) {
+                return Long.compare(second.count, first.count);
+            }
+        });
+        return places;
+    }
+
     @Override
     public long count(ItemKey key) {
         if (key == null) {
@@ -1904,7 +1997,8 @@ public final class NetworkView implements ItemStore {
         if (!readMissing()) {
             return taken;
         }
-        if (got <= 0) {
+        if (simulate || got <= 0) {
+            // A trial took nothing yet: asking for the rest would count the same items twice.
             return extract(key, amount, simulate);
         }
         ItemStack more = extract(key, amount - got, simulate);
@@ -2111,6 +2205,22 @@ public final class NetworkView implements ItemStore {
             Object id = source.targetIdentity;
             Integer count = id == null ? null : counts.get(id);
             source.shared = count != null && count.intValue() > 1;
+        }
+        tellWhatIsReadDirectly(counts.keySet());
+    }
+
+    /** An ME network may reach one of our own storages through a storage bus; that counts once. */
+    private void tellWhatIsReadDirectly(Set<Object> identities) {
+        Set<Object> others = null;
+        for (Source source : sources) {
+            if (!source.keyed || source.bulk == null || !StorageAdapters.isMeNetwork(source.bulk)) {
+                continue;
+            }
+            if (others == null) {
+                others = java.util.Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+                others.addAll(identities);
+            }
+            StorageAdapters.readDirectly(source.bulk, others);
         }
     }
 

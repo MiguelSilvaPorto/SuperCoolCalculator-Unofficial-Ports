@@ -71,6 +71,46 @@ class NetworkViewItemLookupTest {
         assertEquals(9L, f.view.countItem(f.other));
     }
 
+    /** The search in the world names every chest that holds one of the items, the fullest first. */
+    @Test
+    void locateNamesTheChestsThatHoldWhatWasLookedFor() {
+        Item wanted = TestItems.item(64);
+        Item alsoWanted = TestItems.item(64);
+        Item other = TestItems.item(64);
+        TileEntityChest few = new TileEntityChest();
+        TileEntityChest many = new TileEntityChest();
+        TileEntityChest none = new TileEntityChest();
+        FakeStorageWorld world = new FakeStorageWorld().chest(1, 0, 0, 0, few)
+            .chest(0, 1, 0, 0, many)
+            .chest(0, 0, 1, 0, none)
+            .cable(0, 0, 0);
+        for (ForgeDirection side : new ForgeDirection[] { ForgeDirection.EAST, ForgeDirection.UP,
+            ForgeDirection.SOUTH }) {
+            world.getCable(0, 0, 0)
+                .addPart(side.ordinal(), new ConnectorState());
+        }
+        few.setInventorySlotContents(0, TestItems.stack(wanted, 3));
+        many.setInventorySlotContents(4, TestItems.stack(wanted, 40));
+        many.setInventorySlotContents(5, TestItems.stack(alsoWanted, 10));
+        many.setInventorySlotContents(6, TestItems.stack(other, 64));
+        none.setInventorySlotContents(0, TestItems.stack(other, 64));
+        NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
+
+        java.util.Set<ItemKey> keys = new java.util.HashSet<ItemKey>();
+        assertEquals(
+            0,
+            view.locate(keys)
+                .size());
+        keys.add(ItemKey.of(TestItems.stack(wanted, 1)));
+        keys.add(ItemKey.of(TestItems.stack(alsoWanted, 1)));
+        java.util.List<NetworkView.Place> places = view.locate(keys);
+        assertEquals(2, places.size());
+        assertEquals(50L, places.get(0).count);
+        assertEquals(1, places.get(0).storage.targetY());
+        assertEquals(3L, places.get(1).count);
+        assertEquals(1, places.get(1).storage.targetX());
+    }
+
     @Test
     void indexFollowsInsertExtractNoticesAndEmptySnapshots() {
         Fixture f = new Fixture();

@@ -187,6 +187,44 @@ class FluidOnlyEngineTest {
     }
 
     @Test
+    void fluidOnlyRecipeDoesNotFinishBeforeItsFluidIsProduced() {
+        Item dust = item("fluid_engine_stalled_dust");
+        TaughtRecipe recipe = rubberRecipe(dust);
+        TestStore store = new TestStore().put(dust, 1);
+        CappedFluidStore fluids = new CappedFluidStore(1000L);
+        FakeMachine machine = new FakeMachine("m", "test:chem").attach(recipe, 1);
+        machine.autoStart = false;
+        ProcessingEngine engine = new ProcessingEngine(store);
+        engine.setFluidStore(fluids);
+
+        assertTrue(engine.start(recipe, 100L));
+        for (int i = 0; i < 20 && !engine.isFinished(); i++) {
+            advance(engine, machine);
+            machine.tick();
+        }
+
+        assertFalse(
+            engine.isFinished(),
+            "a fluid-only run must wait for the machine, status=" + engine.status() + " message=" + engine.message());
+        assertEquals(0L, fluids.getAmount(RUBBER));
+        assertFalse(
+            engine.pendingFluidItems()
+                .containsKey(RUBBER));
+
+        machine.autoStart = true;
+        for (int i = 0; i < 20 && !engine.isFinished(); i++) {
+            advance(engine, machine);
+            if (engine.status() == ProcessingEngine.Status.WAITING_OUTPUT) {
+                machine.tick();
+            }
+        }
+        assertEquals(ProcessingEngine.Status.DONE, engine.status(), "message=" + engine.message());
+        assertEquals(100L, fluids.getAmount(RUBBER));
+        assertEquals(0L, store.count(ItemKey.of(stack(dust, 1))));
+        assertEquals(0L, engine.delivered() - 100L);
+    }
+
+    @Test
     void foreignFluidBlocksAMachineRunUntilRemoved() {
         Item dust = item("fluid_engine_foreign_dust");
         TaughtRecipe recipe = rubberRecipe(dust);

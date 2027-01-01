@@ -795,7 +795,8 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                     budget += carryBlocks;
                     carryBlocks = 0;
                     NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-                    if (!CrafterPower.powered(worldObj, view)) {
+                    if (!CrafterPower
+                        .powered(worldObj, view, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES)) {
                         setStatus("shed");
                     } else {
                         work(view, budget);
@@ -815,7 +816,8 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                     int budget = (run ? blocksPerOperation() : 0) + carryBlocks;
                     carryBlocks = 0;
                     NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-                    if (!CrafterPower.powered(worldObj, view)) {
+                    if (!CrafterPower
+                        .powered(worldObj, view, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES)) {
                         setStatus("shed");
                     } else {
                         work(view, budget);
@@ -1496,5 +1498,12 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

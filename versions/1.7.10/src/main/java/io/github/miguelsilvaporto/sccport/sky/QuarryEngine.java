@@ -352,6 +352,7 @@ public final class QuarryEngine {
     private final Map<String, Long> found = new LinkedHashMap<String, Long>();
     private final Map<String, Integer> estimate = new LinkedHashMap<String, Integer>();
     private final List<ItemStack> gathered = new ArrayList<ItemStack>();
+    static final int MAX_FLIGHTS = 64;
     private final List<Flight> flights = new ArrayList<Flight>();
     private final List<int[]> pendingFx = new ArrayList<int[]>(12);
     private int x;
@@ -2647,8 +2648,9 @@ public final class QuarryEngine {
         int length = Math
             .min(fxX.length, Math.min(fxY.length, Math.min(fxZ.length, Math.min(blockIds.length, metas.length))));
         for (int i = 0; i < length; i++) {
-            if (flights.size() >= 24) {
-                flights.remove(0);
+            // A block on its way arrives: a fast quarry used to wipe them out half way, and they seemed to jump.
+            if (flights.size() >= MAX_FLIGHTS) {
+                break;
             }
             flights.add(new Flight(fxX[i], fxY[i], fxZ[i], blockIds[i], metas[i], clientTime + i * 2L));
         }

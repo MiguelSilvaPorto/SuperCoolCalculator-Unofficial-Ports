@@ -12,6 +12,7 @@ import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Module items and the rules to install/remove them from a player's inventory. */
@@ -163,7 +164,37 @@ public final class ProcessingModules {
         return player.capabilities != null && player.capabilities.isCreativeMode;
     }
 
+    /** Takes one module out of the storage when the player carries none. */
+    public static boolean takeFromNetwork(io.github.miguelsilvaporto.sccport.storage.NetworkView view, int bit) {
+        ProcessingModuleItem wanted = item(bit);
+        if (view == null || wanted == null || !isRegistered(bit)) {
+            return false;
+        }
+        ItemStack got = view
+            .extract(io.github.miguelsilvaporto.sccport.storage.ItemKey.of(new ItemStack(wanted, 1)), 1, false);
+        return got != null && got.stackSize > 0;
+    }
+
     /** Gives a removed module back to the player, dropping it when the inventory is full. */
+    /**
+     * Puts one module of this stack into the calculator, by Shift-click or by clicking the block with it; the stack is
+     * the player's own and is made smaller here. False when the module is there already or the player may not build.
+     */
+    static boolean installFrom(EntityPlayer player, TileEntityProcessingCalculator tile, ItemStack stack) {
+        int bit = stack == null || stack.stackSize <= 0 ? 0 : bitOf(stack);
+        if (bit == 0 || !isRegistered(bit)
+            || tile.settings()
+                .hasModule(bit)
+            || !SccSecurity
+                .check(player, tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, SccSecurity.Right.BUILD)
+            || !tile.installModule(bit)) {
+            return false;
+        }
+        stack.stackSize--;
+        PlayerItems.changed(player);
+        return true;
+    }
+
     public static void giveToPlayer(EntityPlayer player, int bit) {
         if (player == null) {
             return;

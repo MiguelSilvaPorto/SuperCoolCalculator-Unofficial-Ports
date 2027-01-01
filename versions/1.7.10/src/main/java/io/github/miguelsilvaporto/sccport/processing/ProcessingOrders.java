@@ -339,6 +339,7 @@ public final class ProcessingOrders {
     public static void serverStopping() {
         TURNS.clear();
         BROKEN.clear();
+        OutsideCrafters.clear();
         gateChecked = false;
         hasWork = false;
         MachineRecipeCatalog.clear();
@@ -595,6 +596,9 @@ public final class ProcessingOrders {
     }
 
     private static boolean facesMachine(World world, int[] at, int x, int y, int z) {
+        if (at != null && at[0] == x && at[1] == y && at[2] == z) {
+            return true; // a forge working for the network by itself
+        }
         if (at == null || Math.abs(at[0] - x) + Math.abs(at[1] - y) + Math.abs(at[2] - z) != 1) {
             return false;
         }

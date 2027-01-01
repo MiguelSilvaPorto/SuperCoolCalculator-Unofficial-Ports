@@ -38,6 +38,8 @@ public class WormholeClientProxy extends WormholeCommonProxy {
 
     @Override
     public void preInit() {
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+            .register(WormholeMod.wormholeRemote, "item/wormhole_remote");
         BlockWormholeGate.renderId = RenderingRegistry.getNextAvailableRenderId();
         RenderingRegistry.registerBlockHandler(new WormholeGateRenderer(BlockWormholeGate.renderId));
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityWormholeGate.class, new WormholeRiftRenderer());

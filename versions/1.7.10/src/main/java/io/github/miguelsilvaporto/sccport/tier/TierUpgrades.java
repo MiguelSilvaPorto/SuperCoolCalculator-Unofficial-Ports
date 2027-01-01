@@ -47,7 +47,7 @@ public final class TierUpgrades {
         return tier == null ? "" : StatCollector.translateToLocal("scc.tier." + tier.id());
     }
 
-    private static IChatComponent tierComponent(SccTier tier) {
+    public static IChatComponent tierComponent(SccTier tier) {
         return new ChatComponentTranslation("scc.tier." + tier.id());
     }
 

@@ -142,7 +142,7 @@ public final class CradleNetwork {
             if (remaining <= 0L) {
                 break;
             }
-            SkyPower.Draw result = SkyPower.draw(world, view, remaining, simulate);
+            SkyPower.Draw result = SkyPower.draw(world, view, remaining, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.OTHER);
             long got = Math.max(0L, result.drawn());
             if (got > remaining) {
                 got = remaining;
@@ -167,6 +167,7 @@ public final class CradleNetwork {
             if (remaining <= 0L) {
                 break;
             }
+            long before = accepted;
             for (BatteryPool.Entry entry : ControllerHooks.batteries(world, view)) {
                 if (remaining <= 0L) {
                     break;
@@ -202,6 +203,9 @@ public final class CradleNetwork {
                     remaining -= Math.min(remaining, got);
                     accepted += got;
                 }
+            }
+            if (view != null) {
+                view.bookFed(io.github.miguelsilvaporto.sccport.controller.PowerGroups.SRC_CRADLE, accepted - before);
             }
         }
         return accepted;

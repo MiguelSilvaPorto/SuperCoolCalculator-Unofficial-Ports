@@ -977,7 +977,8 @@ public final class StandingOrders {
                 accepted = true;
             }
         } else {
-            ExecutionResult result = CraftExecutor.execute(plan, view, new NetworkFluidStore(new NetworkFluids(view)));
+            ExecutionResult result = CrafterOrderRouting.lacksCrafter(world, view, plan) ? null
+                : CraftExecutor.execute(plan, view, new NetworkFluidStore(new NetworkFluids(view)));
             boolean ok = result != null && result.isSuccess();
             if (ok) {
                 accepted = true;

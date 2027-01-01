@@ -47,7 +47,7 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
                 return 0L;
             }
             NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-            return GearNetworkEnergy.draw(worldObj, view, amount, false);
+            return GearNetworkEnergy.draw(worldObj, view, amount, false, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
         }
     };
 
@@ -176,7 +176,7 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
         if (amount > 0L && worldObj != null && !worldObj.isRemote) {
             try {
                 NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-                GearNetworkEnergy.giveBack(worldObj, view, amount);
+                GearNetworkEnergy.giveBack(worldObj, view, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
             } catch (Throwable ignored) {
                 // Original dropped leftovers when the grid could not take them.
             }
@@ -445,5 +445,12 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
     @Override
     public boolean canExtractItem(int slot, ItemStack stack, int side) {
         return false;
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

@@ -73,6 +73,15 @@ public final class RecipeIdentity {
             }
             String machine = recipe.getMachineType();
             NbtCodec.writeString(out, machine);
+            // Only custom recipes with flow options change identity, so cached ids of every
+            // other recipe stay exactly as they were.
+            if (recipe.getFlow() != null && !recipe.getFlow()
+                .isDefault()) {
+                NbtCodec.writeString(
+                    out,
+                    recipe.getFlow()
+                        .encode());
+            }
             writeFluids(out, recipe.getFluidInputs());
             writeFluids(out, recipe.getFluidOutputs());
             List<ItemStack> leftovers = recipe.leftoversView();

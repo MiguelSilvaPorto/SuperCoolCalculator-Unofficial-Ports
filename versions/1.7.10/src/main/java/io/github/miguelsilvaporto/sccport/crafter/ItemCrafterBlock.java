@@ -54,8 +54,7 @@ public class ItemCrafterBlock extends ItemBlock {
                 lines,
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                     "scc.tip.crafter.tier",
-                    calc.tier()
-                        .id()));
+                    io.github.miguelsilvaporto.sccport.tier.TierUpgrades.tierName(calc.tier())));
             TooltipLines.add(
                 lines,
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(

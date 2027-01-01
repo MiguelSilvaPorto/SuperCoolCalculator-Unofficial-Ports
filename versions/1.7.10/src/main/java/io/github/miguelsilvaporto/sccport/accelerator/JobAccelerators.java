@@ -185,7 +185,7 @@ public final class JobAccelerators {
         if (count <= 0) {
             return 0;
         }
-        return isNetworkOnline(view) ? count : 0;
+        return !view.isShed(POWER_GROUP) && isNetworkOnline(view) ? count : 0;
     }
 
     /** Original {@code NetworkView.jobSpeed()}: 1.0 when there is no effect. */

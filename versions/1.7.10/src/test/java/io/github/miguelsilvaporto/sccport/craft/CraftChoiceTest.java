@@ -526,4 +526,54 @@ class CraftChoiceTest {
             fixToolB);
         assertTrue(possible.isPossible(), "missing=" + possible.getMissingItems());
     }
+
+    @Test
+    void flowPriorityPrefersTheHigherPriorityRecipe() {
+        priorityWins(7, true);
+        priorityWins(-7, false);
+    }
+
+    private static void priorityWins(int priority, boolean wins) {
+        Item out = TestItems.item();
+        Item baseA = TestItems.item();
+        Item baseB = TestItems.item();
+        CraftRecipe low = recipe(stack(out, 1), stack(baseA, 1));
+        CraftRecipe high = recipe(stack(out, 1), stack(baseB, 1)).withFlow(
+            new RecipeFlow(
+                Collections.<RecipeFlow.Route>emptyList(),
+                Collections.<Integer>emptyList(),
+                0,
+                false,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                priority,
+                0,
+                "",
+                null));
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(low)
+            .add(high);
+        CraftPlan plan = planWithChoices(
+            stack(out, 1),
+            1L,
+            stock(stack(baseA, 1), stack(baseB, 1)),
+            source,
+            RecipeChoices.NONE);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(
+            1,
+            plan.getSteps()
+                .size());
+        assertEquals(
+            (wins ? high : low).getId(),
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId(),
+            "priority " + priority + " against an equal recipe without one");
+    }
 }

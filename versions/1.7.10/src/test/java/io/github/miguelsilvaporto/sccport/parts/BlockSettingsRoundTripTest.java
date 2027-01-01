@@ -358,9 +358,7 @@ class BlockSettingsRoundTripTest {
                 p.settings()
                     .setAlsoJei(true);
                 p.settings()
-                    .setFuelItem(false);
-                p.settings()
-                    .setFuelFluid(true);
+                    .setFuelEnergy(true);
                 p.settings()
                     .sides()
                     .set(SideModes.ITEMS, 0, SideModes.IN);

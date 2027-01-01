@@ -348,7 +348,9 @@ public final class RequesterOrders {
             return false;
         }
         view.keepFresh(tile);
-        RecipeSource source = RecipePreparer.current();
+        io.github.miguelsilvaporto.sccport.order.NetworkPlanner planner = io.github.miguelsilvaporto.sccport.order.NetworkPlanner
+            .of(world, view);
+        final RecipeSource source = planner == null ? RecipePreparer.current() : planner.source();
         if (source == null || !source.isReady()) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
@@ -556,7 +558,8 @@ public final class RequesterOrders {
             }
             ExecutionResult result = null;
             try {
-                result = CraftExecutor.execute(plan, live, new TransferFluidStore(new NetworkFluids(live)));
+                result = CrafterOrderRouting.lacksCrafter(world, live, plan) ? null
+                    : CraftExecutor.execute(plan, live, new TransferFluidStore(new NetworkFluids(live)));
             } catch (Throwable ignored) {
                 io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
                     io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,

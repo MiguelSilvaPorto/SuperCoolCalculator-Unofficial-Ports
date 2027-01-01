@@ -89,8 +89,7 @@ public abstract class BlockCrafterPart extends Block {
                     new net.minecraft.util.ChatComponentTranslation(
                         "scc.msg.crafter.info",
                         io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
-                            net.minecraft.util.EnumChatFormatting.AQUA + core.tier()
-                                .id() + net.minecraft.util.EnumChatFormatting.RESET,
+                            io.github.miguelsilvaporto.sccport.tier.TierUpgrades.tierComponent(core.tier()),
                             Integer.valueOf(core.capacity()),
                             Integer.valueOf(core.busySlots()),
                             Integer.valueOf(core.speed()))));

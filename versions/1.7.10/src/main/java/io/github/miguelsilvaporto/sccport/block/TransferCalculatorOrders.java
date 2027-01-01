@@ -156,7 +156,10 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
 
     @Override
     public RecipeSource recipeSource() {
-        return RecipePreparer.current();
+        NetworkView current = view();
+        io.github.miguelsilvaporto.sccport.order.NetworkPlanner planner = io.github.miguelsilvaporto.sccport.order.NetworkPlanner
+            .of(world(), current);
+        return planner == null ? RecipePreparer.current() : planner.source();
     }
 
     @Override
@@ -207,6 +210,22 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
     }
 
     @Override
+    public java.util.function.BooleanSupplier queue(ItemKey key, int amount, boolean quiet, CraftPlan plan) {
+        World world = world();
+        NetworkView current = world == null || world.isRemote ? null : view();
+        if (current == null || io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
+            .lacksCrafter(world, current, plan)) {
+            return null;
+        }
+        long id = io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
+            .queue(world, current, tile.xCoord, tile.yCoord, tile.zCoord, key, amount, "transfer", quiet, plan);
+        return id < 0L ? null : () -> {
+            NetworkView live = view();
+            return id > 0L && live != null && io.github.miguelsilvaporto.sccport.order.OrderQueue.alive(world, live, id);
+        };
+    }
+
+    @Override
     public ExecutionResult execute(CraftPlan plan) {
         World world = world();
         if (world == null || world.isRemote || tile == null || plan == null) {
@@ -214,7 +233,8 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
         }
         try {
             NetworkView current = NetworkCache.view(world, tile.xCoord, tile.yCoord, tile.zCoord);
-            if (current == null) {
+            if (current == null || io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
+                .lacksCrafter(world, current, plan)) {
                 return null;
             }
             return CraftExecutor.execute(plan, current, new TransferFluidStore(new NetworkFluids(current)));

@@ -118,6 +118,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private final CategoryMenu categoryMenu = new CategoryMenu();
     private final FilterWindow filterWindow = new FilterWindow();
     private final SccButton filterButton;
+    private final SccButton worldButton;
     private final TerminalPins pins;
     private final TerminalPinRow pinRow = new TerminalPinRow();
     private final OrderDialog orderDialog;
@@ -148,6 +149,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private int lastMouseY;
     private int hiddenPrefsRevision = -1;
     private int craftableRevision = -1;
+    private boolean crafterShown;
     private List<ItemKey> machineOnly = Collections.emptyList();
     private int availableRevision = -1;
     private int recentRevision = -1;
@@ -250,6 +252,72 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             }
         }).glyph("funnel");
         addButton(filterButton);
+        this.worldButton = new SccButton("", new Runnable() {
+
+            @Override
+            public void run() {
+                searchInWorld();
+            }
+        }).icon("beams");
+        addButton(worldButton);
+    }
+
+    /** Asks which storages hold what the list shows for the search. */
+    private void searchInWorld() {
+        List<TerminalEntry> held = new ArrayList<TerminalEntry>();
+        for (TerminalEntry entry : viewModel.getView()) {
+            if (entry.getCount() > 0L) {
+                held.add(entry);
+            }
+        }
+        java.util.Collections.sort(held, new java.util.Comparator<TerminalEntry>() {
+
+            @Override
+            public int compare(TerminalEntry first, TerminalEntry second) {
+                return Long.compare(second.getCount(), first.getCount());
+            }
+        });
+        List<ItemKey> keys = new ArrayList<ItemKey>();
+        for (TerminalEntry entry : held) {
+            keys.add(entry.getKey());
+        }
+        locate("\"" + worldQuery() + "\"", keys);
+    }
+
+    private void locate(String name, List<ItemKey> keys) {
+        if (!keys.isEmpty()) {
+            LocateOverlay.asking(name);
+            io.github.miguelsilvaporto.sccport.SccPort.network.sendToServer(
+                new io.github.miguelsilvaporto.sccport.terminal.network.LocateMessage(
+                    terminalX,
+                    terminalY,
+                    terminalZ,
+                    keys));
+        }
+    }
+
+    private String worldQuery() {
+        String typed = searchField.getText();
+        return typed == null ? "" : typed.trim();
+    }
+
+    private void updateWorldButton() {
+        String query = worldQuery();
+        boolean found = false;
+        if (!query.isEmpty()) {
+            for (TerminalEntry entry : viewModel.getView()) {
+                if (entry.getCount() > 0L) {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        worldButton.bounds(guiLeft + filterX() + FILTER_W + 1, guiTop + FILTER_Y, FILTER_W, FILTER_H);
+        worldButton.active(found);
+        worldButton.describe(
+            I18n.format("scc.gui.terminal.world"),
+            query.isEmpty() ? I18n.format("scc.gui.terminal.world.empty") : "\"" + query + "\"",
+            I18n.format("scc.gui.terminal.world.tip"));
     }
 
     @Override
@@ -350,6 +418,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         filterButton.bounds(guiLeft + filterX(), guiTop + FILTER_Y, FILTER_W, FILTER_H);
         filterButton.selected(TerminalFilters.any(filterMod));
         filterButton.tipLines(filterTooltipLines());
+        updateWorldButton();
     }
 
     public void handleReadingMessage(TerminalReadingMessage message) {
@@ -448,9 +517,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         }
     }
 
-    /** Made by the crafting table, or now possible with the machines of this network. */
+    /**
+     * The plus of a stored item: made by the crafting table, or possible with the machines of this network. With "only
+     * with ingredients" on it means the same as for the other items: the network can make one more right now.
+     */
     private boolean canOrder(ItemKey key) {
-        return CraftableClient.isCraftable(key) || AvailableClient.contains(terminalX, terminalY, terminalZ, key);
+        return AvailableClient.contains(terminalX, terminalY, terminalZ, key)
+            || !preferences.isOnlyAvailableCraftable() && container.hasCrafter() && CraftableClient.isCraftable(key);
     }
 
     private List<ItemKey> machineOnlyKeys() {
@@ -538,7 +611,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             keys = AvailableClient.keys(terminalX, terminalY, terminalZ);
         } else {
             machineOnly = machineOnlyKeys();
-            keys = new ArrayList<ItemKey>(CraftableClient.keys());
+            keys = container.hasCrafter() ? new ArrayList<ItemKey>(CraftableClient.keys()) : new ArrayList<ItemKey>();
             keys.addAll(machineOnly);
         }
         keys = filterHidden(keys);
@@ -617,7 +690,10 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private void rebuildView() {
         syncModel();
         pinRow.update(pins, cols(), stock);
-        recentLines = NeiHidden.filterRecent(OrderRecentClient.lines(), stock);
+        recentLines = new ArrayList<OrderRecentLine>(NeiHidden.filterRecent(OrderRecentClient.lines(), stock));
+        // An order that is still up there with its progress is not shown a second time.
+        java.util.Set<ItemKey> above = pinRow.keys();
+        recentLines.removeIf(line -> above.contains(line.getKey()));
         int max = maxScrollRow();
         if (scrollRow > max) {
             scrollRow = max;
@@ -635,13 +711,22 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private List<TerminalCell> cells() {
         List<TerminalEntry> items = view();
         Map<TerminalFluidKey, Long> fluids = TerminalFluidClientState.list(terminalX, terminalY, terminalZ);
+<<<<<<< HEAD
         io.github.miguelsilvaporto.sccport.tag.TagGrouping.Result<TerminalEntry> g = viewModel.grouped();
         String look = searchField.getText() + '|' + sortMode + '|' + category + '|' + filterMod
             + '|' + (g == null ? "nog" : (g.tagsVersion + ":" + g.sections.size() + ":" + items.size() + ":" + preferences.collapsedTags()));
+=======
+        // An item in the row above leaves the list, unless it is searched for.
+        java.util.Set<ItemKey> above = pinRows() > 0 && searchField.getText()
+            .trim()
+            .isEmpty() ? pinRow.keys() : Collections.<ItemKey>emptySet();
+        String look = searchField.getText() + '|' + sortMode + '|' + category + '|' + filterMod + '|' + above.hashCode();
+>>>>>>> agent/omp/custom-flow
         if (items != cellItems || !fluids.equals(cellFluids) || !look.equals(cellLook)) {
             cellItems = items;
             cellFluids = fluids;
             cellLook = look;
+<<<<<<< HEAD
             if (g != null && !g.sections.isEmpty()) {
                 cells = buildGroupedCells(g, fluids);
             } else {
@@ -658,6 +743,29 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                         fluidRecency),
                     sortMode);
             }
+=======
+            List<TerminalEntry> below = items;
+            if (!above.isEmpty()) {
+                below = new ArrayList<TerminalEntry>(items.size());
+                for (TerminalEntry entry : items) {
+                    if (!above.contains(entry.getKey())) {
+                        below.add(entry);
+                    }
+                }
+            }
+            cells = TerminalCell.join(
+                below,
+                TerminalFluidClient.view(
+                    terminalX,
+                    terminalY,
+                    terminalZ,
+                    searchField.getText(),
+                    sortMode,
+                    category,
+                    filterMod,
+                    fluidRecency),
+                sortMode);
+>>>>>>> agent/omp/custom-flow
         }
         return cells;
     }
@@ -1089,8 +1197,6 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                     .selected(preferences.isNeiSync())
                     .help(I18n.format("scc.jeisync.tip"))
                     .keepOpen());
-        } else {
-            entries.add(TerminalBar.reserved("jeisync"));
         }
         entries.add(TerminalBar.entry("remember", "pin", I18n.format("scc.gui.terminal.bar.remember"), new Runnable() {
 
@@ -1158,7 +1264,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         })
             .selected(jobsPanel.isOpen())
             .help(I18n.format("scc.gui.terminal.bar.jobs.tip")));
-        entries.add(TerminalBar.entry("netcheck", "check", I18n.format("scc.netcheck.open"), new Runnable() {
+        entries.add(TerminalBar.entry("netcheck", "netcheck", I18n.format("scc.netcheck.open"), new Runnable() {
 
             @Override
             public void run() {
@@ -1190,7 +1296,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             }
         })
             .help(I18n.format("scc.gui.blueprint.open.tip")));
-        entries.add(TerminalBar.entry("recentlist", "list", I18n.format("scc.gui.recent.title"), new Runnable() {
+        entries.add(TerminalBar.entry("recentlist", "history", I18n.format("scc.gui.recent.title"), new Runnable() {
 
             @Override
             public void run() {
@@ -1223,7 +1329,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                 .help(I18n.format("scc.gui.terminal.explain.tip")));
         buildExtraEntries(entries);
         entries
-            .add(TerminalBar.entry("recentrow", "list", I18n.format("scc.gui.terminal.bar.recentrow"), new Runnable() {
+            .add(TerminalBar.entry("recentrow", "history", I18n.format("scc.gui.terminal.bar.recentrow"), new Runnable() {
 
                 @Override
                 public void run() {
@@ -1250,7 +1356,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             })
                 .help(I18n.format("scc.gui.terminal.bar.storeinv.tip"))
                 .keepOpen());
-        entries.add(TerminalBar.entry("hole", "cross", I18n.format("scc.gui.terminal.bar.hole"), new Runnable() {
+        entries.add(TerminalBar.entry("hole", "hole", I18n.format("scc.gui.terminal.bar.hole"), new Runnable() {
 
             @Override
             public void run() {
@@ -1263,7 +1369,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             }
         })
             .help(I18n.format("scc.gui.terminal.bar.hole.tip", HoleKey.keyName())));
-        entries.add(TerminalBar.entry("hidden", "funnel", I18n.format("scc.gui.terminal.bar.hidden"), new Runnable() {
+        entries.add(TerminalBar.entry("hidden", "hidden", I18n.format("scc.gui.terminal.bar.hidden"), new Runnable() {
 
             @Override
             public void run() {
@@ -1512,6 +1618,15 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             return;
         }
         if (mouseButton == 2) {
+            int above = pinRows() > 0
+                ? pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + pinRowY())
+                : -1;
+            if (above >= 0) {
+                if (cursorEmpty()) {
+                    openOrderDialog(pinRow.keyAt(above), pinRow.ordered(above));
+                }
+                return;
+            }
             if (isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
                 int col = (localX - TerminalLayout.GRID_X) / CELL;
                 int row = (localY - listY()) / CELL;
@@ -1560,7 +1675,17 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             ItemKey pinned = pinRow.keyAt(pinIndex);
             if (pinned != null) {
                 if (mouseButton == 1 && cursorEmpty()) {
-                    unpin(pinned);
+                    if (GuiScreen.isShiftKeyDown() && !pins.contains(pinned)) {
+                        togglePin(pinned);
+                    } else {
+                        pinRow.dismiss(pinned);
+                        unpin(pinned);
+                        rebuildView();
+                    }
+                    return;
+                }
+                if (cursorEmpty() && (mouseButton == 2 || mouseButton == 0 && stockFor(pinned) <= 0L)) {
+                    openOrderDialog(pinned, pinRow.ordered(pinIndex));
                     return;
                 }
                 sendStorageClick(mouseButton, pinned.toStack(1));
@@ -1586,6 +1711,18 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                 return;
             }
             TerminalEntry entry = cell == null ? null : cell.item();
+            if (mouseButton == 0 && entry != null
+                && entry.getCount() > 0L
+                && cursorEmpty()
+                && (org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_LMENU)
+                    || org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_RMENU))) {
+                locate(
+                    entry.getKey()
+                        .toStack(1)
+                        .getDisplayName(),
+                    java.util.Collections.singletonList(entry.getKey()));
+                return;
+            }
             if (mouseButton == 0 && entry != null && entry.getCount() <= 0L && cursorEmpty()) {
                 openOrderDialog(entry.getKey(), 0L);
                 return;
@@ -1878,7 +2015,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             reloadCraftable(false);
             buildTabs();
         }
-        if (craftableRevision != CraftableClient.revision()) {
+        if (craftableRevision != CraftableClient.revision() || crafterShown != container.hasCrafter()) {
+            crafterShown = container.hasCrafter();
             craftableRevision = CraftableClient.revision();
             reloadCraftable(false);
         }
@@ -1998,7 +2136,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         return lines;
     }
 
-    private List<String> pinTooltipLines(ItemKey key) {
+    private List<String> pinTooltipLines(ItemKey key, int index) {
         List<String> lines = new ArrayList<String>(5);
         ItemStack stack = key.toStack(1);
         String name;
@@ -2008,10 +2146,25 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             name = "";
         }
         lines.add(name);
+        lines.addAll(pinRow.orderLines(index));
         lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.pin.stock", ClientLanguage.grouped(stockFor(key))));
+        String wear = ItemWear.line(stack);
+        if (wear != null) {
+            lines.add(EnumChatFormatting.GRAY + wear);
+        }
         lines.add("");
-        lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.pin.take"));
-        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.unpin"));
+        if (stockFor(key) > 0L) {
+            lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.pin.take"));
+            lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.order.middle"));
+        } else {
+            lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.pin.order"));
+        }
+        if (pins.contains(key)) {
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.unpin"));
+        } else {
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.dismiss"));
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.keep"));
+        }
         return lines;
     }
 
@@ -2053,6 +2206,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             return;
         }
         jobStrip.update(overview);
+        if (pinRow.orders(overview, System.currentTimeMillis())) {
+            rebuildView();
+        }
         if (jobsPanel.isOpen()) {
             jobsPanel.accept(message, overview, detail);
         }
@@ -2194,7 +2350,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         if (pinIndex >= 0) {
             ItemKey pinned = pinRow.keyAt(pinIndex);
             if (pinned != null) {
-                drawTooltip(pinTooltipLines(pinned), mouseX, mouseY);
+                drawTooltip(pinTooltipLines(pinned, pinIndex), mouseX, mouseY);
                 return;
             }
         }
@@ -2269,8 +2425,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
         String stacks = TerminalNumbers.stacks(entry.getCount(), stack.getMaxStackSize());
         String count = ClientLanguage.grouped(entry.getCount()) + (stacks.isEmpty() ? "" : "  (" + stacks + ")");
         lines.add(1, EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.stock.total", count));
+        String wear = ItemWear.line(stack);
+        if (wear != null) {
+            lines.add(2, EnumChatFormatting.GRAY + wear);
+        }
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint"));
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint2"));
+        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.terminal.locate.tip"));
         if (canOrder(entry.getKey())) {
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.craftable"));
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.order.middle"));
@@ -2658,6 +2819,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
                         SccGui
                             .aboveItem(() -> SccGui.rect(flashX + 1, flashY + 1, flashX + 17, flashY + 17, flashColor));
                     }
+                    ItemWear.draw(entry.getIcon(), x + 1, y + 1);
                     if (entry.getCount() > 1L) {
                         int color = SccGui.blend(SccGui.COUNT_TEXT, SccGui.FLASH_TO, TerminalFlashes.STRENGTH * flash);
                         SccGui.count(fontRendererObj, x, y, TerminalNumbers.shortNumber(entry.getCount()), true, color);

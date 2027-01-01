@@ -18,6 +18,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.FluidStack;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Client-side draft of the recipe editor; contains no GUI or packet class. */
@@ -43,6 +44,7 @@ public final class CustomRecipeDraft {
     private ItemKey mainItem;
     private int mainCount = 1;
     private boolean reversed;
+    private RecipeFlow flow = RecipeFlow.NONE;
 
     public void clear() {
         for (int i = 0; i < MAX_INGREDIENTS; i++) {
@@ -63,6 +65,7 @@ public final class CustomRecipeDraft {
         mainItem = null;
         mainCount = 1;
         reversed = false;
+        flow = RecipeFlow.NONE;
     }
 
     public List<RecipeFluid> fluidOutputs() {
@@ -127,6 +130,7 @@ public final class CustomRecipeDraft {
         mainItem = recipe.output();
         mainCount = recipe.outputCount();
         reversed = recipe.reversed();
+        flow = recipe.flow() == null ? RecipeFlow.NONE : recipe.flow();
     }
 
     public boolean isEmpty() {
@@ -349,6 +353,14 @@ public final class CustomRecipeDraft {
         reversed = value;
     }
 
+    public RecipeFlow flow() {
+        return flow == null ? RecipeFlow.NONE : flow;
+    }
+
+    public void setFlow(RecipeFlow value) {
+        flow = value == null ? RecipeFlow.NONE : value;
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Viewer transfer
     // ---------------------------------------------------------------------------------------------
@@ -482,7 +494,13 @@ public final class CustomRecipeDraft {
                 fluidList,
                 byproductList,
                 new ArrayList<RecipeFluid>(fluidOutputs),
-                reversed);
+                reversed,
+                null,
+                null,
+                -1,
+                -1,
+                0,
+                flow());
         } catch (RuntimeException ignored) {
             return null;
         }
@@ -506,6 +524,7 @@ public final class CustomRecipeDraft {
             one.setTag("item", RecipeNbt.writeKey(items[i]));
             one.setInteger("count", kept[i] ? 1 : counts[i]);
             one.setBoolean("tool", kept[i]);
+            one.setInteger("slot", i);
             inputs.appendTag(one);
         }
         tag.setTag("inputs", inputs);
@@ -521,6 +540,7 @@ public final class CustomRecipeDraft {
             NBTTagCompound one = new NBTTagCompound();
             one.setString("name", name);
             one.setInteger("amount", fluidAmounts[i]);
+            one.setInteger("slot", i);
             fluids.appendTag(one);
         }
         tag.setTag("fluids", fluids);
@@ -552,6 +572,9 @@ public final class CustomRecipeDraft {
         }
         tag.setTag("byproducts", byproducts);
         tag.setBoolean("reversed", reversed);
+        if (flow() != null && !flow().isDefault()) {
+            tag.setTag("flow", flow().writeToNBT());
+        }
         return tag;
     }
 
@@ -573,17 +596,22 @@ public final class CustomRecipeDraft {
             }
             ItemKey key = RecipeNbt.readKey(one.getCompoundTag("item"));
             if (key != null) {
+                int slot = one.hasKey("slot") ? clamp(one.getInteger("slot"), 0, MAX_INGREDIENTS - 1) : i;
                 int count = clamp(one.getInteger("count"), 1, 9999);
-                putIngredient(i, key, count, one.getBoolean("tool"));
+                putIngredient(slot, key, count, one.getBoolean("tool"));
             }
         }
         NBTTagList fluids = tag.getTagList("fluids", 10);
         for (int i = 0; i < fluids.tagCount() && i < MAX_FLUIDS; i++) {
             NBTTagCompound one = fluids.getCompoundTagAt(i);
             if (one != null) {
+                int slot = one.hasKey("slot") ? clamp(one.getInteger("slot"), 0, MAX_FLUIDS - 1) : i;
                 net.minecraftforge.fluids.Fluid fluid = FluidNames.byName(one.getString("name"));
                 if (fluid != null) {
-                    putFluid(i, FluidKey.of(fluid, null), clamp(one.getInteger("amount"), 1, RecipeFluid.MAX_AMOUNT));
+                    putFluid(
+                        slot,
+                        FluidKey.of(fluid, null),
+                        clamp(one.getInteger("amount"), 1, RecipeFluid.MAX_AMOUNT));
                 }
             }
         }
@@ -611,6 +639,7 @@ public final class CustomRecipeDraft {
             }
         }
         reversed = tag.getBoolean("reversed");
+        flow = tag.hasKey("flow", 10) ? RecipeFlow.readFromNBT(tag.getCompoundTag("flow")) : RecipeFlow.NONE;
     }
 
     private static int clamp(int value, int min, int max) {

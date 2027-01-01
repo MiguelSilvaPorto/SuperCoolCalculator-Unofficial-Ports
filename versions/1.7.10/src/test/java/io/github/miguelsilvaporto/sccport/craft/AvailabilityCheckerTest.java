@@ -53,6 +53,12 @@ class AvailabilityCheckerTest {
         return plan.isPossible() && !plan.hasMissing();
     }
 
+    private static Map<ItemKey, Long> without(Map<ItemKey, Long> stock, ItemKey key) {
+        Map<ItemKey, Long> rest = new java.util.LinkedHashMap<ItemKey, Long>(stock);
+        rest.remove(key);
+        return rest;
+    }
+
     private static boolean solverSaysAvailable(AvailabilityRecipes graph, ItemStack target, Map<ItemKey, Long> stock,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools) {
         AvailabilityChecker.Verdict verdict = AvailabilityChecker
@@ -70,7 +76,15 @@ class AvailabilityCheckerTest {
             boolean planner = plannerSaysAvailable(target, stock, source, fluids, option, seedStock, machineTools);
             boolean solver = solverSaysAvailable(graph, target, stock, fluids, option, seedStock, machineTools);
             assertEquals(planner, solver, "canMake disagrees for " + key);
-            if (planner) {
+            // The list asks for one more of an item, as an order does: what is there already is no answer.
+            if (plannerSaysAvailable(
+                target,
+                without(stock, key),
+                source,
+                fluids,
+                option,
+                seedStock,
+                machineTools)) {
                 expected.add(key);
             }
         }
@@ -1019,6 +1033,36 @@ class AvailabilityCheckerTest {
             Collections.emptySet());
     }
 
+    /** Coal out of a coal block out of the same coal is no way to get more coal, also with a full chest of it. */
+    @Test
+    void aStockedItemIsNotMadeOutOfItself() {
+        Item coal = TestItems.item();
+        Item block = TestItems.item();
+        Ingredient[] nine = new Ingredient[9];
+        java.util.Arrays.fill(nine, slot(stack(coal, 1)));
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(recipe(stack(block, 1), nine))
+            .add(recipe(stack(coal, 9), slot(stack(block, 1))));
+        Map<ItemKey, Long> stock = CraftTestUtil.stock(stack(coal, 64));
+        AvailabilityChecker.Result result = AvailabilityChecker.compute(
+            AvailabilityRecipes.of(source),
+            stock,
+            FluidStore.empty(),
+            FluidOption.AUTO,
+            stock,
+            Collections.<ItemKey>emptySet(),
+            source.outputKeys(),
+            Long.MAX_VALUE,
+            null);
+        assertTrue(
+            result.getAvailable()
+                .contains(ItemKey.of(stack(block, 1))));
+        assertFalse(
+            result.getAvailable()
+                .contains(ItemKey.of(stack(coal, 1))),
+            "coal only from its own block");
+    }
+
     @Test
     void packedUnpackedLoopsAgreeWithPlanner() {
         Item base = TestItems.item();
@@ -1509,7 +1553,7 @@ class AvailabilityCheckerTest {
             for (ItemKey key : scenario.source.outputKeys()) {
                 if (plannerSaysAvailable(
                     key.toStack(1),
-                    scenario.stock,
+                    without(scenario.stock, key),
                     scenario.source,
                     scenario.fluidStore,
                     scenario.option,

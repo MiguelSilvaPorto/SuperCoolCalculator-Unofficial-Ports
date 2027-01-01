@@ -421,7 +421,7 @@ public final class Meteors {
         if (!SkyConfig.power()) {
             return true;
         }
-        return SkyPower.draw(world, harvester.xCoord, harvester.yCoord, harvester.zCoord, CATCH_FE, true)
+        return SkyPower.draw(world, harvester.xCoord, harvester.yCoord, harvester.zCoord, CATCH_FE, true, io.github.miguelsilvaporto.sccport.controller.PowerGroups.HARVESTERS)
             .drawn() >= CATCH_FE;
     }
 
@@ -430,11 +430,11 @@ public final class Meteors {
             return true;
         }
         SkyPower.Draw check = SkyPower
-            .draw(world, harvester.xCoord, harvester.yCoord, harvester.zCoord, CATCH_FE, true);
+            .draw(world, harvester.xCoord, harvester.yCoord, harvester.zCoord, CATCH_FE, true, io.github.miguelsilvaporto.sccport.controller.PowerGroups.HARVESTERS);
         if (check.drawn() < CATCH_FE) {
             return false;
         }
-        SkyPower.draw(world, harvester.xCoord, harvester.yCoord, harvester.zCoord, CATCH_FE, false);
+        SkyPower.draw(world, harvester.xCoord, harvester.yCoord, harvester.zCoord, CATCH_FE, false, io.github.miguelsilvaporto.sccport.controller.PowerGroups.HARVESTERS);
         return true;
     }
 

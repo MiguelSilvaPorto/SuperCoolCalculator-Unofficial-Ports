@@ -16,6 +16,8 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.forge.StarForgeTarget;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -104,6 +106,9 @@ public final class NetworkMachines {
             if (machineTypes.contains(FurnaceMachineTarget.TYPE)) {
                 all.addAll(MachineRecipeSource.furnaceRecipes());
             }
+            if (machineTypes.contains(StarForgeTarget.TYPE)) {
+                all.addAll(StarForgeTarget.recipes());
+            }
             if (machineTypes.contains(Ae2InscriberTarget.MACHINE_TYPE) && inscriberRecipes != null) {
                 all.addAll(inscriberRecipes);
             }
@@ -161,6 +166,22 @@ public final class NetworkMachines {
                     continue;
                 }
                 TileEntity tile = world.getTileEntity(site.x(), site.y(), site.z());
+                StarForgeTarget forge = StarForgeTarget.own(world, tile);
+                if (forge != null) {
+                    slots.add(
+                        new ProcessingOrderHost.MachineSlot(
+                            site.x(),
+                            site.y(),
+                            site.z(),
+                            forge,
+                            ProcessingSettings.ofNewCalculator(),
+                            false,
+                            SccTier.BLUE_GIANT,
+                            site.x(),
+                            site.y(),
+                            site.z()));
+                    continue;
+                }
                 if (!(tile instanceof TileEntityProcessingCalculator)) {
                     continue;
                 }
@@ -193,6 +214,17 @@ public final class NetworkMachines {
      */
     static MachineTarget machineAt(World world, String machineId, int calculatorX, int calculatorY, int calculatorZ,
         int machineX, int machineY, int machineZ) {
+        if (calculatorX == machineX && calculatorY == machineY && calculatorZ == machineZ) {
+            // A forge that took the order itself, also when a calculator was put at it since.
+            TileEntity tile = world.getTileEntity(machineX, machineY, machineZ);
+            return tile instanceof io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge && StarForgeTarget
+                .ownId((io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge) tile)
+                .equals(machineId)
+                    ? new StarForgeTarget(
+                        (io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge) tile,
+                        machineId)
+                    : null;
+        }
         for (final ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             if (calculatorX + side.offsetX != machineX || calculatorY + side.offsetY != machineY
                 || calculatorZ + side.offsetZ != machineZ) {
@@ -227,6 +259,17 @@ public final class NetworkMachines {
     }
 
     public static Info scan(World world, NetworkView view) {
+        Info info = scanOwn(world, view);
+        List<TaughtRecipe> outside = OutsideCrafters.recipes(OutsideCrafters.of(world, view));
+        if (!outside.isEmpty()) {
+            info.taught.addAll(outside);
+            info.addMachineUnit(OutsideCrafter.AE2, 32L, true);
+        }
+        return info;
+    }
+
+    /** The machines of this network alone, without what an ME network would build for it. */
+    public static Info scanOwn(World world, NetworkView view) {
         Info info = new Info();
         if (world == null || view == null) {
             return info;
@@ -237,6 +280,12 @@ public final class NetworkMachines {
                     continue;
                 }
                 TileEntity tile = world.getTileEntity(site.x(), site.y(), site.z());
+                if (StarForgeTarget.own(world, tile) != null) {
+                    info.calculators.add(new Position(site.x(), site.y(), site.z()));
+                    info.machineTypes.add(StarForgeTarget.TYPE);
+                    info.addMachineUnit(StarForgeTarget.TYPE, 32L, true);
+                    continue;
+                }
                 if (!(tile instanceof TileEntityProcessingCalculator)) {
                     continue;
                 }

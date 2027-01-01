@@ -147,6 +147,35 @@ class StandingOrdersAsyncTest {
         }
     }
 
+    @Test
+    void withoutACrafterNothingIsMadeOrTaken() throws Exception {
+        Scenario scenario = scenario();
+        ((NoMachinesWorld) scenario.world).crafter = null;
+        OrderWorker worker = new OrderWorker("standing-no-crafter", 1);
+        RecipePreparer previous = RecipePreparer.current();
+        RecipePreparer installed = null;
+        try {
+            installed = RecipePreparerTestSupport.installReady(new File(tempDir, "nocrafter.cache"), scenario.recipe);
+            StandingOrders orders = scenario.orders(worker);
+            assertTrue(orders.tick(scenario.world, scenario.view, scenario.controller, 100L, RecipeRules.EMPTY));
+            awaitPending(worker, 1);
+            worker.drain();
+            assertEquals(
+                "rejected",
+                orders.rules()
+                    .get(0)
+                    .status());
+            assertEquals(4L, scenario.view.count(scenario.inputKey));
+            assertEquals(0L, scenario.view.count(scenario.outputKey));
+        } finally {
+            RecipePreparerTestSupport.install(previous);
+            if (installed != null) {
+                installed.stop();
+            }
+            worker.close();
+        }
+    }
+
     private static final class Scenario {
 
         final Item input;
@@ -192,7 +221,9 @@ class StandingOrdersAsyncTest {
         FakeStorageWorld storage = new FakeStorageWorld().chest(1, 0, 0, 0, chest);
         NetworkView view = storage.connected();
         IRecipe recipe = new ShapedRecipes(1, 1, new ItemStack[] { new ItemStack(input, 1) }, new ItemStack(output, 1));
-        World world = NoMachinesWorld.create();
+        NoMachinesWorld world = NoMachinesWorld.create();
+        world.crafter = new io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter(
+            io.github.miguelsilvaporto.sccport.tier.SccTier.BASIC);
         TileEntityCalculatorController controller = new TestController(world, view);
         return new Scenario(input, output, recipe, view, world, controller);
     }
@@ -257,9 +288,17 @@ class StandingOrdersAsyncTest {
             }
         }
 
+        /** Stands on every place of the network, or nowhere when null. */
+        private net.minecraft.tileentity.TileEntity crafter;
+
         @Override
         public boolean blockExists(int x, int y, int z) {
-            return false;
+            return crafter != null;
+        }
+
+        @Override
+        public net.minecraft.tileentity.TileEntity getTileEntity(int x, int y, int z) {
+            return crafter;
         }
 
         @Override

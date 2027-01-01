@@ -405,6 +405,8 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
                 ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
                 if (carried != null && carried.stackSize > 0 && carried.getItem() != null) {
                     setItemClient(carried);
+                } else {
+                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(this, this::setItemClient);
                 }
                 return;
             }

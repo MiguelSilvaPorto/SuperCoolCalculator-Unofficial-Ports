@@ -50,15 +50,7 @@ public final class WorldStorageWorld implements StorageWorld {
         if (!world.blockExists(x, y, z)) {
             return false;
         }
-        Block block = world.getBlock(x, y, z);
-        if (!NetworkBlocks.isNetworkBlock(block)) {
-            return false;
-        }
-        if (block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice
-            || block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire) {
-            return io.github.miguelsilvaporto.sccport.crafter.CrafterMeta.formed(world.getBlockMetadata(x, y, z));
-        }
-        return true;
+        return NetworkBlocks.isNode(world.getBlock(x, y, z), world.getBlockMetadata(x, y, z));
     }
 
     @Override

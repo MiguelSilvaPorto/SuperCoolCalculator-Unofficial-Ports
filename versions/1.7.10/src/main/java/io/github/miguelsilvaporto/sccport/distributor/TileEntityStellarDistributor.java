@@ -131,7 +131,7 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
             if (allowed <= 0L) {
                 return 0L;
             }
-            long got = SkyPower.draw(worldObj, xCoord, yCoord, zCoord, allowed, simulate)
+            long got = SkyPower.draw(worldObj, xCoord, yCoord, zCoord, allowed, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)
                 .drawn();
             got = Math.min(allowed, Math.max(0L, got));
             if (!simulate) {
@@ -146,7 +146,7 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
                 return;
             }
             long back = Math.min(amount, drawn);
-            long accepted = SkyPower.give(worldObj, xCoord, yCoord, zCoord, back);
+            long accepted = SkyPower.giveBack(worldObj, xCoord, yCoord, zCoord, back, io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR);
             drawn = Math.max(0L, drawn - Math.min(back, Math.max(0L, accepted)));
         }
     }
@@ -182,7 +182,7 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
             if (simulate) {
                 return amount;
             }
-            return Math.max(0L, Math.min(amount, SkyPower.give(worldObj, xCoord, yCoord, zCoord, amount)));
+            return Math.max(0L, Math.min(amount, SkyPower.giveBack(worldObj, xCoord, yCoord, zCoord, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)));
         }
 
         @Override
@@ -194,7 +194,7 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
                 0L,
                 Math.min(
                     amount,
-                    SkyPower.draw(worldObj, xCoord, yCoord, zCoord, amount, simulate)
+                    SkyPower.draw(worldObj, xCoord, yCoord, zCoord, amount, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR)
                         .drawn()));
         }
     }
@@ -708,6 +708,12 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
         }
     }
 
+    /** The controller keeps the distributors off while power is short. */
+    private boolean switchedOff() {
+        NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
+        return view != null && view.isShed(io.github.miguelsilvaporto.sccport.controller.PowerGroups.DISTRIBUTOR);
+    }
+
     private void tickPower(long now) {
         boolean hasFE = moduleIs(SLOT_FE, DistributorItems.FE_MODULE);
         boolean hasCharging = moduleIs(SLOT_CHARGING, DistributorItems.CHARGING_MODULE);
@@ -720,7 +726,7 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
             setActiveMeta(false);
             return;
         }
-        if (!networkOnline()) {
+        if (!networkOnline() || switchedOff()) {
             state = DistributorRow.STATE_OFFLINE;
             setActiveMeta(false);
             return;
@@ -1985,5 +1991,12 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
     public AxisAlignedBB getRenderBoundingBox() {
         return AxisAlignedBB
             .getBoundingBox(xCoord, yCoord, zCoord, xCoord + 1.0D, yCoord + 21.0D / 16.0D, zCoord + 1.0D);
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

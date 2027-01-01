@@ -31,6 +31,11 @@ public interface SkyHarvesterWorld {
 
     long drawPower(long wanted, boolean simulate);
 
+    /** True while the controller keeps the harvesters switched off because power is short. */
+    default boolean shed() {
+        return false;
+    }
+
     boolean hasPowerSource();
 
     long givePower(long amount);

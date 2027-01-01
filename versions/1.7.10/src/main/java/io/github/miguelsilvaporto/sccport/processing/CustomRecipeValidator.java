@@ -14,6 +14,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.Fluid;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
@@ -55,6 +56,7 @@ public final class CustomRecipeValidator {
         }
         int outCount = clamp(tag.getInteger("outCount"), 1, MAX_ITEMS);
         List<RecipeIngredient> ingredients = new ArrayList<RecipeIngredient>();
+        List<Integer> ingredientSlots = new ArrayList<Integer>();
         NBTTagList inputs = tag.getTagList("inputs", 10);
         for (int i = 0; i < inputs.tagCount() && ingredients.size() < MAX_INPUTS; i++) {
             NBTTagCompound one = inputs.getCompoundTagAt(i);
@@ -67,9 +69,12 @@ public final class CustomRecipeValidator {
                 continue;
             }
             boolean tool = one.getBoolean("tool");
+            ingredientSlots
+                .add(Integer.valueOf(one.hasKey("slot") ? clamp(one.getInteger("slot"), 0, MAX_INPUTS - 1) : i));
             ingredients.add(new RecipeIngredient(key, tool ? 1 : clamp(count, 1, MAX_ITEMS), tool));
         }
-        List<RecipeFluid> fluids = readFluids(tag.getTagList("fluids", 10), MAX_FLUIDS);
+        List<Integer> fluidSlots = new ArrayList<Integer>();
+        List<RecipeFluid> fluids = readFluids(tag.getTagList("fluids", 10), MAX_FLUIDS, fluidSlots);
         List<RecipeFluid> fluidOutputs = readFluids(tag.getTagList("outFluids", 10), MAX_FLUID_OUTPUTS);
         if (ingredients.isEmpty() && fluids.isEmpty()) {
             return null;
@@ -99,6 +104,10 @@ public final class CustomRecipeValidator {
             .isEmpty()) {
             machine = TaughtRecipe.ANY_MACHINE;
         }
+        RecipeFlow flow = tag.hasKey("flow", 10) ? RecipeFlow.readFromNBT(tag.getCompoundTag("flow")) : RecipeFlow.NONE;
+        if (!flow.isDefault()) {
+            flow = flow.remap(ingredientSlots, fluidSlots);
+        }
         try {
             return new TaughtRecipe(
                 id,
@@ -109,13 +118,23 @@ public final class CustomRecipeValidator {
                 fluids,
                 byproducts,
                 fluidOutputs,
-                tag.getBoolean("reversed"));
+                tag.getBoolean("reversed"),
+                null,
+                null,
+                -1,
+                -1,
+                0,
+                flow);
         } catch (RuntimeException ignored) {
             return null;
         }
     }
 
     private static List<RecipeFluid> readFluids(NBTTagList list, int limit) {
+        return readFluids(list, limit, null);
+    }
+
+    private static List<RecipeFluid> readFluids(NBTTagList list, int limit, List<Integer> slots) {
         List<RecipeFluid> fluids = new ArrayList<RecipeFluid>();
         for (int i = 0; i < list.tagCount() && fluids.size() < limit; i++) {
             NBTTagCompound one = list.getCompoundTagAt(i);
@@ -127,6 +146,9 @@ public final class CustomRecipeValidator {
             int amount = one.getInteger("amount");
             if (fluid == null || amount <= 0) {
                 continue;
+            }
+            if (slots != null) {
+                slots.add(Integer.valueOf(one.hasKey("slot") ? clamp(one.getInteger("slot"), 0, MAX_FLUIDS - 1) : i));
             }
             fluids.add(
                 new RecipeFluid(

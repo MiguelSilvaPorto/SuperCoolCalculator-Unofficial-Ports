@@ -281,7 +281,7 @@ public final class OrderDialog {
         renderItem(font, icon, x + 6, y + 17);
         endItems();
         String name = icon.getDisplayName();
-        fitted.text(name, x + 26, y + 21, Math.max(20, width - 34), SccGui.TEXT);
+        fitted.nameBesideSlot(name, x + 26, y + 16, Math.max(20, width - 34), SccGui.TEXT);
 
         drawAmountRow(font, x, y, width);
         SccGui.rect(x + 8, y + 94, x + width - 8, y + 95, SccGui.BORDER);
@@ -434,7 +434,15 @@ public final class OrderDialog {
             fitted.text(I18n.format(reason), x + 8, top, width - 16, SccGui.BAD);
         }
         if (plan.isPinned()) {
-            fitted.wrapped(I18n.format("scc.gui.order.missing.pinned"), x + 8, top + 10, width - 16, 2, SccGui.WARN, 9);
+            fitted.wrapped(
+                I18n.format("scc.gui.order.missing.pinned.short"),
+                x + 8,
+                top + 9,
+                width - 16,
+                2,
+                SccGui.WARN,
+                8);
+            fitted.rememberCut(x + 8, top + 9, width - 16, 16, I18n.format("scc.gui.order.missing.pinned"));
             return;
         }
         StringBuilder names = new StringBuilder();
@@ -468,7 +476,7 @@ public final class OrderDialog {
         total += plan.getOmitted(OrderPlanData.LIST_MISSING_FLUIDS);
         if (names.length() > 0) {
             String text = I18n.format("scc.gui.order.missing.names", names.toString());
-            fitted.wrapped(text, x + 8, top + 10, width - 16, 2, SccGui.BAD, 9);
+            fitted.wrapped(text, x + 8, top + 9, width - 16, 2, SccGui.BAD, 8);
             if (total > 2) {
                 fitted.text(
                     I18n.format("scc.gui.order.missing.more", Integer.valueOf(total - 2)),
@@ -657,6 +665,7 @@ public final class OrderDialog {
                     lines.add(
                         EnumChatFormatting.RED
                             + I18n.format("scc.gui.order.cost.missing", ClientLanguage.grouped(material.getMissing())));
+                    lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.order.missing.others"));
                 }
                 SccGui.tooltip(font, lines, mouseX, mouseY, screenWidth, screenHeight);
                 return;

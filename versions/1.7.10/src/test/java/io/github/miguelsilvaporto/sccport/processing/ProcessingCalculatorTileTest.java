@@ -100,12 +100,12 @@ class ProcessingCalculatorTileTest {
 
     @Test
     void settingsClampAndRoundTripInNbt() {
-        ProcessingSettings settings = new ProcessingSettings();
+        ProcessingSettings settings = ProcessingSettings.ofNewCalculator();
         assertTrue(settings.isDefault());
         assertEquals(1, settings.batchMultiplier());
         assertTrue(settings.autoPull());
         assertFalse(settings.autoDrain());
-        assertEquals(ProcessingSettings.LockMode.RESULT, settings.lockMode());
+        assertEquals(ProcessingSettings.LockMode.OFF, settings.lockMode());
         assertEquals(8, settings.fuelKeep());
         assertEquals(1000, settings.fuelFluidKeep());
 
@@ -296,6 +296,49 @@ class ProcessingCalculatorTileTest {
     }
 
     @Test
+    void theDropOfAStandingCalculatorNeverCarriesItsRunningTask() {
+        TileEntityProcessingCalculator tile = new TileEntityProcessingCalculator(SccTier.BASIC);
+        assertTrue(
+            tile.recipeBook()
+                .set(SccTier.BASIC, 0, recipe("task", item("out"), 1, item("in"))));
+        assertTrue(tile.startRecipe(0, 2));
+        // The items of a running task go back or fall to the ground; a copy in the dropped block would double them.
+        assertFalse(
+            tile.captureState()
+                .hasKey("engine"));
+        assertFalse(
+            tile.captureDropState()
+                .hasKey("engine"));
+        assertFalse(
+            tile.captureDropState()
+                .hasKey("keptFluids"));
+    }
+
+    @Test
+    void fluidThatFoundNoTankTravelsInTheDroppedCalculatorOnce() {
+        net.minecraftforge.fluids.Fluid steam = new net.minecraftforge.fluids.Fluid("scc_kept_steam");
+        FluidNames.nameOf(steam);
+        io.github.miguelsilvaporto.sccport.craft.FluidKey key = io.github.miguelsilvaporto.sccport.craft.FluidKey
+            .of(steam, null);
+        TileEntityProcessingCalculator broken = new TileEntityProcessingCalculator(SccTier.BASIC);
+        broken.engine()
+            .setPendingFluidReturn(key, 600L);
+        NBTTagCompound state = broken.captureDropState();
+        assertTrue(state.hasKey("keptFluids"));
+        TileEntityProcessingCalculator placed = new TileEntityProcessingCalculator(SccTier.BASIC);
+        placed.applyState(state);
+        assertEquals(
+            Long.valueOf(600L),
+            placed.engine()
+                .pendingFluidItems()
+                .get(key));
+        assertFalse(
+            placed.captureSettings() != null && placed.captureSettings()
+                .hasKey("keptFluids"),
+            "copied settings never copy fluid");
+    }
+
+    @Test
     void windowActionsValidateBoundsAndChangeSettingsRecipesAndTask() {
         Item in = item("in");
         Item out = item("out");
@@ -329,6 +372,11 @@ class ProcessingCalculatorTileTest {
 
         assertTrue(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0).applyTo(tile));
         assertEquals(
+            ProcessingSettings.LockMode.RESULT,
+            tile.settings()
+                .lockMode());
+        assertTrue(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0).applyTo(tile));
+        assertEquals(
             ProcessingSettings.LockMode.EMPTY,
             tile.settings()
                 .lockMode());
@@ -360,10 +408,19 @@ class ProcessingCalculatorTileTest {
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_BATCH, 0, 0, 1000).applyTo(tile));
         assertEquals(
-            2,
+            1001,
             tile.settings()
                 .batchMultiplier(),
-            "step is clamped to one");
+            "a typed number arrives as one step");
+        for (int step : new int[] { Integer.MAX_VALUE, Integer.MIN_VALUE }) {
+            assertTrue(
+                new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_BATCH, 0, 0, step).applyTo(tile));
+            assertEquals(
+                step > 0 ? ProcessingSettings.BATCH_MAX : ProcessingSettings.BATCH_MIN,
+                tile.settings()
+                    .batchMultiplier(),
+                "a forged packet cannot leave the limits");
+        }
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_PRIORITY, 0, 0, -1).applyTo(tile));
         assertEquals(

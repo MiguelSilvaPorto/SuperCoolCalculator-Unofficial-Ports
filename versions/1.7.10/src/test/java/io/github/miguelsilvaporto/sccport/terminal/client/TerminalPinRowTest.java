@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -90,5 +91,39 @@ class TerminalPinRowTest {
         assertEquals("", TerminalPinRow.countText(1L));
         assertEquals("2", TerminalPinRow.countText(2L));
         assertEquals("1K", TerminalPinRow.countText(1500L));
+    }
+
+    @Test
+    void anOrderRisesIntoTheRowStaysAMinuteAndGoes() {
+        TestResolver resolver = new TestResolver();
+        ItemKey key = ItemKey.of(new ItemStack(resolver.register("test:item", new Item())));
+        String code = TerminalItemCodec.encodeKey(key, resolver);
+        TerminalPinRow row = new TerminalPinRow(resolver);
+        assertTrue(row.orders("job|" + code + "|5|1|2|crafting|x|0|0|0\nstep|" + code + "|1|4|1|table", 1000L));
+        row.update(null, 9);
+        assertEquals(1, row.size());
+        assertTrue(
+            row.keys()
+                .contains(key));
+        assertEquals(5L, row.ordered(0));
+        assertFalse(row.orders("job|" + code + "|5|1|2|crafting|x|0|0|0\nstep|" + code + "|1|4|1|table", 1100L));
+        assertTrue(row.orders("end|" + code + "|5|1|done", 2000L));
+        row.update(null, 9);
+        assertEquals(1, row.size(), "finished, still there to take or to order again");
+        assertFalse(row.orders("end|" + code + "|5|1|done", 61999L));
+        assertTrue(row.orders("end|" + code + "|5|1|done", 62000L));
+        row.update(null, 9);
+        assertEquals(0, row.size());
+        assertTrue(row.orders("q|" + code + "|7", 63000L));
+        row.dismiss(key);
+        row.update(null, 9);
+        assertEquals(0, row.size(), "thrown out by hand");
+        assertTrue(row.orders("job|" + code + "|7|1|1|crafting|x|0|0|0", 64000L));
+        row.update(null, 9);
+        assertEquals(0, row.size(), "and it stays out while it runs");
+        row.orders("", 65000L);
+        assertTrue(row.orders("job|" + code + "|7|1|1|crafting|x|0|0|0\nend|" + code + "|5|1|done", 66000L));
+        row.update(null, 9);
+        assertEquals(1, row.size(), "ordered again while the first order is still in the report");
     }
 }

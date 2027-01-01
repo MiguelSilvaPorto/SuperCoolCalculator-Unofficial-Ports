@@ -15,6 +15,19 @@ import io.github.miguelsilvaporto.sccport.terminal.client.JobStrip;
 class JobStripParsingTest {
 
     @Test
+    void anItemOrderedAgainHasOneEntryAndNotTwo() {
+        String key = TerminalItemCodec.encodeKey(JobTestSupport.key(JobTestSupport.item()));
+        String end = "end|" + key + "|8|1|done|0\n";
+        JobStrip strip = new JobStrip();
+        strip.update(end);
+        assertEquals(1, strip.size(), "finished");
+        strip.update("job|" + key + "|8|1|2|crafting|11|alice|10|0|0||0|0|0|order\n" + end);
+        assertEquals(1, strip.size(), "the new order replaces the finished one");
+        strip.update(end);
+        assertEquals(1, strip.size(), "finished again");
+    }
+
+    @Test
     void runningQueuedMissingAndFinishedLinesBecomeStripCells() {
         Item first = JobTestSupport.item();
         Item second = JobTestSupport.item();

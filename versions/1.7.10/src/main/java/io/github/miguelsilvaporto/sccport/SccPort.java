@@ -110,6 +110,7 @@ import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 public class SccPort {
 
     public static final String MODID = "scc_unofficial";
+    private static final int LOCATE_ID = 25;
     public static final String NAME = "SCC - Super Cool Calculator (Unofficial Port)";
     public static final Logger LOG = LogManager.getLogger(MODID);
 
@@ -210,6 +211,16 @@ public class SccPort {
             24,
             Side.CLIENT);
 
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.LocateMessage.Handler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.LocateMessage.class,
+            LOCATE_ID,
+            Side.SERVER);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage.Handler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage.class,
+            LOCATE_ID + 1,
+            Side.CLIENT);
         network.registerMessage(
             RecipeProgressMessage.Handler.class,
             RecipeProgressMessage.class,
@@ -317,6 +328,7 @@ public class SccPort {
         ProcessingNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
         MinecraftForge.EVENT_BUS.register(new VaultContentEvents());
+        MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.structure.StructureBuilder());
         proxy.preInit();
         FMLCommonHandler.instance()
             .bus()
@@ -387,6 +399,7 @@ public class SccPort {
         OrderServer.serverStopping();
         OrderBookServer.serverStopping();
         TransferOrders.shutdownShared();
+        io.github.miguelsilvaporto.sccport.order.NetworkBuilder.shutdown();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
         io.github.miguelsilvaporto.sccport.jobs.JobActivity.clear();
@@ -404,6 +417,7 @@ public class SccPort {
         OrderServer.serverStopping();
         OrderBookServer.serverStopping();
         TransferOrders.shutdownShared();
+        io.github.miguelsilvaporto.sccport.order.NetworkBuilder.shutdown();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
         io.github.miguelsilvaporto.sccport.jobs.JobActivity.clear();

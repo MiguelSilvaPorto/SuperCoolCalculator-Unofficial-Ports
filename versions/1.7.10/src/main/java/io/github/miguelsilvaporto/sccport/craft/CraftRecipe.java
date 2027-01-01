@@ -28,6 +28,9 @@ public final class CraftRecipe {
     private final List<Ingredient> toolsPublic;
     private final List<ItemStack> leftovers;
     private volatile long selfPerRunCache = -1L;
+    /** Machine type of "the ME network builds it"; only these recipes name no ingredient, AE2 knows them. */
+    public static final String AE2_TYPE = "scc:ae2";
+
     private final String machineType;
     private final Map<FluidKey, Long> fluidInputs;
     private final Map<FluidKey, Long> fluidOutputs;
@@ -39,6 +42,8 @@ public final class CraftRecipe {
     private final ItemStack circuit;
     private final ItemStack specialItem;
     private final boolean circuitFree;
+    /** Per-recipe flow options (custom recipes); NONE for every other recipe. */
+    private RecipeFlow flow = RecipeFlow.NONE;
 
     /** One item result of a machine recipe with its chance in ten-thousandths (10000 = always). */
     public static final class ItemOutput {
@@ -287,7 +292,7 @@ public final class CraftRecipe {
                             .longValue()));
             }
         }
-        if ((ingredients == null || ingredients.isEmpty()) && fluidCopy.isEmpty()) {
+        if ((ingredients == null || ingredients.isEmpty()) && fluidCopy.isEmpty() && !AE2_TYPE.equals(machineType)) {
             throw new IllegalArgumentException("recipe needs at least one ingredient");
         }
         List<Ingredient> ingredientCopies = new ArrayList<Ingredient>();
@@ -669,6 +674,36 @@ public final class CraftRecipe {
             }
         }
         return result;
+    }
+
+    /** The same recipe carrying per-recipe flow options (custom recipes). */
+    public CraftRecipe withFlow(RecipeFlow other) {
+        if (other == null || other.equals(flow)) {
+            return this;
+        }
+        CraftRecipe copy = new CraftRecipe(
+            output,
+            ingredients,
+            leftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            id,
+            circuit,
+            specialItem,
+            circuitFree,
+            gtEut,
+            gtDuration,
+            extraOutputs,
+            fluidOutputChances);
+        copy.flow = other;
+        return copy;
+    }
+
+    /** Flow options of this recipe; never null. */
+    public RecipeFlow getFlow() {
+        return flow;
     }
 
     private static boolean hasPositiveFluidOutput(Map<FluidKey, Long> fluidOutputs) {

@@ -275,6 +275,10 @@ public final class JobStrip {
             }
         }
         markFinished(finished);
+        for (Job open : jobs) {
+            // Ordered again: the new order takes the place of the finished one.
+            removeFinished(finished, open.item);
+        }
         jobs.addAll(finished);
         trim();
     }
@@ -624,7 +628,7 @@ public final class JobStrip {
         return y + 11 + index / 3 * 18;
     }
 
-    private static int colorOf(String state) {
+    static int colorOf(String state) {
         if ("missing".equals(state) || "nomachine".equals(state)
             || "nocrafter".equals(state)
             || "failed".equals(state)

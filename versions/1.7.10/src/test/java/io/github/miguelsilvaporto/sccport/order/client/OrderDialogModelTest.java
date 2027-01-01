@@ -158,7 +158,7 @@ class OrderDialogModelTest {
             assertTrue(button.getX() + button.getWidth() <= model.getX() + model.getWidth(), button.getId());
             assertTrue(button.getY() + button.getHeight() <= model.getY() + model.getHeight(), button.getId());
         }
-        assertEquals("preset:1", model.buttonAt(model.getX() + 8 + 2, model.getY() + 30 + 2));
+        assertEquals("preset:1", model.buttonAt(model.getX() + 8 + 2, model.getY() + OrderDialogModel.PRESET_Y + 2));
         assertEquals("confirm", model.buttonAt(model.getX() + 10, model.getY() + model.getHeight() - 20));
         assertEquals("cancel", model.buttonAt(model.getX() + 110, model.getY() + model.getHeight() - 20));
     }
@@ -327,7 +327,7 @@ class OrderDialogModelTest {
         Recorder actions = new Recorder();
         OrderDialogModel model = new OrderDialogModel(actions);
         model.open(key, 0L, 1000L, 427, 240);
-        model.click(model.getX() + 175, model.getY() + 35, 0);
+        model.click(model.getX() + 175, model.getY() + OrderDialogModel.PRESET_Y + 5, 0);
         assertEquals(single("max"), actions.calls);
         int maxNonce = actions.lastNonce;
         assertTrue(maxNonce != 0);
@@ -341,7 +341,7 @@ class OrderDialogModelTest {
 
         OrderDialogModel none = new OrderDialogModel(actions);
         none.open(key, 0L, 5000L, 427, 240);
-        none.click(none.getX() + 175, none.getY() + 35, 0);
+        none.click(none.getX() + 175, none.getY() + OrderDialogModel.PRESET_Y + 5, 0);
         int noneNonce = actions.lastNonce;
         none.onPlan(OrderPlanData.maxAnswer(noneNonce, key, 0, OrderKeys.REASON_MISSING));
         assertEquals(OrderKeys.REASON_MISSING, none.getMaxErrorKey());
