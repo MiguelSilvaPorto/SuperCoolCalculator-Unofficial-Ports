@@ -7,11 +7,11 @@ import java.util.Map;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -218,6 +218,10 @@ public final class VaultDrain {
                     tile = other.world()
                         .getTileEntity(other.targetX(), other.targetY(), other.targetZ());
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT,
+                        "Vault drain operation failed",
+                        ignored);
                     tile = null;
                 }
                 if (!(tile instanceof TileEntityEnergyVault) || tile == source) {
@@ -282,8 +286,7 @@ public final class VaultDrain {
 
     private static void tell(EntityPlayer player, String key, Object... args) {
         if (player != null) {
-            player.addChatMessage(
-                new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
+            SccNotices.actionBar(player, key, args);
         }
     }
 }

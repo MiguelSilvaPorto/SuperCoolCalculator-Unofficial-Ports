@@ -35,6 +35,26 @@ public final class OrderNetwork {
         created.registerMessage(OrderTreeResponseHandler.class, OrderTreeMessage.class, 31, Side.CLIENT);
         created.registerMessage(OrderRecipesResponseHandler.class, OrderRecipesMessage.class, 32, Side.CLIENT);
         created.registerMessage(OrderIngredientResponseHandler.class, OrderIngredientMessage.class, 33, Side.CLIENT);
+        created.registerMessage(
+            io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestHandler.class,
+            io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage.class,
+            40,
+            Side.SERVER);
+        created.registerMessage(
+            io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseHandler.class,
+            io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage.class,
+            41,
+            Side.CLIENT);
+        created.registerMessage(
+            io.github.miguelsilvaporto.sccport.jobs.JobToastHandler.class,
+            io.github.miguelsilvaporto.sccport.jobs.JobToastMessage.class,
+            42,
+            Side.CLIENT);
+        created.registerMessage(
+            io.github.miguelsilvaporto.sccport.jobs.JobNoticeHandler.class,
+            io.github.miguelsilvaporto.sccport.jobs.JobNoticeMessage.class,
+            43,
+            Side.CLIENT);
         channel = created;
     }
 

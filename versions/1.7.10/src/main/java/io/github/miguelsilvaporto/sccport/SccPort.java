@@ -50,11 +50,20 @@ import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorControl
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgressMessage;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgressSender;
+import io.github.miguelsilvaporto.sccport.diagnostics.DiagnosticsConfig;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccCrashCallable;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccReport;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccReportHandler;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccReportMessage;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.facade.FacadeRecipes;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.notice.NoticeMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderBookNetwork;
+import io.github.miguelsilvaporto.sccport.order.OrderBookServer;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
@@ -101,6 +110,7 @@ import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 public class SccPort {
 
     public static final String MODID = "scc_unofficial";
+    private static final int LOCATE_ID = 25;
     public static final String NAME = "SCC - Super Cool Calculator (Unofficial Port)";
     public static final Logger LOG = LogManager.getLogger(MODID);
 
@@ -113,6 +123,7 @@ public class SccPort {
     public static final int GUI_SECURITY = 14;
     /** Cable-side Security Terminal panels use GUI_SECURITY_BASE + side (15..20). */
     public static final int GUI_SECURITY_BASE = 15;
+    public static final int GUI_STELLAR_CRADLE = 21;
 
     @Mod.Instance(MODID)
     public static SccPort instance;
@@ -145,6 +156,16 @@ public class SccPort {
     public void preInit(FMLPreInitializationEvent event) {
         LOG.info("{} {} loaded", NAME, Tags.VERSION);
         configDirectory = event.getModConfigurationDirectory();
+        File gameDirectory = configDirectory == null ? new File(".") : configDirectory.getParentFile();
+        SccLog.configure(
+            new File(gameDirectory == null ? new File(".") : gameDirectory, "logs" + File.separator + "scc"));
+        DiagnosticsConfig.load(configDirectory == null ? null : new File(configDirectory, MODID + ".cfg"));
+        try {
+            FMLCommonHandler.instance()
+                .registerCrashCallable(new SccCrashCallable());
+        } catch (Throwable ignored) {
+            // outside the game the crash report is not registered
+        }
         try {
             StorageConfig.load(event.getSuggestedConfigurationFile());
         } catch (Throwable error) {
@@ -166,8 +187,40 @@ public class SccPort {
         network.registerMessage(TerminalResyncHandler.class, TerminalResyncMessage.class, 3, Side.SERVER);
         network.registerMessage(TerminalLayoutHandler.class, TerminalLayoutMessage.class, 4, Side.SERVER);
         network.registerMessage(TerminalLayoutSyncHandler.class, TerminalLayoutSyncMessage.class, 5, Side.CLIENT);
-        network.registerMessage(TerminalReadingHandler.class, TerminalReadingMessage.class, 8, Side.CLIENT);
+        network.registerMessage(TerminalReadingHandler.class, TerminalReadingMessage.class, 11, Side.CLIENT);
+        network.registerMessage(NoticeMessage.Handler.class, NoticeMessage.class, 9, Side.CLIENT);
+        network.registerMessage(SccReportHandler.class, SccReportMessage.class, 10, Side.CLIENT);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.TerminalToolHandler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.TerminalToolMessage.class,
+            21,
+            Side.SERVER);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyHandler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyMessage.class,
+            22,
+            Side.CLIENT);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.MachineOverviewReplyHandler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.MachineOverviewReplyMessage.class,
+            23,
+            Side.CLIENT);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.HoleInfoHandler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.HoleInfoMessage.class,
+            24,
+            Side.CLIENT);
 
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.LocateMessage.Handler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.LocateMessage.class,
+            LOCATE_ID,
+            Side.SERVER);
+        network.registerMessage(
+            io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage.Handler.class,
+            io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage.class,
+            LOCATE_ID + 1,
+            Side.CLIENT);
         network.registerMessage(
             RecipeProgressMessage.Handler.class,
             RecipeProgressMessage.class,
@@ -181,7 +234,7 @@ public class SccPort {
 
         cable = new BlockCable();
         cableCovered = new BlockCableCovered();
-        cableCoveredClear = new BlockCableCovered(false, 0);
+        cableCoveredClear = new BlockCableCovered(false, 1);
         storageConnector = new BlockStorageConnector();
         GameRegistry.registerBlock(cable, ItemCable.class, "cable");
         GameRegistry.registerBlock(cableCovered, null, "cable_covered");
@@ -269,10 +322,12 @@ public class SccPort {
         ModNetwork.init();
         SecurityNetwork.init();
         OrderNetwork.init();
+        OrderBookNetwork.init();
         TransferCalculatorNetwork.init();
         ProcessingNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
         MinecraftForge.EVENT_BUS.register(new VaultContentEvents());
+        MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.structure.StructureBuilder());
         proxy.preInit();
         FMLCommonHandler.instance()
             .bus()
@@ -314,7 +369,7 @@ public class SccPort {
     }
 
     /** Keeps what an operator changed with a command. */
-    static void saveControllerConfig() {
+    public static void saveControllerConfig() {
         if (controllerFile != null) {
             ControllerConfigFile.save(controllerFile, ControllerConfig.get());
         }
@@ -329,6 +384,7 @@ public class SccPort {
     public void serverStarted(FMLServerStartedEvent event) {
         VaultStorage.serverStarted(DimensionManager.getWorld(0));
         OrderServer.serverStarted();
+        OrderBookServer.serverStarted();
         WorkLoad.clear();
         StockLog.clear();
         ProcessingOrders.serverStarted();
@@ -340,31 +396,54 @@ public class SccPort {
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
         OrderServer.serverStopping();
+        OrderBookServer.serverStopping();
         TransferOrders.shutdownShared();
+        io.github.miguelsilvaporto.sccport.order.NetworkBuilder.shutdown();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
+        io.github.miguelsilvaporto.sccport.jobs.JobActivity.clear();
+        io.github.miguelsilvaporto.sccport.jobs.JobEndLog.clear();
     }
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        io.github.miguelsilvaporto.sccport.cradle.SunLights.clear();
+        io.github.miguelsilvaporto.sccport.cradle.MiniSunItem.clearCooldowns();
+        io.github.miguelsilvaporto.sccport.cradle.CradleTracker.clear();
         VaultStorage.serverStopped();
         WorkLoad.clear();
         StockLog.clear();
         OrderServer.serverStopping();
+        OrderBookServer.serverStopping();
         TransferOrders.shutdownShared();
+        io.github.miguelsilvaporto.sccport.order.NetworkBuilder.shutdown();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
+        io.github.miguelsilvaporto.sccport.jobs.JobActivity.clear();
+        io.github.miguelsilvaporto.sccport.jobs.JobEndLog.clear();
         FacadePositions.clear();
+        lastTickStart = 0L;
+        SccLog.stop();
     }
+
+    private long lastTickStart;
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
+            long now = System.nanoTime();
+            if (lastTickStart != 0L) {
+                SccLog.tick(now - lastTickStart);
+            }
+            lastTickStart = now;
+            SccLog.notifyOperators();
+            SccReport.tickServer();
             WorkLoad.tick();
             NetworkCache.tickServer();
             RecipePreparer.tickServer();
             recipeProgress.tick();
             OrderServer.tickServer();
+            OrderBookServer.tickServer();
             ProcessingOrders.tickServer();
             VaultStorage.tickServer();
         }

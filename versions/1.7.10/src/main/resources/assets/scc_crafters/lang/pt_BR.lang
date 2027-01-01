@@ -27,7 +27,7 @@ scc.tip.crafter.lattice=Bloco do anel do Calculador de Fabricação Grande e Eno
 scc.tip.crafter.spire=Pilar Crafter de canto do Calculador de Fabricação Grande e Enorme.
 
 scc.msg.crafter.info=Calculador de Fabricação %s: capacidade %s, %s ocupados, %s tiques por execução.
-scc.msg.crafter.job=%s x%s - passo %s de %s, %s (%s/%s)
+scc.msg.crafter.job=%s - passo %s de %s, %s (%s/%s)
 scc.job.status.start=Fabricando
 scc.job.status.missing=Aguardando ingredientes
 scc.job.status.storagefull=Armazenamento de saída cheio

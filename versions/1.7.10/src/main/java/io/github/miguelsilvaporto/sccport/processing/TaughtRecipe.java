@@ -17,6 +17,7 @@ import java.util.Set;
 
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
@@ -50,16 +51,30 @@ public final class TaughtRecipe {
     private final long selfPerRun;
     private final long netGain;
     private final long seedPerRun;
+    private final RecipeFlow flow;
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients) {
-        this(id, machineType, output, outputCount, ingredients, null, null, false);
+        this(id, machineType, output, outputCount, ingredients, null, null, null, false, null, null, -1, -1);
     }
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         boolean reversed) {
-        this(id, machineType, output, outputCount, ingredients, fluidIngredients, byproducts, null, reversed);
+        this(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            null,
+            reversed,
+            null,
+            null,
+            -1,
+            -1);
     }
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
@@ -81,6 +96,27 @@ public final class TaughtRecipe {
             -1);
     }
 
+    /** Full machine recipe with GregTech duration ticks and EU/t (0 when unknown). */
+    public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
+        List<RecipeFluid> fluidOutputs, boolean reversed, int durationTicks, long euPerTick) {
+        this(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            null,
+            null,
+            euPerTick > 0L ? (int) Math.min(Integer.MAX_VALUE, euPerTick) : -1,
+            durationTicks > 0 ? durationTicks : -1);
+    }
+
+    /** Full machine recipe with circuit, special-slot item and GregTech metadata. */
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         List<RecipeFluid> fluidOutputs, boolean reversed, ItemKey circuit, ItemKey specialItem, int gtEut,
@@ -106,15 +142,34 @@ public final class TaughtRecipe {
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         List<RecipeFluid> fluidOutputs, boolean reversed, ItemKey circuit, ItemKey specialItem, int gtEut,
         int gtDuration, int gtSpecialValue) {
+        this(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            circuit,
+            specialItem,
+            gtEut,
+            gtDuration,
+            gtSpecialValue,
+            null);
+    }
+
+    public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
+        List<RecipeFluid> fluidOutputs, boolean reversed, ItemKey circuit, ItemKey specialItem, int gtEut,
+        int gtDuration, int gtSpecialValue, RecipeFlow flow) {
         if (id == null || id.trim()
             .isEmpty()) {
             id = "recipe";
         }
-        if (output == null || output.getItem() == null) {
+        if (output != null && output.getItem() == null) {
             throw new IllegalArgumentException("recipe output");
-        }
-        if (outputCount <= 0) {
-            throw new IllegalArgumentException("recipe output count");
         }
         List<RecipeIngredient> copy = new ArrayList<RecipeIngredient>();
         if (ingredients != null) {
@@ -134,7 +189,7 @@ public final class TaughtRecipe {
                 fluidCopy.add(fluid);
             }
         }
-        if (copy.isEmpty() && fluidCopy.isEmpty()) {
+        if (copy.isEmpty() && fluidCopy.isEmpty() && !OutsideCrafter.AE2.equals(machineType)) {
             throw new IllegalArgumentException("recipe needs at least one ingredient");
         }
         List<RecipeFluid> fluidOutputCopy = new ArrayList<RecipeFluid>();
@@ -145,6 +200,23 @@ public final class TaughtRecipe {
                 }
                 fluidOutputCopy.add(fluid);
             }
+        }
+        if (output == null) {
+            if (outputCount != 0) {
+                throw new IllegalArgumentException("recipe output count");
+            }
+            boolean anyGuaranteed = false;
+            for (RecipeFluid fluid : fluidOutputCopy) {
+                if (fluid.chance() >= RecipeFluid.FULL_CHANCE) {
+                    anyGuaranteed = true;
+                    break;
+                }
+            }
+            if (!anyGuaranteed) {
+                throw new IllegalArgumentException("recipe output");
+            }
+        } else if (outputCount <= 0) {
+            throw new IllegalArgumentException("recipe output count");
         }
         List<RecipeByproduct> byproductCopy = new ArrayList<RecipeByproduct>();
         if (byproducts != null) {
@@ -181,6 +253,7 @@ public final class TaughtRecipe {
         this.gtEut = gtEut;
         this.gtDuration = gtDuration;
         this.gtSpecialValue = gtSpecialValue;
+        this.flow = flow == null ? RecipeFlow.NONE : flow;
         Map<ItemKey, Long> consumedMap = new LinkedHashMap<ItemKey, Long>();
         Set<ItemKey> tools = new LinkedHashSet<ItemKey>();
         for (RecipeIngredient ingredient : copy) {
@@ -244,6 +317,41 @@ public final class TaughtRecipe {
         return outputCount;
     }
 
+    /** Duration of one run in ticks (0 when unknown). */
+    public int durationTicks() {
+        return gtDuration > 0 ? gtDuration : 0;
+    }
+
+    /** Energy used per tick during one run (0 when unknown or free). */
+    public long euPerTick() {
+        return gtEut > 0 ? (long) gtEut : 0L;
+    }
+
+    /** The programmed circuit required by this recipe, or null when it needs none. */
+    public ItemKey circuit() {
+        return circuit;
+    }
+
+    /** True when a selectable GregTech circuit slot can provide this recipe's circuit. */
+    public boolean circuitGhostable() {
+        return circuit != null && GregTechRecipes.isGhostCircuitKey(circuit);
+    }
+
+    /** Special-slot item required by this recipe (mould, lens, ...), or null. */
+    public ItemKey specialItem() {
+        return specialItem;
+    }
+
+    /** Recipe EU/t read from GregTech, or -1 for a recipe not converted from a GT map. */
+    public int gtEut() {
+        return gtEut;
+    }
+
+    /** Recipe duration read from GregTech, or -1 for a recipe not converted from a GT map. */
+    public int gtDuration() {
+        return gtDuration;
+    }
+
     public List<RecipeIngredient> ingredients() {
         return ingredients;
     }
@@ -278,29 +386,52 @@ public final class TaughtRecipe {
         return toolKeys;
     }
 
-    /** The programmed circuit required by this recipe, or null when it needs none. */
-    public ItemKey circuit() {
-        return circuit;
+    /** Flow and target options of this recipe; never null. */
+    public RecipeFlow flow() {
+        return flow;
     }
 
-    /** True when a selectable GregTech circuit slot can provide this recipe's circuit. */
-    public boolean circuitGhostable() {
-        return circuit != null && GregTechRecipes.isGhostCircuitKey(circuit);
+    /** The same recipe carrying other flow options. */
+    public TaughtRecipe withFlow(RecipeFlow other) {
+        if (other == null || other.equals(flow)) {
+            return this;
+        }
+        return new TaughtRecipe(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            circuit,
+            specialItem,
+            gtEut,
+            gtDuration,
+            gtSpecialValue,
+            other);
     }
 
-    /** Special-slot item required by this recipe (mould, lens, ...), or null. */
-    public ItemKey specialItem() {
-        return specialItem;
-    }
-
-    /** Recipe EU/t read from GregTech, or -1 for a recipe not converted from a GT map. */
-    public int gtEut() {
-        return gtEut;
-    }
-
-    /** Recipe duration read from GregTech, or -1 for a recipe not converted from a GT map. */
-    public int gtDuration() {
-        return gtDuration;
+    /** A copy under another network identity, keeping every ingredient and option. */
+    public TaughtRecipe withIdentity(String newId, String newMachineType) {
+        return new TaughtRecipe(
+            newId,
+            newMachineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            circuit,
+            specialItem,
+            gtEut,
+            gtDuration,
+            gtSpecialValue,
+            flow);
     }
 
     /** GregTech recipe special value (positive coil heat, -200 cleanroom), 0 when not set. */
@@ -352,7 +483,43 @@ public final class TaughtRecipe {
     }
 
     public boolean usable() {
+        if (output == null) {
+            return mainFluidAmount() > 0L;
+        }
         return !selfConsuming() || netGainPerRun() > 0L;
+    }
+
+    /** True for a recipe whose result is fluid only, with no main item output. */
+    public boolean fluidOnly() {
+        return output == null;
+    }
+
+    /** First guaranteed fluid output, used as the main result of a fluid-only recipe. */
+    public io.github.miguelsilvaporto.sccport.craft.FluidKey mainFluid() {
+        if (output != null) {
+            return null;
+        }
+        for (RecipeFluid fluid : fluidOutputs) {
+            if (fluid.chance() >= RecipeFluid.FULL_CHANCE) {
+                return fluid.fluid();
+            }
+        }
+        return null;
+    }
+
+    /** Amount of the main fluid result per run in mB. */
+    public long mainFluidAmount() {
+        io.github.miguelsilvaporto.sccport.craft.FluidKey main = mainFluid();
+        if (main == null) {
+            return 0L;
+        }
+        long amount = 0L;
+        for (RecipeFluid fluid : fluidOutputs) {
+            if (fluid.chance() >= RecipeFluid.FULL_CHANCE && main.equals(fluid.fluid())) {
+                amount += fluid.amount();
+            }
+        }
+        return amount;
     }
 
     /** Runs needed for {@code needed} new items: ceil(needed / net gain), never 1 per output count. */
@@ -363,7 +530,10 @@ public final class TaughtRecipe {
         if (!usable()) {
             return -1L;
         }
-        long gain = selfConsuming() ? netGainPerRun() : outputCount;
+        long gain = output == null ? mainFluidAmount() : selfConsuming() ? netGainPerRun() : outputCount;
+        if (gain <= 0L) {
+            return -1L;
+        }
         return (needed + gain - 1L) / gain;
     }
 
@@ -382,9 +552,7 @@ public final class TaughtRecipe {
             + (circuit == null ? "" : ", circuit=" + circuit)
             + (specialItem == null ? "" : ", special=" + specialItem)
             + " -> "
-            + outputCount
-            + "x "
-            + output
+            + (output == null ? mainFluidAmount() + "mB " + mainFluid() : outputCount + "x " + output)
             + "}";
     }
 }

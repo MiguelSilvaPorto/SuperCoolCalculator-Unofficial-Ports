@@ -310,14 +310,17 @@ public final class AvailabilityChecker {
                     ctx.rulesSignature,
                     ctx.fluids);
             }
+            // What the network does not have comes first: the list of the player waits for that. Whether one more of a
+            // stored item can be made is asked like an order for it, which does not use up what is there.
+            List<ItemKey> candidates = new ArrayList<ItemKey>();
+            List<ItemKey> stored = new ArrayList<ItemKey>();
             for (ItemKey key : cheap.reachable) {
-                if (!allowed.contains(key)) {
-                    continue;
+                if (allowed.contains(key)) {
+                    (ctx.baseStockCount(key) >= 1L ? stored : candidates).add(key);
                 }
-                if (ctx.baseStockCount(key) >= 1L) {
-                    available.add(key);
-                    continue;
-                }
+            }
+            candidates.addAll(stored);
+            for (ItemKey key : candidates) {
                 if (budgetExceeded || isCancelled(cancel)
                     || Thread.currentThread()
                         .isInterrupted()
@@ -342,7 +345,9 @@ public final class AvailabilityChecker {
                 }
                 Search search = new Search(ctx, deadline, cancel, CraftPlanner.MAX_VISITED_NODES);
                 checked++;
-                Verdict verdict = search.check(key, 1L, new State(ctx));
+                State fresh = new State(ctx);
+                fresh.decrementStock(key, ctx.baseStockCount(key));
+                Verdict verdict = search.check(key, 1L, fresh);
                 if (search.aborted) {
                     if (isCancelled(cancel) || Thread.currentThread()
                         .isInterrupted()) {
@@ -366,7 +371,7 @@ public final class AvailabilityChecker {
                     continue;
                 }
                 plannerChecks++;
-                PlannerAnswer confirmed = confirmWithPlanner(ctx, key.toStack(1), 1L, passCancel);
+                PlannerAnswer confirmed = confirmWithPlanner(ctx, key.toStack(1), 1L, true, passCancel);
                 if (confirmed == PlannerAnswer.CANCELLED) {
                     if (passCancel.cancelHit || isCancelled(cancel)
                         || Thread.currentThread()
@@ -547,7 +552,12 @@ public final class AvailabilityChecker {
         if (verdict == Verdict.YES && (ctx.baseStockCount(key) >= amount || isTrivialPlan(ctx, key))) {
             return Verdict.YES;
         }
-        PlannerAnswer confirmed = confirmWithPlanner(ctx, target, amount, new PassCancel(cancel, deadlineNanos));
+        PlannerAnswer confirmed = confirmWithPlanner(
+            ctx,
+            target,
+            amount,
+            false,
+            new PassCancel(cancel, deadlineNanos));
         return confirmed == PlannerAnswer.YES ? Verdict.YES
             : confirmed == PlannerAnswer.NO ? Verdict.NO : Verdict.LIMIT;
     }
@@ -625,14 +635,18 @@ public final class AvailabilityChecker {
         return true;
     }
 
-    private static PlannerAnswer confirmWithPlanner(RunContext ctx, ItemStack target, long amount,
+    private static PlannerAnswer confirmWithPlanner(RunContext ctx, ItemStack target, long amount, boolean oneMore,
         PassCancel cancellation) {
         try {
             Set<Item> relevant = relevantItems(ctx, ItemKey.of(target));
+            Map<ItemKey, Long> stock = stockFor(ctx, relevant);
+            if (oneMore) {
+                stock.remove(ItemKey.of(target));
+            }
             CraftPlan plan = CraftPlanner.plan(
                 target,
                 amount,
-                stockFor(ctx, relevant),
+                stock,
                 ctx.graph.recipeSource(),
                 ctx.fluids,
                 ctx.option,
@@ -771,13 +785,30 @@ public final class AvailabilityChecker {
         if (info.empty != null) {
             visitRelevantStack(ctx, info.empty, false, queue, seenKeys, seenRecipes, items);
         }
-        if (machineTool || info.toolStack) {
+        boolean toolLike = info.toolKind != null || info.matchKind != null;
+        if (machineTool || info.toolStack || toolLike) {
             for (int p = 0; p < ctx.graph.parts()
                 .size(); p++) {
                 AvailabilityIndex part = ctx.graph.parts()
                     .get(p);
                 for (AvailabilityIndex.RecipeNode matched : part.recipesMatchingOutput(info.stack)) {
                     visitRelevantNode(ctx, matched, queue, seenKeys, seenRecipes, items);
+                }
+            }
+        }
+        if (toolLike && item != null) {
+            ToolKind kind = info.matchKind != null ? info.matchKind : info.toolKind;
+            for (ItemKey stockKey : ctx.stockKeysForItem(item)) {
+                if (!ToolLogic.compatible(kind, stockKey.toStack(1))) {
+                    continue;
+                }
+                for (int p = 0; p < ctx.graph.parts()
+                    .size(); p++) {
+                    AvailabilityIndex part = ctx.graph.parts()
+                        .get(p);
+                    for (AvailabilityIndex.RecipeNode matched : part.recipesMatchingOutput(stockKey.toStack(1))) {
+                        visitRelevantNode(ctx, matched, queue, seenKeys, seenRecipes, items);
+                    }
                 }
             }
         }

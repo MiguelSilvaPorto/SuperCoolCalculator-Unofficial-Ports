@@ -22,7 +22,9 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerConfirmLayout;
 import io.github.miguelsilvaporto.sccport.crafter.GreatCrafterLayout;
 import io.github.miguelsilvaporto.sccport.forge.AnvilWindowLayout;
 import io.github.miguelsilvaporto.sccport.forge.ForgeWindowLayout;
+import io.github.miguelsilvaporto.sccport.order.client.BlueprintLayout;
 import io.github.miguelsilvaporto.sccport.order.client.OrderDialogLayout;
+import io.github.miguelsilvaporto.sccport.order.client.OrderListLayout;
 import io.github.miguelsilvaporto.sccport.parts.PartsLayouts;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorLayout;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingTerminalLayout;
@@ -209,18 +211,11 @@ class WindowLayoutTest {
             for (WindowLayout layout : layouts(font, text, language)) {
                 String name = layout.name();
                 if ("ProcessingCalculator".equals(name)) {
-                    assertNoCut(layout, text.text("scc_processing.gui.title"), language);
-                    assertNoCut(
-                        layout,
-                        text.text("scc_processing.gui.machine", text.text("tile.calculator_controller.name")),
-                        language);
+                    assertNoCut(layout, text.text("scc_processing.gui.title.short"), language);
+                    assertNoCut(layout, text.text("scc_processing.gui.ready"), language);
                     assertNoCut(layout, text.text("scc_processing.gui.modules"), language);
-                    assertNoCut(layout, text.text("scc_processing.gui.page", "4", "4"), language);
-                    assertNoCut(layout, text.text("scc_processing.gui.cancel"), language);
-                    assertNoCut(layout, text.text("scc_processing.gui.auto_pull"), language);
-                    assertNoCut(layout, text.text("scc_processing.gui.auto_drain"), language);
-                    assertNoCut(layout, text.text("scc_processing.gui.reverse"), language);
-                    assertNoCut(layout, text.text("scc_processing.gui.priority", "0"), language);
+                    assertNoCut(layout, text.text("scc_processing.gui.batch.name"), language);
+                    assertNoCut(layout, text.text("scc_processing.gui.priority.name"), language);
                 }
                 if ("Interface".equals(name)) {
                     assertNoCut(layout, text.text("scc.gui.interface.templates"), language);
@@ -289,7 +284,7 @@ class WindowLayoutTest {
             LangText text = new LangText(loadLanguage(language));
             ProcessingCalculatorLayout.State state = processingState(text);
             state.badge = text.text("scc.tier.neutron_star");
-            WindowLayout layout = ProcessingCalculatorLayout.main(font, text, state);
+            WindowLayout layout = ProcessingCalculatorLayout.main(font, state);
             WindowLayout.Label title = findLabel(layout, state.title);
             WindowLayout.Label badge = findLabel(layout, state.badge);
             assertFalse(
@@ -297,6 +292,39 @@ class WindowLayoutTest {
                     && title.y < badge.bottom()
                     && title.bottom() > badge.y,
                 "title runs into tier badge in " + language);
+        }
+    }
+
+    @Test
+    void orderListAndBlueprintCoreTextsAreNotCut() throws Exception {
+        FontTable font = new FontTable();
+        for (String language : LANGUAGES) {
+            LangText text = new LangText(loadLanguage(language));
+            WindowLayout order = OrderListLayout.build(font, text);
+            assertNoCut(order, text.text("scc.gui.orderlist.title"), language);
+            assertNoCut(order, text.text("scc.gui.orderlist.shared"), language);
+            for (String id : new String[] { "mode", "clipboard", "blueprint", "new", "delete", "add", "inventory",
+                "bookmarks", "order", "back" }) {
+                WindowLayout.ButtonBox button = findButton(order, id);
+                assertFalse(button.cut, "OrderList button '" + id + "' is cut in " + language);
+            }
+            WindowLayout watch = OrderListLayout.watch(font, text);
+            for (String id : new String[] { "watch.add", "watch.pinned", "watch.range", "back" }) {
+                WindowLayout.ButtonBox button = findButton(watch, id);
+                assertFalse(button.cut, "FarmWatch button '" + id + "' is cut in " + language);
+            }
+            WindowLayout blueprint = BlueprintLayout.build(font, text);
+            assertNoCut(blueprint, text.text("scc.gui.blueprint.title"), language);
+            assertNoCut(blueprint, text.text("scc.gui.blueprint.hint"), language);
+            for (String id : new String[] { "paste", "gadget", "folder", "rescan", "save", "order", "back" }) {
+                WindowLayout.ButtonBox button = findButton(blueprint, id);
+                assertFalse(button.cut, "Blueprint button '" + id + "' is cut in " + language);
+            }
+            WindowLayout empty = BlueprintLayout.empty(font, text);
+            for (String id : new String[] { "paste", "gadget", "folder", "rescan", "save", "order", "back" }) {
+                WindowLayout.ButtonBox button = findButton(empty, id);
+                assertFalse(button.cut, "BlueprintEmpty button '" + id + "' is cut in " + language);
+            }
         }
     }
 
@@ -400,33 +428,44 @@ class WindowLayoutTest {
     private static List<WindowLayout> layouts(FontTable font, LangText text, String language) {
         List<WindowLayout> layouts = new ArrayList<WindowLayout>();
         ProcessingCalculatorLayout.State main = processingState(text);
-        layouts.add(ProcessingCalculatorLayout.main(font, text, main));
+        layouts.add(ProcessingCalculatorLayout.main(font, main));
+        ProcessingCalculatorLayout.State station = processingState(text);
+        station.station = true;
+        station.stationItem = text.text("scc_processing.gui.station.item");
+        station.stationExtra = text.text("scc_processing.gui.station.extra");
+        station.stationValue = "9999";
+        station.stationSlot = text.text("scc_processing.gui.station.slot.0");
+        station.message = text.text("scc_processing.station.enchant.idle");
+        layouts.add(ProcessingCalculatorLayout.main(font, station, "ProcessingCalculatorStation"));
+        ProcessingCalculatorLayout.State anvil = processingState(text);
+        anvil.station = true;
+        anvil.stationItem = station.stationItem;
+        anvil.stationExtra = station.stationExtra;
+        anvil.stationValue = "39";
+        anvil.message = text.text("scc_processing.station.anvil.idle");
+        layouts.add(ProcessingCalculatorLayout.main(font, anvil, "ProcessingCalculatorAnvil"));
         ProcessingCalculatorLayout.State routing = processingState(text);
-        routing.routingTitle = text.text("scc_processing.gui.routing.title");
-        routing.routingItems = text.text("scc_processing.gui.routing.items");
-        routing.routingFluids = text.text("scc_processing.gui.routing.fluids");
         routing.routeShort = new String[] { text.text("scc_processing.gui.routing.short.auto"),
             text.text("scc_processing.gui.routing.short.in"), text.text("scc_processing.gui.routing.short.out"),
             text.text("scc_processing.gui.routing.short.both"), text.text("scc_processing.gui.routing.short.fuel"),
             text.text("scc_processing.gui.routing.short.off") };
-        routing.routeToggle = new String[] { text.text("scc_processing.gui.routing.all_cycle"),
-            text.text("scc_processing.gui.routing.all_off"), text.text("scc_processing.gui.routing.all_auto") };
+        routing.routingAuto = text.text("scc_processing.gui.routing.all_auto");
         routing.routingHint = text.text("scc_processing.gui.routing.hint");
-        layouts.add(ProcessingCalculatorLayout.routing(font, text, routing));
+        layouts.add(ProcessingCalculatorLayout.routing(font, routing));
         ProcessingCalculatorLayout.State supply = processingState(text);
         supply.supplyTitle = text.text("scc_processing.gui.supply.title");
-        supply.supplyFuel = new String[] { text.text("scc_processing.gui.supply.fuel_item"),
-            text.text("scc_processing.gui.supply.fuel_fluid") };
-        supply.supplyState = new String[] { text.text("scc_processing.gui.on"), text.text("scc_processing.gui.off") };
-        supply.supplyHint = text.text("scc_processing.gui.supply.hint") + " "
-            + text.text("scc_processing.gui.supply.fluid_hint");
-        layouts.add(ProcessingCalculatorLayout.supply(font, text, supply));
+        supply.supplyFuel = text.text("scc_processing.gui.supply.fuel");
+        supply.supplyName = text.text("scc_processing.gui.supply.nofuel");
+        supply.supplyFe = text.text("scc_processing.gui.supply.fe");
+        supply.supplyNoFe = text.text("scc_processing.gui.supply.fe.none");
+        supply.supplyHint = text.text("scc_processing.gui.supply.hint");
+        layouts.add(ProcessingCalculatorLayout.supply(font, supply));
         ProcessingCalculatorLayout.State pattern = processingState(text);
         pattern.patternTitle = text.text("scc_processing.gui.proc.recipes.title", "2", "6");
         pattern.patternRows = new String[] { text.text("tile.processing_calculator.name"),
             text.text("tile.calculation_crafter.name"), text.text("scc_processing.gui.custom.new") };
         pattern.newRecipe = text.text("scc_processing.gui.custom.new");
-        layouts.add(ProcessingCalculatorLayout.pattern(font, text, pattern));
+        layouts.add(ProcessingCalculatorLayout.pattern(font, pattern));
 
         layouts.add(PartsLayouts.interfaceWindow(font, text));
         layouts.add(PartsLayouts.requester(font, text, language));
@@ -447,6 +486,11 @@ class WindowLayoutTest {
         layouts.add(TransferCalculatorLayout.sides(font, text, text.text("scc.tier.basic"), true));
         layouts.add(MonitorWindowLayout.build(font, text, text.text("tile.calculator_controller.name")));
         layouts.add(OrderDialogLayout.build(font, text, text.text("tile.item_storage.name")));
+        layouts.add(OrderDialogLayout.build(font, text, longestUpgradeName(text)));
+        layouts.add(OrderListLayout.build(font, text));
+        layouts.add(OrderListLayout.watch(font, text));
+        layouts.add(BlueprintLayout.build(font, text));
+        layouts.add(BlueprintLayout.empty(font, text));
         layouts.add(
             AnvilWindowLayout.build(
                 font,
@@ -462,26 +506,24 @@ class WindowLayoutTest {
         return layouts;
     }
 
+    /** The name a player saw cut in the order window. */
+    private static String longestUpgradeName(LangText text) {
+        return text.text("scc.tier.red_dwarf") + " - " + text.text("scc.tier.neutron_star")
+            + " - "
+            + text.text("tile.calculator_controller.name");
+    }
+
     private static ProcessingCalculatorLayout.State processingState(LangText text) {
         ProcessingCalculatorLayout.State state = new ProcessingCalculatorLayout.State();
-        state.title = text.text("scc_processing.gui.title");
+        state.title = text.text("scc_processing.gui.title.short");
         state.badge = text.text("scc.tier.basic");
-        state.visibleTabs = 4;
-        state.tabLabels = new String[] { text.text("scc_processing.tab.main"), text.text("scc_processing.tab.routing"),
-            text.text("scc_processing.tab.supply"), text.text("scc_processing.tab.pattern") };
-        state.machine = text.text("scc_processing.gui.machine", text.text("tile.calculator_controller.name"));
-        state.status = text.text("scc_processing.state.waiting_machine");
-        state.page = text.text("scc_processing.gui.page", "4", "4");
+        state.machine = text.text("tile.calculator_controller.name");
+        state.ready = text.text("scc_processing.gui.ready");
         state.modules = text.text("scc_processing.gui.modules");
-        state.moduleSlots = new String[3];
-        state.batch = text.text("scc_processing.gui.batch", "1");
-        state.priority = text.text("scc_processing.gui.priority", "0");
+        state.batch = text.text("scc_processing.gui.batch.name");
+        state.priority = text.text("scc_processing.gui.priority.name");
+        state.now = text.text("scc_processing.gui.now") + " " + text.text("scc_processing.state.waiting_machine");
         state.message = text.text("scc_processing.gui.progress", "0", "64");
-        state.actions = new String[] { text.text("scc_processing.gui.start"), text.text("scc_processing.gui.cancel"),
-            text.text("scc_processing.gui.forget") };
-        state.toggles = new String[] { text.text("scc_processing.gui.auto_pull"),
-            text.text("scc_processing.gui.auto_drain"), text.text("scc_processing.gui.lock"),
-            text.text("scc_processing.gui.reverse") };
         return state;
     }
 

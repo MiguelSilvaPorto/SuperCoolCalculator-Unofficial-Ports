@@ -24,6 +24,7 @@ import io.github.miguelsilvaporto.sccport.GuiHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlockAccess;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLight;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -222,6 +223,7 @@ public class BlockCable extends SettingsBlockContainer implements IFacade {
             return false;
         }
         if (current == target) {
+            refreshLight(world, x, y, z);
             return true;
         }
         int meta = world.getBlockMetadata(x, y, z);
@@ -285,18 +287,11 @@ public class BlockCable extends SettingsBlockContainer implements IFacade {
             return SccPort.cableCovered;
         }
         Block clear = SccPort.cableCoveredClear;
-        return clear != null ? clear : new BlockCableCovered(false, 0);
+        return clear != null ? clear : new BlockCableCovered(false, 1);
     }
 
     public static void refreshLight(World world, int x, int y, int z) {
-        if (world == null) {
-            return;
-        }
-        try {
-            world.func_147451_t(x, y, z);
-        } catch (RuntimeException ignored) {
-            // A headless test world may not have a light engine at all.
-        }
+        FacadeLight.refresh(world, x, y, z);
     }
 
     private static void markAreaForRenderUpdate(World world, int x, int y, int z) {

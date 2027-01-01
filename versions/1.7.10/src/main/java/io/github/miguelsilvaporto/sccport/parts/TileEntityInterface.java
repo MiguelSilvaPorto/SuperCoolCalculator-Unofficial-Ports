@@ -95,11 +95,19 @@ public class TileEntityInterface extends TileEntity
                 merged.setTag("buffer", current.getTag("buffer"));
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Interface storage operation failed",
+                ignored);
             // Keep the pasted configuration even if the old buffer cannot be read.
         }
         try {
             engine.readFromNBT(merged);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Interface storage operation failed",
+                ignored);
             return false;
         }
         markChanged();
@@ -111,6 +119,13 @@ public class TileEntityInterface extends TileEntity
     // ---------------------------------------------------------------------------------------------
 
     public void setFilterEntry(int slot, String entry) {
+        io.github.miguelsilvaporto.sccport.diagnostics.SccStory.recordAt(
+            worldObj,
+            xCoord,
+            yCoord,
+            zCoord,
+            io.github.miguelsilvaporto.sccport.diagnostics.SccStory.Kind.FILTER_CHANGED,
+            "interface");
         boolean had = engine.hasTemplate(slot);
         boolean applied = engine.setFilterEntry(slot, entry);
         if (applied || !had) {
@@ -122,6 +137,13 @@ public class TileEntityInterface extends TileEntity
         if (slot < 0 || slot >= SLOTS) {
             return;
         }
+        io.github.miguelsilvaporto.sccport.diagnostics.SccStory.recordAt(
+            worldObj,
+            xCoord,
+            yCoord,
+            zCoord,
+            io.github.miguelsilvaporto.sccport.diagnostics.SccStory.Kind.FILTER_CHANGED,
+            "interface");
         if (entry == null || entry.isEmpty()) {
             engine.clearTemplate(slot);
         } else {
@@ -174,6 +196,10 @@ public class TileEntityInterface extends TileEntity
         try {
             return NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Interface storage operation failed",
+                ignored);
             return null;
         }
     }
@@ -218,6 +244,10 @@ public class TileEntityInterface extends TileEntity
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Interface storage operation failed",
+                ignored);
             // A foreign container must never stop the server tick.
         }
     }
@@ -459,6 +489,10 @@ public class TileEntityInterface extends TileEntity
             }
             return (int) Math.min(Math.max(0L, moved), Integer.MAX_VALUE);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Interface storage operation failed",
+                ignored);
             return 0;
         }
     }
@@ -488,6 +522,10 @@ public class TileEntityInterface extends TileEntity
             }
             return new FluidStack(resource.getFluid(), (int) Math.min(moved, Integer.MAX_VALUE));
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Interface storage operation failed",
+                ignored);
             return null;
         }
     }
@@ -515,6 +553,10 @@ public class TileEntityInterface extends TileEntity
                     return new FluidStack(fluid, (int) Math.min(moved, Integer.MAX_VALUE));
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Interface storage operation failed",
+                    ignored);
                 // Try the next exported fluid.
             }
         }
@@ -533,6 +575,10 @@ public class TileEntityInterface extends TileEntity
         try {
             return fluids.fill(TerminalFluidKey.of(fluid), 1L, true) > 0L;
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Interface storage operation failed",
+                ignored);
             return false;
         }
     }
@@ -549,6 +595,10 @@ public class TileEntityInterface extends TileEntity
         try {
             return fluids.drain(TerminalFluidKey.of(fluid), 1L, true) > 0L;
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Interface storage operation failed",
+                ignored);
             return false;
         }
     }
@@ -578,6 +628,10 @@ public class TileEntityInterface extends TileEntity
                         .get(TerminalFluidKey.of(fluid));
                     amount = value == null ? 0L : value.longValue();
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                        "Interface storage operation failed",
+                        ignored);
                     amount = 0L;
                 }
             }
@@ -670,6 +724,10 @@ public class TileEntityInterface extends TileEntity
                     returns.add(stack);
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                    "Interface storage operation failed",
+                    ignored);
                 // Skip one broken old return stack.
             }
         }
@@ -710,6 +768,10 @@ public class TileEntityInterface extends TileEntity
             String text = tag.getString("placedBy");
             return text == null || text.isEmpty() ? null : UUID.fromString(text);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Interface storage operation failed",
+                ignored);
             return null;
         }
     }
@@ -755,5 +817,12 @@ public class TileEntityInterface extends TileEntity
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

@@ -46,14 +46,22 @@ import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterJob;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
+import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.JobEndLog;
+import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
+import io.github.miguelsilvaporto.sccport.order.OrderQueue;
 import io.github.miguelsilvaporto.sccport.processing.MachineTarget;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -1544,6 +1552,21 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
             return 0L;
         }
         try {
+            for (OrderQueue.Entry entry : OrderQueue.entries(worldObj)) {
+                if (entry != null && item != null && item.equals(entry.target()) && entry.matches(worldObj, view)) {
+                    total = satAdd(total, entry.amount());
+                }
+            }
+            for (TileEntityCalculationCrafter tile : CrafterNetwork.crafters(worldObj, view)) {
+                if (tile == null) {
+                    continue;
+                }
+                for (CrafterJob craft : tile.rawJobs()) {
+                    if (craft != null && item != null && item.equals(craft.resultKey())) {
+                        total = satAdd(total, craft.amount());
+                    }
+                }
+            }
             List<ProcessingOrderJob> jobs = ProcessingOrders.jobs(worldObj);
             for (ProcessingOrderJob job : jobs) {
                 if (job == null || job.isFinished()
@@ -1592,8 +1615,18 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
             if (stored != null) {
                 job = findJob(stored.longValue());
                 if (job == null) {
+                    if (OrderQueue.alive(worldObj, view, stored.longValue())) {
+                        return;
+                    }
                     jobIds.remove(Integer.valueOf(node.id));
                     markDirty();
+                    JobEndLog.End end = JobEndLog.find(stored.longValue(), null);
+                    if (end != null && !end.ok() && !end.cancelled()) {
+                        jobFailed(node, memory, now, end.reason());
+                    } else {
+                        memory[4] = 0L;
+                        errors.remove(Integer.valueOf(node.id));
+                    }
                     return;
                 }
                 activeJobs.put(Integer.valueOf(node.id), job);
@@ -1694,9 +1727,44 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         }
         LogicItemKey decoded = itemOf(node);
         ItemKey targetKey = decoded == null || !decoded.isItem() ? null : decoded.item();
+        if (OrderQueue.available(worldObj)
+            && (hasMachineStep(craftPlan) || CrafterOrderRouting.hasWorkingCrafter(worldObj, view))) {
+            OrderQueue.Request request = new OrderQueue.Request();
+            request.x = terminal.x();
+            request.y = terminal.y();
+            request.z = terminal.z();
+            request.networkKey = WorldOrderHost.networkKeyOf(view);
+            request.target = targetKey;
+            request.amount = (int) Math.max(1L, Math.min(1000000L, craftPlan.getTargetAmount()));
+            EntityPlayerMP owner = ownerPlayer();
+            request.ownerName = owner == null ? "" : owner.getCommandSenderName();
+            request.ownerId = owner == null ? ""
+                : owner.getUniqueID()
+                    .toString();
+            request.origin = "logic";
+            request.plan = craftPlan;
+            request.view = view;
+            OrderQueue.Outcome queued = OrderQueue.submit(worldObj, request, craftPlan);
+            if (queued == OrderQueue.Outcome.STARTED || queued == OrderQueue.Outcome.QUEUED) {
+                jobIds.put(Integer.valueOf(nodeId), Long.valueOf(request.assignedId));
+                markDirty();
+                memory[3] = 0L;
+                memory[4] = 0L;
+                errors.remove(Integer.valueOf(nodeId));
+                return;
+            }
+            if (queued == OrderQueue.Outcome.FULL) {
+                refused(node, memory, now, "rejected");
+                return;
+            }
+            if (queued == OrderQueue.Outcome.FAILED) {
+                refused(node, memory, now, "norecipe");
+                return;
+            }
+        }
         if (hasMachineStep(craftPlan)) {
             ProcessingOrderJob job = ProcessingOrders
-                .start(worldObj, terminal.x(), terminal.y(), terminal.z(), ownerPlayer(), craftPlan);
+                .start(worldObj, terminal.x(), terminal.y(), terminal.z(), ownerPlayer(), craftPlan, "logic");
             if (job == null) {
                 refused(node, memory, now, "rejected");
                 return;
@@ -1714,7 +1782,8 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         }
         ExecutionResult result;
         try {
-            result = CraftExecutor.execute(craftPlan, view, new NetworkFluidStore(new NetworkFluids(view)));
+            result = CrafterOrderRouting.lacksCrafter(worldObj, view, craftPlan) ? null
+                : CraftExecutor.execute(craftPlan, view, new NetworkFluidStore(new NetworkFluids(view)));
         } catch (RuntimeException error) {
             LOG.warn("Logic order execution failed", error);
             result = null;
@@ -1722,13 +1791,28 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         if (result != null) {
             dropHomeless(result.getHomeless());
         }
-        if (result != null && result.isSuccess()) {
+        boolean ok = result != null && result.isSuccess();
+        EntityPlayerMP owner = ownerPlayer();
+        String ownerName = owner == null ? "" : owner.getCommandSenderName();
+        String reason = ok ? "done" : (result == null || result.getReason() == null ? "failed" : result.getReason());
+        JobNotices.direct(
+            worldObj,
+            "logic",
+            terminal.x(),
+            terminal.y(),
+            terminal.z(),
+            WorldOrderHost.networkKeyOf(view),
+            targetKey,
+            craftPlan.getTargetAmount(),
+            ownerName,
+            ok,
+            reason);
+        if (ok) {
             LogicJobLog.note(worldObj, xCoord, yCoord, zCoord, targetKey, true, false);
             memory[3] = 0L;
             memory[4] = 0L;
             errors.remove(Integer.valueOf(nodeId));
         } else {
-            String reason = result == null ? "?" : result.getReason();
             LogicJobLog.note(worldObj, xCoord, yCoord, zCoord, targetKey, false, false);
             jobFailed(node, memory, now, reason);
         }
@@ -2222,5 +2306,12 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
             return positive ? Long.MAX_VALUE : Long.MIN_VALUE;
         }
         return result;
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

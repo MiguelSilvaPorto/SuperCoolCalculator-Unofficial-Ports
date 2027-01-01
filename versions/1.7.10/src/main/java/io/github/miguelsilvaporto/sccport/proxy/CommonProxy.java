@@ -8,6 +8,7 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerSyncMessage;
 import io.github.miguelsilvaporto.sccport.forge.Forge;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderBookSyncPayload;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
@@ -43,9 +44,24 @@ public class CommonProxy {
 
     public void handleTerminalLayout(TerminalLayoutSyncMessage message) {}
 
+    public void handleNetCheck(io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyMessage message) {}
+
+    public void handleLocate(io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage message) {}
+
+    public void handleMachineOverview(
+        io.github.miguelsilvaporto.sccport.terminal.network.MachineOverviewReplyMessage message) {}
+
+    public void handleHoleInfo(io.github.miguelsilvaporto.sccport.terminal.network.HoleInfoMessage message) {}
+
     public void handleOrderPlan(OrderPlanMessage message) {}
 
     public void handleOrderResult(OrderResultMessage message) {}
+
+    public void handleJobDetail(io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage message) {}
+
+    public void handleJobToast(io.github.miguelsilvaporto.sccport.jobs.JobToastMessage message) {}
+
+    public void handleJobNotice(io.github.miguelsilvaporto.sccport.jobs.JobNoticeMessage message) {}
 
     public void handleOrderCraftable(OrderCraftableMessage message) {}
 
@@ -58,6 +74,9 @@ public class CommonProxy {
     public void handleOrderRecipes(OrderRecipesMessage message) {}
 
     public void handleOrderIngredient(OrderIngredientMessage message) {}
+
+    /** Client side order list / farm watch update; the server proxy ignores packets. */
+    public void handleOrderBookSync(OrderBookSyncPayload message) {}
 
     public void handleTerminalFluidList(TerminalFluidListMessage message) {}
 
@@ -72,9 +91,17 @@ public class CommonProxy {
 
     public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {}
 
+    /** Client side report trigger; the server proxy has no client file to write. */
+    public void handleDiagnosticsReport() {}
+
     public void handleSparkMessage(SparkMessage message) {}
 
     public void handleUpgradeFxMessage(UpgradeFxMessage message) {}
+
+    /** Client side action-bar line; the server proxy ignores it. */
+    public void handleNotice(String json) {}
+
+    public void showActionBar(net.minecraft.util.IChatComponent component) {}
 
     /** All blocks and items of the mod exist now. */
     public void postInit() {}
@@ -87,6 +114,7 @@ public class CommonProxy {
         Gear.init();
         Forge.init();
         Sky.init();
+        io.github.miguelsilvaporto.sccport.cradle.Cradle.init();
         TerminalFluidNetwork.register();
         io.github.miguelsilvaporto.sccport.block.TransferBootstrap.register();
         io.github.miguelsilvaporto.sccport.achievement.SccAchievements.init();

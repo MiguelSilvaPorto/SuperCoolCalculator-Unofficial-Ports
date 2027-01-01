@@ -19,6 +19,8 @@ import net.minecraft.item.Item;
 
 import io.github.miguelsilvaporto.sccport.assembly.CrafterAssembly;
 import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
+import io.github.miguelsilvaporto.sccport.cradle.BlockStellarCradle;
+import io.github.miguelsilvaporto.sccport.cradle.CradleCore;
 import io.github.miguelsilvaporto.sccport.crafter.BlockGreatCrafter;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarForge;
 import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
@@ -181,6 +183,76 @@ public enum StructureKind {
             }
             return builder.list;
         }
+    },
+
+    CRADLE {
+
+        @Override
+        public int normalizedSize(int size) {
+            return CradleCore.normalizeSize(size);
+        }
+
+        @Override
+        public int reach(int size) {
+            return CradleCore.normalizeSize(size) / 2;
+        }
+
+        @Override
+        public double maxDistanceSquared(int size) {
+            return CradleCore.normalizeSize(size) > 3 ? 576.0D : 256.0D;
+        }
+
+        @Override
+        boolean holdsCoreItem() {
+            return false;
+        }
+
+        @Override
+        List<StructureRequirement> build(int size, int orientation) {
+            Builder builder = new Builder(orientation);
+            int normalized = CradleCore.normalizeSize(size);
+            int reach = normalized / 2;
+            if (normalized <= 3) {
+                int[][] frameIndex = new int[3][3];
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dz == 0) {
+                            continue;
+                        }
+                        frameIndex[dx + 1][dz + 1] = builder
+                            .add(StructurePartKind.STAR_FORGE_FRAME, dx, 0, dz, true, 1.0F, -1);
+                    }
+                }
+                for (int[] corner : new int[][] { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }) {
+                    builder.add(
+                        StructurePartKind.CONFINEMENT_COIL,
+                        corner[0],
+                        1,
+                        corner[1],
+                        true,
+                        0.8F,
+                        frameIndex[corner[0] + 1][corner[1] + 1]);
+                }
+                return builder.list;
+            }
+            for (int dx = -reach; dx <= reach; dx++) {
+                for (int dz = -reach; dz <= reach; dz++) {
+                    if (dx == 0 && dz == 0) {
+                        continue;
+                    }
+                    builder.add(StructurePartKind.CRADLE_DECK, dx, 0, dz, true, 1.0F, -1);
+                }
+            }
+            int height = normalized >= 5 ? 2 : 1;
+            for (int cx : new int[] { -reach, reach }) {
+                for (int cz : new int[] { -reach, reach }) {
+                    for (int dy = 1; dy <= height; dy++) {
+                        builder.add(StructurePartKind.CRADLE_OBELISK, cx, dy, cz, true, 0.9F, -1);
+                    }
+                }
+            }
+            return builder.list;
+        }
     };
 
     private final Map<Long, List<StructureRequirement>> requirementCache = new ConcurrentHashMap<Long, List<StructureRequirement>>();
@@ -196,6 +268,9 @@ public enum StructureKind {
         if (block instanceof BlockGreatCrafter) {
             return GREAT_CRAFTER;
         }
+        if (block instanceof BlockStellarCradle) {
+            return CRADLE;
+        }
         return null;
     }
 
@@ -206,6 +281,9 @@ public enum StructureKind {
         }
         if (this == SKY_HARVESTER) {
             return block instanceof BlockSkyHarvester ? ((BlockSkyHarvester) block).harvesterSize() : 1;
+        }
+        if (this == CRADLE) {
+            return block instanceof BlockStellarCradle ? ((BlockStellarCradle) block).size() : 3;
         }
         return block instanceof BlockGreatCrafter ? ((BlockGreatCrafter) block).size() : 3;
     }

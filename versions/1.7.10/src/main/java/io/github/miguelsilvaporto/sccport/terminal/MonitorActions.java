@@ -21,6 +21,7 @@ import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -410,7 +411,6 @@ public final class MonitorActions {
         if (key == null) {
             return;
         }
-        player.addChatMessage(
-            new ChatComponentTranslation(key, io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(args)));
+        SccNotices.actionBar(player, key, args);
     }
 }

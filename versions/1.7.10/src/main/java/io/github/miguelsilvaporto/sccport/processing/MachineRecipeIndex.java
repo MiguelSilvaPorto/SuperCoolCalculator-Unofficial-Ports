@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
@@ -27,18 +28,24 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 public final class MachineRecipeIndex implements RecipeSource {
 
     private final Map<ItemKey, List<CraftRecipe>> byOutput;
+    private final Map<FluidKey, List<CraftRecipe>> byFluidRecipe;
     private final int baseSize;
     private final List<MachineRecipe> models;
     private final Map<ItemKey, List<MachineRecipe>> modelsByOutput;
     private final Map<FluidKey, List<MachineRecipe>> modelsByFluid;
     private final Set<ItemKey> outputKeys;
+    private final Map<Item, List<ItemKey>> keysByItem;
+    private final Map<Item, Map<Integer, List<ItemKey>>> keysByItemDamage;
     private final int itemTargetCount;
     private final ConcurrentHashMap<ItemKey, List<CraftRecipe>> materialized = new ConcurrentHashMap<ItemKey, List<CraftRecipe>>();
+    private final ConcurrentHashMap<FluidKey, List<CraftRecipe>> fluidMaterialized = new ConcurrentHashMap<FluidKey, List<CraftRecipe>>();
 
-    private MachineRecipeIndex(Map<ItemKey, List<CraftRecipe>> byOutput, int baseSize, List<MachineRecipe> models,
-        Map<ItemKey, List<MachineRecipe>> modelsByOutput, Map<FluidKey, List<MachineRecipe>> modelsByFluid,
-        int itemTargetCount) {
+    private MachineRecipeIndex(Map<ItemKey, List<CraftRecipe>> byOutput, Map<FluidKey, List<CraftRecipe>> byFluidRecipe,
+        int baseSize, List<MachineRecipe> models, Map<ItemKey, List<MachineRecipe>> modelsByOutput,
+        Map<FluidKey, List<MachineRecipe>> modelsByFluid, int itemTargetCount) {
         this.byOutput = byOutput;
+        this.byFluidRecipe = byFluidRecipe == null ? Collections.<FluidKey, List<CraftRecipe>>emptyMap()
+            : Collections.unmodifiableMap(byFluidRecipe);
         this.baseSize = baseSize;
         this.models = models == null ? Collections.<MachineRecipe>emptyList()
             : Collections.unmodifiableList(new ArrayList<MachineRecipe>(models));
@@ -50,10 +57,13 @@ public final class MachineRecipeIndex implements RecipeSource {
         Set<ItemKey> keys = new LinkedHashSet<ItemKey>(byOutput.keySet());
         keys.addAll(this.modelsByOutput.keySet());
         this.outputKeys = Collections.unmodifiableSet(keys);
+        this.keysByItem = RecipeSource.keysByItem(keys);
+        this.keysByItemDamage = RecipeSource.keysByItemDamage(keys);
     }
 
     public static MachineRecipeIndex of(List<TaughtRecipe> recipes) {
         Map<ItemKey, List<CraftRecipe>> map = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
+        Map<FluidKey, List<CraftRecipe>> fluids = new LinkedHashMap<FluidKey, List<CraftRecipe>>();
         int count = 0;
         if (recipes != null) {
             for (TaughtRecipe recipe : recipes) {
@@ -62,22 +72,43 @@ public final class MachineRecipeIndex implements RecipeSource {
                     continue;
                 }
                 ItemKey output = converted.getOutputKey();
-                if (output == null) {
-                    continue;
+                if (output != null) {
+                    List<CraftRecipe> list = map.get(output);
+                    if (list == null) {
+                        list = new ArrayList<CraftRecipe>(2);
+                        map.put(output, list);
+                    }
+                    list.add(converted);
+                } else if (converted.getFluidOutputs()
+                    .isEmpty()) {
+                        continue;
+                    }
+                for (FluidKey fluid : converted.getFluidOutputs()
+                    .keySet()) {
+                    List<CraftRecipe> fluidList = fluids.get(fluid);
+                    if (fluidList == null) {
+                        fluidList = new ArrayList<CraftRecipe>(2);
+                        fluids.put(fluid, fluidList);
+                    }
+                    fluidList.add(converted);
                 }
-                List<CraftRecipe> list = map.get(output);
-                if (list == null) {
-                    list = new ArrayList<CraftRecipe>(2);
-                    map.put(output, list);
-                }
-                list.add(converted);
                 count++;
             }
         }
         for (Map.Entry<ItemKey, List<CraftRecipe>> entry : map.entrySet()) {
             entry.setValue(Collections.unmodifiableList(entry.getValue()));
         }
-        return new MachineRecipeIndex(Collections.unmodifiableMap(map), count, null, null, null, 0);
+        for (Map.Entry<FluidKey, List<CraftRecipe>> entry : fluids.entrySet()) {
+            entry.setValue(Collections.unmodifiableList(entry.getValue()));
+        }
+        return new MachineRecipeIndex(
+            Collections.unmodifiableMap(map),
+            Collections.unmodifiableMap(fluids),
+            count,
+            null,
+            null,
+            null,
+            0);
     }
 
     /**
@@ -143,6 +174,7 @@ public final class MachineRecipeIndex implements RecipeSource {
         }
         return new MachineRecipeIndex(
             Collections.<ItemKey, List<CraftRecipe>>emptyMap(),
+            Collections.<FluidKey, List<CraftRecipe>>emptyMap(),
             0,
             models,
             byItem,
@@ -163,7 +195,14 @@ public final class MachineRecipeIndex implements RecipeSource {
     }
 
     public static MachineRecipeIndex empty() {
-        return new MachineRecipeIndex(Collections.<ItemKey, List<CraftRecipe>>emptyMap(), 0, null, null, null, 0);
+        return new MachineRecipeIndex(
+            Collections.<ItemKey, List<CraftRecipe>>emptyMap(),
+            Collections.<FluidKey, List<CraftRecipe>>emptyMap(),
+            0,
+            null,
+            null,
+            null,
+            0);
     }
 
     @Override
@@ -174,13 +213,88 @@ public final class MachineRecipeIndex implements RecipeSource {
     /** Every recipe of this index, grouped by output in map order. */
     public List<CraftRecipe> allRecipes() {
         List<CraftRecipe> result = new ArrayList<CraftRecipe>(recipeCount());
+        java.util.Set<CraftRecipe> seen = java.util.Collections
+            .newSetFromMap(new java.util.IdentityHashMap<CraftRecipe, Boolean>());
         for (List<CraftRecipe> list : byOutput.values()) {
-            result.addAll(list);
+            for (CraftRecipe recipe : list) {
+                if (seen.add(recipe)) {
+                    result.add(recipe);
+                }
+            }
+        }
+        for (List<CraftRecipe> list : byFluidRecipe.values()) {
+            for (CraftRecipe recipe : list) {
+                if (recipe != null && recipe.getOutputKey() == null && seen.add(recipe)) {
+                    result.add(recipe);
+                }
+            }
         }
         for (ItemKey output : modelsByOutput.keySet()) {
             result.addAll(modelViews(output));
         }
+        for (MachineRecipe model : models) {
+            if (model != null && !model.hasGuaranteedItemOutput()) {
+                FluidKey fluid = firstGuaranteedFluid(model);
+                if (fluid != null) {
+                    result.addAll(MachineRecipeViews.craftFluidRecipes(model, fluid));
+                }
+            }
+        }
         return result;
+    }
+
+    private static FluidKey firstGuaranteedFluid(MachineRecipe model) {
+        for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
+            if (output.guaranteed()) {
+                return output.fluid();
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public List<CraftRecipe> recipesForFluid(FluidKey fluid) {
+        if (fluid == null) {
+            return Collections.emptyList();
+        }
+        List<CraftRecipe> base = byFluidRecipe.get(fluid);
+        List<CraftRecipe> built = null;
+        List<MachineRecipe> modelsFor = modelsByFluid.get(fluid);
+        if (modelsFor != null && !modelsFor.isEmpty()) {
+            built = fluidMaterialized.get(fluid);
+            if (built == null) {
+                try {
+                    built = fluidMaterialized.computeIfAbsent(fluid, key -> {
+                        List<CraftRecipe> views = new ArrayList<CraftRecipe>();
+                        for (MachineRecipe model : modelsFor) {
+                            views.addAll(MachineRecipeViews.craftFluidRecipes(model, key));
+                        }
+                        return Collections.unmodifiableList(views);
+                    });
+                } catch (Throwable ignored) {
+                    built = Collections.emptyList();
+                }
+            }
+        }
+        if ((base == null || base.isEmpty()) && (built == null || built.isEmpty())) {
+            return Collections.emptyList();
+        }
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>(
+            (base == null ? 0 : base.size()) + (built == null ? 0 : built.size()));
+        if (base != null) {
+            result.addAll(base);
+        }
+        if (built != null) {
+            result.addAll(built);
+        }
+        return result;
+    }
+
+    @Override
+    public Set<FluidKey> fluidOutputKeys() {
+        Set<FluidKey> keys = new LinkedHashSet<FluidKey>(byFluidRecipe.keySet());
+        keys.addAll(modelsByFluid.keySet());
+        return Collections.unmodifiableSet(keys);
     }
 
     @Override
@@ -237,14 +351,18 @@ public final class MachineRecipeIndex implements RecipeSource {
             return Collections.emptyList();
         }
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
-        for (Map.Entry<ItemKey, List<CraftRecipe>> entry : byOutput.entrySet()) {
-            if (RecipeSource.patternMatches(pattern, entry.getKey())) {
-                result.addAll(entry.getValue());
-            }
+        List<ItemKey> keys;
+        if (pattern.getItemDamage() == net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE) {
+            keys = keysByItem.get(pattern.getItem());
+        } else {
+            Map<Integer, List<ItemKey>> byDamage = keysByItemDamage.get(pattern.getItem());
+            keys = byDamage == null ? null : byDamage.get(Integer.valueOf(pattern.getItemDamage()));
         }
-        for (ItemKey key : modelsByOutput.keySet()) {
-            if (RecipeSource.patternMatches(pattern, key)) {
-                result.addAll(modelViews(key));
+        if (keys != null) {
+            for (ItemKey key : keys) {
+                if (RecipeSource.patternMatches(pattern, key)) {
+                    result.addAll(recipesFor(key));
+                }
             }
         }
         return result;
@@ -272,11 +390,6 @@ public final class MachineRecipeIndex implements RecipeSource {
     /** All accepted models, including fluid-only and chance-only display models. */
     public List<MachineRecipe> models() {
         return models;
-    }
-
-    /** Fluid outputs of the models, usable by a future fluid planner without changing it now. */
-    public Set<FluidKey> fluidOutputKeys() {
-        return modelsByFluid.keySet();
     }
 
     /** Models producing the given fluid, including item+fluid recipes and fluid-only recipes. */

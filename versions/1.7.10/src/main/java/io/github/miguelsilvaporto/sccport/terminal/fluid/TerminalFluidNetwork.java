@@ -11,6 +11,7 @@ public final class TerminalFluidNetwork {
 
     private static final int CLICK_MESSAGE_ID = 6;
     private static final int LIST_MESSAGE_ID = 7;
+    private static final int ORDER_MESSAGE_ID = 8;
     private static boolean registered;
 
     private TerminalFluidNetwork() {}
@@ -30,5 +31,10 @@ public final class TerminalFluidNetwork {
             TerminalFluidListMessage.class,
             LIST_MESSAGE_ID,
             Side.CLIENT);
+        SccPort.network.registerMessage(
+            FluidOrderRequestHandler.class,
+            FluidOrderRequestMessage.class,
+            ORDER_MESSAGE_ID,
+            Side.SERVER);
     }
 }

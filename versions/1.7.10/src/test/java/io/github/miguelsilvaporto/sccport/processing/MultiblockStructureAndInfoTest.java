@@ -346,19 +346,16 @@ class MultiblockStructureAndInfoTest {
             5,
             snapshot.structureParts()
                 .size());
-        assertFalse(
-            snapshot.settings()
-                .repeatSame());
         ProcessingSettings settings = new ProcessingSettings();
-        settings.setRepeatSame(true);
+        settings.setReverseInsert(true);
         assertTrue(
             settings.copy()
-                .repeatSame());
+                .reverseInsert());
         ProcessingSettings loaded = new ProcessingSettings();
         loaded.readFromNBT(settings.writeToNBT());
-        assertTrue(loaded.repeatSame());
+        assertTrue(loaded.reverseInsert());
         loaded.reset();
-        assertFalse(loaded.repeatSame());
+        assertFalse(loaded.reverseInsert());
 
         MultiblockProbe.Result controllerResult = MultiblockProbe.resolve(world, 0, 0, 0);
         assertNotNull(controllerResult);

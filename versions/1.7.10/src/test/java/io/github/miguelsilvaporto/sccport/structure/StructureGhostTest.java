@@ -23,6 +23,9 @@ import net.minecraft.tileentity.TileEntity;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.cradle.BlockConfinementCoil;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleDeck;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleObelisk;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
 import io.github.miguelsilvaporto.sccport.crafter.Multiblock;
@@ -49,7 +52,8 @@ class StructureGhostTest {
     private static Case[] cases() {
         return new Case[] { new Case(StructureKind.STAR_FORGE, 0), new Case(StructureKind.SKY_HARVESTER, 1),
             new Case(StructureKind.SKY_HARVESTER, 3), new Case(StructureKind.SKY_HARVESTER, 5),
-            new Case(StructureKind.GREAT_CRAFTER, 3), new Case(StructureKind.GREAT_CRAFTER, 5) };
+            new Case(StructureKind.GREAT_CRAFTER, 3), new Case(StructureKind.GREAT_CRAFTER, 5),
+            new Case(StructureKind.CRADLE, 3), new Case(StructureKind.CRADLE, 5), new Case(StructureKind.CRADLE, 7) };
     }
 
     private static Block blockFor(StructurePartKind kind) {
@@ -66,6 +70,12 @@ class StructureGhostTest {
                 return new BlockCrafterLattice();
             case CRAFTER_SPIRE:
                 return new BlockCrafterSpire();
+            case CONFINEMENT_COIL:
+                return new BlockConfinementCoil();
+            case CRADLE_DECK:
+                return new BlockCradleDeck();
+            case CRADLE_OBELISK:
+                return new BlockCradleObelisk();
             default:
                 throw new IllegalArgumentException(String.valueOf(kind));
         }
@@ -623,5 +633,61 @@ class StructureGhostTest {
         } finally {
             stream.close();
         }
+    }
+
+    @Test
+    void everyStructureIsBuiltPieceByPieceFromItsCore() {
+        for (Case each : cases()) {
+            final FakeView view = new FakeView();
+            int clicks = 0;
+            for (final StructurePartKind part : StructurePartKind.values()) {
+                while (true) {
+                    StructureSurvey survey = each.kind.survey(view, 0, 64, 0, each.size, 0);
+                    StructureRequirement placed = StructureBuilder
+                        .placeNext(survey, part, new StructureBuilder.Placer() {
+
+                            @Override
+                            public boolean place(int dx, int dy, int dz) {
+                                view.put(dx, 64 + dy, dz, blockFor(part));
+                                return true;
+                            }
+                        });
+                    if (placed == null) {
+                        assertEquals(0, survey.missingCount(part), each.kind + " " + each.size + " " + part);
+                        break;
+                    }
+                    clicks++;
+                }
+            }
+            StructureSurvey done = each.kind.survey(view, 0, 64, 0, each.size, 0);
+            assertTrue(done.complete(), each.kind + " " + each.size);
+            assertEquals(
+                done.requirements()
+                    .size(),
+                clicks,
+                "one piece for each click");
+        }
+    }
+
+    @Test
+    void aPlaceThatRefusesIsPassedOver() {
+        FakeView view = new FakeView();
+        StructureSurvey survey = StructureKind.SKY_HARVESTER.survey(view, 0, 64, 0, 1, 0);
+        StructureRequirement placed = StructureBuilder
+            .placeNext(survey, StructurePartKind.HARVESTER_MAST, new StructureBuilder.Placer() {
+
+                @Override
+                public boolean place(int dx, int dy, int dz) {
+                    return dy == 2;
+                }
+            });
+        assertEquals(2, placed.dy());
+        assertNull(StructureBuilder.placeNext(survey, StructurePartKind.CRADLE_DECK, new StructureBuilder.Placer() {
+
+            @Override
+            public boolean place(int dx, int dy, int dz) {
+                throw new AssertionError("a part of another machine");
+            }
+        }));
     }
 }

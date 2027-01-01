@@ -18,6 +18,7 @@ import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
@@ -236,6 +237,74 @@ class OneAtATimeOrderTest {
         assertEquals(0L, host.storage.count(key(a)));
         assertTrue(machine.maxRunsInside <= 2, "the order respects batch 2: " + machine.maxRunsInside);
         assertEquals(2, machine.maxRunsInside, "the order really loaded two runs at once");
+    }
+
+    @Test
+    void withoutALockTheOrderFillsTheMachineAtOnce() {
+        assertEquals(32, runsLoadedAtOnce("open", ProcessingSettings.LockMode.OFF), "all 32 go in together");
+        assertEquals(1, runsLoadedAtOnce("shut", ProcessingSettings.LockMode.RESULT), "the lock keeps batch 1");
+    }
+
+    private int runsLoadedAtOnce(String name, ProcessingSettings.LockMode lock) {
+        Item a = item("order_fill_a_" + name);
+        Item b = item("order_fill_b_" + name);
+        TaughtRecipe recipe = recipe("order_fill_" + name, b, a);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(a), 32L);
+        CraftPlan plan = plan(stack(b, 1), 32, stock, recipe);
+        OrderHost host = new OrderHost();
+        host.storage.put(a, 32);
+        FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
+        machine.cookTicks = 2;
+        machine.inputCapacity = 64;
+        ProcessingSettings settings = new ProcessingSettings();
+        settings.setLockMode(lock);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine, settings, false));
+        ProcessingOrderJob job = ProcessingOrderJob.create(107L, 10, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        advance(host, machine, 900, job);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(32L, host.storage.count(key(b)));
+        assertEquals(0L, host.storage.count(key(a)));
+        return machine.maxRunsInside;
+    }
+
+    /** The calculators of the highest tier allow many jobs; that is not the number of furnaces. */
+    @Test
+    void anOrderIsDividedByTheFurnacesAndNotByTheTier() {
+        for (SccTier tier : SccTier.values()) {
+            Item a = item("order_divide_a_" + tier.id());
+            Item b = item("order_divide_b_" + tier.id());
+            TaughtRecipe recipe = recipe("order_divide_" + tier.id(), b, a);
+            Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+            stock.put(key(a), 8L);
+            CraftPlan plan = plan(stack(b, 1), 8, stock, recipe);
+            OrderHost host = new OrderHost();
+            host.storage.put(a, 8);
+            FaithfulMachine[] machines = new FaithfulMachine[2];
+            for (int i = 0; i < 2; i++) {
+                machines[i] = new FaithfulMachine("divide" + i, "test:faithful").attach(recipe);
+                machines[i].cookTicks = 10;
+                machines[i].inputCapacity = 64;
+                ProcessingSettings settings = new ProcessingSettings();
+                settings.setLockMode(ProcessingSettings.LockMode.OFF);
+                host.slots
+                    .add(new ProcessingOrderHost.MachineSlot(1, 2, 3 + i, machines[i], settings, false, tier));
+            }
+            ProcessingOrderJob job = ProcessingOrderJob.create(108L, 10, 64, 0, "player", plan);
+            assertNotNull(job);
+            assertTrue(job.begin(host));
+            for (int i = 0; i < 900 && !job.isFinished(); i++) {
+                job.tick(host);
+                machines[0].tick();
+                machines[1].tick();
+            }
+            assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+            assertEquals(8L, host.storage.count(key(b)));
+            assertEquals(4, machines[0].maxRunsInside, tier.id());
+            assertEquals(4, machines[1].maxRunsInside, tier.id());
+        }
     }
 
     @Test

@@ -18,6 +18,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
 
 /**
  * Keeps Minecraft's temporary GUI scale in step with the open SCC window and always restores
@@ -66,6 +67,16 @@ public final class SccWindowEvents {
         }
     }
 
+    /** The resize corner lies above everything the window draws. */
+    @SubscribeEvent
+    public void onWindowDrawn(net.minecraftforge.client.event.GuiScreenEvent.DrawScreenEvent.Post event) {
+        if (event != null && event.gui instanceof SizedWindow) {
+            SizedWindow window = (SizedWindow) event.gui;
+            window.sizeGrip()
+                .draw(event.gui, window, event.mouseX, event.mouseY);
+        }
+    }
+
     @SubscribeEvent
     public void onGuiOpen(GuiOpenEvent event) {
         if (event != null && !(event.gui instanceof ScaledWindow) && SccGuiScale.touched()) {
@@ -76,12 +87,16 @@ public final class SccWindowEvents {
     @SubscribeEvent
     public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         SccGuiScale.restore();
+        TerminalScreens.clear();
+        AvailableClient.clear();
     }
 
     @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
         if (event != null && event.world != null && event.world.isRemote) {
             SccGuiScale.restore();
+            TerminalScreens.clear();
+            AvailableClient.clear();
         }
     }
 }

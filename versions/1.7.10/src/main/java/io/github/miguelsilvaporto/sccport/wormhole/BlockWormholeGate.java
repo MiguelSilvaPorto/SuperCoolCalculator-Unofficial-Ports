@@ -27,7 +27,10 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.client.FacadeXray;
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlockAccess;
+import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLight;
 import io.github.miguelsilvaporto.sccport.parts.ItemWrench;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
@@ -35,6 +38,8 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** The Wormhole Gate base block: active metadata, redstone pulse, facade, drops and window. */
 public class BlockWormholeGate extends SettingsBlockContainer {
+
+    public static int renderId = 0;
 
     @SideOnly(Side.CLIENT)
     private IIcon iconSide;
@@ -87,10 +92,42 @@ public class BlockWormholeGate extends SettingsBlockContainer {
         return iconFor(side, active(metadata));
     }
 
+    @Override
+    public int getRenderType() {
+        return renderId;
+    }
+
+    @Override
+    public int getRenderBlockPass() {
+        return 1;
+    }
+
+    @Override
+    public boolean canRenderInPass(int pass) {
+        return pass == 0 || pass == 1;
+    }
+
+    @Override
+    public int getLightOpacity() {
+        return 15;
+    }
+
+    @Override
+    public int getLightOpacity(IBlockAccess world, int x, int y, int z) {
+        TileEntity tile = FacadeBlockAccess.tileAt(world, x, y, z);
+        if (tile instanceof FacadeHost) {
+            FacadeHost host = (FacadeHost) tile;
+            if (host.hasFacade()) {
+                return FacadeLight.opacity(world, x, y, z, host.facadeBlock());
+            }
+        }
+        return 15;
+    }
+
     @SideOnly(Side.CLIENT)
     @Override
     public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
-        TileEntity tile = world.getTileEntity(x, y, z);
+        TileEntity tile = FacadeBlockAccess.tileAt(world, x, y, z);
         if (tile instanceof TileEntityWormholeGate) {
             TileEntityWormholeGate gate = (TileEntityWormholeGate) tile;
             if (gate.hasFacade() && !FacadeXray.hidesFacade()) {

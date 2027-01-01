@@ -20,7 +20,10 @@ public final class TerminalListHandler implements IMessageHandler<TerminalListMe
         try {
             SccPort.proxy.handleTerminalList(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.error("Failed to handle terminal list message", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                "Failed to handle terminal list message",
+                e);
         }
         return null;
     }

@@ -54,43 +54,54 @@ public final class MachineRecipes {
             Long current = fluids.get(fluid.fluid());
             fluids.put(fluid.fluid(), Long.valueOf((current == null ? 0L : current.longValue()) + fluid.amount()));
         }
-        if (ingredients.isEmpty() && fluids.isEmpty()) {
+        if (ingredients.isEmpty() && fluids.isEmpty() && !OutsideCrafter.AE2.equals(recipe.machineType())) {
             return null;
         }
         java.util.Map<FluidKey, Long> fluidOutputs = new LinkedHashMap<FluidKey, Long>();
+        List<CraftRecipe.FluidOutput> fluidOutputChances = new ArrayList<CraftRecipe.FluidOutput>();
         for (RecipeFluid fluid : recipe.fluidOutputs()) {
-            Long current = fluidOutputs.get(fluid.fluid());
-            fluidOutputs
-                .put(fluid.fluid(), Long.valueOf((current == null ? 0L : current.longValue()) + fluid.amount()));
+            if (fluid.chance() >= RecipeFluid.FULL_CHANCE) {
+                Long current = fluidOutputs.get(fluid.fluid());
+                fluidOutputs
+                    .put(fluid.fluid(), Long.valueOf((current == null ? 0L : current.longValue()) + fluid.amount()));
+            }
+            if (fluid.chance() > 0) {
+                fluidOutputChances.add(new CraftRecipe.FluidOutput(fluid.fluid(), fluid.amount(), fluid.chance()));
+            }
+        }
+        List<CraftRecipe.ItemOutput> extraOutputs = new ArrayList<CraftRecipe.ItemOutput>();
+        for (RecipeByproduct byproduct : recipe.byproducts()) {
+            if (byproduct.chance() > 0) {
+                extraOutputs.add(new CraftRecipe.ItemOutput(byproduct.item(), byproduct.count(), byproduct.chance()));
+            }
         }
         String machineType = recipe.machineType() == null || recipe.machineType()
             .isEmpty() ? TaughtRecipe.ANY_MACHINE : recipe.machineType();
-        ItemStack output = recipe.output()
-            .toStack(Math.max(1, recipe.outputCount()));
-        java.util.Map<ItemKey, Long> byproducts = new LinkedHashMap<ItemKey, Long>();
-        for (RecipeByproduct byproduct : recipe.byproducts()) {
-            Long current = byproducts.get(byproduct.item());
-            byproducts
-                .put(byproduct.item(), Long.valueOf((current == null ? 0L : current.longValue()) + byproduct.count()));
+        ItemStack output = recipe.output() == null ? null
+            : recipe.output()
+                .toStack(Math.max(1, recipe.outputCount()));
+        if (output == null && fluidOutputs.isEmpty()) {
+            return null;
         }
-        return CraftRecipe
-            .machine(
-                output,
-                machineType,
-                tools,
-                ingredients,
-                fluids,
-                fluidOutputs,
-                recipe.circuit() == null ? null
-                    : recipe.circuit()
-                        .toStack(1),
-                recipe.specialItem() == null ? null
-                    : recipe.specialItem()
-                        .toStack(1),
-                recipe.circuitGhostable(),
-                recipe.gtEut(),
-                recipe.gtDuration())
-            .withByproducts(byproducts, null);
+        return CraftRecipe.machine(
+            output,
+            machineType,
+            tools,
+            ingredients,
+            fluids,
+            fluidOutputs,
+            recipe.circuit() == null ? null
+                : recipe.circuit()
+                    .toStack(1),
+            recipe.specialItem() == null ? null
+                : recipe.specialItem()
+                    .toStack(1),
+            recipe.circuitGhostable(),
+            recipe.gtEut(),
+            recipe.gtDuration(),
+            extraOutputs,
+            fluidOutputChances)
+            .withFlow(recipe.flow());
     }
 
     /**
@@ -156,65 +167,106 @@ public final class MachineRecipes {
                 amount -= chunk;
             }
         }
-        if (list.isEmpty() && fluids.isEmpty()) {
+        if (list.isEmpty() && fluids.isEmpty() && !OutsideCrafter.AE2.equals(recipe.getMachineType())) {
             return null;
         }
-        // Fluids made by chance are collected when they are there, like the sure ones.
-        Map<FluidKey, Long> fluidLimits = new LinkedHashMap<FluidKey, Long>(recipe.getFluidOutputs());
-        for (Map.Entry<FluidKey, Long> entry : recipe.getChanceFluidOutputs()
-            .entrySet()) {
-            Long sure = fluidLimits.get(entry.getKey());
-            fluidLimits.put(
-                entry.getKey(),
-                Long.valueOf(
-                    (sure == null ? 0L : sure.longValue()) + entry.getValue()
-                        .longValue()));
+        List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
+        FluidKey primaryFluid = recipe.getOutput() == null ? recipe.getFluidOutputKey() : null;
+        if (!recipe.getChanceFluidOutputs()
+            .isEmpty()) {
+            if (primaryFluid != null) {
+                addFluidChunks(
+                    fluidOutputs,
+                    primaryFluid,
+                    recipe.getFluidOutputAmount(primaryFluid),
+                    RecipeFluid.FULL_CHANCE);
+            }
+            for (CraftRecipe.FluidOutput fluidOutput : recipe.getChanceFluidOutputs()) {
+                if (primaryFluid != null && primaryFluid.equals(fluidOutput.getFluid())) {
+                    continue;
+                }
+                addFluidChunks(fluidOutputs, fluidOutput.getFluid(), fluidOutput.getAmount(), fluidOutput.getChance());
+            }
+        } else {
+            if (primaryFluid != null) {
+                addFluidChunks(
+                    fluidOutputs,
+                    primaryFluid,
+                    recipe.getFluidOutputAmount(primaryFluid),
+                    RecipeFluid.FULL_CHANCE);
+            }
+            for (java.util.Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
+                .entrySet()) {
+                if (primaryFluid != null && primaryFluid.equals(entry.getKey())) {
+                    continue;
+                }
+                long amount = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
+                addFluidChunks(fluidOutputs, entry.getKey(), amount, RecipeFluid.FULL_CHANCE);
+            }
+        }
+        Map<ItemKey, Long> byproductCounts = new LinkedHashMap<ItemKey, Long>();
+        Map<ItemKey, Integer> byproductChances = new LinkedHashMap<ItemKey, Integer>();
+        for (CraftRecipe.ItemOutput extra : recipe.getChanceOutputs()) {
+            if (extra == null || extra.getChance() <= 0) {
+                continue;
+            }
+            Long current = byproductCounts.get(extra.getItem());
+            byproductCounts
+                .put(extra.getItem(), Long.valueOf((current == null ? 0L : current.longValue()) + extra.getCount()));
+            Integer previousChance = byproductChances.get(extra.getItem());
+            if (previousChance == null || previousChance.intValue() < extra.getChance()) {
+                byproductChances.put(extra.getItem(), Integer.valueOf(extra.getChance()));
+            }
         }
         List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
-        for (Map.Entry<ItemKey, Long> entry : recipe.getByproducts()
-            .entrySet()) {
-            byproducts.add(
-                new RecipeByproduct(
-                    entry.getKey(),
-                    (int) Math.max(
-                        1L,
-                        Math.min(
-                            RecipeByproduct.MAX_COUNT,
-                            entry.getValue()
-                                .longValue())),
-                    RecipeByproduct.FULL_CHANCE));
-        }
-        List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
-        for (java.util.Map.Entry<FluidKey, Long> entry : fluidLimits.entrySet()) {
-            long amount = entry.getValue() == null ? 0L
+        for (Map.Entry<ItemKey, Long> entry : byproductCounts.entrySet()) {
+            long count = entry.getValue() == null ? 0L
                 : entry.getValue()
                     .longValue();
-            while (amount > 0L) {
-                int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
-                fluidOutputs.add(new RecipeFluid(entry.getKey(), chunk));
-                amount -= chunk;
+            int chance = byproductChances.containsKey(entry.getKey()) ? byproductChances.get(entry.getKey())
+                .intValue() : RecipeByproduct.FULL_CHANCE;
+            while (count > 0L) {
+                int chunk = (int) Math.min(RecipeByproduct.MAX_COUNT, count);
+                byproducts.add(new RecipeByproduct(entry.getKey(), chunk, chance));
+                count -= chunk;
             }
         }
         ItemStack output = recipe.getOutput();
         ItemKey outputKey = ItemKey.of(output);
-        if (outputKey == null) {
+        if (outputKey == null && primaryFluid == null) {
             return null;
         }
-        String id = "machine:" + recipe.getMachineType() + ":" + outputKey;
+        String id = outputKey != null ? "machine:" + recipe.getMachineType() + ":" + outputKey
+            : "machine:" + recipe.getMachineType() + ":fluid:" + primaryFluid.getName();
         return new TaughtRecipe(
             id,
             recipe.getMachineType(),
             outputKey,
-            output.stackSize,
+            outputKey == null ? 0 : output.stackSize,
             list,
             fluids,
-            byproducts,
+            byproducts.isEmpty() ? null : byproducts,
             fluidOutputs,
             false,
             circuit,
             special,
             recipe.getGtEut(),
-            recipe.getGtDuration());
+            recipe.getGtDuration(),
+            0,
+            recipe.getFlow());
+    }
+
+    private static void addFluidChunks(List<RecipeFluid> target, FluidKey key, long amount, int chance) {
+        if (key == null) {
+            return;
+        }
+        while (amount > 0L) {
+            int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
+            target.add(new RecipeFluid(key, chunk, chance));
+            amount -= chunk;
+        }
     }
 
     /**

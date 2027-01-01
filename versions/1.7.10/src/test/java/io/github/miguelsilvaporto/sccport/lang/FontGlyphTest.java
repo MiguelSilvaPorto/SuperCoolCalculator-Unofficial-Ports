@@ -19,10 +19,10 @@ import org.junit.jupiter.api.Test;
  * {@code FontRenderer.renderCharAtPos} / {@code getCharWidth}; a character outside it has no
  * glyph in the default bitmap font and is drawn as an empty box or gap in the game.
  */
-class FontGlyphTest {
+public class FontGlyphTest {
 
     /** Mapping string of net.minecraft.client.gui.FontRenderer in 1.7.10. */
-    private static final String GAME_FONT_CHARS = "\u00c0\u00c1\u00c2\u00c8\u00ca\u00cb\u00cd\u00d3\u00d4\u00d5\u00da\u00df\u00e3"
+    public static final String GAME_FONT_CHARS = "\u00c0\u00c1\u00c2\u00c8\u00ca\u00cb\u00cd\u00d3\u00d4\u00d5\u00da\u00df\u00e3"
         + "\u00f5\u011f\u0130\u0131\u0152\u0153\u015e\u015f\u0174\u0175\u017e\u0207\0\0\0\0"
         + "\0\0\0 !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefg"
         + "hijklmnopqrstuvwxyz{|}~\0\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea"

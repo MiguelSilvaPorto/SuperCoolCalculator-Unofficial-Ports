@@ -13,8 +13,10 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.entity.item.EntityItem;
@@ -24,24 +26,30 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.FurnaceRecipes;
 import net.minecraft.world.World;
 
-import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
 import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
+import io.github.miguelsilvaporto.sccport.order.OrderQueue;
+import io.github.miguelsilvaporto.sccport.order.OrderServer;
+import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
+import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -60,7 +68,20 @@ public final class StandingOrders {
 
     private final List<Rule> rules = new ArrayList<Rule>();
     private final List<ProcessingOrderJob> activeJobs = new ArrayList<ProcessingOrderJob>();
+    private final Map<String, PendingPlan> pendingPlans = new LinkedHashMap<String, PendingPlan>();
+    private final OrderWorker worker;
     private int lastStorages = -1;
+    private long revision;
+    private long nextToken;
+
+    public StandingOrders() {
+        this(null);
+    }
+
+    /** Test seam: use a private worker instead of the shared server worker pool. */
+    StandingOrders(OrderWorker worker) {
+        this.worker = worker;
+    }
 
     public List<Rule> rules() {
         return Collections.unmodifiableList(rules);
@@ -85,6 +106,8 @@ public final class StandingOrders {
     public void clear() {
         rules.clear();
         activeJobs.clear();
+        pendingPlans.clear();
+        revision++;
         lastStorages = -1;
     }
 
@@ -95,6 +118,8 @@ public final class StandingOrders {
         }
         rules.clear();
         activeJobs.clear();
+        pendingPlans.clear();
+        revision++;
         for (Rule rule : decode(encoded)) {
             Rule old = previous.get(rule.id);
             if (old != null && old.input.equals(rule.input) && old.mode == rule.mode) {
@@ -128,12 +153,16 @@ public final class StandingOrders {
             rule.seen.clear();
             rule.primed = false;
             rule.pending.clear();
+            pendingPlans.remove(rule.id);
+            revision++;
             return null;
         }
         if (kind == '-') {
             for (Iterator<Rule> iterator = rules.iterator(); iterator.hasNext();) {
                 if (body.equals(iterator.next().id)) {
                     iterator.remove();
+                    pendingPlans.remove(body);
+                    revision++;
                     break;
                 }
             }
@@ -194,6 +223,8 @@ public final class StandingOrders {
         rule.ratio.clear();
         rule.wait = 0;
         rule.status = "";
+        pendingPlans.remove(rule.id);
+        revision++;
         if (kind == '+') {
             rules.add(rule);
         }
@@ -335,6 +366,10 @@ public final class StandingOrders {
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Standing order operation failed",
+                ignored);
             // client without ore dictionary entries
         }
         return null;
@@ -381,6 +416,10 @@ public final class StandingOrders {
                         return new ItemStack(result.getItem(), 1, result.getItemDamage());
                     }
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                        "Standing order operation failed",
+                        ignored);
                     // no furnace recipes outside the game
                 }
             }
@@ -416,6 +455,10 @@ public final class StandingOrders {
                     .getDisplayName();
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Standing order operation failed",
+                ignored);
             // fall through
         }
         return entry;
@@ -436,6 +479,10 @@ public final class StandingOrders {
                 return new ItemStack(item).getDisplayName();
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Standing order operation failed",
+                ignored);
             // fall through
         }
         return lastItem;
@@ -534,6 +581,44 @@ public final class StandingOrders {
         Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
     }
 
+    private static final class PendingPlan {
+
+        final String ruleId;
+        final Rule rule;
+        final long revision;
+        final long token;
+        final long epoch;
+        final ItemKey inputKey;
+        final ItemKey outputKey;
+        final long now;
+        final World world;
+        final NetworkView view;
+        final TileEntityCalculatorController controller;
+
+        PendingPlan(String ruleId, Rule rule, long revision, long token, long epoch, ItemKey inputKey,
+            ItemKey outputKey, long now, World world, NetworkView view, TileEntityCalculatorController controller) {
+            this.ruleId = ruleId;
+            this.rule = rule;
+            this.revision = revision;
+            this.token = token;
+            this.epoch = epoch;
+            this.inputKey = inputKey;
+            this.outputKey = outputKey;
+            this.now = now;
+            this.world = world;
+            this.view = view;
+            this.controller = controller;
+        }
+    }
+
+    private void submit(OrderWorker.Job<CraftPlan> job, OrderWorker.Done<CraftPlan> done) {
+        if (worker != null) {
+            worker.submit(job, done);
+        } else {
+            OrderServer.submitControllerJob(job, done);
+        }
+    }
+
     /**
      * Runs all enabled rules once. Called on the server thread by the lead controller bill.
      * Returns true when any rule ran or changed state.
@@ -555,9 +640,11 @@ public final class StandingOrders {
             }
             return true;
         }
+        prunePendingPlans();
         pruneActiveJobs();
         PlannerContext context = new PlannerContext();
-        context.stock = new LinkedHashMap<ItemKey, Long>(view.list());
+        context.stock = io.github.miguelsilvaporto.sccport.order.OrderReservations
+            .stockForPlanning(world, view, view.list());
         int storages = view.storages()
             .size();
         if (storages != lastStorages) {
@@ -570,10 +657,27 @@ public final class StandingOrders {
             try {
                 stepRule(world, view, controller, rule, context.stock, now, rules, context);
             } catch (Throwable error) {
-                SccPort.LOG.warn("Standing order {} failed: {}", rule.id, error.toString());
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Standing order " + rule.id + " failed",
+                    error);
             }
         }
         return true;
+    }
+
+    private void prunePendingPlans() {
+        long epoch = OrderServer.sessionEpoch();
+        for (Iterator<Map.Entry<String, PendingPlan>> iterator = pendingPlans.entrySet()
+            .iterator(); iterator.hasNext();) {
+            PendingPlan pending = iterator.next()
+                .getValue();
+            if (pending == null || pending.epoch != epoch
+                || find(pending.ruleId) != pending.rule
+                || !pending.rule.enabled) {
+                iterator.remove();
+            }
+        }
     }
 
     private void pruneActiveJobs() {
@@ -616,6 +720,7 @@ public final class StandingOrders {
     private void stepRule(World world, NetworkView view, TileEntityCalculatorController controller, Rule rule,
         Map<ItemKey, Long> stock, long now, RecipeRules rules, PlannerContext context) {
         if (!rule.enabled) {
+            pendingPlans.remove(rule.id);
             rule.status = "off";
             rule.seen.clear();
             rule.primed = false;
@@ -664,13 +769,28 @@ public final class StandingOrders {
             rule.wait--;
             return;
         }
-        if (activeJobs.size() >= MAX_RULE_JOBS) {
+        if (pendingPlans.containsKey(rule.id)) {
             rule.status = "busy";
             return;
         }
-        if (activeFor(rule.id) >= rule.maxJobs) {
-            rule.status = "busy";
-            return;
+        if (OrderQueue.available(world)) {
+            if (OrderQueue.standingActive(world, view) + pendingPlans.size() >= MAX_RULE_JOBS) {
+                rule.status = "busy";
+                return;
+            }
+            if (OrderQueue.jobsOfRule(world, view, rule.id) >= rule.maxJobs) {
+                rule.status = "busy";
+                return;
+            }
+        } else {
+            if (activeJobs.size() + pendingPlans.size() >= MAX_RULE_JOBS) {
+                rule.status = "busy";
+                return;
+            }
+            if (activeFor(rule.id) >= rule.maxJobs) {
+                rule.status = "busy";
+                return;
+            }
         }
         RecipePreparer preparer = RecipePreparer.current();
         if (preparer == null || !preparer.isReady()) {
@@ -711,78 +831,221 @@ public final class StandingOrders {
                 context.preparer = preparer;
                 context.machines = NetworkMachines.scan(world, view);
                 context.source = context.machines.source(preparer);
-                context.fluids = new NetworkFluidStore(new NetworkFluids(view));
+                context.fluids = NetworkFluidStore.snapshot(new NetworkFluids(view));
             }
-            ItemStack target = outputKey.toStack(1);
-            CraftPlan plan = OrderPlanning.planCraft(
-                target,
-                (int) want,
-                stock,
-                context.source,
-                context.fluids,
-                FluidOption.AUTO,
-                stock,
-                context.machines.heldTools(),
-                context.machines.selectableCircuitTypes(),
-                RecipeChoices.NONE,
-                rules);
-            if (plan == null || !plan.isPossible()) {
-                rule.status = "nocraft";
-                rule.wait = FAIL_WAIT;
-                return;
-            }
-            Long consumedValue = plan.getItemsTaken()
-                .get(key);
-            long consumed = consumedValue == null ? 0L : consumedValue.longValue();
-            if (consumed <= 0L) {
-                rule.status = "noinput";
-                rule.wait = FAIL_WAIT;
-                return;
-            }
-            long created = outputAmount(plan, outputKey);
-            if (created <= 0L) {
-                created = plan.getTargetAmount();
-            }
-            rule.ratio.put(key, Double.valueOf((double) consumed / Math.max(1L, created)));
-            boolean machineStep = hasMachineStep(plan);
-            boolean accepted = false;
-            if (machineStep) {
-                ProcessingOrderJob job = ProcessingOrders
-                    .start(world, controller.xCoord, controller.yCoord, controller.zCoord, null, plan);
-                if (job != null) {
-                    activeJobs.add(job);
-                    ruleJobs.add(new RuleJob(rule.id, job));
-                    accepted = true;
+            final Map<ItemKey, Long> planningStock = Collections
+                .unmodifiableMap(new LinkedHashMap<ItemKey, Long>(stock));
+            final Set<ItemKey> heldTools = Collections
+                .unmodifiableSet(new LinkedHashSet<ItemKey>(context.machines.heldTools()));
+            final Set<String> circuits = Collections
+                .unmodifiableSet(new LinkedHashSet<String>(context.machines.selectableCircuitTypes()));
+            final RecipeSource source = context.source;
+            final FluidStore fluids = context.fluids;
+            final RecipeRules rulesSnapshot = rules == null ? RecipeRules.EMPTY : rules.copy();
+            final ItemStack target = outputKey.toStack(1);
+            final int jobWant = (int) want;
+            final PendingPlan pending = new PendingPlan(
+                rule.id,
+                rule,
+                revision,
+                ++nextToken,
+                OrderServer.sessionEpoch(),
+                key,
+                outputKey,
+                now,
+                world,
+                view,
+                controller);
+            pendingPlans.put(rule.id, pending);
+            rule.status = "busy";
+            submit(new OrderWorker.Job<CraftPlan>() {
+
+                @Override
+                public CraftPlan run() {
+                    return OrderPlanning.planCraft(
+                        target,
+                        jobWant,
+                        planningStock,
+                        source,
+                        fluids,
+                        FluidOption.AUTO,
+                        planningStock,
+                        heldTools,
+                        circuits,
+                        RecipeChoices.NONE,
+                        rulesSnapshot);
                 }
-            } else {
-                ExecutionResult result = CraftExecutor
-                    .execute(plan, view, new NetworkFluidStore(new NetworkFluids(view)));
-                if (result != null && result.isSuccess()) {
-                    accepted = true;
-                } else if (result != null) {
-                    recoverHomeless(world, view, controller, result.getHomeless());
+            }, new OrderWorker.Done<CraftPlan>() {
+
+                @Override
+                public void done(CraftPlan plan, Throwable error) {
+                    completePlan(pending, plan, error);
                 }
-            }
-            if (!accepted) {
-                rule.status = "rejected";
-                rule.wait = 5;
-                return;
-            }
-            rule.pending.computeIfPresent(key, (ignored, value) -> {
-                long left = value.longValue() - consumed;
-                return left <= 0L ? null : Long.valueOf(left);
             });
-            rule.status = "ok";
-            String encodedOutput = RecipeRules.REGISTRY.encode(outputKey);
-            rule.lastItem = encodedOutput == null ? ItemFilter.itemId(outputKey.getItem()) : encodedOutput;
-            rule.lastCount = created;
-            rule.lastTime = now;
-            rule.total += created;
-            context.stock.clear();
-            context.stock.putAll(view.list());
             return;
         }
         rule.status = idle;
+    }
+
+    private void completePlan(PendingPlan pending, CraftPlan plan, Throwable error) {
+        if (pendingPlans.get(pending.ruleId) != pending) {
+            return;
+        }
+        Rule rule = find(pending.ruleId);
+        if (pending.epoch != OrderServer.sessionEpoch() || rule != pending.rule
+            || !rule.enabled
+            || pending.revision != revision) {
+            pendingPlans.remove(pending.ruleId);
+            return;
+        }
+        TileEntityCalculatorController controller = pending.controller;
+        World world = pending.world;
+        NetworkView view = pending.view;
+        if (world == null || view == null
+            || controller == null
+            || !controller.isOnline()
+            || controller.networkView() != view) {
+            pendingPlans.remove(pending.ruleId);
+            return;
+        }
+        pendingPlans.remove(pending.ruleId);
+        if (error != null) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Standing order " + rule.id + " planning failed",
+                error);
+            rule.status = "nocraft";
+            rule.wait = FAIL_WAIT;
+            return;
+        }
+        if (plan == null || !plan.isPossible()) {
+            rule.status = "nocraft";
+            rule.wait = FAIL_WAIT;
+            return;
+        }
+        if (!stillHas(view, plan)) {
+            // Inputs changed while the worker was planning: throw the outdated answer away.
+            rule.status = "idle";
+            return;
+        }
+        Long consumedValue = plan.getItemsTaken()
+            .get(pending.inputKey);
+        long consumed = consumedValue == null ? 0L : consumedValue.longValue();
+        if (consumed <= 0L) {
+            rule.status = "noinput";
+            rule.wait = FAIL_WAIT;
+            return;
+        }
+        long created = outputAmount(plan, pending.outputKey);
+        if (created <= 0L) {
+            created = plan.getTargetAmount();
+        }
+        rule.ratio.put(pending.inputKey, Double.valueOf((double) consumed / Math.max(1L, created)));
+        boolean machineStep = hasMachineStep(plan);
+        boolean accepted = false;
+        if (OrderQueue.available(world) && (machineStep || CrafterOrderRouting.hasWorkingCrafter(world, view))) {
+            OrderQueue.Request request = new OrderQueue.Request();
+            request.x = controller.xCoord;
+            request.y = controller.yCoord;
+            request.z = controller.zCoord;
+            request.networkKey = WorldOrderHost.networkKeyOf(view);
+            request.target = pending.outputKey;
+            request.amount = (int) Math.max(1L, Math.min(1000000L, plan.getTargetAmount()));
+            request.ownerName = controller.ownerName();
+            request.ownerId = controller.owner() == null ? ""
+                : controller.owner()
+                    .toString();
+            request.origin = "standing";
+            request.rule = rule.id;
+            request.plan = plan;
+            request.view = view;
+            OrderQueue.Outcome outcome = OrderQueue.submit(world, request, plan);
+            if (outcome == OrderQueue.Outcome.STARTED || outcome == OrderQueue.Outcome.QUEUED) {
+                accepted = true;
+            }
+        } else if (machineStep) {
+            ProcessingOrderJob job = ProcessingOrders
+                .start(world, controller.xCoord, controller.yCoord, controller.zCoord, null, plan, "standing");
+            if (job != null) {
+                activeJobs.add(job);
+                ruleJobs.add(new RuleJob(rule.id, job));
+                accepted = true;
+            }
+        } else {
+            ExecutionResult result = CrafterOrderRouting.lacksCrafter(world, view, plan) ? null
+                : CraftExecutor.execute(plan, view, new NetworkFluidStore(new NetworkFluids(view)));
+            boolean ok = result != null && result.isSuccess();
+            if (ok) {
+                accepted = true;
+            } else if (result != null) {
+                recoverHomeless(world, view, controller, result.getHomeless());
+            }
+            String reason = ok ? "done"
+                : (result == null || result.getReason() == null ? "failed" : result.getReason());
+            JobNotices.direct(
+                world,
+                "standing",
+                controller.xCoord,
+                controller.yCoord,
+                controller.zCoord,
+                WorldOrderHost.networkKeyOf(view),
+                pending.outputKey,
+                created,
+                controller.ownerName(),
+                ok,
+                reason);
+        }
+        if (!accepted) {
+            rule.status = "rejected";
+            rule.wait = 5;
+            return;
+        }
+        rule.pending.computeIfPresent(pending.inputKey, (ignored, value) -> {
+            long left = value.longValue() - consumed;
+            return left <= 0L ? null : Long.valueOf(left);
+        });
+        rule.status = "ok";
+        String encodedOutput = RecipeRules.REGISTRY.encode(pending.outputKey);
+        rule.lastItem = encodedOutput == null ? ItemFilter.itemId(pending.outputKey.getItem()) : encodedOutput;
+        rule.lastCount = created;
+        rule.lastTime = pending.now;
+        rule.total += created;
+    }
+
+    private static boolean stillHas(NetworkView view, CraftPlan plan) {
+        if (view == null || plan == null) {
+            return false;
+        }
+        for (Map.Entry<ItemKey, Long> entry : plan.getItemsTaken()
+            .entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null) {
+                continue;
+            }
+            if (view.count(entry.getKey()) < entry.getValue()
+                .longValue()) {
+                return false;
+            }
+        }
+        Map<io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey, Long> fluids = new NetworkFluids(view)
+            .list();
+        for (Map.Entry<FluidKey, Long> entry : plan.getFluidUsed()
+            .entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null) {
+                continue;
+            }
+            io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey fluidKey = io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey
+                .of(
+                    entry.getKey()
+                        .getFluid(),
+                    entry.getKey()
+                        .getTag());
+            Long have = fluids.get(fluidKey);
+            if (have == null || have.longValue() < entry.getValue()
+                .longValue()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean hasMachineStep(CraftPlan plan) {
@@ -862,6 +1125,10 @@ public final class StandingOrders {
                 }
                 return ItemKey.of(copy);
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Standing order operation failed",
+                    ignored);
                 return null;
             }
         }

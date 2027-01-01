@@ -72,11 +72,25 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
 
     public void setFilterEntry(int slot, String entry) {
         filter.set(slot, entry);
+        io.github.miguelsilvaporto.sccport.diagnostics.SccStory.recordAt(
+            worldObj,
+            xCoord,
+            yCoord,
+            zCoord,
+            io.github.miguelsilvaporto.sccport.diagnostics.SccStory.Kind.FILTER_CHANGED,
+            "collector");
         markSync();
     }
 
     public void setFilterBlacklist(boolean value) {
         filter.setBlacklist(value);
+        io.github.miguelsilvaporto.sccport.diagnostics.SccStory.recordAt(
+            worldObj,
+            xCoord,
+            yCoord,
+            zCoord,
+            io.github.miguelsilvaporto.sccport.diagnostics.SccStory.Kind.FILTER_CHANGED,
+            "collector");
         markSync();
     }
 
@@ -153,6 +167,10 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
         try {
             found = world.getEntitiesWithinAABB(EntityItem.class, box);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Collector operation failed",
+                ignored);
             return false;
         }
         if (found == null || found.isEmpty()) {
@@ -231,6 +249,10 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Collector operation failed",
+                ignored);
             // One broken entity never stops the sweep.
         }
         sweepTurn = total == 0 ? 0 : (start + checked) % Math.max(1, total);
@@ -292,5 +314,12 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
             worldObj
                 .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

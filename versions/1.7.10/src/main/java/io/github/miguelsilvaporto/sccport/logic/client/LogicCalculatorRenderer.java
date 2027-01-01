@@ -87,7 +87,8 @@ public final class LogicCalculatorRenderer implements ISimpleBlockRenderingHandl
             0.0D,
             0.0D,
             0.0D,
-            BlockLogicCalculator.facingOf(0),
+            // The window of the game shows the south side: the front has to point there.
+            net.minecraftforge.common.util.ForgeDirection.SOUTH.ordinal(),
             (BlockLogicCalculator) block,
             0xF000F0,
             false);

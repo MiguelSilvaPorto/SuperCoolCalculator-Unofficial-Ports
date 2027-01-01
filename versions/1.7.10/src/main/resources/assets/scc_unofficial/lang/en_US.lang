@@ -6,7 +6,7 @@ scc.tip.storage_connector=Puts the chest or tank in front into the network.
 scc.chat.number=%s
 scc.chat.one_decimal=%s
 tile.job_accelerator.name=Job Accelerator
-scc.tip.job_accelerator=Makes every autocraft device on the network 25% faster - Calculation Crafters craft faster, Processing Calculators insert and collect without waiting. Up to 8 count (+200%, three times the speed). Uses 5 FE/t each and lights up while a job runs. Each one also lets 2 more independent steps of an order run at the same time.
+scc.tip.job_accelerator=Makes every autocraft device on the network 25%% faster - Calculation Crafters craft faster, Processing Calculators insert and collect without waiting. Up to 8 count (+200%%, three times the speed). Uses 5 FE/t each and lights up while a job runs. Each one also lets 2 more independent steps of an order run at the same time.
 scc.gui.connector.title=Storage Connector
 scc.gui.connector.flow=Access:
 scc.gui.connector.flow.both=import + export
@@ -28,12 +28,14 @@ scc.gui.connector.filter=Filter
 scc.gui.connector.filter.pattern=tag, item or wildcard
 scc.gui.connector.filter.pattern.tip=Type an ore dictionary name such as ingotIron or a pattern such as *ingot* and press Enter. An item id works too.
 scc.gui.connector.filter.empty=Empty filter slot
-scc.gui.connector.filter.empty.tip=Click with an item on the cursor to filter on it, then scroll to switch to one of its ore dictionary names.
+scc.gui.connector.filter.empty.tip=Click with an empty hand to choose from a list of every item, or with an item on the cursor to filter by it. Then scroll to swap it for one of its ore dictionary names.
 scc.gui.connector.filter.clear=Right-click clears the slot
 scc.gui.connector.filter.deny=Excluded: this slot removes what it matches from the list
 scc.gui.connector.filter.deny.tip=Shift + left-click: switch this slot between allow and exclude
 scc.gui.connector.filter.scroll=Scroll: next ore dictionary name of this item, back to the item at the end
 scc.gui.connector.filter.example=for example %s
+scc.gui.connector.filter.passes=%s items pass:
+scc.gui.connector.filter.nothing=No item has such a name. Names start with the kind: ingot*, plate*, ore*.
 scc.gui.connector.filter.list.tip=Whitelist: only what is listed may go in, and it goes here before other storages with the same priority. Blacklist: everything except what is listed. The filter only affects what goes in - taking out is never filtered.
 scc.gui.connector.hide=Filter also hides
 scc.gui.connector.hide.tip=On: the filter also decides what the network sees and takes here, like an AE2 Storage Bus partition. Items the filter blocks stay in the container, but are neither shown in the terminal nor taken out. Off (default): the filter only decides what goes in; everything inside stays visible and can be taken out. Needs at least one filter slot set.
@@ -74,6 +76,8 @@ gui.scc_unofficial.terminal.empty.storage=Nothing stored yet.
 gui.scc_unofficial.terminal.limit.line1=Network limit reached
 gui.scc_unofficial.terminal.limit.line2=Some blocks are ignored
 gui.scc_unofficial.terminal.stock.total=Stored: %s
+gui.scc_unofficial.terminal.durability=Durability: %s of %s (%s%%)
+gui.scc_unofficial.terminal.durability.percent=Durability: %s%%
 gui.scc_unofficial.terminal.take.hint=Left click: take stack. Right click: take half.
 gui.scc_unofficial.terminal.take.hint2=Shift click: move to inventory.
 scc.settings.on=On
@@ -129,6 +133,15 @@ scc.gui.terminal.filter.reset=Reset filters
 scc.gui.terminal.filter.reset.tip=Show everything again
 scc.gui.terminal.empty.filter=Nothing matches the filters (%s).
 scc.gui.terminal.empty.category=Nothing under %s. Pick another category on the left.
+scc.gui.pin.job=Step %s/%s - %s
+scc.gui.pin.runs=Pass %s of %s
+scc.gui.pin.percent=%s%% of the job done
+scc.gui.pin.queued=Queued - waiting for a free crafter
+scc.gui.pin.finished=Finished - this pin clears itself shortly
+scc.gui.pin.ordered=Ordered: %s
+scc.gui.pin.order=Click opens the order window
+scc.gui.pin.dismiss=Right click drops it from the row
+scc.gui.pin.keep=Shift + right click keeps it pinned
 scc.gui.pin.stock=In storage: %s
 scc.gui.pin.take=Click takes it out (shift: into inventory)
 scc.gui.pin.tip=Shift + right click pins it to the top row
@@ -327,6 +340,10 @@ scc.help.settings.values=now %s, default %s, allowed %s
 scc.help.settings.file=Saved in config/scc_unofficial_controller.cfg.
 scc.help.cmd.power=Turns the power requirement of all networks on or off.
 scc.help.cmd.power.more=Without on/off it shows the current value. Off: networks, machines and the Calculator Controller work without FE. Default: on.
+scc.cmd.orbitvisuals.on=Orbit Formation animation is ON for everyone (orbitVisualsEnabled).
+scc.cmd.orbitvisuals.off=Orbit Formation animation is OFF for everyone - the satellites still work, they are just not drawn (orbitVisualsEnabled).
+scc.cmd.orbitvisuals.noperm=You are not allowed to change the orbit animation setting.
+scc.cmd.orbitvisuals.usage=Usage: /scc orbitvisuals [on|off|status]
 scc.help.cmd.settings=Shows or changes a server setting.
 scc.help.cmd.settings.more=/scc <setting> shows the current value, /scc <setting> <value> changes it at once for everyone and saves it in config/scc_unofficial_controller.cfg. On/off settings take on or off, all others a number in their allowed range. /scc help settings lists every setting with its default and meaning.
 scc.help.cmd.list=Shows all server settings with their values.
@@ -349,11 +366,18 @@ scc.help.cmd.drain=Drains waterlogged SCC blocks in a chunk radius.
 scc.help.cmd.drain.more=Chunks is 1 to 32, default 8. Only loaded chunks are searched; waterlogged SCC blocks become dry.
 scc.help.cmd.profile=Turns the profiler on or off.
 scc.help.cmd.profile.more=on/off/reset. Without an argument it reports only when the profiler is on. In memory only.
+scc.help.cmd.orbitvisuals=Shows or hides the orbit formation animation for everyone.
+scc.help.cmd.orbitvisuals.more=Off hides the orbiting satellites for all players (good for recordings with many players); the formation's effects stay. The setting is saved in config/scc_unofficial_controller.cfg (orbitVisualsEnabled) and sent to everybody at once. Everyone can still hide their own with F7 > Own constellation satellites.
+
 scc.help.setting.power=Does the network need power (FE)?
 scc.help.setting.requireController=Does every network need a Calculator Controller?
 scc.help.setting.controllerCapacity=How much FE the controller holds.
 scc.help.setting.controllerTransfer=How much FE may flow in per tick.
 scc.help.setting.powerFactor=All power costs in percent (100 = normal, 0 = free).
+scc.help.setting.orbitMagicResistPerStrength=Magic Ward satellite: percent less magic damage per strength (one satellite = 1).
+scc.help.setting.orbitMagicResistCap=Magic Ward satellite: highest magic damage reduction in percent.
+scc.help.setting.orbitVisualsEnabled=Orbit Formation: show the orbiting satellites to everyone? Off hides the animation for all players (the formation's effects stay). Command: /scc orbitvisuals on|off|status.
+scc.help.setting.littleStarLightBlocks=Does the Little Star place invisible light blocks in dark places (as up to 1.4.0)? Off = it only glows on the client.
 scc.help.setting.orderTimeout=Autocrafting: seconds a waiting order may stand still before it gives up, when neither the Calculator Controller nor the player (F7) chose a time (0 = built-in: 1 min, 6 min while a machine still works).
 scc.help.setting.orderTimeoutMax=Autocrafting: the longest wait Calculator Controllers, players (F7) and Processing Calculators may choose, in seconds (0 = no limit, Never allowed).
 scc.help.setting.parallelSteps=Independent steps of one order that run at the same time as their own orders; every Job Accelerator adds 2 (0 = one step after another).
@@ -376,6 +400,36 @@ scc.help.setting.breakTicksYellowStar=Breaking Calculator (Yellow Star): ticks b
 scc.help.setting.breakTicksBlueGiant=Breaking Calculator (Blue Giant): ticks between two operations (20 = 1 s).
 scc.help.setting.breakTicksNeutronStar=Breaking Calculator (Neutron Star): ticks between two operations (20 = 1 s).
 scc.help.setting.breakTicksSingularity=Breaking Calculator (Singularity): ticks between two operations (20 = 1 s).
+scc.help.setting.calcTicksPerOperationBasic=Calculators and devices (Basic): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationRedDwarf=Calculators and devices (Red Dwarf): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationYellowStar=Calculators and devices (Yellow Star): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationBlueGiant=Calculators and devices (Blue Giant): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationNeutronStar=Calculators and devices (Neutron Star): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcTicksPerOperationSingularity=Calculators and devices (Singularity): ticks per work step, 1-72000 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsBasic=Calculators (Basic): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsRedDwarf=Calculators (Red Dwarf): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsYellowStar=Calculators (Yellow Star): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsBlueGiant=Calculators (Blue Giant): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsNeutronStar=Calculators (Neutron Star): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcParallelJobsSingularity=Calculators (Singularity): jobs at the same time, 1-4096 (-1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickBasic=Calculators and devices (Basic): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickRedDwarf=Calculators and devices (Red Dwarf): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickYellowStar=Calculators and devices (Yellow Star): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickBlueGiant=Calculators and devices (Blue Giant): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickNeutronStar=Calculators and devices (Neutron Star): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcEnergyPerTickSingularity=Calculators and devices (Singularity): FE per tick a device moves (0 = unlimited, -1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusBasic=Network devices (Basic): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusRedDwarf=Network devices (Red Dwarf): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusYellowStar=Network devices (Yellow Star): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusBlueGiant=Network devices (Blue Giant): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusNeutronStar=Network devices (Neutron Star): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.calcRangeBonusSingularity=Network devices (Singularity): range in blocks a device adds to the network (-1 = use the built-in tier values).
+scc.help.setting.cradleSpeed=Stellar Cradle: how fast star lifetimes run, in percent (100 = normal).
+scc.help.setting.cradleRange=Stellar Cradle: range of gravitational interference and black hole mergers, in blocks.
+scc.help.setting.cradleHoleMerges=Stellar Cradle: how many other black holes one black hole may absorb (0 = they never merge). Each one raises its limit by cradleHoleMergeBonus.
+scc.help.setting.cradleHoleMergeBonus=Stellar Cradle: FE/t more limit for each absorbed black hole (10,000 = 10 more items eaten per second).
+scc.help.setting.cradleFoodPerChronon=Stellar Cradle: how many eaten food items make one Chronon in a black hole (0 = none).
+scc.help.setting.cradleBlast=Stellar Cradle: does a failed supernova explode and break blocks?
 scc.jei.star_forging=Star Forge
 scc.jei.star_forging.tip=The pylons charge the forge with this much power per item, then the workpiece rises one tier. Up to 64 go through in one reaction.
 scc.jei.star_anvil=Star Anvil
@@ -641,6 +695,174 @@ scc.help.setting.wormholeRemoteShared=Wormhole Remote: may other players walk th
 scc.help.setting.wormholePreview=Wormhole Gate/Remote: show the destination picture inside the portal?
 scc.help.setting.wormholeBlockedDimensions=Dimensions (comma-separated ids) where wormhole travel is blocked; none or off clears the list.
 scc.cmd.security.usage=Usage: /scc trust <player> [rights] | /scc untrust <player> | /scc rights
+key.scc.job_details=Details of the last finished order
+scc.settings.autocraftNotices=Autocraft notices
+scc.settings.autocraftNotices.all=All
+scc.settings.autocraftNotices.errors=Errors only
+scc.settings.autocraftNotices.off=Off
+scc.gui.terminal.bar.jobs=Running jobs
+scc.gui.terminal.bar.jobs.tip=Show all running, waiting and finished orders of this network
+scc.gui.terminal.bar.explain=Why is it waiting?
+scc.gui.terminal.explain.tip=Explain in chat why the leading order waits
+scc.gui.terminal.notices.tip=Autocraft notices: all, errors only or off
+scc.gui.crafting_terminal.stop.tip=Cancel all running orders on this network
+scc.msg.craft.stopped=%s running orders cancelled
+scc.gui.jobs.strip.title=Jobs
+scc.gui.jobs.strip.done=Done
+scc.gui.jobs.strip.take=Left click: open the list
+scc.gui.jobs.strip.dismiss=Right click: hide
+scc.gui.jobs.strip.tip=Click: open the job list
+scc.gui.jobs.title=Running jobs
+scc.gui.jobs.summary3=%s running - %s blocked - %s queued
+scc.gui.jobs.speed=Speed %s%%
+scc.gui.jobs.loading=Loading...
+scc.gui.jobs.none=No orders running
+scc.gui.jobs.none.waiting=Nothing waiting
+scc.gui.jobs.filter=Only waiting
+scc.gui.jobs.filter.tip=Show only queued, paused or blocked orders
+scc.gui.jobs.sort.new=Newest first
+scc.gui.jobs.sort.old=Oldest first
+scc.gui.jobs.sort.state=By state
+scc.gui.jobs.sort.tip=Change the order of the list
+scc.gui.jobs.stop=Cancel everything
+scc.gui.jobs.sound=Sound
+scc.gui.jobs.sound.tip=Play a sound when an order ends
+scc.gui.jobs.back=Back
+scc.gui.jobs.back.tip=Return to the list
+scc.gui.jobs.pause=Pause
+scc.gui.jobs.pause.tip=Pause this order
+scc.gui.jobs.resume=Resume
+scc.gui.jobs.resume.tip=Continue this order
+scc.gui.jobs.cancel=Cancel
+scc.gui.jobs.cancel.tip=Cancel this order and return its items
+scc.gui.jobs.unqueue.tip=Cancel this queued order
+scc.gui.jobs.up.tip=Move up in the queue
+scc.gui.jobs.down.tip=Move down in the queue
+scc.gui.jobs.waiting=Waiting in the queue
+scc.gui.jobs.progress=%s/%s - %s
+scc.gui.jobs.step=%s (%s/%s) %s
+scc.gui.jobs.row.tip=Click: open details
+scc.gui.jobs.missing=Missing %sx %s (have %s)
+scc.gui.jobs.missing.ae2=Missing %sx %s (AE2 stock)
+scc.gui.jobs.missing.rs=Missing %sx %s (RS stock)
+scc.gui.jobs.eta=ETA %s
+scc.gui.jobs.eta.estimating=Estimating...
+scc.gui.jobs.eta.wait=Waiting: %s
+scc.gui.jobs.eta.soon=Almost done
+scc.gui.jobs.eta.nopower=No power
+scc.gui.jobs.st.run=%s %s/%s
+scc.gui.jobs.st.missing=Missing %s
+scc.gui.jobs.st.missing.more=Missing %s (+%s)
+scc.gui.jobs.st.paused=Paused
+scc.gui.jobs.st.queued=In queue #%s
+scc.gui.jobs.detail.loading=Loading...
+scc.gui.jobs.detail.gone=This order is over
+scc.gui.jobs.detail.step=Step %s/%s
+scc.gui.jobs.detail.power.on=Network online
+scc.gui.jobs.detail.power.off=Network offline
+scc.gui.jobs.detail.owner=Owner: %s
+scc.gui.jobs.detail.ready=Ready: %s of %s
+scc.gui.jobs.detail.ready.held=Held: %s of %s
+scc.gui.jobs.detail.branches=%s branches
+scc.gui.jobs.detail.branch.tip=Open this branch
+scc.gui.jobs.detail.steps=Steps (%s)
+scc.gui.jobs.detail.inmachine=In machines
+scc.gui.jobs.detail.stock=Stock for this order
+scc.gui.jobs.detail.mark.tip=Click: highlight in the world
+scc.gui.jobs.detail.marked=Highlighted %s in the world
+scc.gui.jobs.detail.nomachine=No machine for %s
+scc.gui.jobs.detail.m.busy=Busy
+scc.gui.jobs.detail.m.other=In use
+scc.gui.jobs.detail.m.turn=Waiting for its turn
+scc.gui.jobs.detail.m.ingredients=Waiting for ingredients
+scc.gui.jobs.detail.m.result=Waiting for output room
+scc.gui.jobs.detail.m.full=Output full
+scc.gui.jobs.detail.m.paused=Paused
+scc.gui.jobs.detail.m.starting=Starting
+scc.gui.jobs.detail.m.free=Free
+scc.msg.job.done=Order done: %sx %s
+scc.msg.job.failed=Order for %s failed: %s
+scc.msg.job.reason.start=Waiting to start
+scc.msg.job.reason.queued=Waiting in the queue
+scc.msg.job.reason.paused=Paused
+scc.msg.job.reason.processing=Processing
+scc.msg.job.reason.crafting=Crafting
+scc.msg.job.reason.waiting=Waiting
+scc.msg.job.reason.active=Running
+scc.msg.job.reason.done=Done
+scc.msg.job.reason.cancelled=Cancelled
+scc.msg.job.reason.failed=Failed
+scc.msg.job.reason.returning=Returning items
+scc.msg.job.reason.cancelling=Cancelling
+scc.msg.job.reason.missing=Missing ingredients
+scc.msg.job.reason.nomachine=No machine
+scc.msg.job.reason.nocrafter=No crafter
+scc.msg.job.reason.recipe=No recipe
+scc.msg.job.reason.nomatch=No recipe match
+scc.msg.job.reason.notrader=No trader
+scc.msg.job.reason.novillager=No villager
+scc.msg.job.reason.traderspent=Trades used up
+scc.msg.job.reason.empty=Nothing to use
+scc.msg.job.reason.stalled=Stalled
+scc.msg.job.reason.nofuel=No fuel
+scc.msg.job.reason.machinefull=Machine full
+scc.msg.job.reason.storagefull=Storage full
+scc.msg.job.reason.nocpu=No CPU
+scc.msg.job.reason.locked=Locked
+scc.msg.job.reason.soldout=Sold out
+scc.msg.job.reason.noaccess=No access
+scc.msg.job.reason.redstonewait=Waiting for redstone
+scc.msg.job.reason.flowwait=Waiting for flow
+scc.msg.job.reason.nopower=No power
+scc.toast.job.done=Finished in %s steps
+scc.toast.job.done.time=Finished in %s steps in %s
+scc.toast.job.failed=Failed: %s
+scc.gui.report.job.title=Why is it waiting?
+scc.gui.report.job.ingredients=Missing ingredients:
+scc.msg.explain.none=No order is running on this network.
+scc.msg.explain.job=%sx %s - step %s/%s
+scc.msg.explain.step=%s x%s - %s/%s done
+scc.msg.explain.type=Step type: %s
+scc.diag.job.missing.head=Missing ingredients.
+scc.diag.job.missing.fix=Add or produce the missing items.
+scc.diag.job.nomachine.head=No machine can run this step.
+scc.diag.job.nomachine.fix=Place a processing machine and connect it to the network.
+scc.diag.job.recipe.head=The recipe is missing.
+scc.diag.job.recipe.fix=Check the recipe in the recipe book.
+scc.diag.job.nomatch.head=No recipe matches.
+scc.diag.job.nomatch.fix=Fix the recipe inputs.
+scc.diag.job.notrader.head=No trader available.
+scc.diag.job.notrader.fix=Place a trading station or villager.
+scc.diag.job.novillager.head=No villager available.
+scc.diag.job.novillager.fix=Bring a villager next to the trading station.
+scc.diag.job.traderspent.head=The trades are used up.
+scc.diag.job.traderspent.fix=Use a fresh villager.
+scc.diag.job.empty.head=There is nothing to use.
+scc.diag.job.empty.fix=Put the required items in the network.
+scc.diag.job.stalled.head=The machine stalled.
+scc.diag.job.stalled.fix=Clear the machine and try again.
+scc.diag.job.nofuel.head=No fuel.
+scc.diag.job.nofuel.fix=Supply fuel to the machine.
+scc.diag.job.failed.head=The order failed.
+scc.diag.job.failed.fix=Check the machine and try again.
+scc.diag.job.nocrafter.head=No crafter is connected.
+scc.diag.job.nocrafter.fix=Connect a Calculation Crafter.
+scc.diag.job.machinefull.head=The machine is full.
+scc.diag.job.machinefull.fix=Empty the machine output.
+scc.diag.job.storagefull.head=The destination storage is full.
+scc.diag.job.storagefull.fix=Make room in the destination.
+scc.diag.job.nocpu.head=No calculation CPU available.
+scc.diag.job.nocpu.fix=Add a Calculation CPU.
+scc.diag.job.locked.head=The machine is locked by another order.
+scc.diag.job.locked.fix=Wait for the other order or cancel it.
+scc.diag.job.soldout.head=The item is sold out.
+scc.diag.job.soldout.fix=Order more or wait for a restock.
+scc.diag.job.noaccess.head=No access to the machine.
+scc.diag.job.noaccess.fix=Check security rights and connectivity.
+scc.diag.job.redstonewait.head=Waiting for a redstone signal.
+scc.diag.job.redstonewait.fix=Turn on the redstone signal.
+scc.diag.job.flowwait.head=Waiting for item flow.
+scc.diag.job.flowwait.fix=Clear the blocked route.
 scc.jei.facade=Two ways to a facade. Four iron nuggets around any full block, vanilla or modded, give four facades that look like that block. Four iron nuggets around an empty middle give four blank facades - craft a blank one together with any block and it takes that block's look, one for one. A blank facade can be stamped once; an already stamped one is not accepted, so a facade is never repainted with the old block lost. Put one on a cable with right-click and the cable vanishes into the wall - it keeps a full block's shape, blocks light like a wall, and neighbouring blocks connect to it. The network keeps running underneath. The wrench takes the facade off again with shift + right-click.
 achievement.scc.root=Super Cool Calculator
 achievement.scc.root.desc=The network begins.
@@ -713,3 +935,81 @@ scc.cmd.unstick.ok=Refreshed %s Processing Calculator(s) and cleared the network
 scc.cmd.selftest.unavailable=/scc selftest is not available in this 1.7.10 port (it would place and remove blocks in the world).
 scc.cmd.order.unavailable=/scc order is not available in this 1.7.10 port yet (wireless order planning is not wired).
 scc.cmd.orbitvisuals.unavailable=Orbit visuals are not available in this 1.7.10 port tree.
+
+# Diagnostics and failure log
+scc.cmd.report.noperm=Only operators may use /scc report.
+scc.cmd.report.done=Report written to %s (%s faults in total).
+scc.cmd.report.failed=Could not write the report: %s
+scc.cmd.report.usage=Usage: /scc report (also /scc relatorio)
+scc.help.cmd.report=Writes a diagnostics report of the whole mod for a developer.
+scc.help.cmd.report.more=Creates logs/scc/scc-report-<date>.txt with versions, settings, tick times, networks, orders, last events and the last 50 different faults with their counts. Members of the server only need /scc report; /scc relatorio is the same command. A connected client also writes its own faults to a file in its logs/scc folder.
+scc.diag.fault.chat=Something in SCC failed. Run /scc report to see what happened.
+scc.help.setting.ae2Provider=Does the Network Antenna offer what SCC can build to an AE2 network it touches, so AE2 jobs can use it?
+scc.help.setting.factoryLog=Stellar Observatory: do networks record how busy their machines are (a few machines per second, kept for 30 days)?
+scc.help.setting.meteors=Do meteors fall at night (craters, or caught by a Sky Harvester)?
+scc.help.setting.meteorChance=Chance per player and night that a meteor falls nearby, in percent.
+scc.help.setting.meteorsAvoidClaims=Do meteors avoid claimed chunks and protected areas?
+scc.help.setting.meteorShowers=Is every new moon night (see meteorShowerEvery) an announced meteor shower?
+scc.help.setting.meteorShowerEvery=Meteor showers: every how many new moon nights one comes (1 = every new moon, every 8 days).
+scc.help.setting.meteorShowerMeteors=Meteor showers: real meteors per player in a shower night (0 = only shooting stars in the sky).
+scc.help.setting.chronoSkipCost=Chrono Dial: Chronon per skipped night (always day) or skipped day (always night). 0 = free.
+scc.help.setting.chronoHoldCost=Chrono Dial: Chronon per day the fixed time of day is held. 0 = free.
+scc.help.setting.chronoWeatherCost=Chrono Dial: Chronon per weather change. 0 = free.
+scc.help.cmd.meteor=Sends a meteor down.
+scc.help.cmd.meteor.more=Without a position it falls 24 to 48 blocks around you; with x y z it falls there. A Sky Harvester nearby catches it, otherwise it leaves a crater with a Meteorite - or burns up where blocks are protected. From the server console a position is required.
+scc.help.cmd.sky=Shows the current and the next sky conjunction.
+scc.help.cmd.sky.more=Tells you which sky conjunction is active right now, how long it still lasts and when the next one starts. During a conjunction the Sky Harvester gets double yield of the two sky objects involved (setting conjunctions).
+scc.machine.status.nofuel=The furnace has no fuel
+scc.hud.structure.build=Hold right-click here: the parts go to their places
+scc.gui.terminal.world=Search in world
+scc.gui.terminal.world.empty=Type a search first
+scc.gui.terminal.world.tip=Highlights every storage that holds something from this search - through walls, for 20 seconds. Gold boxes hold the most.
+scc.gui.terminal.locate.tip=Alt + click: show where it is stored
+scc.msg.locate.head=%s: %s in %s storages - highlighted for 20 seconds
+scc.msg.locate.line=  %s in %s at %s %s %s
+scc.msg.locate.line.dim=  %s in %s at %s %s %s (dimension %s)
+scc.msg.locate.none=%s is not in any storage of this network
+# Load shedding / power view
+scc.power.group.terminals=Terminals & panels
+scc.power.group.wireless=Wireless
+scc.power.group.logistics=Logistics
+scc.power.group.harvesters=Sky Harvesters
+scc.power.group.distributor=Distributors
+scc.power.group.charging=Charging gear
+scc.power.group.export=Power export
+scc.power.group.forge=Star Forge
+scc.power.group.crafters=Crafters
+scc.power.group.defense=Defense
+scc.power.source.controller=Cable into the controller
+scc.power.source.transfer=Transfer Calculators
+scc.power.source.other=Straight into storage (estimated)
+scc.power.source.stellar_cradle=Stellar Cradle
+scc.power.source.photons=Sky Harvester (photons)
+scc.gui.power.shed=Load shedding
+scc.gui.power.shed.tip=On a power shortage, switch off groups in the order shown (Sky Harvesters first, Crafters last) instead of letting the whole network go offline.
+scc.gui.power.reset=Default order
+scc.gui.power.reset.tip=Sky Harvesters and distributors first, crafters last.
+scc.gui.power.order=Shortage order
+scc.gui.power.order.tip=On a power shortage - when the stock would run out within a minute - the controller switches off the numbered groups one by one, number 1 first. They come back on in reverse once generation carries them again or the stock lasts at least five more minutes with them. Use the arrows to change the order. The core network (cables, storage, terminals, wireless, logistics) never goes off.
+scc.gui.power.row.base=Base cost %s for %s block(s)
+scc.gui.power.row.draw=Drawn while working: %s
+scc.gui.power.row.shed=Switched off: power shortage
+scc.gui.power.row.sheddable=Switched off in this order on a shortage
+scc.gui.power.row.core=Core network - never switched off
+scc.gui.power.shedding=Power shortage: %s group(s) switched off
+scc.gui.power.sheddingoff=Load shedding is off - a shortage stops the whole network
+scc.gui.power.chart.ago=%s game hours ago
+scc.gui.power.chart.fill=Stored: %s %%
+scc.gui.power.nohistory=Collecting - the first point appears after 250 ticks
+scc.gui.power.now=now
+scc.gui.power.off=off
+scc.gui.power.arrow.up.tip=Earlier in the shortage order - switched off sooner.
+scc.gui.power.arrow.down.tip=Later in the shortage order - switched off later.
+scc.gui.power.gen.title=Generation by source
+scc.gui.power.gen.none=Nothing was fed in during the last second.
+scc.gui.power.gen.tip=Sources report themselves. "Straight into storage" is what your storages gained beyond that - for example a generator charging a battery behind a Storage Connector.
+scc.gui.power.exact=Exact: %s
+scc.gui.power.groups=Consumers
+scc.gui.breaking.state.shed=Paused: power shortage
+scc.gui.harvester.state.shed=Paused: power shortage (load shedding)
+

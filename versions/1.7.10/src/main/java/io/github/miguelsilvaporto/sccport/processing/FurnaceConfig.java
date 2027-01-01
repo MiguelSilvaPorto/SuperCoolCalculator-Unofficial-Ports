@@ -71,6 +71,19 @@ public final class FurnaceConfig {
         RULES.clear();
     }
 
+    /** Current setting for the diagnostics report. */
+    public static synchronized List<String> reportSettings() {
+        List<String> lines = new ArrayList<String>();
+        for (Rule rule : RULES) {
+            lines.add(
+                "processing.extraFurnaces = " + rule.pattern + "|" + rule.input + "|" + rule.fuel + "|" + rule.output);
+        }
+        if (lines.isEmpty()) {
+            lines.add("processing.extraFurnaces = (default vanilla furnace only)");
+        }
+        return lines;
+    }
+
     public static synchronized List<Rule> rules() {
         return Collections.unmodifiableList(new ArrayList<Rule>(RULES));
     }

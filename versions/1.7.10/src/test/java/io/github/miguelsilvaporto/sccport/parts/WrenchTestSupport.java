@@ -76,6 +76,18 @@ import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockChronoDial;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockMeteorite;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockObservatory;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockPlanetarium;
+import io.github.miguelsilvaporto.sccport.cosmos.BlockSkySensor;
+import io.github.miguelsilvaporto.sccport.cradle.BlockConfinementCoil;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleDeck;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleObelisk;
+import io.github.miguelsilvaporto.sccport.cradle.BlockGreatCradle;
+import io.github.miguelsilvaporto.sccport.cradle.BlockMiniSun;
+import io.github.miguelsilvaporto.sccport.cradle.BlockOrbitLight;
+import io.github.miguelsilvaporto.sccport.cradle.BlockStellarCradle;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
@@ -98,6 +110,9 @@ import io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift;
 import io.github.miguelsilvaporto.sccport.gravity.TileEntityGravityLift;
 import io.github.miguelsilvaporto.sccport.logic.BlockLogicCalculator;
 import io.github.miguelsilvaporto.sccport.logic.TileEntityLogicCalculator;
+import io.github.miguelsilvaporto.sccport.notice.ActionBarReceiver;
+import io.github.miguelsilvaporto.sccport.orbit.ConstellationPedestalBlock;
+import io.github.miguelsilvaporto.sccport.orbit.OrbitLightBlock;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.BlockWallProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
@@ -278,6 +293,14 @@ final class WrenchTestSupport {
         add(starlight);
         Gear.STARLIGHT = starlight;
         add(new BlockGravityLift());
+        add(new BlockStellarCradle());
+        add(new BlockGreatCradle(5));
+        add(new BlockGreatCradle(7));
+        add(new BlockConfinementCoil());
+        add(new BlockCradleDeck());
+        add(new BlockCradleObelisk());
+        add(new BlockMiniSun());
+        add(new BlockOrbitLight());
 
         BlockInterface iface = new BlockInterface();
         BlockRequester requester = new BlockRequester();
@@ -355,6 +378,14 @@ final class WrenchTestSupport {
         for (SccTier tier : SccTier.values()) {
             add(Sky.STAR_QUARRIES[tier.ordinal()]);
         }
+
+        add(new BlockMeteorite());
+        add(new BlockSkySensor());
+        add(new BlockChronoDial());
+        add(new BlockObservatory());
+        add(new OrbitLightBlock());
+        add(new ConstellationPedestalBlock());
+        add(new BlockPlanetarium());
 
         for (Block block : BLOCKS) {
             String existing = registeredName(Block.blockRegistry, block);
@@ -1235,9 +1266,10 @@ final class WrenchTestSupport {
         return component == null ? "" : String.valueOf(component);
     }
 
-    static final class TestPlayer extends EntityPlayer {
+    static final class TestPlayer extends EntityPlayer implements ActionBarReceiver {
 
         List<IChatComponent> messages;
+        List<IChatComponent> actionBars;
         List<ItemStack> dropped;
         private boolean sneaking;
 
@@ -1252,6 +1284,7 @@ final class WrenchTestSupport {
                 player.inventory = new InventoryPlayer(player);
                 player.capabilities = new PlayerCapabilities();
                 player.messages = new ArrayList<IChatComponent>();
+                player.actionBars = new ArrayList<IChatComponent>();
                 player.dropped = new ArrayList<ItemStack>();
                 player.sneaking = false;
                 player.posX = X + 0.5D;
@@ -1286,6 +1319,11 @@ final class WrenchTestSupport {
         @Override
         public void addChatMessage(IChatComponent component) {
             messages.add(component);
+        }
+
+        @Override
+        public void showActionBar(IChatComponent component) {
+            actionBars.add(component);
         }
 
         @Override
@@ -1334,6 +1372,8 @@ final class WrenchTestSupport {
                 world.metadata = new HashMap<Long, Integer>();
                 world.tiles = new HashMap<Long, TileEntity>();
                 world.spawned = new ArrayList<Entity>();
+                world.playerEntities = new ArrayList<net.minecraft.entity.player.EntityPlayer>();
+                world.loadedEntityList = new ArrayList<Entity>();
                 world.rules = new GameRules();
                 world.isRemote = false;
                 world.rand = new Random(0x5CC0L);

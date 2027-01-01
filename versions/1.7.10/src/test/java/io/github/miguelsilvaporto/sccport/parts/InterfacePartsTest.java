@@ -288,6 +288,49 @@ class InterfacePartsTest {
         assertEquals(0, engine.held(0));
     }
 
+    /** Diamonds in piles of 16, 8 and 8 went into an Interface that keeps a stack: never more, never less. */
+    @Test
+    void pilesSentThroughAnInterfaceThatKeepsAStackAreNeverDoubled() {
+        java.util.Random random = new java.util.Random(31L);
+        for (int round = 0; round < 400; round++) {
+            Item a = item(64);
+            TestWorld world = new TestWorld();
+            TestChest first = new TestChest(1 + random.nextInt(4));
+            TestChest second = new TestChest(1 + random.nextInt(3));
+            world.put(3, 0, 0, first, false);
+            world.put(2, 0, 0, new TileEntityStorageConnector(5), true);
+            world.put(2, 1, 0, new io.github.miguelsilvaporto.sccport.block.TileEntityCable(true), true);
+            world.put(2, 2, 0, new TileEntityStorageConnector(5), true);
+            world.put(3, 2, 0, second, false);
+            NetworkView view = NetworkScanner.scan(world, 2, 0, 0);
+            InterfaceEngine engine = new InterfaceEngine();
+            assertTrue(engine.setTemplateItem(0, stack(a, 1)));
+            engine.setAmount(0, random.nextBoolean() ? 64 : 1 + random.nextInt(200));
+            int[] piles = { 16, 8, 8, random.nextInt(65) };
+            int all = 32 + piles[3];
+            for (int click = 0; click < 40; click++) {
+                int pile = random.nextInt(piles.length);
+                if (random.nextInt(3) == 0) {
+                    InterfaceNetwork.step(engine, view);
+                } else if (random.nextInt(6) == 0 && engine.held(0) > 0) {
+                    ItemStack taken = engine.itemView()
+                        .decrStackSize(0, 1 + random.nextInt(64));
+                    piles[pile] += taken == null ? 0 : taken.stackSize;
+                } else if (piles[pile] > 0) {
+                    ItemStack rest = InterfaceNetwork.insert(engine, view, stack(a, piles[pile]), false);
+                    piles[pile] = rest == null ? 0 : rest.stackSize;
+                }
+                int now = piles[0] + piles[1]
+                    + piles[2]
+                    + piles[3]
+                    + engine.held(0)
+                    + first.totalItems()
+                    + second.totalItems();
+                assertEquals(all, now, "round " + round + " click " + click);
+            }
+        }
+    }
+
     @Test
     void interfacePutsNothingIntoANetworkThatIsStillBeingRead() {
         Item a = item(64);

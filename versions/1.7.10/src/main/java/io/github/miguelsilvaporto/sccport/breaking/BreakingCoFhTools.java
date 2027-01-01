@@ -38,18 +38,18 @@ final class BreakingCoFhTools {
         if (room <= 0) {
             return;
         }
-        long available = GearNetworkEnergy.draw(world, view, room, true);
+        long available = GearNetworkEnergy.draw(world, view, room, true, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
         int canAccept = container.receiveEnergy(stack, (int) Math.min(Integer.MAX_VALUE, available), true);
         if (canAccept <= 0) {
             return;
         }
-        long drawn = GearNetworkEnergy.draw(world, view, canAccept, false);
+        long drawn = GearNetworkEnergy.draw(world, view, canAccept, false, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
         if (drawn <= 0L) {
             return;
         }
         int accepted = container.receiveEnergy(stack, (int) Math.min(Integer.MAX_VALUE, drawn), false);
         if (accepted < drawn) {
-            GearNetworkEnergy.giveBack(world, view, drawn - accepted);
+            GearNetworkEnergy.giveBack(world, view, drawn - accepted, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
         }
     }
 }

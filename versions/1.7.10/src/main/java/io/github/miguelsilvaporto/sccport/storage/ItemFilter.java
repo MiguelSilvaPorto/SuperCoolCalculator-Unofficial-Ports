@@ -265,6 +265,10 @@ public final class ItemFilter {
         try {
             names = ores.namesOf(key.toStack(1));
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return false;
         }
         if (names == null) {
@@ -401,6 +405,10 @@ public final class ItemFilter {
         try {
             names = ores.namesOf(probe);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return false;
         }
         if (names == null) {
@@ -485,7 +493,7 @@ public final class ItemFilter {
         return item == null ? null : new Rule(item, null, true, deny, damage, tag);
     }
 
-    private static Pattern glob(String pattern) {
+    public static Pattern glob(String pattern) {
         String[] parts = pattern.split("\\*", -1);
         if (parts.length == 1) {
             return Pattern.compile(Pattern.quote(pattern));
@@ -524,6 +532,15 @@ public final class ItemFilter {
     public static String itemEntry(Item item) {
         String id = itemId(item);
         return id == null ? null : "i:" + id;
+    }
+
+    /** The entry for an item somebody chose: coal and charcoal are two items although they share a name. */
+    public static String chosenEntry(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return null;
+        }
+        return stack.getItem()
+            .getHasSubtypes() ? exactEntry(stack) : itemEntry(stack.getItem());
     }
 
     public static String exactEntry(ItemStack stack) {
@@ -625,6 +642,10 @@ public final class ItemFilter {
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return null;
         }
         return null;
@@ -637,6 +658,10 @@ public final class ItemFilter {
         try {
             return Item.itemRegistry.getNameForObject(item);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return null;
         }
     }
@@ -668,6 +693,10 @@ public final class ItemFilter {
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Filter entry could not be read",
+                ignored);
             return names;
         }
         return names;

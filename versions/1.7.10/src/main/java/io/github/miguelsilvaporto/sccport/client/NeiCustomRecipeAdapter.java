@@ -65,6 +65,15 @@ public final class NeiCustomRecipeAdapter {
                 return Boolean.valueOf(proxy == (args == null || args.length == 0 ? null : args[0]));
             }
             if ("handleDragNDrop".equals(name) && args != null && args.length >= 4) {
+                ProcessingCalculatorScreen supply = args[0] instanceof ProcessingCalculatorScreen
+                    ? (ProcessingCalculatorScreen) args[0]
+                    : null;
+                for (int i = 3; supply != null && i < args.length; i++) {
+                    Object dragged = draggedOf(args[i]);
+                    if (dragged != null) {
+                        return Boolean.valueOf(supply.dropFuelAt(intArg(args, 1, -1), intArg(args, 2, -1), dragged));
+                    }
+                }
                 CustomRecipeScreen screen = screenOf(args[0]);
                 if (screen != null) {
                     int mouseX = intArg(args, 1, -1);

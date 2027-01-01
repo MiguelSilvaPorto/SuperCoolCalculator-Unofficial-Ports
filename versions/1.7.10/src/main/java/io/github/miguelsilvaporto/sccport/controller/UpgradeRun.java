@@ -268,6 +268,32 @@ public final class UpgradeRun {
                 finishResult(Status.NOPLANNER, stone);
                 return;
             }
+            if (crafting instanceof AsyncAutocrafting) {
+                AsyncAutocrafting async = (AsyncAutocrafting) crafting;
+                Autocrafting.CraftProbe failure = async.takePlanFailure(stone);
+                if (failure != null) {
+                    lastReason = failure.reason();
+                    for (Map.Entry<ItemKey, Long> entry : failure.missing()
+                        .entrySet()) {
+                        if (entry.getKey() != null && entry.getValue() != null
+                            && entry.getValue()
+                                .longValue() > 0L) {
+                            missingItems.merge(entry.getKey(), entry.getValue(), Long::sum);
+                        }
+                    }
+                    noCraft.add(stone);
+                    continue;
+                }
+                boolean accepted = async.requestOrder(stone, shortfall, storage.snapshot());
+                if (!accepted) {
+                    finishResult(crafting.hasPlanner() ? Status.NOCRAFT : Status.NOPLANNER, stone);
+                    return;
+                }
+                tries.put(stone, Integer.valueOf(attempts + 1));
+                waitingStone = stone;
+                waitTicks = ORDER_WAIT_CALLS;
+                return;
+            }
             Autocrafting.CraftProbe probe = crafting.plan(stone, shortfall, storage.snapshot());
             if (probe != null) {
                 lastReason = probe.reason();

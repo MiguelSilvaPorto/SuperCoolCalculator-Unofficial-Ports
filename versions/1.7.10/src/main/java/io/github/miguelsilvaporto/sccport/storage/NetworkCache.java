@@ -1,15 +1,18 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 
 /**
  * Caches the topology of a network (nodes and connectors), never the contents of containers.
@@ -40,6 +43,12 @@ public final class NetworkCache {
         NetworkView view = NetworkScanner.scan(new WorldStorageWorld(world), x, y, z);
         view.focus(x, y, z);
         cache(view, site);
+        SccStory.record(
+            view,
+            SccStory.Kind.NETWORK_BUILT,
+            view.nodeCount(),
+            view.storages()
+                .size());
         return view;
     }
 
@@ -79,6 +88,12 @@ public final class NetworkCache {
         NetworkView view = NetworkScanner.scan(world, x, y, z);
         view.focus(x, y, z);
         cache(view, site);
+        SccStory.record(
+            view,
+            SccStory.Kind.NETWORK_BUILT,
+            view.nodeCount(),
+            view.storages()
+                .size());
         return view;
     }
 
@@ -119,6 +134,7 @@ public final class NetworkCache {
             if (worldKey.equals(
                 entry.getKey()
                     .worldKey())) {
+                SccStory.record(entry.getValue(), SccStory.Kind.NETWORK_CHANGED);
                 iterator.remove();
             }
         }
@@ -160,6 +176,9 @@ public final class NetworkCache {
                 && dropped.contains(entry.getValue())) {
                 iterator.remove();
             }
+        }
+        for (NetworkView view : dropped) {
+            SccStory.record(view, SccStory.Kind.CHUNK_UNLOADED, chunkX, chunkZ);
         }
     }
 
@@ -219,19 +238,17 @@ public final class NetworkCache {
             boolean isSite = false;
             try {
                 if (world.blockExists(nx, ny, nz)) {
-                    net.minecraft.block.Block block = world.getBlock(nx, ny, nz);
-                    isSite = NetworkBlocks.isNetworkBlock(block)
-                        && !(block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice
-                            && !io.github.miguelsilvaporto.sccport.crafter.CrafterMeta
-                                .formed(world.getBlockMetadata(nx, ny, nz)))
-                        && !(block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire
-                            && !io.github.miguelsilvaporto.sccport.crafter.CrafterMeta
-                                .formed(world.getBlockMetadata(nx, ny, nz)));
+                    isSite = NetworkBlocks.isNode(world.getBlock(nx, ny, nz), world.getBlockMetadata(nx, ny, nz));
                 }
             } catch (RuntimeException ignored) {
                 isSite = wasSite;
             }
             if (wasSite != isSite) {
+                if (wasSite) {
+                    SccStory.record(view, SccStory.Kind.NETWORK_SPLIT, x, y, z);
+                } else {
+                    SccStory.record(view, SccStory.Kind.NETWORK_CHANGED, x, y, z);
+                }
                 invalidate(world);
                 return;
             }
@@ -242,6 +259,17 @@ public final class NetworkCache {
         VIEWS.clear();
         hits = 0L;
         misses = 0L;
+    }
+
+    /** Copies of the networks that are cached right now, one per distinct view. */
+    public static List<NetworkView> snapshot() {
+        Set<NetworkView> unique = Collections.newSetFromMap(new IdentityHashMap<NetworkView, Boolean>());
+        for (NetworkView view : VIEWS.values()) {
+            if (view != null) {
+                unique.add(view);
+            }
+        }
+        return new ArrayList<NetworkView>(unique);
     }
 
     public static long hits() {

@@ -79,7 +79,7 @@ public class ItemProcessingCalculator extends ItemBlock {
             return false;
         }
         if (state.hasKey("settings", 10)) {
-            return new ProcessingSettings().writeToNBT()
+            return ProcessingSettings.ofNewCalculator().writeToNBT()
                 .equals(state.getCompoundTag("settings"));
         }
         return true;

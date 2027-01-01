@@ -10,6 +10,7 @@ package io.github.miguelsilvaporto.sccport.order;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,11 +22,13 @@ import net.minecraft.item.ItemStack;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeIdentity;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.craft.ToolDetail;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Builds {@link OrderTreeData.Node} trees for preview, wish trees and fixed choices. */
@@ -42,7 +45,9 @@ public final class OrderTreeBuilder {
     private final Map<ItemKey, Long> stock;
     private final Map<ItemKey, Long> missing;
     private final Map<ItemKey, List<CraftStep>> stepsByOutput = new LinkedHashMap<ItemKey, List<CraftStep>>();
+    private final Map<FluidKey, List<CraftStep>> stepsByFluidOutput = new LinkedHashMap<FluidKey, List<CraftStep>>();
     private final Set<ItemKey> expanded = new LinkedHashSet<ItemKey>();
+    private final List<ToolDetail> toolDetails;
     private final boolean planPossible;
     private int nodes;
 
@@ -58,6 +63,7 @@ public final class OrderTreeBuilder {
         this.plan = plan;
         this.stock = stock == null ? Collections.<ItemKey, Long>emptyMap() : stock;
         this.missing = plan == null ? Collections.<ItemKey, Long>emptyMap() : plan.getMissingItems();
+        this.toolDetails = plan == null ? Collections.<ToolDetail>emptyList() : plan.getToolDetails();
         this.planPossible = plan != null && plan.isPossible();
         if (plan != null) {
             for (CraftStep step : plan.getSteps()) {
@@ -67,6 +73,17 @@ public final class OrderTreeBuilder {
                 ItemKey output = step.getRecipe()
                     .getOutputKey();
                 if (output == null) {
+                    FluidKey fluid = step.getRecipe()
+                        .getFluidOutputKey();
+                    if (fluid == null) {
+                        continue;
+                    }
+                    List<CraftStep> fluidList = stepsByFluidOutput.get(fluid);
+                    if (fluidList == null) {
+                        fluidList = new ArrayList<CraftStep>(2);
+                        stepsByFluidOutput.put(fluid, fluidList);
+                    }
+                    fluidList.add(step);
                     continue;
                 }
                 List<CraftStep> list = stepsByOutput.get(output);
@@ -112,9 +129,10 @@ public final class OrderTreeBuilder {
         for (OrderTreeData.Node child : node.getChildren()) {
             children.add(withRecipeCounts(child));
         }
-        int count = recipesFor(node.getItem()).size();
+        int count = node.getItem() == null ? 0 : recipesFor(node.getItem()).size();
         return new OrderTreeData.Node(
             node.getItem(),
+            node.getFluid(),
             node.getAmount(),
             node.getKind(),
             node.getRecipeId(),
@@ -173,6 +191,23 @@ public final class OrderTreeBuilder {
         List<CraftStep> steps = stepsByOutput.get(item);
         if (steps != null && !steps.isEmpty()) {
             return craftFromPlan(item, safeAmount, root, tool, ingredientKey, fixedIngredient, fixedAny, depth, steps);
+        }
+        if (tool) {
+            ToolDetail detail = toolDetailFor(item);
+            if (detail != null && detail.getToolsTaken() > 0L && detail.getToolsCrafted() == 0L) {
+                return leaf(
+                    item,
+                    safeAmount,
+                    OrderTreeData.NodeKind.STORAGE,
+                    true,
+                    ingredientKey,
+                    fixedIngredient,
+                    fixedAny,
+                    0,
+                    0,
+                    0,
+                    0);
+            }
         }
         if (planPossible) {
             OrderTreeData.NodeKind kind;
@@ -493,15 +528,50 @@ public final class OrderTreeBuilder {
     private List<OrderTreeData.Node> buildRecipeChildren(CraftRecipe recipe, long runs, CraftStep step, int depth) {
         List<OrderTreeData.Node> children = new ArrayList<OrderTreeData.Node>();
         int omitted = 0;
+        // Eight slots of planks are one row "8x planks", as in the original.
+        Map<String, Ingredient> slots = new LinkedHashMap<String, Ingredient>();
+        Map<String, Long> slotCounts = new HashMap<String, Long>();
         for (Ingredient ingredient : recipe.getIngredients()) {
             if (recipe.isSelfConsuming() && ingredient.takesOnly(recipe.getOutputKey())) {
+                continue;
+            }
+            String slot = RecipeIdentity.ingredientKey(ingredient);
+            Long before = slotCounts.get(slot);
+            slotCounts.put(slot, Long.valueOf(before == null ? 1L : before.longValue() + 1L));
+            if (before == null) {
+                slots.put(slot, ingredient);
+            }
+        }
+        Map<ItemKey, Long> planned = step == null ? Collections.<ItemKey, Long>emptyMap()
+            : new LinkedHashMap<ItemKey, Long>(step.getItemsUsed());
+        for (Map.Entry<String, Ingredient> slot : slots.entrySet()) {
+            Ingredient ingredient = slot.getValue();
+            boolean toolSlot = isToolIngredient(ingredient);
+            long open = toolSlot ? 1L
+                : saturatedMultiply(
+                    runs,
+                    slotCounts.get(slot.getKey())
+                        .longValue());
+            if (!toolSlot && choices.fixedIngredientKey(slot.getKey()) == null) {
+                // The plan may take oak and birch for the same slots; then each kind has its row.
+                for (ItemKey kind : variants(ingredient)) {
+                    long used = Math.min(open, value(planned, kind));
+                    if (used <= 0L || nodes >= OrderLimits.MAX_TREE_NODES) {
+                        continue;
+                    }
+                    planned.put(kind, Long.valueOf(value(planned, kind) - used));
+                    open -= used;
+                    children.add(ingredientNode(ingredient, false, used, kind, depth));
+                }
+            }
+            if (open <= 0L) {
                 continue;
             }
             if (nodes >= OrderLimits.MAX_TREE_NODES) {
                 omitted++;
                 continue;
             }
-            OrderTreeData.Node child = ingredientNode(ingredient, false, runs, step, depth);
+            OrderTreeData.Node child = ingredientNode(ingredient, toolSlot, open, step, depth);
             if (child != null) {
                 children.add(child);
             }
@@ -516,26 +586,147 @@ public final class OrderTreeBuilder {
                 children.add(child);
             }
         }
+        for (Map.Entry<FluidKey, Long> fluidInput : recipe.getFluidInputs()
+            .entrySet()) {
+            if (nodes >= OrderLimits.MAX_TREE_NODES) {
+                omitted++;
+                continue;
+            }
+            long amount = fluidInput.getValue() == null ? 0L
+                : fluidInput.getValue()
+                    .longValue();
+            OrderTreeData.Node child = fluidNode(fluidInput.getKey(), saturatedMultiply(amount, runs), depth + 1);
+            if (child != null) {
+                children.add(child);
+            }
+        }
         return children;
     }
 
+    private boolean isToolIngredient(Ingredient ingredient) {
+        for (ToolDetail detail : toolDetails) {
+            if (detail != null && detail.getTool() != null
+                && ingredient.matches(
+                    detail.getTool()
+                        .toStack(1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private OrderTreeData.Node fluidNode(FluidKey fluid, long amount, int depth) {
+        if (fluid == null || amount <= 0L) {
+            return null;
+        }
+        long safeAmount = Math.max(1L, amount);
+        if (nodes >= OrderLimits.MAX_TREE_NODES) {
+            return new OrderTreeData.Node(
+                null,
+                fluid,
+                safeAmount,
+                OrderTreeData.NodeKind.MISSING,
+                null,
+                null,
+                0L,
+                0,
+                false,
+                false,
+                false,
+                false,
+                null,
+                0,
+                false,
+                0,
+                0,
+                Collections.<OrderTreeData.Node>emptyList(),
+                0);
+        }
+        nodes++;
+        List<CraftStep> steps = stepsByFluidOutput.get(fluid);
+        if (steps != null && !steps.isEmpty() && depth <= MAX_DEPTH) {
+            CraftStep first = steps.get(0);
+            long runs = Math.max(1L, first.getTimes());
+            List<OrderTreeData.Node> children = buildRecipeChildren(first.getRecipe(), runs, first, depth);
+            return new OrderTreeData.Node(
+                null,
+                fluid,
+                safeAmount,
+                OrderTreeData.NodeKind.CRAFT,
+                first.getRecipe()
+                    .getId(),
+                first.getRecipe()
+                    .getMachineType(),
+                runs,
+                1,
+                false,
+                false,
+                false,
+                false,
+                null,
+                0,
+                false,
+                0,
+                0,
+                children,
+                0);
+        }
+        boolean missing = plan != null && plan.getMissingFluids()
+            .containsKey(fluid);
+        return new OrderTreeData.Node(
+            null,
+            fluid,
+            safeAmount,
+            missing ? OrderTreeData.NodeKind.MISSING : OrderTreeData.NodeKind.STORAGE,
+            null,
+            null,
+            0L,
+            0,
+            false,
+            false,
+            false,
+            false,
+            null,
+            0,
+            false,
+            0,
+            0,
+            Collections.<OrderTreeData.Node>emptyList(),
+            0);
+    }
+
     private OrderTreeData.Node ingredientNode(Ingredient ingredient, boolean tool, long runs, CraftStep step,
+        int depth) {
+        return ingredientNode(
+            ingredient,
+            tool,
+            runs,
+            tool ? pickToolItem(ingredient, step) : pickIngredientItem(ingredient, step),
+            depth);
+    }
+
+    /** What this plan makes and what is stored: the kinds of an "any kind" slot worth asking for. */
+    private Set<ItemKey> known;
+
+    private Set<ItemKey> variants(Ingredient ingredient) {
+        if (known == null) {
+            known = new LinkedHashSet<ItemKey>(stepsByOutput.keySet());
+            known.addAll(stock.keySet());
+        }
+        return OrderIngredientOptions.variants(ingredient, known);
+    }
+
+    private OrderTreeData.Node ingredientNode(Ingredient ingredient, boolean tool, long runs, ItemKey picked,
         int depth) {
         String ingredientKey = RecipeIdentity.ingredientKey(ingredient);
         RecipeChoices.IngredientChoice fixed = choices.fixedIngredientKey(ingredientKey);
         boolean fixedIngredient = fixed != null;
         boolean fixedAny = fixed != null && fixed.isAny();
-        ItemKey chosen;
-        if (fixed != null && fixed.isItem()) {
-            chosen = fixed.getItem();
-        } else {
-            chosen = pickIngredientItem(ingredient, step);
-        }
+        ItemKey chosen = fixed != null && fixed.isItem() ? fixed.getItem() : picked;
         if (chosen == null) {
             return null;
         }
-        int acceptedCount = ingredient.getAccepted()
-            .size();
+        int acceptedCount = variants(ingredient).size();
         long amount = Math.max(1L, runs);
         if (fixedIngredient && !fixedAny && !containsItem(ingredient, chosen)) {
             return new OrderTreeData.Node(
@@ -590,14 +781,41 @@ public final class OrderTreeBuilder {
             node.getOmittedChildren());
     }
 
-    private ItemKey pickIngredientItem(Ingredient ingredient, CraftStep step) {
-        Set<ItemKey> accepted = new LinkedHashSet<ItemKey>();
-        for (ItemStack stack : ingredient.getAccepted()) {
-            ItemKey key = ItemKey.of(stack);
-            if (key != null) {
-                accepted.add(key);
+    private ItemKey pickToolItem(Ingredient ingredient, CraftStep step) {
+        ItemKey best = null;
+        long bestScore = -1L;
+        for (ToolDetail detail : toolDetails) {
+            if (detail == null || detail.getTool() == null) {
+                continue;
+            }
+            if (!ingredient.matches(
+                detail.getTool()
+                    .toStack(1))) {
+                continue;
+            }
+            long score = detail.getToolsCrafted() * 2L + detail.getToolsTaken();
+            if (score > bestScore) {
+                bestScore = score;
+                best = detail.getTool();
             }
         }
+        if (best != null) {
+            return best;
+        }
+        return pickIngredientItem(ingredient, step);
+    }
+
+    private ToolDetail toolDetailFor(ItemKey key) {
+        for (ToolDetail detail : toolDetails) {
+            if (detail != null && key != null && key.equals(detail.getTool())) {
+                return detail;
+            }
+        }
+        return null;
+    }
+
+    private ItemKey pickIngredientItem(Ingredient ingredient, CraftStep step) {
+        Set<ItemKey> accepted = variants(ingredient);
         if (accepted.isEmpty()) {
             return null;
         }
@@ -620,6 +838,13 @@ public final class OrderTreeBuilder {
             }
         }
         for (ItemKey key : accepted) {
+            if (value(missing, key) > 0L) {
+                return key;
+            }
+        }
+        for (ItemStack stack : ingredient.getAccepted()) {
+            // The planner may name what is missing as "any kind" too.
+            ItemKey key = ItemKey.of(stack);
             if (value(missing, key) > 0L) {
                 return key;
             }
@@ -675,8 +900,7 @@ public final class OrderTreeBuilder {
             }
             long score = 0L;
             for (Ingredient ingredient : recipe.getIngredients()) {
-                for (ItemStack accepted : ingredient.getAccepted()) {
-                    ItemKey key = ItemKey.of(accepted);
+                for (ItemKey key : variants(ingredient)) {
                     if (key != null && value(stock, key) > 0L) {
                         score++;
                         break;

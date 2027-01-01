@@ -58,6 +58,9 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         this(tier, blockName(tier), true);
     }
 
+    /** Set by the client; 0 is the plain cube. */
+    public static int modelRenderId = 0;
+
     protected BlockProcessingCalculator(SccTier tier, String registryName, boolean registerInFamily) {
         super(Material.iron);
         this.tier = tier == null ? SccTier.BASIC : tier;
@@ -146,6 +149,11 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
     }
 
     @Override
+    public int getRenderType() {
+        return modelRenderId;
+    }
+
+    @Override
     public boolean isOpaqueCube() {
         return true;
     }
@@ -176,7 +184,7 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         }
         TileEntity tile = world.getTileEntity(x, y, z);
         if (tile instanceof TileEntityProcessingCalculator) {
-            return ((TileEntityProcessingCalculator) tile).isWorking() ? 15 : 0;
+            return ((TileEntityProcessingCalculator) tile).flowPower();
         }
         return 0;
     }
@@ -224,6 +232,14 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
 
     /** Maps a world face to the north-facing model face, matching the original blockstate turns. */
     public static int modelSideOf(int worldSide, int facing) {
+        if (facing == ForgeDirection.UP.ordinal() || facing == ForgeDirection.DOWN.ordinal()) {
+            if (worldSide == facing) {
+                return 0;
+            }
+            if (worldSide == (facing ^ 1)) {
+                return 1;
+            }
+        }
         if (worldSide == ForgeDirection.UP.ordinal()) {
             return 4;
         }
@@ -232,11 +248,13 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         }
         if (facing == ForgeDirection.UP.ordinal()) {
             return worldSide == ForgeDirection.NORTH.ordinal() ? 4
-                : worldSide == ForgeDirection.SOUTH.ordinal() ? 5 : -1;
+                : worldSide == ForgeDirection.SOUTH.ordinal() ? 5
+                    : worldSide == ForgeDirection.WEST.ordinal() ? 2 : 3;
         }
         if (facing == ForgeDirection.DOWN.ordinal()) {
             return worldSide == ForgeDirection.NORTH.ordinal() ? 5
-                : worldSide == ForgeDirection.SOUTH.ordinal() ? 4 : -1;
+                : worldSide == ForgeDirection.SOUTH.ordinal() ? 4
+                    : worldSide == ForgeDirection.WEST.ordinal() ? 2 : 3;
         }
         int rotation = rotationOf(facing);
         int[] horizontal = { ForgeDirection.NORTH.ordinal(), ForgeDirection.EAST.ordinal(),
@@ -289,6 +307,15 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
             return true;
         }
+        ItemStack held = player.getCurrentEquippedItem();
+        if (ProcessingModules
+            .installFrom(player, (TileEntityProcessingCalculator) world.getTileEntity(x, y, z), held)) {
+            if (held.stackSize <= 0) {
+                player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
+            }
+            world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.click", 0.4F, 1.2F);
+            return true;
+        }
         player.openGui(SccPort.instance, SccPort.GUI_PROCESSING, world, x, y, z);
         return true;
     }
@@ -319,7 +346,7 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
             if (tile instanceof TileEntityProcessingCalculator) {
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
                 calculator.onBroken();
-                rememberDropped(world, x, y, z, calculator.captureState());
+                rememberDropped(world, x, y, z, calculator.captureDropState());
             }
         }
         super.breakBlock(world, x, y, z, block, metadata);

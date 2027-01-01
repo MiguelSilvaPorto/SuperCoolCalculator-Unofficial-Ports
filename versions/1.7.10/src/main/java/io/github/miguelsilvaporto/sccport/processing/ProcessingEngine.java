@@ -29,6 +29,8 @@ import net.minecraft.nbt.NBTTagList;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeFlow;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -66,6 +68,7 @@ public final class ProcessingEngine {
         WAITING_MACHINE,
         WAITING_BUSY,
         WAITING_REDSTONE,
+        WAITING_FLOW,
         WAITING_FOREIGN,
         WAITING_STALLED,
         WAITING_POWER,
@@ -214,6 +217,8 @@ public final class ProcessingEngine {
     private long outputTakenUnits;
     private long outputFlushedUnits;
     private long pendingMainUnits;
+    private long pendingMainFluidUnits;
+    private long fluidOutputFlushedUnits;
     private String foreignReport = "";
 
     private final Map<ItemKey, Long> pendingReturns = new LinkedHashMap<ItemKey, Long>();
@@ -258,6 +263,58 @@ public final class ProcessingEngine {
     private boolean foundAgain;
     /** Tools and special items the current machine lacks and the storage did not have. */
     private final Set<ItemKey> waitingTools = new LinkedHashSet<ItemKey>();
+    private FlowHost flowHost = FlowHost.NONE;
+    private final List<StagedItem> flowStaged = new ArrayList<StagedItem>();
+    private final Map<Integer, Map<ItemKey, Long>> ownedPortItems = new LinkedHashMap<Integer, Map<ItemKey, Long>>();
+    private final Map<Integer, Map<FluidKey, Long>> ownedPortFluids = new LinkedHashMap<Integer, Map<FluidKey, Long>>();
+    private final List<PlacedItem> flowPlacedThisSet = new ArrayList<PlacedItem>();
+    private final List<PlacedItem> flowLastPlaced = new ArrayList<PlacedItem>();
+    private final Set<Integer> spreadUsed = new LinkedHashSet<Integer>();
+    private long flowLastStart = Long.MIN_VALUE / 4;
+    private long flowLastWaveAt = 0L;
+    private long flowStuckSince = -1L;
+    private int flowDoneWave = 0;
+    private boolean flowFirePending;
+    private boolean flowHolding;
+    private int flowPower;
+    private long flowPowerUntil;
+
+    private static final class StagedItem {
+
+        final ItemKey key;
+        int count;
+        final RecipeFlow.Route route;
+
+        StagedItem(ItemKey key, int count, RecipeFlow.Route route) {
+            this.key = key;
+            this.count = count;
+            this.route = route;
+        }
+    }
+
+    private static final class PlacedItem {
+
+        /** -1 for the machine, otherwise the 0-based port index. */
+        final int port;
+        final ItemKey key;
+
+        PlacedItem(int port, ItemKey key) {
+            this.port = port;
+            this.key = key;
+        }
+    }
+
+    public void setFlowHost(FlowHost host) {
+        flowHost = host == null ? FlowHost.NONE : host;
+    }
+
+    public boolean hasStaged() {
+        return !flowStaged.isEmpty();
+    }
+
+    public boolean hasFlowState() {
+        return !flowStaged.isEmpty() || !ownedPortItems.isEmpty() || !ownedPortFluids.isEmpty();
+    }
 
     public ProcessingEngine(ItemStore storage) {
         if (storage == null) {
@@ -290,6 +347,429 @@ public final class ProcessingEngine {
 
     public void setSettings(ProcessingSettings value) {
         applySettings(value);
+    }
+
+    private RecipeFlow flow() {
+        return recipe == null ? RecipeFlow.NONE : recipe.flow();
+    }
+
+    private boolean flowRouted() {
+        RecipeFlow flow = flow();
+        return flow != null && flow.routed();
+    }
+
+    private boolean flowLocks() {
+        RecipeFlow flow = flow();
+        return flow != null && flow.routed() && flow.locks();
+    }
+
+    private int flowBatchLimit() {
+        RecipeFlow flow = flow();
+        if (flow == null || !flow.routed()) {
+            return 0;
+        }
+        return flow.batchCap();
+    }
+
+    private boolean flowGatePasses() {
+        RecipeFlow flow = flow();
+        if (flow == null || !flow.routed()) {
+            return true;
+        }
+        if (!flowStaged.isEmpty()) {
+            int next = Integer.MAX_VALUE;
+            for (StagedItem item : flowStaged) {
+                next = Math.min(next, item.route.wave());
+            }
+            status = Status.WAITING_FLOW;
+            message = Localized
+                .key("scc_processing.msg.flow_wave", Integer.valueOf(next + 1), Integer.valueOf(flow.lastWave() + 1));
+            return false;
+        }
+        long now = flowHost.worldTime();
+        if (flow.cycle() > 0 && flowLastStart > Long.MIN_VALUE / 8 && now - flowLastStart < flow.cycle()) {
+            long seconds = (flow.cycle() - (now - flowLastStart) + 19L) / 20L;
+            status = Status.WAITING_FLOW;
+            message = Localized.key("scc_processing.msg.flow_cycle", Long.valueOf(Math.max(0L, seconds)));
+            return false;
+        }
+        if (flow.redstoneIn() != 0) {
+            boolean signal = flowHost.neighborRedstone();
+            if (flow.redstoneIn() == RecipeFlow.RS_IN_HIGH && !signal) {
+                status = Status.WAITING_REDSTONE;
+                message = Localized.key("scc_processing.msg.flow_rs_in");
+                return false;
+            }
+            if (flow.redstoneIn() == RecipeFlow.RS_IN_LOW && signal) {
+                status = Status.WAITING_REDSTONE;
+                message = Localized.key("scc_processing.msg.flow_rs_off");
+                return false;
+            }
+        }
+        if (flow.energy() > 0) {
+            long stored = flowHost.machineEnergyStored();
+            if (stored >= 0L && stored < flow.energy()) {
+                status = Status.WAITING_FLOW;
+                message = Localized
+                    .key("scc_processing.msg.flow_energy", Long.valueOf(stored), Long.valueOf(flow.energy()));
+                return false;
+            }
+        }
+        if (flowHolding) {
+            status = Status.WAITING_FLOW;
+            message = Localized.key("scc_processing.msg.flow_held");
+            return false;
+        }
+        return true;
+    }
+
+    private void tickFlow() {
+        RecipeFlow flow = flow();
+        if (flow == null || !flow.routed()) {
+            return;
+        }
+        long now = flowHost.worldTime();
+        if (flowPower > 0 && (!flowHolding || now >= flowPowerUntil) && now >= flowPowerUntil) {
+            flowPower = 0;
+            flowHost.setFlowPower(0);
+        }
+        if (flowHolding && now >= flowPowerUntil) {
+            flowHolding = false;
+            flowPower = 0;
+            flowHost.setFlowPower(0);
+        }
+        if (!flowStaged.isEmpty() && phase != Phase.STOPPING) {
+            releaseFlowWaves(now);
+        }
+        if (flow.resultFrom() > 0 && runsSent > 0 && (phase == Phase.WAITING_OUTPUT || phase == Phase.CLEANUP)) {
+            collectFlowItemOutputs(true);
+        }
+    }
+
+    private void releaseFlowWaves(long now) {
+        RecipeFlow flow = flow();
+        if (flow == null || flowStaged.isEmpty()) {
+            return;
+        }
+        int nextWave = Integer.MAX_VALUE;
+        for (StagedItem item : flowStaged) {
+            nextWave = Math.min(nextWave, item.route.wave());
+        }
+        boolean time = now - flowLastWaveAt >= flow.waveDelay();
+        if (time && flow.waitEmpty() && nextWave > flowDoneWave && !flowPreviousGone()) {
+            time = flow.maxWait() > 0 && now - flowLastWaveAt >= flow.maxWait() * 20L;
+        }
+        if (!time) {
+            return;
+        }
+        List<PlacedItem> placed = new ArrayList<PlacedItem>();
+        List<PortPlacement> portLog = new ArrayList<PortPlacement>();
+        boolean done = true;
+        for (int i = 0; i < flowStaged.size();) {
+            StagedItem item = flowStaged.get(i);
+            if (item.route.wave() != nextWave) {
+                i++;
+                continue;
+            }
+            int accepted = flowInsertInto(
+                item.route.target(),
+                item.route.slot(),
+                item.key,
+                item.count,
+                placed,
+                portLog);
+            if (accepted > 0) {
+                item.count -= accepted;
+            }
+            if (item.count <= 0) {
+                flowStaged.remove(i);
+            } else {
+                done = false;
+                i++;
+            }
+        }
+        addPortOwned(portLog);
+        if (!placed.isEmpty()) {
+            syncCreditedRuns();
+            markDirtyQuietly();
+        }
+        if (done) {
+            if (nextWave != flowDoneWave) {
+                flowLastPlaced.clear();
+            }
+            flowLastPlaced.addAll(placed);
+            flowDoneWave = nextWave;
+            flowLastWaveAt = now;
+            flowStuckSince = -1L;
+            if (flowStaged.isEmpty() && flowFirePending) {
+                flowFirePending = false;
+                flowFire(flow, now);
+            }
+        } else {
+            if (flowStuckSince < 0L) {
+                flowStuckSince = now;
+            } else if (now - flowStuckSince > 1200L) {
+                dropFlowStaged();
+            }
+        }
+    }
+
+    private void markDirtyQuietly() {
+        // The bound tile marks itself dirty when the engine state changes; no world class here.
+    }
+
+    private boolean flowPreviousGone() {
+        for (PlacedItem placed : flowLastPlaced) {
+            if (placed.port < 0) {
+                if (machine != null && safeCountIngredient(machine, placed.key) > 0) {
+                    return false;
+                }
+            } else if (flowHost.countPortItem(placed.port, placed.key) > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void dropFlowStaged() {
+        for (StagedItem item : flowStaged) {
+            addPending(item.key, item.count);
+        }
+        flowStaged.clear();
+        flowFirePending = false;
+        flowStuckSince = -1L;
+    }
+
+    private void flowAfterSetPlaced() {
+        RecipeFlow flow = flow();
+        if (flow == null || !flow.routed()) {
+            return;
+        }
+        long now = flowHost.worldTime();
+        flowLastStart = now;
+        flowLastWaveAt = now;
+        flowDoneWave = 0;
+        flowStuckSince = -1L;
+        flowLastPlaced.clear();
+        flowLastPlaced.addAll(flowPlacedThisSet);
+        flowPlacedThisSet.clear();
+        spreadUsed.clear();
+        if (flowStaged.isEmpty()) {
+            flowFirePending = false;
+            flowFire(flow, now);
+        } else {
+            flowFirePending = true;
+        }
+    }
+
+    private void flowFire(RecipeFlow flow, long now) {
+        if (flow.redstoneOut() == RecipeFlow.RS_OUT_NONE) {
+            return;
+        }
+        flowHolding = flow.redstoneOut() == RecipeFlow.RS_OUT_HOLD;
+        flowPowerUntil = now + (flowHolding ? 6000L : 6L);
+        flowPower = 15;
+        flowHost.setFlowPower(15);
+    }
+
+    private void flowResultArrived() {
+        if (flowHolding || flowPower > 0) {
+            flowHolding = false;
+            flowPower = 0;
+            flowHost.setFlowPower(0);
+        }
+    }
+
+    private void recoverFlowOwned() {
+        if (!flowStaged.isEmpty()) {
+            for (StagedItem item : flowStaged) {
+                addPending(item.key, item.count);
+            }
+            flowStaged.clear();
+        }
+        for (Map.Entry<Integer, Map<ItemKey, Long>> port : ownedPortItems.entrySet()) {
+            int index = port.getKey()
+                .intValue();
+            for (Map.Entry<ItemKey, Long> entry : port.getValue()
+                .entrySet()) {
+                long want = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
+                if (want <= 0L) {
+                    continue;
+                }
+                FlowHost.ItemStackHolder holder = flowHost
+                    .extractPortItem(index, entry.getKey(), (int) Math.min(Integer.MAX_VALUE, want), false);
+                if (holder != null && holder.count() > 0) {
+                    addPending(entry.getKey(), holder.count());
+                }
+            }
+        }
+        ownedPortItems.clear();
+        for (Map.Entry<Integer, Map<FluidKey, Long>> port : ownedPortFluids.entrySet()) {
+            int index = port.getKey()
+                .intValue();
+            for (Map.Entry<FluidKey, Long> entry : port.getValue()
+                .entrySet()) {
+                long want = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
+                if (want <= 0L) {
+                    continue;
+                }
+                int drained = flowHost
+                    .drainPortFluid(index, entry.getKey(), (int) Math.min(Integer.MAX_VALUE, want), false);
+                if (drained > 0) {
+                    addPendingFluid(entry.getKey(), drained);
+                }
+            }
+        }
+        ownedPortFluids.clear();
+        flowPlacedThisSet.clear();
+        flowFirePending = false;
+        if (flowHolding || flowPower > 0) {
+            flowHolding = false;
+            flowPower = 0;
+            flowHost.setFlowPower(0);
+        }
+    }
+
+    private static final class PortPlacement {
+
+        final int port;
+        final ItemKey key;
+        final FluidKey fluid;
+        int count;
+
+        PortPlacement(int port, ItemKey key, int count) {
+            this.port = port;
+            this.key = key;
+            this.fluid = null;
+            this.count = count;
+        }
+
+        PortPlacement(int port, FluidKey fluid, int count) {
+            this.port = port;
+            this.key = null;
+            this.fluid = fluid;
+            this.count = count;
+        }
+    }
+
+    private void addPortOwned(List<PortPlacement> log) {
+        if (log == null || log.isEmpty()) {
+            return;
+        }
+        for (PortPlacement placement : log) {
+            if (placement.count <= 0) {
+                continue;
+            }
+            Integer port = Integer.valueOf(placement.port);
+            if (placement.key != null) {
+                Map<ItemKey, Long> map = ownedPortItems.get(port);
+                if (map == null) {
+                    map = new LinkedHashMap<ItemKey, Long>();
+                    ownedPortItems.put(port, map);
+                }
+                Long current = map.get(placement.key);
+                map.put(placement.key, Long.valueOf((current == null ? 0L : current.longValue()) + placement.count));
+            } else if (placement.fluid != null) {
+                Map<FluidKey, Long> map = ownedPortFluids.get(port);
+                if (map == null) {
+                    map = new LinkedHashMap<FluidKey, Long>();
+                    ownedPortFluids.put(port, map);
+                }
+                Long current = map.get(placement.fluid);
+                map.put(placement.fluid, Long.valueOf((current == null ? 0L : current.longValue()) + placement.count));
+            }
+        }
+        log.clear();
+    }
+
+    private void rollbackPortPlacements(List<PortPlacement> log) {
+        if (log == null || log.isEmpty()) {
+            return;
+        }
+        for (PortPlacement placement : log) {
+            if (placement.count <= 0) {
+                continue;
+            }
+            if (placement.key != null) {
+                FlowHost.ItemStackHolder holder = flowHost
+                    .extractPortItem(placement.port, placement.key, placement.count, false);
+                if (holder != null && holder.count() > 0) {
+                    addPending(placement.key, holder.count());
+                }
+            } else if (placement.fluid != null) {
+                int drained = flowHost.drainPortFluid(placement.port, placement.fluid, placement.count, false);
+                if (drained > 0) {
+                    addPendingFluid(placement.fluid, drained);
+                }
+            }
+        }
+        log.clear();
+    }
+
+    private int flowInsertInto(int target, int slot, ItemKey key, int count, List<PlacedItem> placed,
+        List<PortPlacement> portLog) {
+        if (key == null || count <= 0) {
+            return 0;
+        }
+        if (target == RecipeFlow.TARGET_MACHINE) {
+            int accepted;
+            if (slot >= 0) {
+                accepted = machine == null ? 0 : machine.insertIngredientAt(slot, key, count);
+                if (accepted < 0) {
+                    accepted = 0;
+                }
+            } else if (machine != null) {
+                accepted = insertIngredientFully(machine, key, count);
+            } else {
+                accepted = 0;
+            }
+            if (accepted > 0 && placed != null) {
+                placed.add(new PlacedItem(-1, key));
+            }
+            return accepted;
+        }
+        if (target == RecipeFlow.TARGET_SPREAD) {
+            int left = count;
+            int ports = flowHost.portCount();
+            for (int port = 0; port < ports && left > 0; port++) {
+                if (spreadUsed.contains(Integer.valueOf(port)) || !flowHost.portEmpty(port)) {
+                    continue;
+                }
+                if (!flowHost.portAcceptsItems(port)) {
+                    continue;
+                }
+                int accepted = flowHost.insertPortItem(port, -1, key, 1, false);
+                if (accepted > 0) {
+                    spreadUsed.add(Integer.valueOf(port));
+                    left -= accepted;
+                    if (placed != null) {
+                        placed.add(new PlacedItem(port, key));
+                    }
+                    if (portLog != null) {
+                        portLog.add(new PortPlacement(port, key, accepted));
+                    }
+                }
+            }
+            return count - left;
+        }
+        int port = target - 1;
+        if (port < 0 || port >= flowHost.portCount() || !flowHost.portAcceptsItems(port)) {
+            return 0;
+        }
+        int accepted = flowHost.insertPortItem(port, slot, key, count, false);
+        if (accepted > 0) {
+            if (placed != null) {
+                placed.add(new PlacedItem(port, key));
+            }
+            if (portLog != null) {
+                portLog.add(new PortPlacement(port, key, accepted));
+            }
+        }
+        return accepted;
     }
 
     public void setBatchMultiplier(int value) {
@@ -385,6 +865,7 @@ public final class ProcessingEngine {
         try {
             return machine.id() == null ? "" : machine.id();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return "";
         }
     }
@@ -421,6 +902,11 @@ public final class ProcessingEngine {
             || value == Status.FAILED_MISSING_FLUID
             || value == Status.FAILED_IMPOSSIBLE
             || value == Status.FAILED_MACHINE_GONE;
+    }
+
+    /** True while a stopped or cancelled task collects what still lies in the machine. */
+    public boolean isStopping() {
+        return phase == Phase.STOPPING;
     }
 
     public boolean pendingReturns() {
@@ -479,6 +965,18 @@ public final class ProcessingEngine {
         pendingFluidReturns.clear();
     }
 
+    /** Removes delivered fluid from the pending returns; keeps only what is still owed. */
+    public void setPendingFluidReturn(FluidKey key, long amount) {
+        if (key == null) {
+            return;
+        }
+        if (amount <= 0L) {
+            pendingFluidReturns.remove(key);
+        } else {
+            pendingFluidReturns.put(key, Long.valueOf(amount));
+        }
+    }
+
     /** Copy of items waiting to go back to storage (used when a block drops them instead). */
     public Map<ItemKey, Long> pendingItems() {
         return new LinkedHashMap<ItemKey, Long>(pendingReturns);
@@ -528,6 +1026,8 @@ public final class ProcessingEngine {
         outputTakenUnits = 0L;
         outputFlushedUnits = 0L;
         pendingMainUnits = 0L;
+        pendingMainFluidUnits = 0L;
+        fluidOutputFlushedUnits = 0L;
         runOutputTaken = 0L;
         placedThisRun.clear();
         placedFluidsThisRun.clear();
@@ -556,7 +1056,9 @@ public final class ProcessingEngine {
         progressSameTicks = 0;
         lastStallReason = "";
         if (!newRecipe.usable() || runsPlanned <= 0L) {
-            message = Localized.key("scc_processing.msg.net_gain_item", describe(newRecipe.output()));
+            message = Localized.key(
+                "scc_processing.msg.net_gain_item",
+                newRecipe.output() == null ? describeFluid(newRecipe.mainFluid()) : describe(newRecipe.output()));
             problemItem = newRecipe.output();
             status = Status.FAILED_NET_GAIN;
             phase = Phase.IDLE;
@@ -683,6 +1185,8 @@ public final class ProcessingEngine {
         outputTakenUnits = 0L;
         outputFlushedUnits = 0L;
         pendingMainUnits = 0L;
+        pendingMainFluidUnits = 0L;
+        fluidOutputFlushedUnits = 0L;
         runOutputTaken = 0L;
         placedThisRun.clear();
         placedFluidsThisRun.clear();
@@ -714,6 +1218,21 @@ public final class ProcessingEngine {
 
     private void clearTaskState() {
         foreignReport = "";
+        flowStaged.clear();
+        ownedPortItems.clear();
+        ownedPortFluids.clear();
+        flowPlacedThisSet.clear();
+        flowLastPlaced.clear();
+        spreadUsed.clear();
+        flowStuckSince = -1L;
+        flowDoneWave = 0;
+        flowFirePending = false;
+        flowHolding = false;
+        flowPower = 0;
+        flowPowerUntil = 0L;
+        flowLastStart = Long.MIN_VALUE / 4;
+        flowLastWaveAt = 0L;
+        flowHost.setFlowPower(0);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -827,6 +1346,7 @@ public final class ProcessingEngine {
         try {
             machine.release(ownerKey);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // foreign machine
         }
         machine = next;
@@ -984,6 +1504,9 @@ public final class ProcessingEngine {
         if (machine != null && lingeringMachineId != null && !lingeringMachineId.isEmpty()) {
             adoptLingering(machine);
         }
+        if (phase != Phase.STOPPING && recipe != null && phase != Phase.IDLE) {
+            tickFlow();
+        }
         if (logicPaused && phase == Phase.PREPARE) {
             if (machine != null) {
                 refreshOwnership(machine);
@@ -1119,6 +1642,7 @@ public final class ProcessingEngine {
         try {
             simulated = fluidStore.fill(key, amount, true);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             simulated = 0L;
         }
         long accepted = Math.max(0L, Math.min(amount, simulated));
@@ -1134,6 +1658,7 @@ public final class ProcessingEngine {
         try {
             filled = fluidStore.fill(key, taken, false);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             filled = 0L;
         }
         long moved = Math.max(0L, Math.min(taken, filled));
@@ -1147,6 +1672,7 @@ public final class ProcessingEngine {
         try {
             return storage.insert(stack, simulate);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return stack;
         }
     }
@@ -1182,6 +1708,7 @@ public final class ProcessingEngine {
             String type = target.machineType();
             return type == null || type.isEmpty();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -1191,6 +1718,7 @@ public final class ProcessingEngine {
         try {
             machine.release(ownerKey);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // the old object is not used any more
         }
         machine = null;
@@ -1222,6 +1750,7 @@ public final class ProcessingEngine {
                         return only;
                     }
                 } catch (Throwable ignored) {
+                    SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                     // fall through to the full scan
                 }
             }
@@ -1263,9 +1792,13 @@ public final class ProcessingEngine {
         return current == null ? ProcessingSettings.LockMode.RESULT : current.lockMode();
     }
 
+    /** Without a lock the machine is filled up: one stack of runs, or as much as it takes. */
+    static final int UNLOCKED_RUNS = 64;
+
     private int batchSize() {
         ProcessingSettings current = currentSettings();
-        return Math.max(1, current == null ? 1 : current.batchMultiplier());
+        int set = Math.max(1, current == null ? 1 : current.batchMultiplier());
+        return pipelineAllowed() ? Math.max(set, UNLOCKED_RUNS) : set;
     }
 
     private boolean redstoneBlocks() {
@@ -1273,6 +1806,9 @@ public final class ProcessingEngine {
     }
 
     private boolean pipelineAllowed() {
+        if (flowLocks()) {
+            return false;
+        }
         ProcessingSettings.LockMode mode = lockMode();
         return mode == ProcessingSettings.LockMode.OFF
             || mode == ProcessingSettings.LockMode.REDSTONE && !currentPowered();
@@ -1289,18 +1825,20 @@ public final class ProcessingEngine {
             if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
                 if (!flushPending()) {
                     status = Status.STORAGE_FULL;
+                    message = storageFullMessage();
                     return;
                 }
             }
         } else if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
             if (!flushPending()) {
                 status = Status.STORAGE_FULL;
+                message = storageFullMessage();
                 return;
             }
         }
         if (windingDown) {
             runsPlanned = runsSent;
-            if (outputTakenUnits >= runsSent * (long) recipe.outputCount()) {
+            if (mainOutputsTaken(runsSent)) {
                 phase = Phase.CLEANUP;
                 tickCleanup();
             } else {
@@ -1312,6 +1850,9 @@ public final class ProcessingEngine {
         if (machine != null && redstoneBlocks()) {
             status = Status.WAITING_REDSTONE;
             message = "Redstone signal blocks the calculator";
+            return;
+        }
+        if (flowRouted() && !flowGatePasses()) {
             return;
         }
         Set<MachineTarget> tried = null;
@@ -1367,6 +1908,7 @@ public final class ProcessingEngine {
             }
             Prep prep = prepareBatch(machine);
             if (prep.result == PrepResult.OK) {
+                flowAfterSetPlaced();
                 phase = Phase.WAITING_OUTPUT;
                 status = Status.WAITING_OUTPUT;
                 message = "";
@@ -1377,7 +1919,7 @@ public final class ProcessingEngine {
             }
             if (prep.result == PrepResult.STORAGE) {
                 status = Status.STORAGE_FULL;
-                message = "";
+                message = storageFullMessage();
                 return;
             }
             if (prep.result == PrepResult.STALLED) {
@@ -1401,7 +1943,7 @@ public final class ProcessingEngine {
                 machine = releaseAndTryAgain(machine, tried);
                 if (!pendingReturns.isEmpty() && !flushPending()) {
                     status = Status.STORAGE_FULL;
-                    message = "";
+                    message = storageFullMessage();
                     return;
                 }
                 continue;
@@ -1435,14 +1977,14 @@ public final class ProcessingEngine {
                 if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
                     if (!flushPending()) {
                         status = Status.STORAGE_FULL;
-                        message = "";
+                        message = storageFullMessage();
                         return;
                     }
                 }
                 continue;
             }
             if (prep.result == PrepResult.MISSING_TOOL) {
-                if (runsSent > 0 && (hasLoadedWork() || outputTakenUnits < runsSent * (long) recipe.outputCount())) {
+                if (runsSent > 0 && (hasLoadedWork() || !mainOutputsTaken(runsSent))) {
                     // A tool for a later batch went missing while this task already owns a
                     // machine; keep the order and report instead of losing what is loaded.
                     status = Status.WAITING_STALLED;
@@ -1465,7 +2007,7 @@ public final class ProcessingEngine {
                 if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
                     if (!flushPending()) {
                         status = Status.STORAGE_FULL;
-                        message = "";
+                        message = storageFullMessage();
                         return;
                     }
                 }
@@ -1517,6 +2059,8 @@ public final class ProcessingEngine {
     private boolean hasLoadedWork() {
         return ownedInputsCount() > 0 || ownedFluidsCount() > 0
             || outputTakenUnits > 0
+            || pendingMainFluidUnits > 0L
+            || fluidOutputFlushedUnits > 0L
             || !ownedTools.isEmpty()
             || insertedSpecial != null;
     }
@@ -1720,6 +2264,9 @@ public final class ProcessingEngine {
         if (remainingPlanned <= 0L) {
             rollbackSetup(target, addedTools, addedSpecial);
             return Prep.of(PrepResult.FULL);
+        }
+        if (flowRouted()) {
+            return prepareFlowBatch(target, addedTools, addedSpecial, remainingPlanned);
         }
         int want = (int) Math.min(Math.max(1, batchSize()), Math.min(Integer.MAX_VALUE, remainingPlanned));
         if (want == 1 && recipe.fluidIngredients()
@@ -1950,6 +2497,230 @@ public final class ProcessingEngine {
     }
 
     /**
+     * Places one set of a routed recipe: every ingredient follows its own target, slot and
+     * wave, fluids follow their target, and the per-recipe batch cap limits the runs loaded at
+     * once. Nothing is lost: what cannot be placed comes straight back to storage.
+     */
+    private Prep prepareFlowBatch(MachineTarget target, List<ItemKey> addedTools, ItemKey addedSpecial,
+        long remainingPlanned) {
+        RecipeFlow flow = flow();
+        int cap = flowBatchLimit();
+        int want = cap > 0 ? (int) Math.min(cap, Math.min(Integer.MAX_VALUE, remainingPlanned))
+            : (int) Math.min(Math.max(1, batchSize()), Math.min(Integer.MAX_VALUE, remainingPlanned));
+        spreadUsed.clear();
+        int loaded = 0;
+        Map<ItemKey, Long> batchItems = null;
+        Map<FluidKey, Long> batchFluids = null;
+        for (int run = 0; run < want; run++) {
+            if (recipe.selfConsuming()) {
+                long seedNeed = recipe.seedPerRun();
+                long available = safeStorageCount(recipe.output());
+                if (available < seedNeed) {
+                    if (loaded == 0) {
+                        rollbackSetup(target, addedTools, addedSpecial);
+                        return Prep.missing(
+                            PrepResult.NO_SEED,
+                            recipe.output(),
+                            seedNeed - available,
+                            Localized.key("scc_processing.msg.needs_seed", describe(recipe.output())));
+                    }
+                    break;
+                }
+            }
+            Map<ItemKey, Long> runItems = null;
+            Map<FluidKey, Long> runFluids = null;
+            List<PortPlacement> runPorts = new ArrayList<PortPlacement>();
+            List<StagedItem> runStaged = new ArrayList<StagedItem>();
+            List<PlacedItem> runPlaced = new ArrayList<PlacedItem>();
+            Prep runFailure = null;
+            List<RecipeFluid> fluidList = recipe.fluidIngredients();
+            for (int fi = 0; fi < fluidList.size() && runFailure == null; fi++) {
+                RecipeFluid fluid = fluidList.get(fi);
+                FluidKey fluidKey = fluid.fluid();
+                int need = fluid.amount();
+                long drained = drainFluid(fluidKey, need);
+                if (drained < need) {
+                    if (drained > 0L) {
+                        addPendingFluid(fluidKey, drained);
+                    }
+                    runFailure = Prep.missing(
+                        PrepResult.MISSING_FLUID,
+                        null,
+                        need - drained,
+                        Localized.key("scc_processing.msg.missing_fluid", describeFluid(fluidKey)));
+                    break;
+                }
+                int fluidTarget = flow.fluidTarget(fi);
+                int accepted;
+                if (fluidTarget > 0) {
+                    accepted = flowHost.fillPortFluid(fluidTarget - 1, fluidKey, need, false);
+                    if (accepted > 0) {
+                        runPorts.add(new PortPlacement(fluidTarget - 1, fluidKey, accepted));
+                    }
+                } else {
+                    accepted = insertFluidFully(target, fluidKey, need);
+                    if (accepted > 0) {
+                        if (runFluids == null) {
+                            runFluids = new LinkedHashMap<FluidKey, Long>();
+                        }
+                        runFluids.put(fluidKey, Long.valueOf(accepted));
+                    }
+                }
+                if (accepted < need) {
+                    if (need - accepted > 0) {
+                        addPendingFluid(fluidKey, need - accepted);
+                    }
+                    runFailure = Prep.of(PrepResult.FULL);
+                    break;
+                }
+            }
+            if (runFailure == null) {
+                List<RecipeIngredient> ingredients = recipe.ingredients();
+                List<Integer> order = new ArrayList<Integer>();
+                for (int i = 0; i < ingredients.size(); i++) {
+                    RecipeIngredient ingredient = ingredients.get(i);
+                    if (ingredient != null && !ingredient.isTool()) {
+                        order.add(Integer.valueOf(i));
+                    }
+                }
+                if (recipe.reversed() || reverseInsertEnabled()) {
+                    Collections.reverse(order);
+                }
+                for (Integer index : order) {
+                    RecipeIngredient ingredient = ingredients.get(index.intValue());
+                    ItemKey key = ingredient.item();
+                    int need = ingredient.count();
+                    ItemStack got = extractQuietly(key, need);
+                    int moved = got == null ? 0 : Math.min(got.stackSize, need);
+                    if (moved < need) {
+                        if (moved > 0) {
+                            addPending(key, moved);
+                        }
+                        runFailure = recipe.selfConsuming() && key.equals(recipe.output())
+                            ? Prep.missing(
+                                PrepResult.NO_SEED,
+                                key,
+                                need - moved,
+                                Localized.key("scc_processing.msg.needs_seed", describe(key)))
+                            : Prep.missing(
+                                PrepResult.MISSING_INGREDIENT,
+                                key,
+                                need - moved,
+                                Localized.key(
+                                    "scc_processing.msg.missing_item_count",
+                                    Long.valueOf(need - moved),
+                                    describe(key)));
+                        break;
+                    }
+                    RecipeFlow.Route route = flow.route(index.intValue());
+                    int accepted;
+                    if (route.wave() > 0) {
+                        runStaged.add(new StagedItem(key, moved, route));
+                        accepted = moved;
+                    } else {
+                        accepted = flowInsertInto(route.target(), route.slot(), key, moved, runPlaced, runPorts);
+                        if (accepted > 0 && route.target() == RecipeFlow.TARGET_MACHINE) {
+                            if (runItems == null) {
+                                runItems = new LinkedHashMap<ItemKey, Long>();
+                            }
+                            Long current = runItems.get(key);
+                            runItems.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + accepted));
+                        }
+                    }
+                    if (accepted < moved) {
+                        if (moved - accepted > 0) {
+                            addPending(key, moved - accepted);
+                        }
+                        runFailure = Prep.of(PrepResult.FULL);
+                        break;
+                    }
+                }
+            }
+            if (runFailure != null) {
+                if (runItems != null) {
+                    for (Map.Entry<ItemKey, Long> entry : runItems.entrySet()) {
+                        int back = safeTakeIngredient(target, entry.getKey(), toInt(entry.getValue()));
+                        if (back > 0) {
+                            addPending(entry.getKey(), back);
+                        }
+                    }
+                }
+                if (runFluids != null) {
+                    for (Map.Entry<FluidKey, Long> entry : runFluids.entrySet()) {
+                        int back = safeTakeFluid(target, entry.getKey(), toInt(entry.getValue()));
+                        if (back > 0) {
+                            addPendingFluid(entry.getKey(), back);
+                        }
+                    }
+                }
+                rollbackPortPlacements(runPorts);
+                if (loaded == 0) {
+                    rollbackSetup(target, addedTools, addedSpecial);
+                    return runFailure;
+                }
+                break;
+            }
+            if (runItems != null) {
+                if (batchItems == null) {
+                    batchItems = new LinkedHashMap<ItemKey, Long>();
+                }
+                for (Map.Entry<ItemKey, Long> entry : runItems.entrySet()) {
+                    addOwnerInput(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue());
+                    Long current = batchItems.get(entry.getKey());
+                    batchItems.put(
+                        entry.getKey(),
+                        Long.valueOf(
+                            (current == null ? 0L : current.longValue()) + entry.getValue()
+                                .longValue()));
+                }
+            }
+            if (runFluids != null) {
+                if (batchFluids == null) {
+                    batchFluids = new LinkedHashMap<FluidKey, Long>();
+                }
+                for (Map.Entry<FluidKey, Long> entry : runFluids.entrySet()) {
+                    addOwnerFluid(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue());
+                    Long current = batchFluids.get(entry.getKey());
+                    batchFluids.put(
+                        entry.getKey(),
+                        Long.valueOf(
+                            (current == null ? 0L : current.longValue()) + entry.getValue()
+                                .longValue()));
+                }
+            }
+            addPortOwned(runPorts);
+            flowStaged.addAll(runStaged);
+            flowPlacedThisSet.addAll(runPlaced);
+            loaded++;
+            runsSent++;
+        }
+        if (loaded == 0) {
+            rollbackSetup(target, addedTools, addedSpecial);
+            return Prep.of(PrepResult.FULL);
+        }
+        placedThisRun.clear();
+        if (batchItems != null) {
+            placedThisRun.putAll(batchItems);
+        }
+        placedFluidsThisRun.clear();
+        if (batchFluids != null) {
+            placedFluidsThisRun.putAll(batchFluids);
+        }
+        runOutputTaken = 0L;
+        return Prep.ok();
+    }
+
+    private static int toInt(Long value) {
+        return value == null ? 0 : (int) Math.min(Integer.MAX_VALUE, value.longValue());
+    }
+
+    /**
      * One structured multiblock round: all stock, fluids, buses and hatches are checked before
      * anything moves, then placed into their exact parts with all-or-nothing rollback and an
      * exact ledger entry for every bus/hatch.
@@ -1986,13 +2757,11 @@ public final class ProcessingEngine {
         if (remainingPlanned <= 0L) {
             return Prep.of(PrepResult.FULL);
         }
+        // Unlocked it is filled up to what the machine does at once; locked it gets the batch of the window.
         ProcessingSettings current = currentSettings();
-        boolean repeat = current != null && current.repeatSame();
-        int want = 1;
-        if (repeat) {
-            long parallel = Math.max(1L, structured.structuredParallel(recipe));
-            want = (int) Math.min(Integer.MAX_VALUE, Math.min(remainingPlanned, parallel));
-        }
+        long most = pipelineAllowed() ? Long.MAX_VALUE : Math.max(1, current == null ? 1 : current.batchMultiplier());
+        long parallel = Math.max(1L, structured.structuredParallel(recipe));
+        int want = (int) Math.min(Integer.MAX_VALUE, Math.min(remainingPlanned, Math.min(parallel, most)));
         StructuredTarget.RoundPlan plan = structured.planStructured(recipe, want, useGhost, requiredTools);
         if (plan == null) {
             return Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, Localized.key("scc_processing.msg.machine_refused"));
@@ -2206,6 +2975,7 @@ public final class ProcessingEngine {
             long got = fluidStore.drain(key, amount, true);
             return Math.max(0L, Math.min(amount, got));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0L;
         }
     }
@@ -2218,6 +2988,7 @@ public final class ProcessingEngine {
             long got = fluidStore.drain(key, amount, false);
             return Math.max(0L, Math.min(amount, got));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0L;
         }
     }
@@ -2376,6 +3147,50 @@ public final class ProcessingEngine {
             && !recipe.selfConsuming();
     }
 
+    /** Main output units of one run: items for an item recipe, main fluid mB for a fluid-only one. */
+    private long mainUnitsPerRun() {
+        if (recipe == null) {
+            return 0L;
+        }
+        if (recipe.fluidOnly()) {
+            return Math.max(0L, recipe.mainFluidAmount());
+        }
+        return Math.max(0L, recipe.outputCount());
+    }
+
+    /**
+     * Main output units already taken from the machine. For a fluid-only recipe the main
+     * output is the fluid in the pending returns plus the part already flushed to storage.
+     */
+    private long mainUnitsTaken() {
+        if (recipe == null) {
+            return 0L;
+        }
+        if (recipe.fluidOnly()) {
+            return pendingMainFluidUnits + fluidOutputFlushedUnits;
+        }
+        return outputTakenUnits;
+    }
+
+    private long expectedMainUnits(long runs) {
+        long perRun = mainUnitsPerRun();
+        if (runs <= 0L || perRun <= 0L) {
+            return 0L;
+        }
+        if (runs > Long.MAX_VALUE / perRun) {
+            return Long.MAX_VALUE;
+        }
+        return runs * perRun;
+    }
+
+    private long remainingMainUnits(long runs) {
+        return Math.max(0L, expectedMainUnits(runs) - mainUnitsTaken());
+    }
+
+    private boolean mainOutputsTaken(long runs) {
+        return mainUnitsTaken() >= expectedMainUnits(runs);
+    }
+
     /**
      * After a restart another machine of the same kind may stand there, because the old one was broken while the order
      * slept. Then nothing of the run is left, and waiting for its result would never end.
@@ -2390,7 +3205,7 @@ public final class ProcessingEngine {
             || !ownedInputs.isEmpty()
             || !ownedFluids.isEmpty()
             || insertedSpecial != null
-            || outputTakenUnits >= runsSent * (long) recipe.outputCount()
+            || mainOutputsTaken(runsSent)
             || safeHasStoredItemContents(machine)
             || safeHasOutputItemContents(machine)
             || safeHasInputFluidContents(machine)
@@ -2409,9 +3224,10 @@ public final class ProcessingEngine {
         if (windingDown) {
             runsPlanned = runsSent;
         }
-        long expectedMain = runsSent * (long) recipe.outputCount();
-        long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
-        if (remainingMain > 0L && safeHasOutputItemContents(machine)) {
+        long remainingMain = remainingMainUnits(runsSent);
+        if (flowRouted() && flow().resultFrom() > 0) {
+            collectFlowItemOutputs(true);
+        } else if (remainingMain > 0L && safeHasOutputItemContents(machine)) {
             int want = (int) Math.min(Integer.MAX_VALUE, remainingMain);
             int got = safeTakeOutput(machine, recipe.output(), want);
             if (got > 0) {
@@ -2419,6 +3235,7 @@ public final class ProcessingEngine {
                 outputTakenUnits += got;
                 runOutputTaken += got;
                 pendingMainUnits += got;
+                flowResultArrived();
             }
         }
         boolean busy = safeBusy(machine);
@@ -2452,7 +3269,7 @@ public final class ProcessingEngine {
         } else if (!foreignReport.isEmpty()) {
             foreignReport = "";
         }
-        boolean outputsComplete = outputTakenUnits >= expectedMain;
+        boolean outputsComplete = mainOutputsTaken(runsSent);
         if (outputsComplete && !working) {
             phase = Phase.CLEANUP;
             status = Status.PULLING;
@@ -2521,7 +3338,7 @@ public final class ProcessingEngine {
             }
         }
         if (safeHasOutputItemContents(target)) {
-            long mainRemaining = Math.max(0L, runsSent * (long) recipe.outputCount() - outputTakenUnits);
+            long mainRemaining = remainingMainUnits(runsSent);
             for (Map.Entry<ItemKey, Integer> entry : safeOutputContents(target).entrySet()) {
                 ItemKey key = entry.getKey();
                 Integer value = entry.getValue();
@@ -2613,8 +3430,7 @@ public final class ProcessingEngine {
             foreignReport = "";
         }
 
-        long expectedMain = runsSent * (long) recipe.outputCount();
-        boolean outputsComplete = outputTakenUnits >= expectedMain;
+        boolean outputsComplete = mainOutputsTaken(runsSent);
 
         if (outputsComplete && !working) {
             phase = Phase.CLEANUP;
@@ -2764,50 +3580,55 @@ public final class ProcessingEngine {
         if (target == null || recipe == null) {
             return;
         }
-        long expectedMain = runsSent * (long) recipe.outputCount();
-        long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
-        if (remainingMain > 0L && safeHasOutputItemContents(target)) {
-            int want = (int) Math.min(Integer.MAX_VALUE, remainingMain);
-            int got = safeTakeOutput(target, recipe.output(), want);
-            if (got > 0) {
-                addPending(recipe.output(), got);
-                outputTakenUnits += got;
-                runOutputTaken += got;
-                if (creditMain) {
-                    pendingMainUnits += got;
+        long expectedMain = expectedMainUnits(runsSent);
+        if (flowRouted() && flow().resultFrom() > 0) {
+            collectFlowItemOutputs(creditMain);
+        } else {
+            long remainingMain = remainingMainUnits(runsSent);
+            if (remainingMain > 0L && safeHasOutputItemContents(target)) {
+                int want = (int) Math.min(Integer.MAX_VALUE, remainingMain);
+                int got = safeTakeOutput(target, recipe.output(), want);
+                if (got > 0) {
+                    addPending(recipe.output(), got);
+                    outputTakenUnits += got;
+                    runOutputTaken += got;
+                    if (creditMain) {
+                        pendingMainUnits += got;
+                    }
+                    flowResultArrived();
                 }
             }
-        }
-        if (!recipe.byproducts()
-            .isEmpty() && safeHasOutputItemContents(target)) {
-            Map<ItemKey, Integer> outputs = safeOutputContents(target);
-            for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
-                ItemKey key = entry.getKey();
-                Integer value = entry.getValue();
-                if (key == null || value == null
-                    || value.intValue() <= 0
-                    || (key.equals(recipe.output()) && outputTakenUnits < expectedMain)) {
-                    continue;
-                }
-                long limit = byproductLimit(key);
-                long haveTaken = collectedByproducts.get(key) == null ? 0L
-                    : collectedByproducts.get(key)
-                        .longValue();
-                long remaining = limit - haveTaken;
-                if (remaining <= 0L) {
-                    continue;
-                }
-                int want = (int) Math.min(value.intValue(), Math.min(Integer.MAX_VALUE, remaining));
-                int got = safeTakeOutput(target, key, want);
-                if (got > 0) {
-                    addPending(key, got);
-                    collectedByproducts.put(
-                        key,
-                        Long.valueOf(
-                            (collectedByproducts.get(key) == null ? 0L
-                                : collectedByproducts.get(key)
-                                    .longValue())
-                                + got));
+            if (!recipe.byproducts()
+                .isEmpty() && safeHasOutputItemContents(target)) {
+                Map<ItemKey, Integer> outputs = safeOutputContents(target);
+                for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
+                    ItemKey key = entry.getKey();
+                    Integer value = entry.getValue();
+                    if (key == null || value == null
+                        || value.intValue() <= 0
+                        || (key.equals(recipe.output()) && outputTakenUnits < expectedMain)) {
+                        continue;
+                    }
+                    long limit = byproductLimit(key);
+                    long haveTaken = collectedByproducts.get(key) == null ? 0L
+                        : collectedByproducts.get(key)
+                            .longValue();
+                    long remaining = limit - haveTaken;
+                    if (remaining <= 0L) {
+                        continue;
+                    }
+                    int want = (int) Math.min(value.intValue(), Math.min(Integer.MAX_VALUE, remaining));
+                    int got = safeTakeOutput(target, key, want);
+                    if (got > 0) {
+                        addPending(key, got);
+                        collectedByproducts.put(
+                            key,
+                            Long.valueOf(
+                                (collectedByproducts.get(key) == null ? 0L
+                                    : collectedByproducts.get(key)
+                                        .longValue())
+                                    + got));
+                    }
                 }
             }
         }
@@ -2836,6 +3657,9 @@ public final class ProcessingEngine {
                 int got = safeTakeOutputFluid(target, key, want);
                 if (got > 0) {
                     addPendingFluid(key, got);
+                    if (recipe.fluidOnly() && key.equals(recipe.mainFluid())) {
+                        pendingMainFluidUnits += got;
+                    }
                     collectedFluidOutputs.put(
                         key,
                         Long.valueOf(
@@ -2844,6 +3668,82 @@ public final class ProcessingEngine {
                                     .longValue())
                                 + got));
                 }
+            }
+        }
+    }
+
+    private void collectFlowItemOutputs(boolean creditMain) {
+        RecipeFlow flow = flow();
+        if (flow == null || flow.resultFrom() <= 0) {
+            return;
+        }
+        int port = flow.resultFrom() - 1;
+        long expectedMain = runsSent * (long) recipe.outputCount();
+        long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
+        if (remainingMain > 0L) {
+            FlowHost.ItemStackHolder holder = flowHost
+                .extractPortItem(port, recipe.output(), (int) Math.min(Integer.MAX_VALUE, remainingMain), false);
+            int got = holder == null ? 0 : holder.count();
+            if (got > 0) {
+                addPending(recipe.output(), got);
+                outputTakenUnits += got;
+                runOutputTaken += got;
+                if (creditMain) {
+                    pendingMainUnits += got;
+                }
+                flowResultArrived();
+            }
+        }
+        for (RecipeByproduct byproduct : recipe.byproducts()) {
+            if (byproduct == null || byproduct.item() == null) {
+                continue;
+            }
+            ItemKey key = byproduct.item();
+            long limit = byproductLimit(key);
+            long haveTaken = collectedByproducts.get(key) == null ? 0L
+                : collectedByproducts.get(key)
+                    .longValue();
+            long remaining = limit - haveTaken;
+            if (remaining <= 0L) {
+                continue;
+            }
+            FlowHost.ItemStackHolder holder = flowHost
+                .extractPortItem(port, key, (int) Math.min(Integer.MAX_VALUE, remaining), false);
+            int got = holder == null ? 0 : holder.count();
+            if (got > 0) {
+                addPending(key, got);
+                collectedByproducts.put(
+                    key,
+                    Long.valueOf(
+                        (collectedByproducts.get(key) == null ? 0L
+                            : collectedByproducts.get(key)
+                                .longValue())
+                            + got));
+            }
+        }
+        for (RecipeFluid fluid : recipe.fluidOutputs()) {
+            if (fluid == null || fluid.fluid() == null) {
+                continue;
+            }
+            FluidKey key = fluid.fluid();
+            long limit = fluidOutputLimit(key);
+            long haveTaken = collectedFluidOutputs.get(key) == null ? 0L
+                : collectedFluidOutputs.get(key)
+                    .longValue();
+            long remaining = limit - haveTaken;
+            if (remaining <= 0L) {
+                continue;
+            }
+            int drained = flowHost.drainPortFluid(port, key, (int) Math.min(Integer.MAX_VALUE, remaining), false);
+            if (drained > 0) {
+                addPendingFluid(key, drained);
+                collectedFluidOutputs.put(
+                    key,
+                    Long.valueOf(
+                        (collectedFluidOutputs.get(key) == null ? 0L
+                            : collectedFluidOutputs.get(key)
+                                .longValue())
+                            + drained));
             }
         }
     }
@@ -2914,7 +3814,7 @@ public final class ProcessingEngine {
             }
         }
 
-        boolean finalBatch = runsSent >= runsPlanned && outputTakenUnits >= runsPlanned * (long) recipe.outputCount();
+        boolean finalBatch = runsSent >= runsPlanned && mainOutputsTaken(runsPlanned) && flowStaged.isEmpty();
         if (finalBatch && machine != null && !returnInsertedRealCircuits(machine)) {
             status = Status.RETURNING;
             return;
@@ -2934,9 +3834,12 @@ public final class ProcessingEngine {
                     return;
                 }
             }
+        if (finalBatch) {
+            recoverFlowOwned();
+        }
         if (!flushPending()) {
             status = Status.STORAGE_FULL;
-            message = "";
+            message = storageFullMessage();
             return;
         }
         syncCreditedRuns();
@@ -2964,7 +3867,11 @@ public final class ProcessingEngine {
         if (ownedInputs.isEmpty() && ownedFluids.isEmpty()) {
             return;
         }
-        long runs = runsSent - outputTakenUnits / Math.max(1, recipe.outputCount());
+        long perRun = mainUnitsPerRun();
+        if (perRun <= 0L) {
+            return;
+        }
+        long runs = runsSent - mainUnitsTaken() / perRun;
         for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
             .entrySet()) {
             Long owned = ownedInputs.get(entry.getKey());
@@ -3441,7 +4348,28 @@ public final class ProcessingEngine {
     }
 
     private void syncCreditedRuns() {
-        if (recipe == null || recipe.outputCount() <= 0) {
+        if (recipe == null) {
+            return;
+        }
+        if (recipe.fluidOnly()) {
+            long perRun = recipe.mainFluidAmount();
+            if (perRun <= 0L) {
+                return;
+            }
+            long done = fluidOutputFlushedUnits / perRun;
+            if (done > runsPlanned) {
+                done = runsPlanned;
+            }
+            if (done < 0L) {
+                done = 0L;
+            }
+            runsDone = done;
+            totalOutput = fluidOutputFlushedUnits;
+            seedsTaken = 0L;
+            delivered = fluidOutputFlushedUnits;
+            return;
+        }
+        if (recipe.outputCount() <= 0) {
             return;
         }
         long done = outputFlushedUnits / recipe.outputCount();
@@ -3539,7 +4467,7 @@ public final class ProcessingEngine {
         }
         if (safeHasOutputItemContents(target)) {
             Map<ItemKey, Integer> outputs = safeOutputContents(target);
-            long mainRemaining = Math.max(0L, runsSent * (long) recipe.outputCount() - outputTakenUnits);
+            long mainRemaining = remainingMainUnits(runsSent);
             for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
                 ItemKey key = entry.getKey();
                 Integer value = entry.getValue();
@@ -4144,6 +5072,7 @@ public final class ProcessingEngine {
     // ---------------------------------------------------------------------------------------------
 
     private void tickStopping() {
+        recoverFlowOwned();
         if (machine != null) {
             boolean available = safeAvailable(machine);
             if (available) {
@@ -4166,6 +5095,7 @@ public final class ProcessingEngine {
         }
         if (!flushPending()) {
             status = Status.STORAGE_FULL;
+            message = storageFullMessage();
             return;
         }
         syncCreditedRuns();
@@ -4308,6 +5238,13 @@ public final class ProcessingEngine {
         pendingReturns.put(key, Long.valueOf(updated));
     }
 
+    private String storageFullMessage() {
+        if (!pendingFluidReturns.isEmpty()) {
+            return Localized.key("scc_processing.msg.waiting_fluid_room");
+        }
+        return "";
+    }
+
     private void addPendingFluid(FluidKey key, long amount) {
         if (key == null || amount <= 0L) {
             return;
@@ -4315,6 +5252,47 @@ public final class ProcessingEngine {
         Long current = pendingFluidReturns.get(key);
         long updated = (current == null ? 0L : current.longValue()) + amount;
         pendingFluidReturns.put(key, Long.valueOf(updated));
+    }
+
+    /**
+     * Pushes pending fluid returns into the given store; removes only what was accepted.
+     * Used when the own fluid store is unavailable (for example while breaking the block).
+     */
+    public void flushPendingFluidsTo(FluidStore sink) {
+        if (pendingFluidReturns.isEmpty() || sink == null) {
+            return;
+        }
+        for (FluidKey key : new ArrayList<FluidKey>(pendingFluidReturns.keySet())) {
+            Long value = pendingFluidReturns.get(key);
+            long remaining = value == null ? 0L : value.longValue();
+            if (remaining <= 0L) {
+                pendingFluidReturns.remove(key);
+                continue;
+            }
+            try {
+                long filled = sink.fill(key, remaining, false);
+                long moved = Math.max(0L, Math.min(remaining, filled));
+                remaining -= moved;
+                if (moved > 0L && recipe != null
+                    && recipe.fluidOnly()
+                    && key.equals(recipe.mainFluid())
+                    && pendingMainFluidUnits > 0L) {
+                    long credited = Math.min(moved, pendingMainFluidUnits);
+                    pendingMainFluidUnits -= credited;
+                    fluidOutputFlushedUnits += credited;
+                }
+            } catch (Throwable ignored) {
+                // storage unavailable: keep the rest for the next tick
+            }
+            if (remaining > 0L) {
+                pendingFluidReturns.put(key, Long.valueOf(remaining));
+            } else {
+                pendingFluidReturns.remove(key);
+            }
+        }
+        if (pendingReturns.isEmpty() && pendingFluidReturns.isEmpty()) {
+            syncCreditedRuns();
+        }
     }
 
     /** Tries to put all pending items and fluids back into storage; false while something remains. */
@@ -4340,6 +5318,7 @@ public final class ProcessingEngine {
                     try {
                         left = storage.insert(offered, false);
                     } catch (Throwable ignored) {
+                        SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                         left = offered;
                     }
                     int leftCount = left == null ? 0 : Math.max(0, left.stackSize);
@@ -4382,6 +5361,7 @@ public final class ProcessingEngine {
                 try {
                     left = storage.insert(offered, false);
                 } catch (Throwable ignored) {
+                    SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                     left = offered;
                 }
                 int leftCount = left == null ? 0 : Math.max(0, left.stackSize);
@@ -4413,7 +5393,16 @@ public final class ProcessingEngine {
                 long filled = fluidStore.fill(key, remaining, false);
                 long moved = Math.max(0L, Math.min(remaining, filled));
                 remaining -= moved;
+                if (moved > 0L && recipe != null
+                    && recipe.fluidOnly()
+                    && key.equals(recipe.mainFluid())
+                    && pendingMainFluidUnits > 0L) {
+                    long credited = Math.min(moved, pendingMainFluidUnits);
+                    pendingMainFluidUnits -= credited;
+                    fluidOutputFlushedUnits += credited;
+                }
             } catch (Throwable ignored) {
+                SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
                 // storage unavailable: keep the rest for the next tick
             }
             if (remaining > 0L) {
@@ -4436,6 +5425,7 @@ public final class ProcessingEngine {
         try {
             return storage.extract(key, amount, false);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -4448,6 +5438,7 @@ public final class ProcessingEngine {
             long drained = fluidStore.drain(key, amount, false);
             return Math.max(0L, Math.min(amount, drained));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0L;
         }
     }
@@ -4459,6 +5450,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0L, storage.count(key));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0L;
         }
     }
@@ -4488,6 +5480,8 @@ public final class ProcessingEngine {
         tag.setLong("outputTakenUnits", outputTakenUnits);
         tag.setLong("outputFlushedUnits", outputFlushedUnits);
         tag.setLong("pendingMainUnits", pendingMainUnits);
+        tag.setLong("pendingMainFluidUnits", pendingMainFluidUnits);
+        tag.setLong("fluidOutputFlushedUnits", fluidOutputFlushedUnits);
         tag.setString("foreignReport", foreignReport == null ? "" : foreignReport);
         tag.setString("ownerKey", ownerKey == null ? "" : ownerKey);
         tag.setTag("pendingReturns", RecipeNbt.writeMap(pendingReturns));
@@ -4554,6 +5548,72 @@ public final class ProcessingEngine {
         if (machineX != Integer.MIN_VALUE) {
             tag.setIntArray("machinePlace", new int[] { machineX, machineY, machineZ });
         }
+        NBTTagList stagedList = new NBTTagList();
+        for (StagedItem staged : flowStaged) {
+            if (staged == null || staged.key == null || staged.count <= 0) {
+                continue;
+            }
+            NBTTagCompound one = new NBTTagCompound();
+            one.setTag("key", RecipeNbt.writeKey(staged.key));
+            one.setInteger("count", staged.count);
+            one.setInteger("t", staged.route.target());
+            one.setInteger("s", staged.route.slot());
+            one.setInteger("w", staged.route.wave());
+            stagedList.appendTag(one);
+        }
+        if (stagedList.tagCount() > 0) {
+            tag.setTag("flowStaged", stagedList);
+        }
+        NBTTagList portItems = new NBTTagList();
+        for (Map.Entry<Integer, Map<ItemKey, Long>> port : ownedPortItems.entrySet()) {
+            for (Map.Entry<ItemKey, Long> entry : port.getValue()
+                .entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue()
+                        .longValue() <= 0L) {
+                    continue;
+                }
+                NBTTagCompound one = new NBTTagCompound();
+                one.setInteger(
+                    "port",
+                    port.getKey()
+                        .intValue());
+                one.setTag("key", RecipeNbt.writeKey(entry.getKey()));
+                one.setLong(
+                    "count",
+                    entry.getValue()
+                        .longValue());
+                portItems.appendTag(one);
+            }
+        }
+        if (portItems.tagCount() > 0) {
+            tag.setTag("flowPortItems", portItems);
+        }
+        NBTTagList portFluids = new NBTTagList();
+        for (Map.Entry<Integer, Map<FluidKey, Long>> port : ownedPortFluids.entrySet()) {
+            for (Map.Entry<FluidKey, Long> entry : port.getValue()
+                .entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue()
+                        .longValue() <= 0L) {
+                    continue;
+                }
+                NBTTagCompound one = new NBTTagCompound();
+                one.setInteger(
+                    "port",
+                    port.getKey()
+                        .intValue());
+                one.setTag("fluid", RecipeNbt.writeFluidKey(entry.getKey()));
+                one.setLong(
+                    "count",
+                    entry.getValue()
+                        .longValue());
+                portFluids.appendTag(one);
+            }
+        }
+        if (portFluids.tagCount() > 0) {
+            tag.setTag("flowPortFluids", portFluids);
+        }
         return tag;
     }
 
@@ -4576,6 +5636,8 @@ public final class ProcessingEngine {
         outputTakenUnits = tag.getLong("outputTakenUnits");
         outputFlushedUnits = tag.getLong("outputFlushedUnits");
         pendingMainUnits = tag.getLong("pendingMainUnits");
+        pendingMainFluidUnits = tag.getLong("pendingMainFluidUnits");
+        fluidOutputFlushedUnits = tag.getLong("fluidOutputFlushedUnits");
         runOutputTaken = tag.getLong("runOutputTaken");
         foreignReport = tag.getString("foreignReport");
         String key = tag.getString("ownerKey");
@@ -4713,6 +5775,59 @@ public final class ProcessingEngine {
         lastProgress = -1;
         progressSameTicks = 0;
         lastStallReason = "";
+        flowStaged.clear();
+        NBTTagList stagedList = tag.getTagList("flowStaged", 10);
+        for (int i = 0; i < stagedList.tagCount() && i < 4096; i++) {
+            NBTTagCompound one = stagedList.getCompoundTagAt(i);
+            if (one == null) {
+                continue;
+            }
+            ItemKey stagedKey = RecipeNbt.readKey(one.getCompoundTag("key"));
+            int count = one.getInteger("count");
+            if (stagedKey != null && count > 0) {
+                flowStaged.add(
+                    new StagedItem(
+                        stagedKey,
+                        count,
+                        new RecipeFlow.Route(one.getInteger("t"), one.getInteger("s"), one.getInteger("w"))));
+            }
+        }
+        ownedPortItems.clear();
+        NBTTagList portItems = tag.getTagList("flowPortItems", 10);
+        for (int i = 0; i < portItems.tagCount() && i < 4096; i++) {
+            NBTTagCompound one = portItems.getCompoundTagAt(i);
+            ItemKey portItemKey = RecipeNbt.readKey(one.getCompoundTag("key"));
+            long count = one.getLong("count");
+            if (portItemKey == null || count <= 0L) {
+                continue;
+            }
+            Integer port = Integer.valueOf(Math.max(0, one.getInteger("port")));
+            Map<ItemKey, Long> map = ownedPortItems.get(port);
+            if (map == null) {
+                map = new LinkedHashMap<ItemKey, Long>();
+                ownedPortItems.put(port, map);
+            }
+            Long current = map.get(portItemKey);
+            map.put(portItemKey, Long.valueOf((current == null ? 0L : current.longValue()) + count));
+        }
+        ownedPortFluids.clear();
+        NBTTagList portFluids = tag.getTagList("flowPortFluids", 10);
+        for (int i = 0; i < portFluids.tagCount() && i < 4096; i++) {
+            NBTTagCompound one = portFluids.getCompoundTagAt(i);
+            FluidKey portFluidKey = RecipeNbt.readFluidKey(one.getCompoundTag("fluid"));
+            long count = one.getLong("count");
+            if (portFluidKey == null || count <= 0L) {
+                continue;
+            }
+            Integer port = Integer.valueOf(Math.max(0, one.getInteger("port")));
+            Map<FluidKey, Long> map = ownedPortFluids.get(port);
+            if (map == null) {
+                map = new LinkedHashMap<FluidKey, Long>();
+                ownedPortFluids.put(port, map);
+            }
+            Long current = map.get(portFluidKey);
+            map.put(portFluidKey, Long.valueOf((current == null ? 0L : current.longValue()) + count));
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -4739,6 +5854,7 @@ public final class ProcessingEngine {
         try {
             machine.release(ownerKey);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // foreign machine
         }
         machine = null;
@@ -4829,6 +5945,7 @@ public final class ProcessingEngine {
         try {
             return target.id() == null ? "" : target.id();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return "";
         }
     }
@@ -4837,6 +5954,7 @@ public final class ProcessingEngine {
         try {
             return target.machineIdentity();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return target;
         }
     }
@@ -4845,6 +5963,7 @@ public final class ProcessingEngine {
         try {
             return target.salvageAfterGone();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4855,6 +5974,7 @@ public final class ProcessingEngine {
             int size = stack.getMaxStackSize();
             return size > 0 ? size : 64;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 64;
         }
     }
@@ -4863,6 +5983,7 @@ public final class ProcessingEngine {
         try {
             return StructuredTarget.matches(recipe, target);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4871,6 +5992,7 @@ public final class ProcessingEngine {
         try {
             return target.available();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4879,6 +6001,7 @@ public final class ProcessingEngine {
         try {
             return target.busy();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return true;
         }
     }
@@ -4887,6 +6010,7 @@ public final class ProcessingEngine {
         try {
             return target.recognised();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4895,6 +6019,7 @@ public final class ProcessingEngine {
         try {
             return target.running();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4903,6 +6028,7 @@ public final class ProcessingEngine {
         try {
             return target.progress();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return -1;
         }
     }
@@ -4913,6 +6039,7 @@ public final class ProcessingEngine {
             return reason == null || reason.trim()
                 .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -4921,6 +6048,7 @@ public final class ProcessingEngine {
         try {
             return target.owner();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -4929,6 +6057,7 @@ public final class ProcessingEngine {
         try {
             return target.claim(ownerKey);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -4937,6 +6066,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, target.countTool(key));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -4945,6 +6075,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.insertTool(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -4953,6 +6084,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.takeTool(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -4961,6 +6093,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, target.countIngredient(key));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -4969,6 +6102,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.insertIngredient(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -4977,6 +6111,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.takeIngredient(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -4986,6 +6121,7 @@ public final class ProcessingEngine {
             Map<ItemKey, Integer> map = target.outputContents();
             return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -4994,6 +6130,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.takeOutput(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5002,6 +6139,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, target.countFluid(key));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5010,6 +6148,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(amount, target.insertFluid(key, amount)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5018,6 +6157,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(amount, target.takeFluid(key, amount)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5027,6 +6167,7 @@ public final class ProcessingEngine {
             Map<ItemKey, Integer> map = target.inputContents();
             return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -5036,6 +6177,7 @@ public final class ProcessingEngine {
             Map<ItemKey, Integer> map = target.storedItemContents();
             return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -5044,6 +6186,7 @@ public final class ProcessingEngine {
         try {
             return target != null && target.hasStoredItemContents();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5052,6 +6195,7 @@ public final class ProcessingEngine {
         try {
             return target != null && target.hasInputFluidContents();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5060,6 +6204,7 @@ public final class ProcessingEngine {
         try {
             return target != null && target.hasOutputItemContents();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5068,6 +6213,7 @@ public final class ProcessingEngine {
         try {
             return target != null && target.hasOutputFluidContents();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5077,6 +6223,7 @@ public final class ProcessingEngine {
             Map<FluidKey, Integer> map = target.inputFluids();
             return map == null ? Collections.<FluidKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -5086,6 +6233,7 @@ public final class ProcessingEngine {
             Map<FluidKey, Integer> map = target.outputFluids();
             return map == null ? Collections.<FluidKey, Integer>emptyMap() : map;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
@@ -5097,6 +6245,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(amount, target.takeOutputFluid(key, amount)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5107,6 +6256,7 @@ public final class ProcessingEngine {
             return reason == null || reason.trim()
                 .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return "Cannot prepare machine: " + ignored.getClass()
                 .getSimpleName();
         }
@@ -5116,6 +6266,7 @@ public final class ProcessingEngine {
         try {
             return target.selectableCircuit();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5124,6 +6275,7 @@ public final class ProcessingEngine {
         try {
             return target.selectedCircuit();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -5132,6 +6284,7 @@ public final class ProcessingEngine {
         try {
             return target.acceptsGhostCircuit(key);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5140,6 +6293,7 @@ public final class ProcessingEngine {
         try {
             return target.selectGhostCircuit(key);
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5148,6 +6302,7 @@ public final class ProcessingEngine {
         try {
             return target.hasSpecialSlot();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
         }
     }
@@ -5156,6 +6311,7 @@ public final class ProcessingEngine {
         try {
             return target.specialSlotItem();
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -5164,6 +6320,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.insertSpecialItem(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5172,6 +6329,7 @@ public final class ProcessingEngine {
         try {
             return Math.max(0, Math.min(count, target.takeSpecialItem(key, count)));
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
         }
     }
@@ -5182,6 +6340,7 @@ public final class ProcessingEngine {
             return reason == null || reason.trim()
                 .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return null;
         }
     }
@@ -5205,6 +6364,7 @@ public final class ProcessingEngine {
                 return name;
             }
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // fall through
         }
         try {
@@ -5215,6 +6375,7 @@ public final class ProcessingEngine {
                 return name;
             }
         } catch (Throwable ignored) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             // fall through
         }
         return key.toString();

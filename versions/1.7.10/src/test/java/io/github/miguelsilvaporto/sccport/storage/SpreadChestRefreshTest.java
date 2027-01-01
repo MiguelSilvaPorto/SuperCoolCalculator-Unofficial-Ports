@@ -32,6 +32,22 @@ class SpreadChestRefreshTest {
         assertTrue(fresh, "128 chests fit into one click");
     }
 
+    /** A trial while the chests are still being read once counted the same items twice: "half of 15" was all 15. */
+    @Test
+    void aTrialWhileTheNetworkRefreshesCountsNothingTwice() {
+        SpreadChestFixture fixture = SpreadChestFixture.logsToPlanks(128);
+        ItemKey logKey = ItemKey.of(new ItemStack(fixture.log, 1));
+        long stock = 10L * 128;
+        boolean refreshing = false;
+        for (int turn = 0; turn < 40; turn++) {
+            fixture.view.list();
+            refreshing |= fixture.view.isRefreshing();
+            ItemStack trial = fixture.view.extractFresh(logKey, 5000, true);
+            assertEquals(stock, trial.stackSize, "turn " + turn);
+        }
+        assertTrue(refreshing, "the test must meet a refreshing network");
+    }
+
     @Test
     void outsideChangesIn128512And2000ChestsAreSeenWithinBoundedTicks() {
         int[] chestCounts = { 128, 512, 2000 };

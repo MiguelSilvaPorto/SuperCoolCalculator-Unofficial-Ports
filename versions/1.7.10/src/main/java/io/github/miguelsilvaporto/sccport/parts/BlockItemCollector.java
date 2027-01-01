@@ -141,8 +141,7 @@ public class BlockItemCollector extends SettingsBlockContainer {
         float hitY, float hitZ) {
         if (player == null || world == null
             || player.isSneaking()
-            || NetworkBlocks.placesPart(player)
-            || player.getCurrentEquippedItem() != null) {
+            || NetworkBlocks.placesPart(player)) {
             return false;
         }
         if (world.isRemote) {

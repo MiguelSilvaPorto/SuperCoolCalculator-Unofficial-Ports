@@ -84,9 +84,26 @@ class TerminalClicksTest {
         many.put(1, stack(item, 36));
         ItemStack manyCursor = TerminalClicks
             .apply(storage(many), player, null, TerminalClick.storage(TerminalClick.BUTTON_RIGHT, false, key(item, 0)));
-        assertStackEquals(stack(item, 32), manyCursor);
-        assertStackEquals(stack(item, 32), many.getStackInSlot(0));
-        assertStackEquals(stack(item, 36), many.getStackInSlot(1));
+        assertStackEquals(stack(item, 50), manyCursor);
+        assertEquals(50, many.getStackInSlot(0).stackSize + many.getStackInSlot(1).stackSize);
+
+        for (int stock = 1; stock <= 300; stock++) {
+            TestInventory chest = new TestInventory(6);
+            for (int slot = 0, left = stock; left > 0; slot++, left -= 64) {
+                chest.put(slot, stack(item, Math.min(64, left)));
+            }
+            ItemStack taken = TerminalClicks.apply(
+                storage(chest),
+                player,
+                null,
+                TerminalClick.storage(TerminalClick.BUTTON_RIGHT, false, key(item, 0)));
+            assertEquals(Math.min(64, (stock + 1) / 2), taken.stackSize, "half of " + stock);
+            int rest = 0;
+            for (int slot = 0; slot < 6; slot++) {
+                rest += chest.getStackInSlot(slot) == null ? 0 : chest.getStackInSlot(slot).stackSize;
+            }
+            assertEquals(stock - taken.stackSize, rest, "left of " + stock);
+        }
     }
 
     @Test

@@ -22,8 +22,10 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.structure.StructureBuilder;
 import io.github.miguelsilvaporto.sccport.structure.StructureHintText;
 import io.github.miguelsilvaporto.sccport.structure.StructureKind;
+import io.github.miguelsilvaporto.sccport.structure.StructurePartKind;
 import io.github.miguelsilvaporto.sccport.structure.StructureSurvey;
 
 /**
@@ -91,16 +93,21 @@ public final class StructureHintHud {
             cachedTitle = StructureHintText.title(kind, size, survey);
             cachedMissing = StructureHintText.missingLine(survey);
         }
-        draw(event, minecraft.fontRenderer, cachedTitle, cachedMissing);
+        StructurePartKind part = StructureBuilder.part(kind, size, held.getItem());
+        String build = part == null || survey.missingCount(part) == 0 ? null
+            : StructureHintText.tr("scc.hud.structure.build", "Hold right-click here: the parts go to their places");
+        draw(event, minecraft.fontRenderer, cachedTitle, cachedMissing, build);
     }
 
-    private static void draw(RenderGameOverlayEvent.Post event, FontRenderer font, String title, String missing) {
+    private static void draw(RenderGameOverlayEvent.Post event, FontRenderer font, String title, String missing,
+        String build) {
         if (font == null) {
             return;
         }
         int titleWidth = title == null ? 0 : font.getStringWidth(title);
         int width = Math.max(titleWidth, font.getStringWidth(missing));
-        int lines = title == null ? 1 : 2;
+        width = Math.max(width, build == null ? 0 : font.getStringWidth(build));
+        int lines = (title == null ? 1 : 2) + (build == null ? 0 : 1);
         int scaledWidth = event.resolution.getScaledWidth();
         int scaledHeight = event.resolution.getScaledHeight();
         int x = (scaledWidth - width) / 2;
@@ -128,6 +135,9 @@ public final class StructureHintHud {
                 lineY += 10;
             }
             font.drawStringWithShadow(missing, x, lineY, 0xE6F7FF);
+            if (build != null) {
+                font.drawStringWithShadow(build, x, lineY + 10, 0x7DE08A);
+            }
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();

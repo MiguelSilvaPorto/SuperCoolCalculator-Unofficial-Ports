@@ -11,6 +11,7 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -103,7 +104,7 @@ public final class TerminalFluidClickHandler implements IMessageHandler<Terminal
             }
             player.inventory.setItemStack(outcome.getCursor());
             if (outcome.getMessageKey() != null) {
-                player.addChatMessage(new ChatComponentTranslation(outcome.getMessageKey()));
+                SccNotices.actionBar(player, new ChatComponentTranslation(outcome.getMessageKey()));
             }
             if (outcome.getSound() == TerminalFluidClicks.Sound.STORED) {
                 TerminalSounds.itemStored(player);

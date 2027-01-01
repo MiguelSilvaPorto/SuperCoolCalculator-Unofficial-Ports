@@ -158,7 +158,7 @@ class OrderDialogModelTest {
             assertTrue(button.getX() + button.getWidth() <= model.getX() + model.getWidth(), button.getId());
             assertTrue(button.getY() + button.getHeight() <= model.getY() + model.getHeight(), button.getId());
         }
-        assertEquals("preset:1", model.buttonAt(model.getX() + 8 + 2, model.getY() + 30 + 2));
+        assertEquals("preset:1", model.buttonAt(model.getX() + 8 + 2, model.getY() + OrderDialogModel.PRESET_Y + 2));
         assertEquals("confirm", model.buttonAt(model.getX() + 10, model.getY() + model.getHeight() - 20));
         assertEquals("cancel", model.buttonAt(model.getX() + 110, model.getY() + model.getHeight() - 20));
     }
@@ -194,6 +194,45 @@ class OrderDialogModelTest {
         assertTrue(model.canConfirm());
         assertEquals(5, model.previewAmount());
         assertEquals("5", model.getAmountText());
+    }
+
+    @Test
+    void longPlanShowsStillWorkingAfterOneSecond() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 0L, 1000L, 427, 240);
+        model.tick(1250L);
+        assertEquals(single("plan"), actions.calls);
+        assertTrue(model.isWaitingForPlan());
+        assertFalse(model.isWaitingLong(2249L), "999 ms is not yet long");
+        assertTrue(model.isWaitingLong(2250L), "one second after asking the dialog says it still works");
+        int nonce = actions.lastNonce;
+        model.onPlan(possible(key, 1, nonce));
+        assertFalse(model.isWaitingLong(5000L), "an answered plan is no longer working");
+        model.paste("2");
+        model.tick(3250L);
+        assertEquals(1, actions.calls.size(), "editing starts a fresh preview delay");
+        model.tick(3500L);
+        assertEquals(2, actions.calls.size());
+        assertFalse(model.isWaitingLong(4499L));
+        assertTrue(model.isWaitingLong(4500L));
+        model.close();
+        assertFalse(model.isWaitingLong(9000L), "closing the dialog ends the wait");
+    }
+
+    @Test
+    void longMaxRequestAlsoShowsStillWorkingAfterOneSecond() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 0L, 1000L, 427, 240);
+        model.pressButton("max");
+        assertEquals(single("max"), actions.calls);
+        int maxNonce = actions.lastNonce;
+        model.tick(2000L);
+        assertFalse(model.isWaitingLong(2999L));
+        assertTrue(model.isWaitingLong(3000L));
+        model.onPlan(OrderPlanData.maxAnswer(maxNonce, key, 42, null));
+        assertFalse(model.isWaitingLong(9000L));
     }
 
     @Test
@@ -288,7 +327,7 @@ class OrderDialogModelTest {
         Recorder actions = new Recorder();
         OrderDialogModel model = new OrderDialogModel(actions);
         model.open(key, 0L, 1000L, 427, 240);
-        model.click(model.getX() + 175, model.getY() + 35, 0);
+        model.click(model.getX() + 175, model.getY() + OrderDialogModel.PRESET_Y + 5, 0);
         assertEquals(single("max"), actions.calls);
         int maxNonce = actions.lastNonce;
         assertTrue(maxNonce != 0);
@@ -302,7 +341,7 @@ class OrderDialogModelTest {
 
         OrderDialogModel none = new OrderDialogModel(actions);
         none.open(key, 0L, 5000L, 427, 240);
-        none.click(none.getX() + 175, none.getY() + 35, 0);
+        none.click(none.getX() + 175, none.getY() + OrderDialogModel.PRESET_Y + 5, 0);
         int noneNonce = actions.lastNonce;
         none.onPlan(OrderPlanData.maxAnswer(noneNonce, key, 0, OrderKeys.REASON_MISSING));
         assertEquals(OrderKeys.REASON_MISSING, none.getMaxErrorKey());
@@ -530,6 +569,27 @@ class OrderDialogModelTest {
         model.tick(1250L);
         assertEquals(2, actions.calls.size());
         assertTrue(actions.lastNonce != planNonce);
+    }
+
+    @Test
+    void confirmDuringBusyPlanWaitsForTheNextPlanInsteadOfLosingTheOrder() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 8L, 1000L, 427, 240);
+        model.tick(1250L);
+        assertTrue(actions.calls.contains("plan"));
+        int firstNonce = actions.lastNonce;
+        model.onPlan(OrderPlanData.busy(firstNonce, key, 8));
+        assertFalse(model.confirm(), "a rate-limited plan cannot order yet");
+        assertTrue(model.isConfirmWhenReady(), "the confirm click waits for the next plan");
+        actions.calls.clear();
+        model.tick(3000L);
+        assertTrue(actions.calls.contains("plan"), "the waiting dialog asks for the plan again later");
+        int retryNonce = actions.lastNonce;
+        model.onPlan(possible(key, 8, retryNonce));
+        assertTrue(actions.calls.contains("order"), "the waiting confirm places the order once the plan is ready");
+        assertEquals(8, actions.lastAmount);
+        assertFalse(model.isOpen());
     }
 
     @Test

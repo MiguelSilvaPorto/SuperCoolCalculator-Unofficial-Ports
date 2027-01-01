@@ -11,7 +11,6 @@ import java.util.List;
 
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
@@ -367,13 +366,6 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
         return fallback == null ? "?" : fallback;
     }
 
-    private static String itemEntry(Item item) {
-        if (item == null) {
-            return null;
-        }
-        String name = Item.itemRegistry.getNameForObject(item);
-        return name == null ? null : "i:" + name;
-    }
 
     private int templateAt(int mouseX, int mouseY) {
         int y = guiTop + TEMPLATE_Y;
@@ -423,9 +415,11 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
             if (mouseButton == 0) {
                 ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
                 if (carried == null || carried.stackSize <= 0 || carried.getItem() == null) {
+                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick
+                        .open(this, stack -> setEntryClient(slot, io.github.miguelsilvaporto.sccport.storage.ItemFilter.chosenEntry(stack)));
                     return;
                 }
-                String entry = itemEntry(carried.getItem());
+                String entry = io.github.miguelsilvaporto.sccport.storage.ItemFilter.chosenEntry(carried);
                 if (entry != null) {
                     setEntryClient(slot, entry);
                 }

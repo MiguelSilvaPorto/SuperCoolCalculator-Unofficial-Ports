@@ -43,7 +43,7 @@ class FurnaceRunningTest {
         assertTrue(
             target.stallReason(null)
                 .toLowerCase()
-                .contains("no fuel"));
+                .contains("nofuel"));
         furnace.furnaceBurnTime = 100;
         assertNull(target.stallReason(null), "with fuel the furnace can work");
     }

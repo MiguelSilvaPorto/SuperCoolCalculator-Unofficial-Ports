@@ -30,6 +30,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
@@ -135,15 +136,15 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
         boolean receiverItem = held != null && Block.getBlockFromItem(held.getItem()) == this;
         if (receiverItem && WirelessLink.readReceiver(held) != null) {
             receiver.copyLinkFromItem(held);
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.receiver.relinked"));
+            SccNotices.actionBar(player, "scc.msg.receiver.relinked");
             return true;
         }
         if (player.isSneaking() && held == null) {
             if (receiver.linked()) {
                 receiver.unlink();
-                player.addChatMessage(new ChatComponentTranslation("scc.msg.receiver.cleared"));
+                SccNotices.actionBar(player, "scc.msg.receiver.cleared");
             } else {
-                player.addChatMessage(new ChatComponentTranslation("scc.msg.receiver.unlinked"));
+                SccNotices.actionBar(player, "scc.msg.receiver.unlinked");
             }
             return true;
         }
@@ -154,13 +155,13 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
     private static void tellStatus(EntityPlayer player, TileEntityWirelessReceiver receiver) {
         WirelessLink link = receiver.link();
         if (link == null) {
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.receiver.unlinked"));
+            SccNotices.actionBar(player, "scc.msg.receiver.unlinked");
             return;
         }
         String stateKey;
         World world = receiver.getWorldObj();
         if (world == null) {
-            player.addChatMessage(new ChatComponentTranslation("scc.msg.receiver.unlinked"));
+            SccNotices.actionBar(player, "scc.msg.receiver.unlinked");
             return;
         }
         TileEntityWirelessTransmitter transmitter = receiver.transmitter(world);
@@ -186,7 +187,8 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
                     }
             }
         }
-        player.addChatMessage(
+        SccNotices.actionBar(
+            player,
             new ChatComponentTranslation(
                 "scc.msg.receiver.info",
                 link.x() + " / " + link.y() + " / " + link.z(),

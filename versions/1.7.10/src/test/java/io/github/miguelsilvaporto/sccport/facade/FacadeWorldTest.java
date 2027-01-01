@@ -411,7 +411,8 @@ class FacadeWorldTest {
         Block glassCovered = glassWorld.getBlock(0, 64, 0);
         assertNotSame(opaqueCovered, glassCovered, "glass needs a clear covered block, not the opaque one");
         assertFalse(glassCovered.isOpaqueCube());
-        assertEquals(15, glassCovered.getLightOpacity());
+        assertEquals(0, glassCovered.getLightOpacity());
+        assertEquals(0, glassCovered.getLightOpacity(glassWorld, 0, 64, 0));
         assertTrue(glassCovered.isSideSolid(glassWorld, 0, 64, 0, ForgeDirection.UP));
         assertEquals(1.0F, glassCovered.getAmbientOcclusionLightValue(), 0.0001F);
         assertTrue(
@@ -515,18 +516,19 @@ class FacadeWorldTest {
             "plain wrench use is consumed with the cannot-turn answer");
         assertTrue(tile.hasFacade(), "right-click without sneaking must not take the facade off");
         assertTrue(world.getBlock(0, 64, 0) instanceof BlockCableCovered);
-        assertTrue(player.messages.contains("scc.msg.wrench.noturn"));
+        assertTrue(player.actionBars.contains("scc.msg.wrench.noturn"));
         assertEquals(0, countFacades(player));
 
-        player.messages.clear();
+        player.actionBars.clear();
         player.setSneaking(true);
         assertTrue(wrench.onItemUseFirst(tool, player, world, 0, 64, 0, 1, 0.5F, 0.5F, 0.5F));
         assertFalse(tile.hasFacade(), "shift-right-click takes the facade off");
         assertTrue(world.getBlock(0, 64, 0) instanceof BlockCable);
         assertFalse(world.getBlock(0, 64, 0) instanceof BlockCableCovered);
         assertNotNull(world.getTileEntity(0, 64, 0), "the cable tile stays");
-        assertTrue(player.messages.contains("scc.msg.wrench.facade"));
+        assertTrue(player.actionBars.contains("scc.msg.wrench.facade"));
         assertEquals(1, countFacades(player), "the facade comes back exactly once");
+        assertTrue(player.messages.isEmpty());
     }
 
     private static boolean snowCanSitOnTop(FakeWorld world, int x, int y, int z) {

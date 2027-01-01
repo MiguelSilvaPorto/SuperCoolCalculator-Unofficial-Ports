@@ -166,9 +166,6 @@ public class BlockInterface extends SettingsBlockContainer {
         if (player == null || world == null || NetworkBlocks.placesPart(player)) {
             return false;
         }
-        if (player.getCurrentEquippedItem() != null) {
-            return false;
-        }
         if (world.isRemote) {
             return true;
         }

@@ -97,6 +97,10 @@ public final class NetworkScanner {
             TileEntity tile = world.getTileEntity(x, y, z);
             return !(tile instanceof ConductiveNode) || ((ConductiveNode) tile).conducts();
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "A block could not be read while scanning a network",
+                ignored);
             return true;
         }
     }
@@ -117,6 +121,10 @@ public final class NetworkScanner {
                 return true;
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "A block could not be read while scanning a network",
+                ignored);
             // An unreadable neighbour is not a subnet port.
         }
         return false;
@@ -138,6 +146,10 @@ public final class NetworkScanner {
         try {
             tile = world.getTileEntity(x, y, z);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "A block could not be read while scanning a network",
+                ignored);
             return;
         }
         if (tile instanceof TileEntityCable) {
@@ -169,6 +181,10 @@ public final class NetworkScanner {
         try {
             tile = world.getTileEntity(x, y, z);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                "A block could not be read while scanning a network",
+                ignored);
             return;
         }
         int dimension = world.dimension();
@@ -199,6 +215,10 @@ public final class NetworkScanner {
                 try {
                     remote = world.getTileEntity(link.x(), link.y(), link.z());
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
+                        "A block could not be read while scanning a network",
+                        ignored);
                     continue;
                 }
                 if (!(remote instanceof TileEntityWirelessReceiver)) {

@@ -12,6 +12,7 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -334,6 +335,7 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
         contentPlace = place;
         savedVersion = fileVersion;
         savedContents = version;
+        SccStory.recordAt(worldObj, xCoord, yCoord, zCoord, SccStory.Kind.VAULT_WRITTEN, id, fileVersion);
         return true;
     }
 
@@ -381,6 +383,7 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
         contentPlace = prep.place;
         savedVersion = prep.fileVersion;
         savedContents = version;
+        SccStory.recordAt(worldObj, xCoord, yCoord, zCoord, SccStory.Kind.VAULT_WRITTEN, prep.id, prep.fileVersion);
         return true;
     }
 
@@ -492,12 +495,17 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
                 version,
                 place(),
                 loaded.busy ? "is held by another program" : "is missing or damaged");
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT,
+                "Vault file " + id + " version " + version + " is unavailable; the vault refuses work",
+                null);
             if (!loaded.busy) {
                 VaultContentWriter.tellOperators("scc.vault.damaged");
             }
             return;
         }
         applyStoreTag(loaded.store);
+        SccStory.recordAt(worldObj, xCoord, yCoord, zCoord, SccStory.Kind.VAULT_LOADED, id, loaded.version);
         if (loaded.recovered && version >= 0L) {
             SccPort.LOG.error(
                 "Vault file {} version {} at {} is missing or damaged; took version {} instead, contents may differ",
@@ -505,6 +513,10 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
                 version,
                 place(),
                 loaded.version);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT,
+                "Vault file " + id + " version " + version + " is missing or damaged; took version " + loaded.version,
+                null);
             VaultContentWriter.tellOperators("scc.vault.recovered", xCoord, yCoord, zCoord);
         }
         if (!item && VaultContentClaims.claim(directory, id, loaded.owner, place(), loaded.version, this)) {
@@ -828,5 +840,12 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
             worldObj
                 .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

@@ -17,6 +17,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.netty.buffer.ByteBuf;
 
@@ -142,15 +143,20 @@ public final class CustomRecipeMessage implements IMessage {
                 }
                 boolean changed = calculator.saveCustomRecipe(message.slot, delete ? null : message.recipe);
                 if (!changed) {
-                    player.addChatMessage(new ChatComponentTranslation("scc_processing.msg.custom.incomplete"));
+                    SccNotices.actionBar(player, "scc_processing.msg.custom.incomplete");
                     return null;
                 }
                 ProcessingNetwork.sendSync(player, calculator);
-                player.addChatMessage(
+                SccNotices.actionBar(
+                    player,
                     new ChatComponentTranslation(
                         delete ? "scc_processing.msg.custom.deleted" : "scc_processing.msg.custom.saved",
                         io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(message.slot + 1)));
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Custom recipe request failed",
+                    ignored);
                 // forged or broken payloads must never disconnect or crash the player
             }
             return null;

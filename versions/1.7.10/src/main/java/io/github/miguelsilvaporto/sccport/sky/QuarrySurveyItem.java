@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -217,15 +218,15 @@ public class QuarrySurveyItem extends Item {
             z + 0.5D,
             io.github.miguelsilvaporto.sccport.sound.SoundCues.QUARRY_SURVEY_LINK);
         if (!world.isRemote) {
-            player.addChatMessage(
-                new net.minecraft.util.ChatComponentTranslation(
-                    "scc.msg.survey.linked",
-                    tier.id(),
-                    x,
-                    y,
-                    z,
-                    survey.maxSide())
-                        .setChatStyle(new net.minecraft.util.ChatStyle().setColor(EnumChatFormatting.AQUA)));
+            SccNotices.actionBar(
+                player,
+                EnumChatFormatting.AQUA,
+                "scc.msg.survey.linked",
+                tier.id(),
+                x,
+                y,
+                z,
+                survey.maxSide());
         }
         return true;
     }

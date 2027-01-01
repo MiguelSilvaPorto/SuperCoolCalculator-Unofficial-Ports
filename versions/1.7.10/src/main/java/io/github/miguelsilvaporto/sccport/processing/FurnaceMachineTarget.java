@@ -46,7 +46,7 @@ public final class FurnaceMachineTarget extends InventoryMachineTarget {
         if (!furnace.isBurning()) {
             ItemStack fuel = furnace.getStackInSlot(1);
             if (fuel == null) {
-                return "Furnace has no fuel";
+                return "scc.machine.status.nofuel";
             }
         }
         ItemStack output = furnace.getStackInSlot(2);

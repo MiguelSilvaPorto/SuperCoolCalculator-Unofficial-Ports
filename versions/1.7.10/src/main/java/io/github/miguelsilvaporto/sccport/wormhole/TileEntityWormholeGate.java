@@ -17,6 +17,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
 import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLight;
 import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
@@ -137,6 +138,7 @@ public class TileEntityWormholeGate extends TileEntity implements FacadeHost {
         facadeName = name;
         facadeMeta = Math.max(0, meta);
         FacadePositions.set(xCoord, yCoord, zCoord, true);
+        refreshFacadeLight();
         markDirty();
         syncToClient();
         return true;
@@ -147,8 +149,15 @@ public class TileEntityWormholeGate extends TileEntity implements FacadeHost {
             facadeName = "";
             facadeMeta = 0;
             FacadePositions.set(xCoord, yCoord, zCoord, false);
+            refreshFacadeLight();
             markDirty();
             syncToClient();
+        }
+    }
+
+    private void refreshFacadeLight() {
+        if (worldObj != null && !worldObj.isRemote) {
+            FacadeLight.refresh(worldObj, xCoord, yCoord, zCoord);
         }
     }
 
@@ -297,6 +306,7 @@ public class TileEntityWormholeGate extends TileEntity implements FacadeHost {
         }
         readSync(packet.func_148857_g());
         if (worldObj != null && worldObj.isRemote) {
+            FacadeLight.refresh(worldObj, xCoord, yCoord, zCoord);
             worldObj.markBlockRangeForRenderUpdate(xCoord - 2, yCoord, zCoord - 2, xCoord + 2, yCoord + 5, zCoord + 2);
         }
     }
@@ -343,6 +353,9 @@ public class TileEntityWormholeGate extends TileEntity implements FacadeHost {
         super.validate();
         FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
         if (worldObj != null && !worldObj.isRemote) {
+            if (hasFacade()) {
+                FacadeLight.refreshLoaded(this);
+            }
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
     }
@@ -390,5 +403,12 @@ public class TileEntityWormholeGate extends TileEntity implements FacadeHost {
     public AxisAlignedBB getRenderBoundingBox() {
         return AxisAlignedBB
             .getBoundingBox(xCoord - 2.0D, yCoord, zCoord - 2.0D, xCoord + 3.0D, yCoord + 5.0D, zCoord + 3.0D);
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

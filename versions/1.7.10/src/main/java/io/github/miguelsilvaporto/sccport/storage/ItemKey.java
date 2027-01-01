@@ -22,12 +22,14 @@ public final class ItemKey {
     private final Item item;
     private final int damage;
     private final NBTTagCompound tag;
+    private final int tagHash;
     private final int hash;
 
     private ItemKey(Item item, int damage, NBTTagCompound tag, int hash) {
         this.item = item;
         this.damage = damage;
         this.tag = tag;
+        this.tagHash = tag == null ? 0 : tag.hashCode();
         this.hash = hash;
     }
 
@@ -90,6 +92,20 @@ public final class ItemKey {
         return tag;
     }
 
+    /** Identifies a stack for immediate lookups only; the tag is not copied, so never store the result. */
+    public static ItemKey lookup(ItemStack stack) {
+        if (stack == null) {
+            return null;
+        }
+        Item item = stack.getItem();
+        if (item == null) {
+            return null;
+        }
+        int damage = stack.getItemDamage();
+        NBTTagCompound tag = stack.stackTagCompound;
+        return new ItemKey(item, damage, tag, computeHash(item, damage, tag));
+    }
+
     public Item getItem() {
         return item;
     }
@@ -101,6 +117,21 @@ public final class ItemKey {
     /** Returns a copy of the NBT tag, or null when the stack has none. */
     public NBTTagCompound getTag() {
         return tag == null ? null : (NBTTagCompound) tag.copy();
+    }
+
+    /** True when this key carries NBT data. */
+    public boolean hasTag() {
+        return tag != null;
+    }
+
+    /** Hash of the stored tag, computed once; zero without NBT. */
+    public int tagHash() {
+        return tagHash;
+    }
+
+    /** Compares the stored NBT with another tag without copying it. */
+    public boolean sameTag(NBTTagCompound other) {
+        return tag == other || tag != null && tag.equals(other);
     }
 
     public boolean matches(ItemStack stack) {

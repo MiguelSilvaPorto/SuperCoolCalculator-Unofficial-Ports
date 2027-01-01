@@ -19,7 +19,7 @@ public final class NetworkFluidStore implements FluidStore {
     }
 
     /** A copy of the amounts, safe for planning on another thread; nothing can be moved with it. */
-    static FluidStore snapshot(TerminalFluids tanks) {
+    public static FluidStore snapshot(TerminalFluids tanks) {
         final Map<FluidKey, Long> amounts = new HashMap<FluidKey, Long>();
         for (Map.Entry<TerminalFluidKey, Long> entry : tanks.list()
             .entrySet()) {

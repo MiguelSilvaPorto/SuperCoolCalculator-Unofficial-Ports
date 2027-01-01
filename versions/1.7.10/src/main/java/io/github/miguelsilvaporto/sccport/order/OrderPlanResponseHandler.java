@@ -17,7 +17,10 @@ public final class OrderPlanResponseHandler implements IMessageHandler<OrderPlan
         try {
             SccPort.proxy.handleOrderPlan(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring order plan answer", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Ignoring order plan answer",
+                e);
         }
         return null;
     }

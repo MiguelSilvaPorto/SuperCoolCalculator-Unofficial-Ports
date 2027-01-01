@@ -51,6 +51,24 @@ public final class ToolKind {
         return ToolLogic.compatible(this, stack);
     }
 
+    /** True when the stack is this kind of tool, whatever its current wear. */
+    public boolean matches(ItemStack stack) {
+        return accepts(stack);
+    }
+
+    /** Calls one use of this tool on a copy and returns the next state, or null when it breaks. */
+    public ItemStack afterUse(ItemStack current) {
+        return ToolLogic.useTool(current, this);
+    }
+
+    /** Rebuilds a tool kind stored in a job, keeping the exact template, mode and type damage. */
+    public static ToolKind fromStored(ItemStack template, WearMode mode, int typeDamage) {
+        if (template == null || template.getItem() == null || mode == null) {
+            return null;
+        }
+        return new ToolKind(template.getItem(), typeDamage, mode, template);
+    }
+
     @Override
     public boolean equals(Object obj) {
         if (this == obj) {

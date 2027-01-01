@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 /**
@@ -22,6 +23,54 @@ import net.minecraft.item.ItemStack;
  * Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), {@code de/scc/calculator/network/NetworkView.java}.
  */
 public final class NetworkView implements ItemStore {
+
+    private volatile Set<String> shedGroups = Collections.<String>emptySet();
+
+    public void setShedGroups(Set<String> groups) {
+        if (groups == null || groups.isEmpty()) {
+            this.shedGroups = Collections.<String>emptySet();
+        } else {
+            this.shedGroups = Collections.unmodifiableSet(new LinkedHashSet<String>(groups));
+        }
+    }
+
+    public boolean isShed(String group) {
+        Set<String> shed = this.shedGroups;
+        return shed != null && !shed.isEmpty() && shed.contains(group);
+    }
+
+    public Set<String> shedGroups() {
+        return shedGroups;
+    }
+
+    /** Where the leading controller writes down who feeds the network and who uses its power. */
+    public interface PowerBook {
+
+        void fed(String source, long amount);
+
+        void drew(String group, long amount);
+    }
+
+    private volatile PowerBook powerBook;
+
+    public void setPowerBook(PowerBook book) {
+        this.powerBook = book;
+    }
+
+    /** Power taken out by a group; a negative amount is power it gave back. */
+    public void bookDraw(String group, long amount) {
+        PowerBook book = powerBook;
+        if (book != null && group != null && amount != 0L) {
+            book.drew(group, amount);
+        }
+    }
+
+    public void bookFed(String source, long amount) {
+        PowerBook book = powerBook;
+        if (book != null && source != null && amount > 0L) {
+            book.fed(source, amount);
+        }
+    }
 
     public static final class Site {
 
@@ -154,6 +203,11 @@ public final class NetworkView implements ItemStore {
 
     private final Map<ItemKey, Long> snapshot = new LinkedHashMap<ItemKey, Long>();
     private final Map<ItemKey, Long> readOnlySnapshot = Collections.unmodifiableMap(snapshot);
+    /**
+     * Keys of each item in snapshot order, built on the first item lookup and kept current while
+     * present. A single-variant item stores its key directly; a list appears only for variants.
+     */
+    private Map<Item, Object> keysByItem;
     private long version;
     private boolean snapshotBuilt;
     private boolean sourcesBuilt;
@@ -492,12 +546,17 @@ public final class NetworkView implements ItemStore {
     /** Current stock snapshot; the same unmodifiable map for every reader until the next change. */
     @Override
     public Map<ItemKey, Long> list() {
+        refillSnapshotForRead();
+        return readOnlySnapshot;
+    }
+
+    private void refillSnapshotForRead() {
         if (!snapshotBuilt) {
             buildSnapshot();
-            return readOnlySnapshot;
+            return;
         }
         if (discoveryActive) {
-            return readOnlySnapshot;
+            return;
         }
         checkKeyedVersions();
         boolean noticed = false;
@@ -510,7 +569,66 @@ public final class NetworkView implements ItemStore {
         if (!hasTicked && !sawNotice && !noticed) {
             refreshBudgeted();
         }
-        return readOnlySnapshot;
+    }
+
+    /**
+     * Total stock of one item across all damage and NBT variants, using the per-item index
+     * instead of walking the whole stock list.
+     */
+    public long countItem(Item item) {
+        if (item == null) {
+            return 0L;
+        }
+        refillSnapshotForRead();
+        ensureItemIndex();
+        Object entry = keysByItem.get(item);
+        if (entry == null) {
+            return 0L;
+        }
+        if (entry instanceof ItemKey) {
+            Long count = snapshot.get(entry);
+            return count == null ? 0L : count.longValue();
+        }
+        List<?> keys = (List<?>) entry;
+        long total = 0L;
+        for (int i = 0; i < keys.size(); i++) {
+            Long count = snapshot.get((ItemKey) keys.get(i));
+            if (count != null && count.longValue() > 0L) {
+                total += count.longValue();
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Takes up to {@code amount} of one item, trying each damage and NBT variant in stock order.
+     * At most one variant is returned per call, as when extracting one key at a time.
+     */
+    public ItemStack extractItem(Item item, int amount, boolean simulate) {
+        if (item == null || amount <= 0) {
+            return null;
+        }
+        refillSnapshotForRead();
+        ensureItemIndex();
+        Object entry = keysByItem.get(item);
+        if (entry == null) {
+            return null;
+        }
+        if (entry instanceof ItemKey) {
+            return extract((ItemKey) entry, amount, simulate);
+        }
+        List<?> keys = (List<?>) entry;
+        if (keys.size() == 1) {
+            return extract((ItemKey) keys.get(0), amount, simulate);
+        }
+        Object[] candidates = keys.toArray();
+        for (int i = 0; i < candidates.length; i++) {
+            ItemStack got = extract((ItemKey) candidates[i], amount, simulate);
+            if (got != null && got.stackSize > 0) {
+                return got;
+            }
+        }
+        return null;
     }
 
     /** A tile beside a connector saved changes. Only mark the source; no storage is read here. */
@@ -883,7 +1001,7 @@ public final class NetworkView implements ItemStore {
         if (snapshotBuilt) {
             return;
         }
-        snapshot.clear();
+        clearSnapshot();
         discoveryConnectors.clear();
         for (ConnectorRef connector : storages) {
             discoveryConnectors.add(connector);
@@ -1390,6 +1508,51 @@ public final class NetworkView implements ItemStore {
         return version;
     }
 
+    /** A storage that holds something of what was looked for. */
+    public static final class Place {
+
+        public final ConnectorRef storage;
+        public final long count;
+
+        Place(ConnectorRef storage, long count) {
+            this.storage = storage;
+            this.count = count;
+        }
+    }
+
+    /** Where these items lie, the fullest storage first. Every storage is read once. */
+    public List<Place> locate(Set<ItemKey> wanted) {
+        List<Place> places = new ArrayList<Place>();
+        if (wanted == null || wanted.isEmpty()) {
+            return places;
+        }
+        Set<Object> seen = StorageAccess.newSeen();
+        for (ConnectorRef connector : storages) {
+            Map<ItemKey, Long> here = new HashMap<ItemKey, Long>();
+            connector.collect(here, seen);
+            long total = 0L;
+            for (Map.Entry<ItemKey, Long> entry : here.entrySet()) {
+                if (wanted.contains(entry.getKey())) {
+                    total += Math.max(
+                        0L,
+                        entry.getValue()
+                            .longValue());
+                }
+            }
+            if (total > 0L) {
+                places.add(new Place(connector, total));
+            }
+        }
+        Collections.sort(places, new java.util.Comparator<Place>() {
+
+            @Override
+            public int compare(Place first, Place second) {
+                return Long.compare(second.count, first.count);
+            }
+        });
+        return places;
+    }
+
     @Override
     public long count(ItemKey key) {
         if (key == null) {
@@ -1834,7 +1997,8 @@ public final class NetworkView implements ItemStore {
         if (!readMissing()) {
             return taken;
         }
-        if (got <= 0) {
+        if (simulate || got <= 0) {
+            // A trial took nothing yet: asking for the rest would count the same items twice.
             return extract(key, amount, simulate);
         }
         ItemStack more = extract(key, amount - got, simulate);
@@ -2042,6 +2206,22 @@ public final class NetworkView implements ItemStore {
             Integer count = id == null ? null : counts.get(id);
             source.shared = count != null && count.intValue() > 1;
         }
+        tellWhatIsReadDirectly(counts.keySet());
+    }
+
+    /** An ME network may reach one of our own storages through a storage bus; that counts once. */
+    private void tellWhatIsReadDirectly(Set<Object> identities) {
+        Set<Object> others = null;
+        for (Source source : sources) {
+            if (!source.keyed || source.bulk == null || !StorageAdapters.isMeNetwork(source.bulk)) {
+                continue;
+            }
+            if (others == null) {
+                others = java.util.Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+                others.addAll(identities);
+            }
+            StorageAdapters.readDirectly(source.bulk, others);
+        }
     }
 
     /** What stands in front of a connector now; one with keys also when the network may not read it. */
@@ -2084,7 +2264,7 @@ public final class NetworkView implements ItemStore {
     private void buildSnapshot() {
         ensureSources();
         acknowledgeAllNotices();
-        snapshot.clear();
+        clearSnapshot();
         readAll();
         for (Source source : sources) {
             for (Map.Entry<ItemKey, Long> entry : source.entries.entrySet()) {
@@ -2316,6 +2496,9 @@ public final class NetworkView implements ItemStore {
         long next = (old == null ? 0L : old.longValue()) + count;
         if (next > 0L) {
             snapshot.put(key, Long.valueOf(next));
+            if (old == null) {
+                indexKey(key);
+            }
         }
     }
 
@@ -2328,11 +2511,94 @@ public final class NetworkView implements ItemStore {
         if (next <= 0L) {
             if (old != null) {
                 snapshot.remove(key);
+                unindexKey(key);
                 version++;
             }
         } else if (old == null || old.longValue() != next) {
             snapshot.put(key, Long.valueOf(next));
+            if (old == null) {
+                indexKey(key);
+            }
             version++;
+        }
+    }
+
+    private void clearSnapshot() {
+        snapshot.clear();
+        keysByItem = null;
+    }
+
+    private void ensureItemIndex() {
+        if (keysByItem != null) {
+            return;
+        }
+        keysByItem = new HashMap<Item, Object>();
+        for (ItemKey key : snapshot.keySet()) {
+            addKeyToIndex(key);
+        }
+    }
+
+    private void indexKey(ItemKey key) {
+        if (keysByItem == null) {
+            return;
+        }
+        addKeyToIndex(key);
+    }
+
+    private void addKeyToIndex(ItemKey key) {
+        Item item = key.getItem();
+        if (item == null) {
+            return;
+        }
+        Object existing = keysByItem.get(item);
+        if (existing == null) {
+            keysByItem.put(item, key);
+            return;
+        }
+        if (existing instanceof ItemKey) {
+            List<ItemKey> keys = new ArrayList<ItemKey>(2);
+            keys.add((ItemKey) existing);
+            keys.add(key);
+            keysByItem.put(item, keys);
+            return;
+        }
+        addToList(existing, key);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void addToList(Object existing, ItemKey key) {
+        ((List<ItemKey>) existing).add(key);
+    }
+
+    private void unindexKey(ItemKey key) {
+        if (keysByItem == null) {
+            return;
+        }
+        Item item = key.getItem();
+        if (item == null) {
+            return;
+        }
+        Object existing = keysByItem.get(item);
+        if (existing == null) {
+            return;
+        }
+        if (existing instanceof ItemKey) {
+            if (existing.equals(key)) {
+                keysByItem.remove(item);
+            }
+            return;
+        }
+        removeFromList(existing, key, item);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void removeFromList(Object existing, ItemKey key, Item item) {
+        List<ItemKey> keys = (List<ItemKey>) existing;
+        keys.remove(key);
+        if (keys.isEmpty()) {
+            keysByItem.remove(item);
+        } else if (keys.size() == 1) {
+            keysByItem.put(item, keys.get(0));
         }
     }
 

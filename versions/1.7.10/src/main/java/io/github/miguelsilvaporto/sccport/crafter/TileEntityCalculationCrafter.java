@@ -28,8 +28,11 @@ import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.jobs.JobCatalog;
+import io.github.miguelsilvaporto.sccport.jobs.JobDetails;
+import io.github.miguelsilvaporto.sccport.jobs.JobNotices;
+import io.github.miguelsilvaporto.sccport.jobs.JobView;
 import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
-import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -46,6 +49,18 @@ public class TileEntityCalculationCrafter extends TileEntity {
     protected final List<CrafterJob> jobs = new ArrayList<CrafterJob>();
     private long completed;
     private transient double pace;
+
+    /** An order with machine steps that lets this crafter do its crafting-table steps. */
+    private static final class Guest {
+
+        long wanted;
+        long made;
+        int idle;
+    }
+
+    /** A guest that has not asked for this many ticks is gone. */
+    private static final int GUEST_TICKS = 5;
+    private final transient java.util.Map<Long, Guest> guests = new java.util.LinkedHashMap<Long, Guest>();
     /** Shortest time between two messages about the progress. */
     static final int SYNC_TICKS = 10;
 
@@ -126,6 +141,71 @@ public class TileEntityCalculationCrafter extends TileEntity {
 
     public List<CrafterJob> rawJobs() {
         return Collections.unmodifiableList(jobs);
+    }
+
+    public CrafterJob findJob(long owner) {
+        for (CrafterJob job : jobs) {
+            if (job.owner() == owner) {
+                return job;
+            }
+        }
+        return null;
+    }
+
+    /** Pauses or resumes one job; paused jobs keep their slot and their progress. */
+    public boolean pauseJob(long owner, boolean paused) {
+        CrafterJob job = findJob(owner);
+        if (job == null || !job.setPaused(paused)) {
+            return false;
+        }
+        lastSignature = Long.MIN_VALUE;
+        sync();
+        return true;
+    }
+
+    /** Cancels one job by owner. Nothing was taken from storage, so nothing has to be returned. */
+    public boolean cancelJob(long owner) {
+        CrafterJob job = findJob(owner);
+        if (job == null) {
+            return false;
+        }
+        NetworkView view = networkQuietly();
+        jobs.remove(job);
+        afterJobsChanged();
+        sync();
+        noteEnded(job, false, true, "cancelled", "cancelled", view);
+        return true;
+    }
+
+    private NetworkView networkQuietly() {
+        if (worldObj == null || worldObj.isRemote) {
+            return null;
+        }
+        try {
+            return network();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private void noteEnded(CrafterJob job, boolean ok, boolean cancelled, String reason, String chatReason,
+        NetworkView view) {
+        if (worldObj == null || worldObj.isRemote || job == null) {
+            return;
+        }
+        JobView snapshot = null;
+        String detail = "";
+        try {
+            snapshot = JobCatalog.crafterView(worldObj, view, this, job);
+            if (snapshot != null) {
+                snapshot.state = ok ? "done" : (cancelled ? "cancelled" : "failed");
+                snapshot.finishedAtMillis = System.currentTimeMillis();
+                detail = JobDetails.detailText(snapshot);
+            }
+        } catch (RuntimeException ignored) {
+            // A notification must never break the crafter tick.
+        }
+        JobNotices.finished(worldObj, snapshot, ok, cancelled, job.quiet(), reason, chatReason, detail);
     }
 
     public boolean isBusy() {
@@ -239,6 +319,11 @@ public class TileEntityCalculationCrafter extends TileEntity {
 
     public boolean startPlanJob(io.github.miguelsilvaporto.sccport.craft.CraftPlan plan, String playerName,
         long owner) {
+        return startPlanJob(plan, playerName, owner, "order", "", false, 0L, "");
+    }
+
+    public boolean startPlanJob(io.github.miguelsilvaporto.sccport.craft.CraftPlan plan, String playerName, long owner,
+        String origin, String rule, boolean quiet, long born, String playerId) {
         if (plan == null || !plan.isPossible() || plan.getTargetKey() == null) {
             return false;
         }
@@ -259,10 +344,27 @@ public class TileEntityCalculationCrafter extends TileEntity {
         if (jobs.isEmpty()) {
             pace = 1.0D;
         }
+        job.setBorn(born > 0L ? born : (worldObj == null ? 0L : worldObj.getTotalWorldTime()));
+        job.setOrigin(origin);
+        job.setRule(rule);
+        job.setQuiet(quiet);
+        job.setPlayerId(playerId);
         jobs.add(job);
         horizon(job);
         sync();
         return true;
+    }
+
+    /** Removes every job without creating endings; the block was broken and the queue takes them again. */
+    public List<CrafterJob> drainJobsForRequeue() {
+        if (jobs.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<CrafterJob> taken = new ArrayList<CrafterJob>(jobs);
+        jobs.clear();
+        afterJobsChanged();
+        sync();
+        return taken;
     }
 
     /** Singularity Event Horizon: the first 256 crafts per game tick finish immediately. */
@@ -291,6 +393,80 @@ public class TileEntityCalculationCrafter extends TileEntity {
         if (job.remaining() <= 0L) {
             tryFinish(job, view, new NetworkFluidStore(new NetworkFluids(view)));
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Crafting-table steps of machine orders
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * An order asks in every tick for the crafts it could do now.
+     *
+     * @return the crafts finished for it since it asked last, never more than it wants now
+     */
+    public long craftFor(long order, long wanted) {
+        Long key = Long.valueOf(order);
+        if (wanted <= 0L) {
+            guests.remove(key);
+            return 0L;
+        }
+        Guest guest = guests.get(key);
+        if (guest == null) {
+            guest = new Guest();
+            guests.put(key, guest);
+        }
+        long made = Math.min(guest.made, wanted);
+        guest.made = 0L;
+        guest.idle = 0;
+        guest.wanted = wanted - made;
+        return made;
+    }
+
+    /** The other crafters of the network, asked anew in every tick, so one placed later helps at once. */
+    private List<TileEntityCalculationCrafter> others = Collections.emptyList();
+
+    void workWith(List<TileEntityCalculationCrafter> crafters) {
+        others = crafters == null ? Collections.<TileEntityCalculationCrafter>emptyList() : crafters;
+    }
+
+    /** Crafts of the step at hand made by the other crafters since the last tick. */
+    private boolean takeHelp() {
+        boolean helped = false;
+        for (CrafterJob job : jobs) {
+            if (job.isPaused()) {
+                continue;
+            }
+            for (TileEntityCalculationCrafter other : others) {
+                if (other == this || other == null || other.capacity() <= 0) {
+                    continue;
+                }
+                long open = Math
+                    .min(job.remaining(), job.stepCrafts(job.stepIndex()) - job.stepDone(job.stepIndex()));
+                if (open <= 0L) {
+                    break;
+                }
+                long made = other.craftFor(job.owner(), open);
+                if (made > 0L) {
+                    job.advance(made);
+                    helped = true;
+                }
+            }
+        }
+        return helped;
+    }
+
+    private boolean guestsWait() {
+        boolean wait = false;
+        for (java.util.Iterator<Guest> all = guests.values()
+            .iterator(); all.hasNext();) {
+            Guest guest = all.next();
+            if (++guest.idle > GUEST_TICKS) {
+                all.remove();
+            } else {
+                wait |= guest.wanted > guest.made;
+            }
+        }
+        return wait;
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -327,7 +503,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
         if (worldObj == null || worldObj.isRemote) {
             return;
         }
-        if (jobs.isEmpty()) {
+        if (jobs.isEmpty() && guests.isEmpty()) {
             if (active) {
                 setActive(false);
             }
@@ -339,6 +515,9 @@ public class TileEntityCalculationCrafter extends TileEntity {
             return;
         }
         boolean powered = CrafterPower.powered(worldObj, view);
+        workWith(
+            jobs.isEmpty() ? Collections.<TileEntityCalculationCrafter>emptyList()
+                : CrafterNetwork.crafters(worldObj, view));
         tickJobs(view, new NetworkFluidStore(new NetworkFluids(view)), powered);
     }
 
@@ -357,7 +536,9 @@ public class TileEntityCalculationCrafter extends TileEntity {
      */
     public boolean tickJobs(ItemStore items, FluidStore fluids, boolean powered, double jobSpeed) {
         double paceSpeed = jobSpeed > 0.0D && !Double.isNaN(jobSpeed) && !Double.isInfinite(jobSpeed) ? jobSpeed : 1.0D;
-        if (jobs.isEmpty()) {
+        boolean guestsWait = guestsWait();
+        if (jobs.isEmpty() && !guestsWait) {
+            pace = 0.0D;
             if (active) {
                 setActive(false);
             }
@@ -374,18 +555,26 @@ public class TileEntityCalculationCrafter extends TileEntity {
             return false;
         }
         if (items instanceof NetworkView) {
-            NetworkView network = (NetworkView) items;
-            network.keepFresh(this);
-            if (network.isDiscovering() && !network.readMissing()) {
-                return false;
+            ((NetworkView) items).keepFresh(this);
+        }
+        boolean anyUnpaused = guestsWait;
+        for (CrafterJob job : jobs) {
+            if (!job.isPaused()) {
+                anyUnpaused = true;
+                break;
             }
         }
-        boolean changed = false;
+        if (!anyUnpaused) {
+            setActive(false);
+            syncIfChanged();
+            return false;
+        }
+        boolean changed = takeHelp();
 
         // Retry jobs that are waiting for storage room / missing ingredients.
         for (int i = jobs.size() - 1; i >= 0; i--) {
             CrafterJob job = jobs.get(i);
-            if (job.remaining() > 0L) {
+            if (job.isPaused() || job.remaining() > 0L) {
                 continue;
             }
             if (job.retry() > 0) {
@@ -399,7 +588,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
                 changed = true;
             }
         }
-        if (jobs.isEmpty()) {
+        if (jobs.isEmpty() && !guestsWait) {
             afterJobsChanged();
             syncIfChanged();
             return true;
@@ -407,16 +596,16 @@ public class TileEntityCalculationCrafter extends TileEntity {
         setActive(true);
 
         pace = Math.min(pace + paceSpeed / (double) speed(), 64.0D);
-        int rounds = (int) pace;
+        int rounds = (int) (pace + 1.0E-9D); // ten times a tenth is a little less than one
         if (rounds > 0) {
-            pace -= rounds;
+            pace = Math.max(0.0D, pace - rounds);
             int budget = capacity() * rounds;
             int passes = budget;
             for (int pass = 0; pass < passes && budget > 0; pass++) {
                 boolean crafted = false;
                 for (int i = 0; i < jobs.size();) {
                     CrafterJob job = jobs.get(i);
-                    if (job.remaining() <= 0L) {
+                    if (job.isPaused() || job.remaining() <= 0L) {
                         i++;
                         continue;
                     }
@@ -430,6 +619,13 @@ public class TileEntityCalculationCrafter extends TileEntity {
                         }
                     }
                     i++;
+                }
+                for (Guest guest : guests.values()) {
+                    if (budget > 0 && guest.wanted > guest.made) {
+                        guest.made++;
+                        budget--;
+                        crafted = true;
+                    }
                 }
                 if (!crafted) {
                     break;
@@ -452,16 +648,18 @@ public class TileEntityCalculationCrafter extends TileEntity {
         String beforeStatus = job.status();
         ExecutionResult result = job.execute(items, fluids);
         if (result.isSuccess()) {
+            NetworkView view = items instanceof NetworkView ? (NetworkView) items : null;
             jobs.remove(job);
             completed++;
-            if (jobs.isEmpty()) {
+            if (jobs.isEmpty() && guests.isEmpty()) {
                 pace = 0.0D;
             }
-            ServerSounds.jobEnded(worldObj, job.playerName(), true, "done");
+            noteEnded(job, true, false, "done", "done", view);
             return true;
         }
         if ("failed".equals(job.status()) && !"failed".equals(beforeStatus)) {
-            ServerSounds.jobEnded(worldObj, job.playerName(), false, "failed");
+            NetworkView view = items instanceof NetworkView ? (NetworkView) items : null;
+            noteEnded(job, false, false, "failed", "scc.msg.job.reason.failed", view);
         }
         if (result.getHomeless() != null && !result.getHomeless()
             .isEmpty()) {
@@ -510,6 +708,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
             hash = hash * 31L + job.status()
                 .hashCode();
             hash = hash * 31L + job.owner();
+            hash = hash * 31L + (job.isPaused() ? 1L : 0L);
         }
         return hash;
     }

@@ -6,7 +6,6 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
-import io.github.miguelsilvaporto.sccport.SccPort;
 
 /** Server handler of recent order requests; validation and storage runs on the server thread. */
 public final class OrderRecentRequestHandler implements IMessageHandler<OrderRecentRequestMessage, IMessage> {
@@ -23,7 +22,10 @@ public final class OrderRecentRequestHandler implements IMessageHandler<OrderRec
             }
             OrderServer.enqueueRecentRequest(player, message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid recent orders request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Ignoring invalid recent orders request",
+                e);
         }
         return null;
     }

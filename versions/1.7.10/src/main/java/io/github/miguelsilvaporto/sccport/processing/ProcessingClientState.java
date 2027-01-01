@@ -53,9 +53,17 @@ public final class ProcessingClientState {
         private final int facing;
         private final String targetBlock;
         private final String machineType;
+        private final int dilation;
+        private final boolean chrononStarved;
+        private final int chrononCost;
+        private final String manualMachine;
+        private final String manualCategory;
+        private final TableStation station;
+        private final int stationKind;
         private final String structureBlock;
         private final String structureState;
         private final List<StructurePart> structureParts;
+        private final List<int[]> ports;
         private final RecipeBook visibleRecipes;
         private final int activeSlot;
         private final boolean working;
@@ -69,21 +77,34 @@ public final class ProcessingClientState {
         private final int stepMachines;
         private final String machineLines;
         private final String recipeId;
+        private final io.github.miguelsilvaporto.sccport.storage.ItemKey making;
+        private final List<io.github.miguelsilvaporto.sccport.storage.ItemKey> goingIn = new java.util.ArrayList<io.github.miguelsilvaporto.sccport.storage.ItemKey>();
         private final int revision;
+        private final int fuelInside;
+        private final long feInside;
+        private final long feRoom;
 
         private Snapshot(NBTTagCompound tag) {
             NBTTagCompound copy = tag == null ? new NBTTagCompound() : (NBTTagCompound) tag.copy();
             if (copy.hasKey("settings", 10)) {
-                this.settings = new ProcessingSettings();
+                this.settings = ProcessingSettings.ofNewCalculator();
                 this.settings.readFromNBT(copy.getCompoundTag("settings"));
             } else {
-                this.settings = new ProcessingSettings();
+                this.settings = ProcessingSettings.ofNewCalculator();
             }
             SccTier parsedTier = SccTier.byId(copy.getString("tier"));
             this.tier = parsedTier == null ? SccTier.BASIC : parsedTier;
             this.facing = copy.getInteger("facing");
             this.targetBlock = copy.getString("targetBlock");
             this.machineType = copy.getString("machineType");
+            this.dilation = copy.getInteger("dilation");
+            this.chrononStarved = copy.getBoolean("chrononStarved");
+            this.chrononCost = copy.getInteger("chrononCost");
+            this.manualMachine = copy.getString("manualMachine");
+            this.manualCategory = copy.getString("manualCategory");
+            this.station = copy.hasKey("station", 10) ? TableStation.readFromNBT(copy.getCompoundTag("station"))
+                : new TableStation();
+            this.stationKind = copy.getInteger("stationKind");
             this.structureBlock = copy.getString("structureBlock");
             this.structureState = copy.getString("structureState");
             List<StructurePart> parts = new ArrayList<StructurePart>();
@@ -106,6 +127,18 @@ public final class ProcessingClientState {
                         one.getBoolean("crafting")));
             }
             this.structureParts = Collections.unmodifiableList(parts);
+            List<int[]> portList = new ArrayList<int[]>();
+            NBTTagList portTags = copy.getTagList("ports", 10);
+            for (int i = 0; i < portTags.tagCount() && i < 16; i++) {
+                NBTTagCompound one = portTags.getCompoundTagAt(i);
+                if (one == null) {
+                    continue;
+                }
+                portList.add(
+                    new int[] { one.getInteger("x"), one.getInteger("y"), one.getInteger("z"), one.getInteger("face"),
+                        one.getInteger("mode") });
+            }
+            this.ports = Collections.unmodifiableList(portList);
             this.visibleRecipes = new RecipeBook();
             if (copy.hasKey("recipes", 9)) {
                 NBTTagCompound holder = new NBTTagCompound();
@@ -125,11 +158,36 @@ public final class ProcessingClientState {
             this.stepMachines = copy.getInteger("stepMachines");
             this.machineLines = copy.getString("machineLines");
             this.recipeId = copy.getString("recipeId");
+            this.making = RecipeNbt.readKey(copy.getCompoundTag("making"));
+            net.minecraft.nbt.NBTTagList going = copy.getTagList("goingIn", 10);
+            for (int i = 0; i < Math.min(6, going.tagCount()); i++) {
+                io.github.miguelsilvaporto.sccport.storage.ItemKey key = RecipeNbt.readKey(going.getCompoundTagAt(i));
+                if (key != null) {
+                    this.goingIn.add(key);
+                }
+            }
             this.revision = copy.getInteger("revision");
+            this.fuelInside = copy.hasKey("fuelInside") ? copy.getInteger("fuelInside") : -1;
+            this.feInside = copy.getLong("feInside");
+            this.feRoom = copy.getLong("feRoom");
         }
 
         public ProcessingSettings settings() {
             return settings;
+        }
+
+        /** Fuel in the machine, items or mB; -1 when it takes none. */
+        public int fuelInside() {
+            return fuelInside;
+        }
+
+        public long feInside() {
+            return feInside;
+        }
+
+        /** 0 when the machine takes no energy. */
+        public long feRoom() {
+            return feRoom;
         }
 
         public SccTier tier() {
@@ -148,6 +206,34 @@ public final class ProcessingClientState {
             return machineType;
         }
 
+        public int dilation() {
+            return dilation;
+        }
+
+        public boolean chrononStarved() {
+            return chrononStarved;
+        }
+
+        public int chrononCost() {
+            return chrononCost;
+        }
+
+        public String manualMachine() {
+            return manualMachine == null ? "" : manualMachine;
+        }
+
+        public String manualCategory() {
+            return manualCategory == null ? "" : manualCategory;
+        }
+
+        public TableStation station() {
+            return station == null ? new TableStation() : station;
+        }
+
+        public int stationKind() {
+            return stationKind;
+        }
+
         public String structureBlock() {
             return structureBlock == null ? "" : structureBlock;
         }
@@ -158,6 +244,11 @@ public final class ProcessingClientState {
 
         public List<StructurePart> structureParts() {
             return structureParts == null ? Collections.<StructurePart>emptyList() : structureParts;
+        }
+
+        /** Linked port offsets and modes: {dx, dy, dz, face, mode}; mode 1 input, 2 output, 4 fuel. */
+        public List<int[]> ports() {
+            return ports == null ? Collections.<int[]>emptyList() : ports;
         }
 
         public RecipeBook recipes() {
@@ -206,6 +297,15 @@ public final class ProcessingClientState {
 
         public String machineLines() {
             return machineLines == null ? "" : machineLines;
+        }
+
+        /** Product of the machine now, or null while it stands still. */
+        public io.github.miguelsilvaporto.sccport.storage.ItemKey making() {
+            return making;
+        }
+
+        public List<io.github.miguelsilvaporto.sccport.storage.ItemKey> goingIn() {
+            return goingIn;
         }
 
         public String recipeId() {

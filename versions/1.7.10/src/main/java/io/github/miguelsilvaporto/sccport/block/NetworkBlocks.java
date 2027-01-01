@@ -34,14 +34,39 @@ public final class NetworkBlocks {
 
     private NetworkBlocks() {}
 
-    /** With a cable or a connector in the hand a click places it, as in the original, and opens no window. */
+    /**
+     * A click opens the window of a machine whatever is in the hand; a cable or connector goes onto it with Shift. The
+     * empty side of a cable has no window, so there it is placed without Shift too.
+     */
     public static boolean placesPart(EntityPlayer player) {
         ItemStack held = player == null ? null : player.getCurrentEquippedItem();
-        return held != null && (held.getItem() instanceof ItemCable || held.getItem() instanceof ItemStorageConnector
+        return held != null && player.isSneaking()
+            && (held.getItem() instanceof ItemCable || held.getItem() instanceof ItemStorageConnector
             || held.getItem() instanceof ItemTerminalPanel
             || held.getItem() instanceof ItemMonitor
             || held.getItem() instanceof io.github.miguelsilvaporto.sccport.facade.FacadeItem
             || held.getItem() instanceof io.github.miguelsilvaporto.sccport.security.ItemSecurityTerminal);
+    }
+
+    /**
+     * True for a block a cable joins and the network runs through: every network block, the cores of the forge and the
+     * cradle, and the floor of a formed structure, whose parts stand for their core as in the original.
+     */
+    public static boolean isNode(Block block, int metadata) {
+        if (block instanceof BlockCrafterLattice || block instanceof BlockCrafterSpire) {
+            return io.github.miguelsilvaporto.sccport.crafter.CrafterMeta.formed(metadata);
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame) {
+            return io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame.isFormed(metadata);
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMirror) {
+            return io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMirror.isFormed(metadata);
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.cradle.BlockCradleDeck) {
+            return io.github.miguelsilvaporto.sccport.cradle.BlockCradleDeck.isFormed(metadata);
+        }
+        return isNetworkBlock(block) || block instanceof io.github.miguelsilvaporto.sccport.forge.BlockStarForge
+            || block instanceof io.github.miguelsilvaporto.sccport.cradle.BlockStellarCradle;
     }
 
     public static boolean isNetworkBlock(Block block) {
@@ -74,7 +99,10 @@ public final class NetworkBlocks {
             || block instanceof BlockStellarDistributor
             || block instanceof io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket
             || block instanceof io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift
+            || block instanceof io.github.miguelsilvaporto.sccport.cradle.BlockMiniSun
             || block instanceof BlockLogicCalculator
-            || block instanceof BlockJobAccelerator;
+            || block instanceof BlockJobAccelerator
+            || block instanceof io.github.miguelsilvaporto.sccport.cosmos.BlockChronoDial
+            || block instanceof io.github.miguelsilvaporto.sccport.cosmos.BlockObservatory;
     }
 }

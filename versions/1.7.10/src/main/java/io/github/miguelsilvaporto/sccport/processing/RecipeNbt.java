@@ -16,6 +16,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.Fluid;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.ToolKind;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** NBT codecs shared by processing jobs and engines; no world or client classes. */
@@ -37,6 +38,10 @@ public final class RecipeNbt {
                 tag.setString("sccName", name);
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Recipe tag could not be read or written",
+                ignored);
             // fallback fields below still allow recovery
         }
         return tag;
@@ -65,6 +70,10 @@ public final class RecipeNbt {
                 return ItemKey.of(stack);
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Recipe tag could not be read or written",
+                ignored);
             // fall through
         }
         if (tag.hasKey("sccName", 8)) {
@@ -116,6 +125,74 @@ public final class RecipeNbt {
             if (key != null && count > 0L) {
                 Long current = map.get(key);
                 map.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + count));
+            }
+        }
+        return map;
+    }
+
+    public static NBTTagCompound writeToolUses(Map<ToolKind, Long> map) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (map == null) {
+            return tag;
+        }
+        NBTTagList list = new NBTTagList();
+        for (Map.Entry<ToolKind, Long> entry : map.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null
+                || entry.getValue()
+                    .longValue() <= 0L) {
+                continue;
+            }
+            ItemStack template = entry.getKey()
+                .getTemplate();
+            ItemKey templateKey = ItemKey.of(template);
+            if (templateKey == null) {
+                continue;
+            }
+            NBTTagCompound one = new NBTTagCompound();
+            one.setTag("template", writeKey(templateKey));
+            one.setString(
+                "mode",
+                entry.getKey()
+                    .getMode()
+                    .name());
+            one.setInteger(
+                "typeDamage",
+                entry.getKey()
+                    .getTypeDamage());
+            one.setLong(
+                "uses",
+                entry.getValue()
+                    .longValue());
+            list.appendTag(one);
+        }
+        tag.setTag("list", list);
+        return tag;
+    }
+
+    public static Map<ToolKind, Long> readToolUses(NBTTagCompound tag) {
+        Map<ToolKind, Long> map = new LinkedHashMap<ToolKind, Long>();
+        if (tag == null) {
+            return map;
+        }
+        NBTTagList list = tag.getTagList("list", 10);
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound one = list.getCompoundTagAt(i);
+            if (one == null) {
+                continue;
+            }
+            ItemKey templateKey = readKey(one.getCompoundTag("template"));
+            ToolKind.WearMode mode;
+            try {
+                mode = ToolKind.WearMode.valueOf(one.getString("mode"));
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            ToolKind kind = ToolKind
+                .fromStored(templateKey == null ? null : templateKey.toStack(1), mode, one.getInteger("typeDamage"));
+            long uses = one.getLong("uses");
+            if (kind != null && uses > 0L) {
+                Long current = map.get(kind);
+                map.put(kind, Long.valueOf((current == null ? 0L : current.longValue()) + uses));
             }
         }
         return map;
@@ -178,6 +255,9 @@ public final class RecipeNbt {
                 NBTTagCompound one = new NBTTagCompound();
                 one.setString("name", name);
                 one.setInteger("amount", fluid.amount());
+                if (fluid.chance() != RecipeFluid.FULL_CHANCE) {
+                    one.setInteger("chance", fluid.chance());
+                }
                 fluids.appendTag(one);
             }
             if (fluids.tagCount() > 0) {
@@ -214,6 +294,13 @@ public final class RecipeNbt {
         if (recipe.gtSpecialValue() != 0) {
             tag.setInteger("gtSpecialValue", recipe.gtSpecialValue());
         }
+        if (recipe.flow() != null && !recipe.flow()
+            .isDefault()) {
+            tag.setTag(
+                "flow",
+                recipe.flow()
+                    .writeToNBT());
+        }
         return tag;
     }
 
@@ -228,7 +315,11 @@ public final class RecipeNbt {
         }
         ItemKey output = readKey(tag.getCompoundTag("output"));
         int outCount = tag.getInteger("outCount");
-        if (output == null || outCount <= 0 || outCount > RecipeByproduct.MAX_COUNT) {
+        if (output == null) {
+            if (outCount != 0) {
+                return null;
+            }
+        } else if (outCount <= 0 || outCount > RecipeByproduct.MAX_COUNT) {
             return null;
         }
         List<RecipeIngredient> ingredients = new ArrayList<RecipeIngredient>();
@@ -307,11 +398,15 @@ public final class RecipeNbt {
                 }
                 String name = one.getString("name");
                 int amount = one.getInteger("amount");
+                int chance = one.hasKey("chance") ? one.getInteger("chance") : RecipeFluid.FULL_CHANCE;
                 Fluid fluid = FluidNames.byName(name);
-                if (fluid == null || amount <= 0 || amount > RecipeFluid.MAX_AMOUNT) {
+                if (fluid == null || amount <= 0
+                    || amount > RecipeFluid.MAX_AMOUNT
+                    || chance < 0
+                    || chance > RecipeFluid.FULL_CHANCE) {
                     return null;
                 }
-                fluidOutputs.add(new RecipeFluid(FluidKey.of(fluid, null), amount));
+                fluidOutputs.add(new RecipeFluid(FluidKey.of(fluid, null), amount, chance));
             }
         }
         List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
@@ -340,14 +435,19 @@ public final class RecipeNbt {
                 byproducts.add(new RecipeByproduct(key, count, chance));
             }
         }
-        if (ingredients.isEmpty() && fluids.isEmpty()) {
+        if (ingredients.isEmpty() && fluids.isEmpty() && !OutsideCrafter.AE2.equals(tag.getString("machine"))) {
             return null;
         }
         ItemKey circuit = tag.hasKey("circuit", 10) ? readKey(tag.getCompoundTag("circuit")) : null;
         ItemKey special = tag.hasKey("specialItem", 10) ? readKey(tag.getCompoundTag("specialItem")) : null;
-        int gtEut = tag.hasKey("gtEut") ? tag.getInteger("gtEut") : -1;
-        int gtDuration = tag.hasKey("gtDuration") ? tag.getInteger("gtDuration") : -1;
+        int gtEut = tag.hasKey("gtEut") ? tag.getInteger("gtEut")
+            : tag.hasKey("euPerTick") ? (int) Math.min(Integer.MAX_VALUE, Math.max(0L, tag.getLong("euPerTick"))) : -1;
+        int gtDuration = tag.hasKey("gtDuration") ? tag.getInteger("gtDuration")
+            : tag.hasKey("duration") ? tag.getInteger("duration") : -1;
         int gtSpecialValue = tag.hasKey("gtSpecialValue") ? tag.getInteger("gtSpecialValue") : 0;
+        io.github.miguelsilvaporto.sccport.craft.RecipeFlow flow = tag.hasKey("flow", 10)
+            ? io.github.miguelsilvaporto.sccport.craft.RecipeFlow.readFromNBT(tag.getCompoundTag("flow"))
+            : io.github.miguelsilvaporto.sccport.craft.RecipeFlow.NONE;
         try {
             return new TaughtRecipe(
                 tag.getString("id"),
@@ -363,7 +463,8 @@ public final class RecipeNbt {
                 special,
                 gtEut,
                 gtDuration,
-                gtSpecialValue);
+                gtSpecialValue,
+                flow);
         } catch (RuntimeException e) {
             return null;
         }

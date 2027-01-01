@@ -4,6 +4,8 @@
  */
 package io.github.miguelsilvaporto.sccport.transfer;
 
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
+
 /**
  * Per-tier numbers of the Transfer Calculator, taken from SCC 1.7.3 {@code SccTier} and
  * {@code TransferCalculatorBlockEntity.batch()}. "Energy per tick" is only a number the block can
@@ -38,16 +40,23 @@ public enum TransferTier {
         return id;
     }
 
+    private SccTier portTier() {
+        return SccTier.byId(id);
+    }
+
     public int ticksPerOperation() {
-        return ticksPerOperation;
+        SccTier tier = portTier();
+        return tier == null ? ticksPerOperation : tier.ticksPerOperation();
     }
 
     public int parallelJobs() {
-        return parallelJobs;
+        SccTier tier = portTier();
+        return tier == null ? parallelJobs : tier.parallelJobs();
     }
 
     public long energyPerTick() {
-        return energyPerTick;
+        SccTier tier = portTier();
+        return tier == null ? energyPerTick : tier.energyRate();
     }
 
     public int itemsPerPass() {
@@ -62,7 +71,7 @@ public enum TransferTier {
         if (this == SINGULARITY) {
             return Math.max(BASE_BATCH, wormholeCap);
         }
-        return BASE_BATCH * parallelJobs;
+        return BASE_BATCH * parallelJobs();
     }
 
     /** Returns null for an unknown id so callers can keep their current tier. */

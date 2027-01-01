@@ -20,6 +20,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 
@@ -82,10 +83,7 @@ public class ItemSecurityTerminal extends ItemBlock {
             return true;
         }
         if (!SccSecurity.mayJoin(player, world, placeX, placeY, placeZ)) {
-            player.addChatMessage(
-                new ChatComponentTranslation(
-                    "scc.msg.security.denied",
-                    new ChatComponentTranslation("scc.right.build")));
+            SccNotices.actionBar(player, "scc.msg.security.denied", new ChatComponentTranslation("scc.right.build"));
             return true;
         }
         if (!world.setBlock(placeX, placeY, placeZ, block, facing, 3)) {

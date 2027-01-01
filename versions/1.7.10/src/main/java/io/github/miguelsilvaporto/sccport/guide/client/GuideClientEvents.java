@@ -8,21 +8,28 @@ package io.github.miguelsilvaporto.sccport.guide.client;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import org.lwjgl.input.Keyboard;
 
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.guide.BlockTips;
 import io.github.miguelsilvaporto.sccport.guide.GuideIndex;
 import io.github.miguelsilvaporto.sccport.guide.GuideMod;
 import io.github.miguelsilvaporto.sccport.guide.GuideText;
@@ -33,6 +40,31 @@ public final class GuideClientEvents {
 
     private boolean menuKeyDown;
     private boolean tickKeyDown;
+
+    /** Runs first, so that the numbers of the block come below what it is for. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onBlockTip(ItemTooltipEvent event) {
+        if (event == null || event.itemStack == null
+            || event.itemStack.getItem() == null
+            || event.toolTip == null
+            || event.toolTip.isEmpty()) {
+            return;
+        }
+        Object name = Item.itemRegistry.getNameForObject(event.itemStack.getItem());
+        String key = BlockTips.key(name == null ? null : name.toString());
+        if (key == null || !StatCollector.canTranslate(key)) {
+            return;
+        }
+        String text = StatCollector.translateToLocal(key);
+        Minecraft mc = Minecraft.getMinecraft();
+        int end = mc == null || mc.fontRenderer == null
+            || GuiScreen.isShiftKeyDown()
+            || mc.fontRenderer.getStringWidth(text) <= BlockTips.LONG_TEXT ? -1 : BlockTips.firstSentence(text);
+        event.toolTip.add(1, EnumChatFormatting.GRAY + (end < 0 ? text : text.substring(0, end)));
+        if (end > 0) {
+            event.toolTip.add(2, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.tip.block.shift"));
+        }
+    }
 
     @SubscribeEvent
     public void onItemTooltip(ItemTooltipEvent event) {
@@ -45,6 +77,51 @@ public final class GuideClientEvents {
         String line = GuideText.trFormatted("scc.guide.item.open_hint", GuideKeys.keyName());
         if (!line.isEmpty()) {
             event.toolTip.add(EnumChatFormatting.DARK_GRAY + line);
+        }
+    }
+
+    /**
+     * This game draws a description line as long as it is, half of it beside the screen; the newer one the original is
+     * made for wraps it. Half a screen always fits left or right of the mouse. Runs last, for our own items only.
+     */
+    @SuppressWarnings("unchecked")
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onItemTooltipWidth(ItemTooltipEvent event) {
+        if (event == null || event.itemStack == null || event.itemStack.getItem() == null || event.toolTip == null) {
+            return;
+        }
+        Object name = Item.itemRegistry.getNameForObject(event.itemStack.getItem());
+        Minecraft mc = Minecraft.getMinecraft();
+        if (name == null || mc == null
+            || mc.fontRenderer == null
+            || !name.toString()
+                .startsWith("scc_")) {
+            return;
+        }
+        ScaledResolution screen = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        int most = Math.max(100, screen.getScaledWidth() / 2 - 24);
+        List<String> lines = new ArrayList<String>();
+        boolean wide = false;
+        for (String line : event.toolTip) {
+            if (line != null && mc.fontRenderer.getStringWidth(line) > most) {
+                wide = true;
+                lines.addAll(mc.fontRenderer.listFormattedStringToWidth(line, most));
+            } else {
+                lines.add(line);
+            }
+        }
+        // Too tall, the name at the top would be above the screen. The last line tells how to open the manual.
+        int rows = Math.max(6, (screen.getScaledHeight() - 16) / 10);
+        if (lines.size() > rows) {
+            wide = true;
+            String last = lines.get(lines.size() - 1);
+            lines = new ArrayList<String>(lines.subList(0, rows - 2));
+            lines.add("\u00a78...");
+            lines.add(last);
+        }
+        if (wide) {
+            event.toolTip.clear();
+            event.toolTip.addAll(lines);
         }
     }
 

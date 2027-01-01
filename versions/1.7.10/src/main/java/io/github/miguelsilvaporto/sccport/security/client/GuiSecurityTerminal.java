@@ -20,12 +20,12 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.security.ContainerSecurity;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.security.SecurityActionMessage;
 import io.github.miguelsilvaporto.sccport.security.SecurityNetwork;
 import io.github.miguelsilvaporto.sccport.security.SecurityView;
-import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
@@ -33,7 +33,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccSounds;
 
 /** The 248x202 Security Terminal window: owner, trusted players and the four right boxes. */
 @SideOnly(Side.CLIENT)
-public final class GuiSecurityTerminal extends GuiScreen implements ScaledWindow {
+public final class GuiSecurityTerminal extends SizedScreen {
 
     private static final int PANEL_W = 248;
     private static final int PANEL_H = 202;
@@ -117,8 +117,13 @@ public final class GuiSecurityTerminal extends GuiScreen implements ScaledWindow
     }
 
     @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, PANEL_W, PANEL_H };
+    }
+
+    @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, PANEL_W, PANEL_H);
+        return SccGuiScale.wanted(chosenGuiScale(), PANEL_W, PANEL_H);
     }
 
     @Override

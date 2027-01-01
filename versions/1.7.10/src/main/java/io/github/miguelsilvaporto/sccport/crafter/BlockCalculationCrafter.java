@@ -8,12 +8,12 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
@@ -133,24 +133,27 @@ public class BlockCalculationCrafter extends SettingsBlockContainer implements U
         int cap = tile.capacity();
         int free = tile.freeSlots();
         int speed = tile.speed();
-        player.addChatMessage(
+        SccNotices.actionBar(
+            player,
             new ChatComponentTranslation(
                 "scc.msg.crafter.info",
                 io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
-                    EnumChatFormatting.AQUA + tile.tier()
-                        .id() + EnumChatFormatting.RESET,
+                    io.github.miguelsilvaporto.sccport.tier.TierUpgrades.tierComponent(tile.tier()),
                     Integer.valueOf(cap),
                     Integer.valueOf(Math.max(0, cap - free)),
                     Integer.valueOf(speed))));
+        // There is one line above the hotbar: what the crafter is doing replaces what it can do.
         List<CrafterJobView> views = tile.views();
-        for (CrafterJobView view : views) {
+        if (!views.isEmpty()) {
+            CrafterJobView view = views.get(0);
             String name = view.result() == null ? "?"
                 : view.result()
                     .getDisplayName();
             String status = "scc.job.status." + view.statusKeySuffix();
             net.minecraft.util.IChatComponent jobName = new net.minecraft.util.ChatComponentText(name + " x")
                 .appendSibling(io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(view.amount()));
-            player.addChatMessage(
+            SccNotices.actionBar(
+                player,
                 new ChatComponentTranslation(
                     "scc.msg.crafter.job",
                     io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
@@ -167,6 +170,18 @@ public class BlockCalculationCrafter extends SettingsBlockContainer implements U
     public void onBlockPlacedBy(World world, int x, int y, int z, net.minecraft.entity.EntityLivingBase placer,
         ItemStack stack) {
         super.onBlockPlacedBy(world, x, y, z, placer, stack);
+    }
+
+    @Override
+    public void breakBlock(World world, int x, int y, int z, net.minecraft.block.Block block, int metadata) {
+        if (world != null && !world.isRemote) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (tile instanceof TileEntityCalculationCrafter) {
+                java.util.List<CrafterJob> jobs = ((TileEntityCalculationCrafter) tile).drainJobsForRequeue();
+                io.github.miguelsilvaporto.sccport.order.OrderQueue.requeueBroken(world, x, y, z, jobs);
+            }
+        }
+        super.breakBlock(world, x, y, z, block, metadata);
     }
 
     @Override

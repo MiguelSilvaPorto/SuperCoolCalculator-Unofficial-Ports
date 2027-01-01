@@ -17,6 +17,8 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
+import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -113,7 +115,9 @@ public final class WorldOrderHost implements ProcessingOrderHost {
                 key = "";
             } else {
                 Object world = first.worldKey();
-                String dimension = world instanceof World ? String.valueOf(((World) world).provider.dimensionId) : "";
+                World actual = world instanceof World ? (World) world : null;
+                String dimension = actual == null ? ""
+                    : (actual.provider == null ? "0" : String.valueOf(actual.provider.dimensionId));
                 key = dimension + ":" + first.x() + "," + first.y() + "," + first.z();
             }
             KEYS.put(view, key);
@@ -124,6 +128,23 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     @Override
     public String networkKey() {
         return networkKeyOf(view());
+    }
+
+    @Override
+    public long tableCrafts(long order, long wanted) {
+        NetworkView current = view();
+        if (current == null) {
+            return 0L;
+        }
+        long done = 0L;
+        boolean any = false;
+        for (TileEntityCalculationCrafter crafter : CrafterNetwork.crafters(world, current)) {
+            if (crafter.capacity() > 0) {
+                any = true;
+                done += crafter.craftFor(order, Math.max(0L, wanted - done));
+            }
+        }
+        return any ? done : -1L;
     }
 
     @Override
@@ -176,6 +197,11 @@ public final class WorldOrderHost implements ProcessingOrderHost {
             }
         };
         return cachedFluids;
+    }
+
+    @Override
+    public OutsideCrafter outside() {
+        return OutsideCrafters.of(world, view());
     }
 
     @Override
@@ -272,6 +298,14 @@ public final class WorldOrderHost implements ProcessingOrderHost {
             }
         }
         ((TileEntityProcessingCalculator) tile).setExternalJob(etaTicks, stepMachines, lines.toString());
+    }
+
+    @Override
+    public void progressRecipe(int x, int y, int z, TaughtRecipe recipe) {
+        TileEntity tile = world == null || !world.blockExists(x, y, z) ? null : world.getTileEntity(x, y, z);
+        if (tile instanceof TileEntityProcessingCalculator) {
+            ((TileEntityProcessingCalculator) tile).setExternalRecipe(recipe);
+        }
     }
 
     @Override

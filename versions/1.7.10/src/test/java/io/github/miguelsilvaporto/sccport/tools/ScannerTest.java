@@ -172,10 +172,11 @@ class ScannerTest {
                 .found());
         TestPlayer player = ToolsTestSupport.player(world);
         assertTrue(new PortableScannerItem().onItemUse(null, player, world, 0, 0, 0, 1, 0, 0, 0));
-        assertEquals("[scc.msg.scanner.nothing]", player.messages.toString());
+        assertEquals("[scc.msg.scanner.nothing]", player.actionBars.toString());
         box(world, 0);
         new PortableScannerItem().onItemUse(null, player, world, 0, 0, 0, 1, 0, 0, 0);
-        assertEquals(1, player.messages.size());
+        assertEquals(1, player.actionBars.size());
+        assertTrue(player.messages.isEmpty());
     }
 
     @Test

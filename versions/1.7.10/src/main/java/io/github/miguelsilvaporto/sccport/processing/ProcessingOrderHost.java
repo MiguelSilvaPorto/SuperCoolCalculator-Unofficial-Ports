@@ -113,6 +113,21 @@ public interface ProcessingOrderHost {
         return FluidStore.empty();
     }
 
+    /** ME networks that build items for this network, or null when there are none. */
+    default OutsideCrafter outside() {
+        return null;
+    }
+
+    /**
+     * Crafting-table work of an order: the Calculation Crafters of the network do it at their own pace. Asked in every
+     * tick with the crafts whose ingredients are there.
+     *
+     * @return the crafts done for the order since the last call; -1 when the network has no crafter
+     */
+    default long tableCrafts(long order, long wanted) {
+        return wanted;
+    }
+
     /** Calculators with a machine in front, refreshed on each tick. */
     List<MachineSlot> machines();
 
@@ -160,6 +175,9 @@ public interface ProcessingOrderHost {
      */
     default void progressJob(int x, int y, int z, long etaTicks, int stepMachines,
         List<ProcessingOrderJob.MachineUseView> machines) {}
+
+    /** What the machine of this calculator is making, for the picture in its window. */
+    default void progressRecipe(int x, int y, int z, TaughtRecipe recipe) {}
 
     void clearProgress(int x, int y, int z);
 }

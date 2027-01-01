@@ -6,13 +6,20 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 import io.netty.buffer.ByteBuf;
 
@@ -38,10 +45,20 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int CYCLE_ALL_SIDES = 18;
     public static final int SIDES_OFF = 19;
     public static final int SIDES_AUTO = 20;
-    public static final int TOGGLE_FUEL_ITEM = 21;
-    public static final int TOGGLE_FUEL_FLUID = 22;
+    /** {@code a}: one of the FUEL numbers; {@code b} and {@code c}: id and damage of an item or id of a fluid. */
+    public static final int CHOOSE_FUEL = 21;
+    public static final int TOGGLE_FUEL_ENERGY = 22;
+    public static final int FUEL_CLEAR = 0;
+    public static final int FUEL_ITEM = 1;
+    public static final int FUEL_FLUID = 2;
     public static final int SET_SIDE = 23;
-    public static final int TOGGLE_REPEAT = 24;
+    // 24 was the switch "Repeat"; machines are filled by themselves now.
+    public static final int TOGGLE_OWN_BOOK = 25;
+    public static final int LINK_PORT = 26;
+    public static final int DETECT_MACHINE = 27;
+    public static final int CYCLE_DILATION = 28;
+    public static final int STATION_ADJUST = 29;
+    public static final int STATION_CYCLE_SLOT = 30;
 
     private int x;
     private int y;
@@ -149,13 +166,10 @@ public final class ProcessingActionMessage implements IMessage {
                 settings.setReverseInsert(!settings.reverseInsert());
                 changed = true;
                 break;
-            case TOGGLE_REPEAT:
-                settings.setRepeatSame(!settings.repeatSame());
-                changed = true;
-                break;
             case ADJUST_BATCH: {
                 int before = settings.batchMultiplier();
-                long next = (long) before + clampStep(c);
+                // A typed number arrives as one big step; the limits below hold it.
+                long next = (long) before + c;
                 settings.setBatchMultiplier(
                     (int) Math.max(ProcessingSettings.BATCH_MIN, Math.min(ProcessingSettings.BATCH_MAX, next)));
                 changed = settings.batchMultiplier() != before;
@@ -163,7 +177,8 @@ public final class ProcessingActionMessage implements IMessage {
             }
             case ADJUST_PRIORITY: {
                 int before = settings.priority();
-                long next = (long) before + clampStep(c);
+                // A typed number arrives as one big step; the limits below hold it.
+                long next = (long) before + c;
                 settings.setPriority(
                     (int) Math.max(ProcessingSettings.PRIORITY_MIN, Math.min(ProcessingSettings.PRIORITY_MAX, next)));
                 changed = settings.priority() != before;
@@ -171,7 +186,7 @@ public final class ProcessingActionMessage implements IMessage {
             }
             case ADJUST_FUEL_KEEP: {
                 int before = settings.fuelKeep();
-                long next = (long) before + clampStep(c);
+                long next = (long) before + Math.max(-64, Math.min(64, c));
                 settings.setFuelKeep(
                     (int) Math.max(ProcessingSettings.FUEL_KEEP_MIN, Math.min(ProcessingSettings.FUEL_KEEP_MAX, next)));
                 changed = settings.fuelKeep() != before;
@@ -203,6 +218,24 @@ public final class ProcessingActionMessage implements IMessage {
             case TOGGLE_ALSO_JEI:
                 settings.setAlsoJei(!settings.alsoJei());
                 changed = true;
+                break;
+            case TOGGLE_OWN_BOOK:
+                settings.setOwnBook(!settings.ownBook());
+                changed = true;
+                break;
+            case DETECT_MACHINE:
+                tile.wake();
+                tile.markSettingsChanged();
+                changed = true;
+                break;
+            case CYCLE_DILATION:
+                changed = tile.cycleDilation(a >= 0 ? 1 : -1);
+                break;
+            case STATION_ADJUST:
+                changed = tile.adjustStation(a >= 0 ? 1 : -1, (b & 1) != 0, (b & 2) != 0);
+                break;
+            case STATION_CYCLE_SLOT:
+                changed = tile.cycleStationSlot();
                 break;
             case INSTALL_MODULE:
                 changed = tile.installModule(a);
@@ -242,13 +275,14 @@ public final class ProcessingActionMessage implements IMessage {
                     .reset(a);
                 changed = true;
                 break;
-            case TOGGLE_FUEL_ITEM:
-                settings.setFuelItem(!settings.fuelItem());
-                changed = true;
+            case CHOOSE_FUEL:
+                changed = settings.supplyModule() && chooseFuel(settings);
                 break;
-            case TOGGLE_FUEL_FLUID:
-                settings.setFuelFluid(!settings.fuelFluid());
-                changed = true;
+            case TOGGLE_FUEL_ENERGY:
+                if (settings.supplyModule()) {
+                    settings.setFuelEnergy(!settings.fuelEnergy());
+                    changed = true;
+                }
                 break;
             case SET_SIDE:
                 if (a < 0 || a >= SideModes.TYPES
@@ -283,6 +317,27 @@ public final class ProcessingActionMessage implements IMessage {
             return -1;
         }
         return c;
+    }
+
+    private boolean chooseFuel(ProcessingSettings settings) {
+        if (a == FUEL_ITEM) {
+            Item item = Item.getItemById(b);
+            if (item == null || c < 0 || c > Short.MAX_VALUE) {
+                return false;
+            }
+            settings.setFuelItem(ItemKey.of(new ItemStack(item, 1, c)));
+            return true;
+        }
+        if (a == FUEL_FLUID) {
+            Fluid fluid = FluidRegistry.getFluid(b);
+            if (fluid == null) {
+                return false;
+            }
+            settings.setFuelFluid(FluidKey.of(fluid, null));
+            return true;
+        }
+        settings.setFuelItem(null);
+        return a == FUEL_CLEAR;
     }
 
     public static final class Handler implements IMessageHandler<ProcessingActionMessage, IMessage> {
@@ -333,7 +388,8 @@ public final class ProcessingActionMessage implements IMessage {
                     if (ProcessingModules.isRegistered(message.a)) {
                         boolean had = calculator.settings()
                             .hasModule(message.a);
-                        if (!had && ProcessingModules.takeFromPlayer(player, message.a)) {
+                        if (!had && (ProcessingModules.takeFromPlayer(player, message.a) || ProcessingModules
+                            .takeFromNetwork(NetworkCache.view(world, message.x, message.y, message.z), message.a))) {
                             changed = calculator.installModule(message.a);
                         }
                     }
@@ -349,6 +405,14 @@ public final class ProcessingActionMessage implements IMessage {
                 } else if (message.action == CANCEL_TASK && calculator.hasExternalTask()) {
                     changed = ProcessingOrders.cancelAtCalculator(world, message.x, message.y, message.z);
                     message.applyTo(calculator);
+                } else if (message.action == LINK_PORT) {
+                    String error = calculator.togglePort(message.a, message.b, message.c);
+                    if (error != null) {
+                        player.addChatMessage(
+                            new net.minecraft.util.ChatComponentTranslation("scc_processing.msg.ports." + error));
+                    } else {
+                        changed = true;
+                    }
                 } else {
                     changed = message.applyTo(calculator);
                 }
@@ -356,6 +420,10 @@ public final class ProcessingActionMessage implements IMessage {
                     ProcessingNetwork.sendSync(player, calculator);
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Processing calculator action failed",
+                    ignored);
                 // forged or broken window actions must never disconnect or crash the player
             }
             return null;

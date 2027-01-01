@@ -368,6 +368,33 @@ public final class OrderTreeModel {
         return false;
     }
 
+    /**
+     * Where another item can be chosen instead of the one in focus: its own row, or the nearest row above it that
+     * takes several kinds. For a missing birch log that is the row of the planks. Null when nothing else fits.
+     */
+    public Row choiceRow() {
+        int at = -1;
+        for (int i = 0; i < rows.size() && at < 0; i++) {
+            if (focusItem != null && focusItem.equals(
+                rows.get(i)
+                    .node()
+                    .getItem())) {
+                at = i;
+            }
+        }
+        int depth = Integer.MAX_VALUE;
+        for (int i = at; i >= 0; i--) {
+            Row row = rows.get(i);
+            if (row.depth() < depth) {
+                depth = row.depth();
+                if (hasVariants(row)) {
+                    return row;
+                }
+            }
+        }
+        return null;
+    }
+
     public ItemKey getFocusItem() {
         return focusItem;
     }

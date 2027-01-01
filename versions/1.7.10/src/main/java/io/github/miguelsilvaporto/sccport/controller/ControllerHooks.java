@@ -192,6 +192,14 @@ public final class ControllerHooks {
         if (block instanceof BlockBreakingCalculator) {
             return ((BlockBreakingCalculator) block).rawPowerCostHundredths();
         }
+        if (block instanceof io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator) {
+            return ((io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator) block)
+                .rawPowerCostHundredths();
+        }
+        if (block instanceof io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester
+            || block instanceof io.github.miguelsilvaporto.sccport.sky.BlockGreatHarvester) {
+            return 200;
+        }
         if (block instanceof BlockLogicCalculator) {
             return 100;
         }

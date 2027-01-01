@@ -1,12 +1,15 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Chronon availability gate for the Chronon Overdrive. The item and the overdrive logic exist,
- * but the 1.7.10 port has no obtainable Chronon source yet; the switch is hidden until one is
- * registered in the normal crafting, smelting or Star Forge tables.
+ * Chronon availability gate for the Chronon Overdrive. Chronon is produced by a Stellar Cradle
+ * black hole, which registers a machine source here; the switch is also enabled when a pack adds
+ * a crafting, smelting or Star Forge Chronon recipe.
  */
 package io.github.miguelsilvaporto.sccport.breaking;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -23,8 +26,30 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 public final class BreakingChronon {
 
     private static volatile Boolean cached;
+    private static final Set<String> SOURCES = Collections.synchronizedSet(new LinkedHashSet<String>());
 
     private BreakingChronon() {}
+
+    /**
+     * Registers a non-recipe source of Chronon (the Stellar Cradle black hole). The 1.7.3 source
+     * was a machine reaction, not a crafting table recipe, so the recipe scan alone cannot see it.
+     */
+    public static void registerSource(String source) {
+        if (source != null && !source.isEmpty()) {
+            SOURCES.add(source);
+            reset();
+        }
+    }
+
+    public static boolean hasSource(String source) {
+        return source != null && SOURCES.contains(source);
+    }
+
+    /** Clears registered machine sources; used by tests that must see the recipe-only state. */
+    public static void clearSources() {
+        SOURCES.clear();
+        reset();
+    }
 
     /** The Chronon item or null when it is not registered. */
     public static Item item() {
@@ -53,9 +78,9 @@ public final class BreakingChronon {
     }
 
     /**
-     * True when Chronon exists and some recipe in the port can make it. No such recipe exists
-     * in the current port, so the overdrive rail switch and action are hidden; a pack/mod that
-     * adds a crafting, furnace or Star Forge Chronon recipe enables them automatically.
+     * True when Chronon exists and the port has a recipe or a registered machine source (the
+     * Stellar Cradle black hole) for it. A pack/mod that adds a crafting, furnace or Star Forge
+     * Chronon recipe enables it automatically too.
      */
     public static boolean obtainable() {
         Boolean value = cached;
@@ -75,6 +100,9 @@ public final class BreakingChronon {
         Item item = item();
         if (item == null) {
             return false;
+        }
+        if (!SOURCES.isEmpty()) {
+            return true;
         }
         if (craftingMakes(item) || furnaceMakes(item) || forgeMakes(item)) {
             return true;

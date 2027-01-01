@@ -96,6 +96,40 @@ public class ContainerTerminal extends SccContainer {
     private int rows = TerminalLayout.DEFAULT_ROWS;
     private boolean layoutSent;
 
+    private static final int CRAFTER = 90;
+    private static final int CRAFTER_CHECK_TICKS = 20;
+    /** Whether the network can do crafting-table recipes at all; the client offers none without it. */
+    private boolean crafter;
+    private int crafterCheck;
+
+    public boolean hasCrafter() {
+        return crafter;
+    }
+
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    @Override
+    public void updateProgressBar(int id, int value) {
+        if (id == CRAFTER) {
+            crafter = value != 0;
+        } else {
+            super.updateProgressBar(id, value);
+        }
+    }
+
+    private void checkCrafter(NetworkView network) {
+        if (network == null || crafterCheck-- > 0) {
+            return;
+        }
+        crafterCheck = CRAFTER_CHECK_TICKS;
+        boolean now = io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.hasWorkingCrafter(world, network);
+        if (now != crafter) {
+            crafter = now;
+            for (Object each : crafters) {
+                ((net.minecraft.inventory.ICrafting) each).sendProgressBarUpdate(this, CRAFTER, now ? 1 : 0);
+            }
+        }
+    }
+
     public ContainerTerminal(EntityPlayer player, World world, int x, int y, int z, boolean serverSide) {
         if (player == null) {
             throw new IllegalArgumentException("player");
@@ -250,6 +284,10 @@ public class ContainerTerminal extends SccContainer {
         try {
             return player.getEntityData();
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                "Terminal operation failed",
+                ignored);
             // A fake player without persistent data still gets the layout for this session.
             return null;
         }
@@ -343,6 +381,7 @@ public class ContainerTerminal extends SccContainer {
             listCheckWanted = true;
         }
         NetworkView active = NetworkCache.peek(world, x, y, z);
+        checkCrafter(active);
         boolean due = listCheckWanted || now >= nextPoll || nextPoll > now + LONGEST_POLL_TICKS || fullListWanted;
         if (active == null && due) {
             active = NetworkCache.view(world, x, y, z);

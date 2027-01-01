@@ -13,6 +13,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.controller.ControllerEnergy;
+import io.github.miguelsilvaporto.sccport.controller.PowerGroups;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -49,7 +50,19 @@ public final class ForgePower {
         if (world == null) {
             return new Draw(0L, false);
         }
-        return drawControllers(collect(world, x, y, z), wanted, simulate);
+        List<NetworkView> views = new ArrayList<NetworkView>();
+        List<ControllerEnergy> controllers = collect(world, x, y, z, views);
+        for (NetworkView view : views) {
+            if (view.isShed(PowerGroups.FORGE)) {
+                return new Draw(0L, !controllers.isEmpty());
+            }
+        }
+        Draw result = drawControllers(controllers, wanted, simulate);
+        if (!simulate && !views.isEmpty()) {
+            views.get(0)
+                .bookDraw(PowerGroups.FORGE, result.drawn());
+        }
+        return result;
     }
 
     public static Draw drawControllers(List<ControllerEnergy> controllers, long wanted, boolean simulate) {
@@ -111,6 +124,10 @@ public final class ForgePower {
     }
 
     public static List<ControllerEnergy> collect(World world, int x, int y, int z) {
+        return collect(world, x, y, z, new ArrayList<NetworkView>());
+    }
+
+    private static List<ControllerEnergy> collect(World world, int x, int y, int z, List<NetworkView> views) {
         if (world == null) {
             return Collections.emptyList();
         }
@@ -118,13 +135,13 @@ public final class ForgePower {
             .newSetFromMap(new IdentityHashMap<TileEntityCalculatorController, Boolean>());
         List<ControllerEnergy> out = new ArrayList<ControllerEnergy>();
         for (int[] position : scanPositions(x, y, z)) {
-            scan(world, position[0], position[1], position[2], seen, out);
+            scan(world, position[0], position[1], position[2], seen, out, views);
         }
         return out;
     }
 
     private static void scan(World world, int x, int y, int z, Set<TileEntityCalculatorController> seen,
-        List<ControllerEnergy> out) {
+        List<ControllerEnergy> out, List<NetworkView> views) {
         if (!world.blockExists(x, y, z)) {
             return;
         }
@@ -133,9 +150,10 @@ public final class ForgePower {
             return;
         }
         NetworkView view = NetworkCache.view(world, x, y, z);
-        if (view == null) {
+        if (view == null || views.contains(view)) {
             return;
         }
+        views.add(view);
         for (NetworkView.Site site : view.sites()) {
             if (!world.blockExists(site.x(), site.y(), site.z())) {
                 continue;

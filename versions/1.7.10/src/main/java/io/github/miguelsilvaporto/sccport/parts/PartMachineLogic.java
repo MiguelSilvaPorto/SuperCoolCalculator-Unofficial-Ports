@@ -64,6 +64,10 @@ public final class PartMachineLogic {
         try {
             taken = store.extract(key, 1, false);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Machine part operation failed",
+                ignored);
             taken = null;
         }
         if (taken == null || taken.stackSize <= 0 || taken.getItem() == null) {
@@ -74,6 +78,10 @@ public final class PartMachineLogic {
         try {
             used = use.use(taken.copy());
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Machine part operation failed",
+                ignored);
             used = false;
         }
         if (!used) {
@@ -93,6 +101,10 @@ public final class PartMachineLogic {
             try {
                 remainder = store.insert(stack.copy(), false);
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Machine part operation failed",
+                    ignored);
                 remainder = stack.copy();
             }
         }
@@ -116,6 +128,10 @@ public final class PartMachineLogic {
             try {
                 remainder = store.insert(stack.copy(), true);
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Machine part operation failed",
+                    ignored);
                 return false;
             }
             if (remainder != null && remainder.stackSize > 0) {
@@ -125,21 +141,39 @@ public final class PartMachineLogic {
         return true;
     }
 
-    /** Simulates every drop fitting before anything is inserted; inserts or sinks every item. */
+    /**
+     * Inserts every drop that fits and sinks the rest. Returns false when some drops could not be
+     * stored (the caller may still have already removed the source block, so nothing is lost).
+     */
     public static boolean deliverDrops(ItemStore store, List<ItemStack> drops, Sink sink) {
         if (drops == null || drops.isEmpty()) {
             return true;
         }
-        if (!canFit(store, drops)) {
-            return false;
-        }
+        boolean allStored = true;
         for (ItemStack stack : drops) {
             if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
                 continue;
             }
-            returnItem(store, stack, sink);
+            ItemStack remainder = stack.copy();
+            if (store != null) {
+                try {
+                    remainder = store.insert(stack.copy(), false);
+                } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                        "Machine part operation failed",
+                        ignored);
+                    remainder = stack.copy();
+                }
+            }
+            if (remainder != null && remainder.stackSize > 0) {
+                allStored = false;
+                if (sink != null) {
+                    sink.drop(remainder.copy());
+                }
+            }
         }
-        return true;
+        return allStored;
     }
 
     /** Inserts as much as fits and returns the remaining stack, or null when all fit. */
@@ -151,6 +185,10 @@ public final class PartMachineLogic {
             ItemStack remainder = store.insert(stack.copy(), false);
             return remainder == null || remainder.stackSize <= 0 ? null : remainder;
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Machine part operation failed",
+                ignored);
             return stack.copy();
         }
     }
@@ -172,6 +210,10 @@ public final class PartMachineLogic {
             }
             return world.spawnEntityInWorld(entity);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Machine part operation failed",
+                ignored);
             return false;
         }
     }
@@ -188,6 +230,10 @@ public final class PartMachineLogic {
             long thrown = view.getLong();
             return now >= thrown && now - thrown < GRACE_TICKS;
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Machine part operation failed",
+                ignored);
             return false;
         }
     }
@@ -253,6 +299,10 @@ public final class PartMachineLogic {
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Machine part operation failed",
+                ignored);
             return true;
         }
         try {
@@ -268,6 +318,10 @@ public final class PartMachineLogic {
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Machine part operation failed",
+                ignored);
             return true;
         }
         return false;
@@ -281,6 +335,10 @@ public final class PartMachineLogic {
             try {
                 return ((ConductiveNode) tile).conducts();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Machine part operation failed",
+                    ignored);
                 return true;
             }
         }
@@ -305,6 +363,10 @@ public final class PartMachineLogic {
             fake.inventory.currentItem = 0;
             return ForgeHooks.canHarvestBlock(block, fake, metadata);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Machine part operation failed",
+                ignored);
             return true;
         } finally {
             if (fake != null) {
@@ -312,6 +374,10 @@ public final class PartMachineLogic {
                     fake.inventory.setInventorySlotContents(0, previous);
                     fake.inventory.currentItem = 0;
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                        "Machine part operation failed",
+                        ignored);
                     // Best effort.
                 }
             }
@@ -330,6 +396,10 @@ public final class PartMachineLogic {
                 try {
                     actor = FakePlayerFactory.get((WorldServer) world, TOOL_PROFILE);
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                        "Machine part operation failed",
+                        ignored);
                     actor = null;
                 }
             }
@@ -353,6 +423,10 @@ public final class PartMachineLogic {
             }
             return block.getDrops(world, x, y, z, metadata, fortune);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                "Machine part operation failed",
+                ignored);
             return new java.util.ArrayList<ItemStack>();
         }
     }

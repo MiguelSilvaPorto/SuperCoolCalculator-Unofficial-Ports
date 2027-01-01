@@ -51,6 +51,7 @@ public class GregTechMultiTarget implements StructuredTarget {
     private final MultiblockStructure structure;
     private final String problem;
     private final boolean orderedInputs;
+    private String typeOverride;
     private List<Object> availableMapsCache;
     protected Object activeBus;
 
@@ -177,8 +178,44 @@ public class GregTechMultiTarget implements StructuredTarget {
         return machineType;
     }
 
+    @Override
+    public String typeOverride() {
+        return typeOverride;
+    }
+
+    @Override
+    public void setTypeOverride(String value) {
+        typeOverride = value == null || value.trim()
+            .isEmpty() ? null : value.trim();
+    }
+
     private Object claimHost() {
         return structure != null ? structure.controllerMeta() : meta;
+    }
+
+    @Override
+    public long voltage() {
+        try {
+            long value = EuMachine.Reflective.wrap(tile)
+                .maxVoltage();
+            return value > 0L ? value : 32L;
+        } catch (Throwable ignored) {
+            return 32L;
+        }
+    }
+
+    @Override
+    public boolean powered() {
+        try {
+            EuMachine machine = EuMachine.Reflective.wrap(tile);
+            long capacity = machine.capacityEu();
+            if (capacity <= 0L) {
+                return true;
+            }
+            return machine.storedEu() > 0L;
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     @Override

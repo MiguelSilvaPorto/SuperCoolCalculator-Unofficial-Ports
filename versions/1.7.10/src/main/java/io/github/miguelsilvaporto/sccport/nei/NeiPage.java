@@ -32,6 +32,7 @@ public final class NeiPage {
         STAR_FORGING,
         STAR_ANVIL,
         HARVESTER,
+        CRADLE,
         FACADE
     }
 

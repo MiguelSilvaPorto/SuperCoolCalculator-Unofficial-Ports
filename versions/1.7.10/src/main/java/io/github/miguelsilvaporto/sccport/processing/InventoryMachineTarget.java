@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.item.ItemStack;
@@ -56,6 +57,7 @@ public class InventoryMachineTarget implements MachineTarget {
     protected final Object host;
     protected final String id;
     protected final String machineType;
+    private String typeOverride;
     protected final IInventory inventory;
     protected int[] inputSlots;
     protected int[] toolSlots;
@@ -65,6 +67,8 @@ public class InventoryMachineTarget implements MachineTarget {
     private RunningCheck runningCheck;
     private ToolsCheck toolsCheck;
     protected final ForgeDirection fluidSide;
+    protected long machineVoltage = 32L;
+    protected boolean machinePowered = true;
     private int fuelSlot = -1;
     private boolean recognised = true;
     private ISidedInventory sidedInventory;
@@ -129,6 +133,28 @@ public class InventoryMachineTarget implements MachineTarget {
     public InventoryMachineTarget fuelSlot(int slot) {
         this.fuelSlot = slot;
         return this;
+    }
+
+    /** Sets the machine voltage for planning; default is GregTech LV (32 EU/t). */
+    public InventoryMachineTarget voltage(long value) {
+        this.machineVoltage = Math.max(1L, value);
+        return this;
+    }
+
+    /** Sets whether the machine currently has power. */
+    public InventoryMachineTarget powered(boolean value) {
+        this.machinePowered = value;
+        return this;
+    }
+
+    @Override
+    public long voltage() {
+        return machineVoltage;
+    }
+
+    @Override
+    public boolean powered() {
+        return machinePowered;
     }
 
     /** Restricts item input/output slots by the routing module side modes. */
@@ -285,7 +311,19 @@ public class InventoryMachineTarget implements MachineTarget {
 
     @Override
     public String machineType() {
-        return machineType;
+        return typeOverride == null || typeOverride.trim()
+            .isEmpty() ? machineType : typeOverride;
+    }
+
+    @Override
+    public String typeOverride() {
+        return typeOverride;
+    }
+
+    @Override
+    public void setTypeOverride(String value) {
+        typeOverride = value == null || value.trim()
+            .isEmpty() ? null : value.trim();
     }
 
     @Override
@@ -515,6 +553,55 @@ public class InventoryMachineTarget implements MachineTarget {
             remaining -= put;
         }
         return accepted;
+    }
+
+    @Override
+    public int insertIngredientAt(int slot, ItemKey key, int count) {
+        if (key == null || count <= 0 || slot < 0) {
+            return 0;
+        }
+        boolean allowed = false;
+        for (int at : inputSlots) {
+            if (at == slot) {
+                allowed = true;
+                break;
+            }
+        }
+        if (!allowed) {
+            return 0;
+        }
+        ItemStack current = stack(slot);
+        boolean empty = !valid(current);
+        if (!empty && !key.matches(current)) {
+            return 0;
+        }
+        int limit = Math.min(slotLimit(slot), maxStack(key));
+        if (limit <= 0) {
+            return 0;
+        }
+        int have = empty ? 0 : current.stackSize;
+        int put = Math.min(count, limit - have);
+        if (put <= 0) {
+            return 0;
+        }
+        ItemStack offered;
+        if (empty) {
+            offered = key.toStack(put);
+            if (checkSlotValidity && !validSlot(slot, offered)) {
+                return 0;
+            }
+        } else {
+            offered = current.copy();
+            offered.stackSize = have + put;
+        }
+        if (!canInsertOnFaces(slot, offered, inputFaces) || !acceptsInput(slot, key, put)) {
+            return 0;
+        }
+        if (!set(slot, offered)) {
+            return 0;
+        }
+        putIn(slot, key);
+        return put;
     }
 
     @Override
@@ -947,6 +1034,41 @@ public class InventoryMachineTarget implements MachineTarget {
             }
         }
         return true;
+    }
+
+    @Override
+    public ItemStack takeEmptyFuel(ItemKey fuel) {
+        if (fuel == null || !hasFuelSlot()) {
+            return null;
+        }
+        ItemStack current = stack(fuelSlot);
+        ItemStack full = fuel.toStack(1);
+        if (!valid(current) || !full.getItem()
+            .hasContainerItem(full)) {
+            return null;
+        }
+        ItemStack empty = full.getItem()
+            .getContainerItem(full);
+        if (empty == null || fuel.matches(current) || !empty.isItemEqual(current)) {
+            return null;
+        }
+        ItemStack taken = current.copy();
+        return set(fuelSlot, null) ? taken : null;
+    }
+
+    @Override
+    public void dropFuel(ItemStack stack) {
+        if (inventory instanceof TileEntity && ((TileEntity) inventory).getWorldObj() != null) {
+            TileEntity tile = (TileEntity) inventory;
+            tile.getWorldObj()
+                .spawnEntityInWorld(
+                    new EntityItem(
+                        tile.getWorldObj(),
+                        tile.xCoord + 0.5D,
+                        tile.yCoord + 1.2D,
+                        tile.zCoord + 0.5D,
+                        stack));
+        }
     }
 
     @Override

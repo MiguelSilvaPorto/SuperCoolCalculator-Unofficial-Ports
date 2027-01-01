@@ -35,7 +35,10 @@ final class ProcessingTestSupport {
     }
 
     static Item item(String name, int maxStack) {
-        Item item = new Item().setMaxStackSize(maxStack);
+        return registerItem(new Item().setMaxStackSize(maxStack), name);
+    }
+
+    static Item registerItem(Item item, String name) {
         item.setUnlocalizedName("scc_test_" + name + "_" + NEXT_NAME.incrementAndGet());
         registerForTests(item, NEXT_ID.getAndIncrement(), "scc_processing_test:" + name + "_" + NEXT_NAME.get());
         return item;
@@ -43,6 +46,39 @@ final class ProcessingTestSupport {
 
     static Item tool(String name) {
         return item(name, 1);
+    }
+
+    /** Damage-wear tool whose fresh stack breaks after {@code maxUses} uses. */
+    static Item wearTool(String name, int maxUses) {
+        return registerItem(new WearToolItem(maxUses), name);
+    }
+
+    static final class WearToolItem extends Item {
+
+        private final int maxUses;
+
+        WearToolItem(int maxUses) {
+            this.maxUses = maxUses;
+            setMaxStackSize(1);
+        }
+
+        int maxUses() {
+            return maxUses;
+        }
+
+        @Override
+        public boolean hasContainerItem(ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public ItemStack getContainerItem(ItemStack stack) {
+            int damage = stack.getItemDamage();
+            if (damage + 1 >= maxUses) {
+                return null;
+            }
+            return new ItemStack(this, 1, damage + 1);
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -581,6 +617,27 @@ final class ProcessingTestSupport {
                 return 0;
             }
             events.add("insertIngredient:" + key + ":" + count);
+            if (!available || refuseAll) {
+                return 0;
+            }
+            int total = 0;
+            for (Integer value : inputs.values()) {
+                total += value == null ? 0 : value.intValue();
+            }
+            int room = Math.max(0, inputCapacity - total);
+            int accepted = Math.min(Math.min(count, room), 64);
+            if (accepted > 0) {
+                add(inputs, key, accepted);
+            }
+            return accepted;
+        }
+
+        @Override
+        public int insertIngredientAt(int slot, ItemKey key, int count) {
+            if (slot < 0 || count <= 0) {
+                return 0;
+            }
+            events.add("insertIngredientAt:" + slot + ":" + key + ":" + count);
             if (!available || refuseAll) {
                 return 0;
             }

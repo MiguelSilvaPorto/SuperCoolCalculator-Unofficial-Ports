@@ -52,19 +52,11 @@ public final class BlockAccessStorageWorld implements StorageWorld {
         if (world == null || y < 0 || y >= 256) {
             return false;
         }
-        Block block = world.getBlock(x, y, z);
-        if (!NetworkBlocks.isNetworkBlock(block)) {
+        try {
+            return NetworkBlocks.isNode(world.getBlock(x, y, z), world.getBlockMetadata(x, y, z));
+        } catch (Throwable ignored) {
             return false;
         }
-        if (block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice
-            || block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire) {
-            try {
-                return io.github.miguelsilvaporto.sccport.crafter.CrafterMeta.formed(world.getBlockMetadata(x, y, z));
-            } catch (Throwable ignored) {
-                return false;
-            }
-        }
-        return true;
     }
 
     @Override

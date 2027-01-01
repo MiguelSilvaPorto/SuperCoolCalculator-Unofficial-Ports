@@ -76,7 +76,7 @@ public class TerminalMod {
         networkAntenna = new BlockNetworkAntenna();
         networkAntenna.setCreativeTab(SccPort.tabStorage);
         GameRegistry.registerBlock(networkAntenna, "network_antenna");
-        GameRegistry.registerTileEntity(TileEntityNetworkAntenna.class, MODID + ":network_antenna");
+        GameRegistry.registerTileEntity(TileEntityNetworkAntenna.chooseKind(), MODID + ":network_antenna");
 
         wirelessTransmitter = new BlockWirelessTransmitter();
         wirelessTransmitter.setCreativeTab(SccPort.tabStorage);

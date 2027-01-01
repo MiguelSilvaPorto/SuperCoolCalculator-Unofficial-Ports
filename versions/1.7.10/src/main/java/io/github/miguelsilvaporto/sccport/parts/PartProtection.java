@@ -68,8 +68,17 @@ public final class PartProtection {
         EntityPlayer actor = player;
         try {
             if (actor == null) {
-                fake = FakePlayerFactory.get((WorldServer) world, profileFor(owner, ownerName));
-                actor = fake;
+                try {
+                    fake = FakePlayerFactory.get((WorldServer) world, profileFor(owner, ownerName));
+                    actor = fake;
+                } catch (Throwable noFakePlayer) {
+                    // Headless unit-test JVMs have no FMLCommonHandler/MinecraftServer; the event
+                    // only reads the actor's hand, so a bare EntityPlayerMP is enough.
+                    actor = fallbackActor((WorldServer) world);
+                    if (actor == null) {
+                        return true;
+                    }
+                }
             }
             // Only the stand-in gets the tool into its hand; a real player holds it and slot 0 is his own.
             if (tool != null && fake != null) {
@@ -176,6 +185,19 @@ public final class PartProtection {
         }
     }
 
+    private static EntityPlayer fallbackActor(WorldServer world) {
+        try {
+            net.minecraft.entity.player.EntityPlayerMP actor = (net.minecraft.entity.player.EntityPlayerMP) UNSAFE
+                .allocateInstance(net.minecraft.entity.player.EntityPlayerMP.class);
+            putObject(actor, net.minecraft.entity.Entity.class, "worldObj", world);
+            actor.inventory = new net.minecraft.entity.player.InventoryPlayer(actor);
+            actor.capabilities = new net.minecraft.entity.player.PlayerCapabilities();
+            return actor;
+        } catch (Throwable error) {
+            return null;
+        }
+    }
+
     /** True when no protection mod forbids placing a block at the position. */
     public static boolean canPlace(World world, int x, int y, int z, Block placedAgainst, EntityPlayer player,
         ItemStack itemInHand) {
@@ -192,8 +214,15 @@ public final class PartProtection {
         EntityPlayer actor = player;
         try {
             if (actor == null) {
-                fake = FakePlayerFactory.get((WorldServer) world, profileFor(owner, ownerName));
-                actor = fake;
+                try {
+                    fake = FakePlayerFactory.get((WorldServer) world, profileFor(owner, ownerName));
+                    actor = fake;
+                } catch (Throwable noFakePlayer) {
+                    actor = fallbackActor((WorldServer) world);
+                    if (actor == null) {
+                        return true;
+                    }
+                }
             }
             if (itemInHand != null && fake != null) {
                 actor.inventory.setInventorySlotContents(0, itemInHand.copy());

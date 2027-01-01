@@ -17,15 +17,21 @@ final class FluidNames {
 
     private FluidNames() {}
 
+    static java.util.Collection<Fluid> seen() {
+        return SEEN.values();
+    }
+
     static String nameOf(Fluid fluid) {
         if (fluid == null) {
             return null;
         }
         try {
-            String name = FluidRegistry.getFluidName(fluid);
-            if (name != null && !name.isEmpty()) {
-                SEEN.put(name, fluid);
-                return name;
+            if (net.minecraft.init.Blocks.water != null && net.minecraft.init.Blocks.lava != null) {
+                String name = FluidRegistry.getFluidName(fluid);
+                if (name != null && !name.isEmpty()) {
+                    SEEN.put(name, fluid);
+                    return name;
+                }
             }
         } catch (Throwable ignored) {
             // registry not available in a plain unit test
@@ -43,9 +49,11 @@ final class FluidNames {
             return null;
         }
         try {
-            Fluid fluid = FluidRegistry.getFluid(name);
-            if (fluid != null) {
-                return fluid;
+            if (net.minecraft.init.Blocks.water != null && net.minecraft.init.Blocks.lava != null) {
+                Fluid fluid = FluidRegistry.getFluid(name);
+                if (fluid != null) {
+                    return fluid;
+                }
             }
         } catch (Throwable ignored) {
             // fall through to a fluid already named in this session

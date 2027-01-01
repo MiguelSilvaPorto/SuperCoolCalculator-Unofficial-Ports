@@ -11,6 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import net.minecraft.world.World;
+
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
@@ -18,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.jobs.JobActivity;
 import io.github.miguelsilvaporto.sccport.order.OrderKeys;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
@@ -68,6 +71,14 @@ public final class TransferOrders {
             return RecipeRules.EMPTY;
         }
 
+        /**
+         * Leaves table work to a Calculation Crafter. Null when the plan is carried out by {@link #execute} instead;
+         * otherwise it says whether the order is still being worked on, or was refused from the start.
+         */
+        default java.util.function.BooleanSupplier queue(ItemKey key, int amount, boolean quiet, CraftPlan plan) {
+            return null;
+        }
+
         /** Executes the plan on the live network on the server thread. Null means failure. */
         ExecutionResult execute(CraftPlan plan);
 
@@ -79,12 +90,41 @@ public final class TransferOrders {
 
         /** Called for a loud order that failed; {@code reason} is a translation key or text. */
         void failed(ItemKey key, int amount, String reason);
+
+        /** Server world of the host tile, used by the common job list. */
+        default World world() {
+            return null;
+        }
+
+        default int anchorX() {
+            return 0;
+        }
+
+        default int anchorY() {
+            return 0;
+        }
+
+        default int anchorZ() {
+            return 0;
+        }
+
+        default String ownerName() {
+            return "";
+        }
+
+        default String networkKey() {
+            return "";
+        }
     }
 
     private static final class Entry {
 
         boolean inFlight;
         long waitUntil;
+        boolean cancelled;
+        JobActivity.Entry activity;
+        /** Order in the queue: no second one for the item while it is worked on. */
+        java.util.function.BooleanSupplier working;
     }
 
     private final OrderWorker worker;
@@ -112,6 +152,12 @@ public final class TransferOrders {
         }
         if (entry.inFlight) {
             return true;
+        }
+        if (entry.working != null) {
+            if (entry.working.getAsBoolean()) {
+                return true;
+            }
+            entry.working = null;
         }
         long remaining = entry.waitUntil - now;
         if (remaining > 0L && remaining <= FAILURE_WAIT_TICKS) {
@@ -184,6 +230,31 @@ public final class TransferOrders {
         final Entry entry = new Entry();
         entry.inFlight = true;
         entries.put(key, entry);
+        final JobActivity.Entry activity = JobActivity.start(
+            backend.world(),
+            "transfer",
+            key,
+            capped,
+            backend.ownerName(),
+            backend.networkKey(),
+            backend.anchorX(),
+            backend.anchorY(),
+            backend.anchorZ());
+        activity.setState("processing");
+        entry.activity = activity;
+        activity.onCancel(new Runnable() {
+
+            @Override
+            public void run() {
+                entry.cancelled = true;
+                entry.inFlight = false;
+                entry.waitUntil = backend.now();
+                entry.activity = null;
+                if (entries.get(key) == entry) {
+                    entries.remove(key);
+                }
+            }
+        });
         worker.submit(new OrderWorker.Job<CraftPlan>() {
 
             @Override
@@ -204,35 +275,45 @@ public final class TransferOrders {
 
             @Override
             public void done(CraftPlan plan, Throwable error) {
-                complete(key, capped, quiet, backend, plan, error);
+                complete(key, capped, quiet, backend, plan, error, entry);
             }
         });
         return true;
     }
 
-    private void complete(ItemKey key, int amount, boolean quiet, Backend backend, CraftPlan plan, Throwable error) {
-        Entry entry = entries.get(key);
-        if (entry == null) {
-            entry = new Entry();
-            entries.put(key, entry);
+    private void complete(ItemKey key, int amount, boolean quiet, Backend backend, CraftPlan plan, Throwable error,
+        Entry entry) {
+        if (entry == null || entry.cancelled || entries.get(key) != entry) {
+            return;
         }
+        JobActivity.Entry activity = entry.activity;
         try {
             if (error != null || plan == null || !plan.isPossible()) {
+                String reason = plan == null || plan.getProblem() == null ? OrderKeys.REASON_FAILED
+                    : OrderKeys.reasonKey(plan.getProblem());
+                if (plan != null && plan.hasMissing()) {
+                    reason = OrderKeys.REASON_MISSING;
+                }
+                if (activity != null) {
+                    activity.finish(false, reason, quiet);
+                    entry.activity = null;
+                }
                 markFailure(key, backend.now());
                 if (!quiet) {
-                    String reason = plan == null || plan.getProblem() == null ? OrderKeys.REASON_FAILED
-                        : OrderKeys.reasonKey(plan.getProblem());
-                    if (plan != null && plan.hasMissing()) {
-                        reason = OrderKeys.REASON_MISSING;
-                    }
                     notifyFailed(backend, key, amount, reason);
                 }
                 return;
             }
             ExecutionResult result = null;
+            java.util.function.BooleanSupplier queued = null;
             try {
-                result = backend.execute(plan);
+                queued = backend.queue(key, amount, quiet, plan);
+                result = queued == null ? backend.execute(plan) : null;
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Transfer order operation failed",
+                    ignored);
                 result = null;
             }
             if (result != null && result.getHomeless() != null
@@ -241,17 +322,30 @@ public final class TransferOrders {
                 try {
                     backend.deliverHomeless(result.getHomeless());
                 } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                        "Transfer order operation failed",
+                        ignored);
                     // The caller already tried the network; a broken drop sink must not kill the tick.
                 }
             }
-            boolean success = result != null && result.isSuccess();
+            boolean success = queued != null ? queued.getAsBoolean() : result != null && result.isSuccess();
+            entry.working = success ? queued : null;
             entry.inFlight = false;
             entry.waitUntil = backend.now() + (success ? SUCCESS_WAIT_TICKS : FAILURE_WAIT_TICKS);
+            if (activity != null) {
+                activity.finish(success, success ? "done" : OrderKeys.REASON_EXECUTION, quiet);
+                entry.activity = null;
+            }
             if (!quiet) {
                 if (success) {
                     try {
                         backend.ordered(key, amount);
                     } catch (Throwable ignored) {
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                            "Transfer order operation failed",
+                            ignored);
                         // Notices must never stop an order.
                     }
                 } else {
@@ -259,6 +353,14 @@ public final class TransferOrders {
                 }
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer order operation failed",
+                ignored);
+            if (activity != null) {
+                activity.finish(false, OrderKeys.REASON_EXECUTION, quiet);
+                entry.activity = null;
+            }
             markFailure(key, backend.now());
         }
     }
@@ -277,6 +379,10 @@ public final class TransferOrders {
         try {
             return backend.hasTerminal();
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer order operation failed",
+                ignored);
             return false;
         }
     }
@@ -285,6 +391,10 @@ public final class TransferOrders {
         try {
             return backend.recipeSource();
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer order operation failed",
+                ignored);
             return null;
         }
     }
@@ -293,6 +403,10 @@ public final class TransferOrders {
         try {
             backend.failed(key, amount, reason);
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                "Transfer order operation failed",
+                ignored);
             // Notices must never stop an order.
         }
     }
@@ -309,7 +423,8 @@ public final class TransferOrders {
         while (iterator.hasNext()) {
             Entry entry = iterator.next()
                 .getValue();
-            if (!entry.inFlight && entry.waitUntil <= now) {
+            if (!entry.inFlight && entry.waitUntil <= now
+                && (entry.working == null || !entry.working.getAsBoolean())) {
                 iterator.remove();
             }
         }
@@ -349,6 +464,10 @@ public final class TransferOrders {
             try {
                 orders.tick();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Transfer order operation failed",
+                    ignored);
                 // One broken order must not stop the other networks.
             }
         }
@@ -365,6 +484,10 @@ public final class TransferOrders {
             try {
                 orders.worker.close();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER,
+                    "Transfer order operation failed",
+                    ignored);
                 // Shutdown is best effort.
             }
         }

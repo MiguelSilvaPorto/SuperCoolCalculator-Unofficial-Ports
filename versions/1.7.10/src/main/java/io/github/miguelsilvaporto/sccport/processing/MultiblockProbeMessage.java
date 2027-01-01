@@ -104,6 +104,10 @@ public final class MultiblockProbeMessage implements IMessage {
                     result.number,
                     result.stateKey);
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                    "Multiblock probe request failed",
+                    ignored);
                 // a foreign machine must never break the connection
             }
             return null;

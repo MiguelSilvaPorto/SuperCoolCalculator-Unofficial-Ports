@@ -83,12 +83,12 @@ class ThirdVersionSecurityTest {
             .at(0.5D, 11.0D, 0.5D);
         BlockGravityLift block = new BlockGravityLift();
         assertTrue(block.onBlockActivated(world, 0, 10, 0, stranger, 1, 0.5F, 0.5F, 0.5F));
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"), "stranger got the lift status");
-        stranger.messages.clear();
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"), "stranger got the lift status");
+        stranger.actionBars.clear();
         ((TileEntityCalculatorController) world.getTileEntity(1, 10, 0))
             .trust(STRANGER, "Stranger", SccSecurity.Right.BUILD.bit());
         assertTrue(block.onBlockActivated(world, 0, 10, 0, stranger, 1, 0.5F, 0.5F, 0.5F));
-        assertFalse(stranger.messages.contains("scc.msg.security.denied"), "trusted builder was refused");
+        assertFalse(stranger.actionBars.contains("scc.msg.security.denied"), "trusted builder was refused");
     }
 
     @Test
@@ -103,11 +103,11 @@ class ThirdVersionSecurityTest {
             new ItemBlock(new BlockProcessingCalculator(SccTier.BASIC)));
         MultiblockProbeMessage message = new MultiblockProbeMessage(1, 64, 0);
         new MultiblockProbeMessage.Handler().onMessage(message, SecurityTestSupport.context(stranger));
-        assertTrue(stranger.messages.contains("scc.msg.security.denied"), "probe was answered without Build");
-        stranger.messages.clear();
+        assertTrue(stranger.actionBars.contains("scc.msg.security.denied"), "probe was answered without Build");
+        stranger.actionBars.clear();
         ((TileEntityCalculatorController) world.getTileEntity(0, 64, 0))
             .trust(STRANGER, "Stranger", SccSecurity.Right.BUILD.bit());
         new MultiblockProbeMessage.Handler().onMessage(message, SecurityTestSupport.context(stranger));
-        assertFalse(stranger.messages.contains("scc.msg.security.denied"), "trusted builder was refused");
+        assertFalse(stranger.actionBars.contains("scc.msg.security.denied"), "trusted builder was refused");
     }
 }

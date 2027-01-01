@@ -12,6 +12,8 @@ import java.util.Locale;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.lang.TextFormat;
+
 /** Translation helpers that also work before a language file is joined in headless tests. */
 public final class GuideText {
 
@@ -25,7 +27,7 @@ public final class GuideText {
             if (StatCollector.canTranslate(key)) {
                 String translated = StatCollector.translateToLocal(key);
                 if (translated != null && !translated.isEmpty()) {
-                    return translated;
+                    return TextFormat.unescapedPercent(translated);
                 }
             }
         } catch (Throwable ignored) {
@@ -139,7 +141,7 @@ public final class GuideText {
             String key = "scc.guide.cell." + slug;
             try {
                 if (StatCollector.canTranslate(key)) {
-                    return StatCollector.translateToLocal(key);
+                    return TextFormat.unescapedPercent(StatCollector.translateToLocal(key));
                 }
             } catch (Throwable ignored) {
                 // no language map

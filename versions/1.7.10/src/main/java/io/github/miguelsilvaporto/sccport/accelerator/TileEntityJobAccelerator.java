@@ -15,6 +15,7 @@ import net.minecraft.tileentity.TileEntity;
 
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
 import io.github.miguelsilvaporto.sccport.facade.FacadeHost;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLight;
 import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -56,6 +57,7 @@ public class TileEntityJobAccelerator extends TileEntity implements FacadeHost {
         facadeName = name;
         facadeMeta = Math.max(0, meta);
         FacadePositions.set(xCoord, yCoord, zCoord, true);
+        refreshFacadeLight();
         markDirty();
         syncToClient();
         return true;
@@ -67,8 +69,15 @@ public class TileEntityJobAccelerator extends TileEntity implements FacadeHost {
             facadeName = "";
             facadeMeta = 0;
             FacadePositions.set(xCoord, yCoord, zCoord, false);
+            refreshFacadeLight();
             markDirty();
             syncToClient();
+        }
+    }
+
+    private void refreshFacadeLight() {
+        if (worldObj != null && !worldObj.isRemote) {
+            FacadeLight.refresh(worldObj, xCoord, yCoord, zCoord);
         }
     }
 
@@ -115,6 +124,7 @@ public class TileEntityJobAccelerator extends TileEntity implements FacadeHost {
         facadeMeta = Math.max(0, tag.getInteger("FacadeMeta"));
         FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
         if (worldObj != null && worldObj.isRemote) {
+            FacadeLight.refresh(worldObj, xCoord, yCoord, zCoord);
             worldObj
                 .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
@@ -199,6 +209,9 @@ public class TileEntityJobAccelerator extends TileEntity implements FacadeHost {
         super.validate();
         FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
         if (worldObj != null && !worldObj.isRemote) {
+            if (hasFacade()) {
+                FacadeLight.refreshLoaded(this);
+            }
             JobAccelerators.topologyChanged();
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
@@ -221,5 +234,12 @@ public class TileEntityJobAccelerator extends TileEntity implements FacadeHost {
             JobAccelerators.topologyChanged();
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

@@ -57,6 +57,10 @@ public final class ConnectorStatus {
                 return new Result(Reason.OK, vault.fillUsed(), vault.fillTotal());
             }
         } catch (Throwable ignored) {
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE,
+                "Connector status could not inspect its target",
+                ignored);
             // Fall through to the ordinary storage inspection.
         }
         StorageAccess.Target target;

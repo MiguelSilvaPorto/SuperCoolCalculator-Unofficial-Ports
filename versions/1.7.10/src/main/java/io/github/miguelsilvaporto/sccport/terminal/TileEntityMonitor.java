@@ -255,6 +255,10 @@ public class TileEntityMonitor extends TileEntity implements BlockSettingsHost {
             try {
                 sampleNow(NetworkCache.view(worldObj, xCoord, yCoord, zCoord));
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL,
+                    "Monitor operation failed",
+                    ignored);
                 // A broken network must never crash the tick loop; keep the previous lines.
             }
             return;
@@ -287,5 +291,12 @@ public class TileEntityMonitor extends TileEntity implements BlockSettingsHost {
     @Override
     public boolean canUpdate() {
         return true;
+    }
+
+    /** The game would throw the block away and make an empty one whenever only its metadata changes. */
+    @Override
+    public boolean shouldRefresh(net.minecraft.block.Block oldBlock, net.minecraft.block.Block newBlock, int oldMeta,
+        int newMeta, net.minecraft.world.World world, int x, int y, int z) {
+        return oldBlock != newBlock;
     }
 }

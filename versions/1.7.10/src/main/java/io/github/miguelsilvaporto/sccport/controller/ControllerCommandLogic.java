@@ -73,10 +73,21 @@ public final class ControllerCommandLogic {
         "overdriveMax", "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
         "breakBlocksBasic", "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant",
         "breakBlocksNeutronStar", "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf",
-        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "wormholeBase",
-        "wormholePerBlock", "wormholeDimension", "wormholeCooldown", "wormholeLeashed", "wormholeRemoteCost",
-        "wormholeRemoteCooldown", "wormholeRemoteOpen", "wormholeRemoteShared", "wormholePreview",
-        "wormholeBlockedDimensions" };
+        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "factoryLog", "ae2Provider",
+        "meteors", "meteorChance", "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors",
+        "littleStarLightBlocks", "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost", "orbitMagicResistPerStrength",
+        "orbitMagicResistCap", "orbitVisualsEnabled", "wormholeBase", "wormholePerBlock", "wormholeDimension",
+        "wormholeCooldown", "wormholeLeashed", "wormholeRemoteCost", "wormholeRemoteCooldown", "wormholeRemoteOpen",
+        "wormholeRemoteShared", "wormholePreview", "wormholeBlockedDimensions", "calcTicksPerOperationBasic",
+        "calcTicksPerOperationRedDwarf", "calcTicksPerOperationYellowStar", "calcTicksPerOperationBlueGiant",
+        "calcTicksPerOperationNeutronStar", "calcTicksPerOperationSingularity", "calcParallelJobsBasic",
+        "calcParallelJobsRedDwarf", "calcParallelJobsYellowStar", "calcParallelJobsBlueGiant",
+        "calcParallelJobsNeutronStar", "calcParallelJobsSingularity", "calcEnergyPerTickBasic",
+        "calcEnergyPerTickRedDwarf", "calcEnergyPerTickYellowStar", "calcEnergyPerTickBlueGiant",
+        "calcEnergyPerTickNeutronStar", "calcEnergyPerTickSingularity", "calcRangeBonusBasic", "calcRangeBonusRedDwarf",
+        "calcRangeBonusYellowStar", "calcRangeBonusBlueGiant", "calcRangeBonusNeutronStar", "calcRangeBonusSingularity",
+        "cradleSpeed", "cradleRange", "cradleHoleMerges", "cradleHoleMergeBonus", "cradleFoodPerChronon",
+        "cradleBlast" };
 
     private ControllerCommandLogic() {}
 
@@ -106,6 +117,7 @@ public final class ControllerCommandLogic {
         if (!config.apply(name, value)) {
             return Result.failureKey("scc.cmd.controller.invalid", name, value);
         }
+        config.applyToTiers();
         return Result.success(config.show(name));
     }
 
@@ -120,6 +132,8 @@ public final class ControllerCommandLogic {
             words.add("network");
             if (operator) {
                 words.add("list");
+                words.add("report");
+                words.add("relatorio");
                 Collections.addAll(words, NAMES);
             }
             return words.toArray(new String[0]);
@@ -195,12 +209,50 @@ public final class ControllerCommandLogic {
                 return ControllerConfig.MIN_WORMHOLE_REMOTE_OPEN + "-" + ControllerConfig.MAX_WORMHOLE_REMOTE_OPEN;
             case "wormholeBlockedDimensions":
                 return "comma-separated ids";
+            case "cradleSpeed":
+                return ControllerConfig.MIN_CRADLE_SPEED + "-" + ControllerConfig.MAX_CRADLE_SPEED;
+            case "cradleRange":
+                return ControllerConfig.MIN_CRADLE_RANGE + "-" + ControllerConfig.MAX_CRADLE_RANGE;
+            case "cradleHoleMerges":
+                return ControllerConfig.MIN_CRADLE_HOLE_MERGES + "-" + ControllerConfig.MAX_CRADLE_HOLE_MERGES;
+            case "cradleHoleMergeBonus":
+                return ControllerConfig.MIN_CRADLE_HOLE_MERGE_BONUS + "-"
+                    + ControllerConfig.MAX_CRADLE_HOLE_MERGE_BONUS;
+            case "cradleFoodPerChronon":
+                return ControllerConfig.MIN_CRADLE_FOOD_PER_CHRONON + "-"
+                    + ControllerConfig.MAX_CRADLE_FOOD_PER_CHRONON;
+            case "meteorChance":
+                return ControllerConfig.MIN_METEOR_CHANCE + "-" + ControllerConfig.MAX_METEOR_CHANCE;
+            case "meteorShowerEvery":
+                return ControllerConfig.MIN_METEOR_SHOWER_EVERY + "-" + ControllerConfig.MAX_METEOR_SHOWER_EVERY;
+            case "meteorShowerMeteors":
+                return ControllerConfig.MIN_METEOR_SHOWER_METEORS + "-" + ControllerConfig.MAX_METEOR_SHOWER_METEORS;
+            case "chronoSkipCost":
+            case "chronoHoldCost":
+            case "chronoWeatherCost":
+                return ControllerConfig.MIN_CHRONO_COST + "-" + ControllerConfig.MAX_CHRONO_COST;
+            case "orbitMagicResistPerStrength":
+            case "orbitMagicResistCap":
+                return ControllerConfig.MIN_ORBIT_MAGIC_RESIST + "-" + ControllerConfig.MAX_ORBIT_MAGIC_RESIST;
             default:
                 if (name.startsWith("breakBlocks")) {
                     return ControllerConfig.MIN_BREAK_BLOCKS + "-" + ControllerConfig.MAX_BREAK_BLOCKS;
                 }
                 if (name.startsWith("breakTicks")) {
                     return ControllerConfig.MIN_BREAK_TICKS + "-" + ControllerConfig.MAX_BREAK_TICKS;
+                }
+                if (name.startsWith("calcTicksPerOperation")) {
+                    return ControllerConfig.MIN_CALC_TICKS_PER_OPERATION + "-"
+                        + ControllerConfig.MAX_CALC_TICKS_PER_OPERATION;
+                }
+                if (name.startsWith("calcParallelJobs")) {
+                    return ControllerConfig.MIN_CALC_PARALLEL_JOBS + "-" + ControllerConfig.MAX_CALC_PARALLEL_JOBS;
+                }
+                if (name.startsWith("calcEnergyPerTick")) {
+                    return ControllerConfig.MIN_CALC_ENERGY_PER_TICK + "-" + ControllerConfig.MAX_CALC_ENERGY_PER_TICK;
+                }
+                if (name.startsWith("calcRangeBonus")) {
+                    return ControllerConfig.MIN_CALC_RANGE_BONUS + "-" + ControllerConfig.MAX_CALC_RANGE_BONUS;
                 }
                 return null;
         }
@@ -216,7 +268,15 @@ public final class ControllerCommandLogic {
             || "overdrive".equals(name)
             || "wormholeLeashed".equals(name)
             || "wormholeRemoteShared".equals(name)
-            || "wormholePreview".equals(name);
+            || "wormholePreview".equals(name)
+            || "cradleBlast".equals(name)
+            || "factoryLog".equals(name)
+            || "ae2Provider".equals(name)
+            || "meteors".equals(name)
+            || "meteorsAvoidClaims".equals(name)
+            || "meteorShowers".equals(name)
+            || "littleStarLightBlocks".equals(name)
+            || "orbitVisualsEnabled".equals(name);
     }
 
     private static String match(String word) {
