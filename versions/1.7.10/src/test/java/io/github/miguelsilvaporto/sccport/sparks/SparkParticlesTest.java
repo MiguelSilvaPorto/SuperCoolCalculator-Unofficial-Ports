@@ -79,13 +79,13 @@ class SparkParticlesTest {
 
     @Test
     void particleLifetimesScalesAndMovementMatchTheOriginalNumbers() {
-        assertEquals(6, SparkMath.endRodLifetime(0.0F));
-        assertEquals(9, SparkMath.endRodLifetime(0.9999F));
-        assertEquals(4, SparkMath.electricSparkLifetime(0.0F));
-        assertEquals(7, SparkMath.electricSparkLifetime(0.9999F));
-        assertEquals(30, SparkMath.reversePortalLifetime(0.0F));
-        assertEquals(39, SparkMath.reversePortalLifetime(0.9999F));
-        assertEquals(4, SparkMath.flashLifetime());
+        // Read from Minecraft 1.21.1 itself: 60 + nextInt(12), 2 + nextInt(2), 60 + (int) (random * 2).
+        assertEquals(60, SparkMath.endRodLifetime(0.0F));
+        assertEquals(71, SparkMath.endRodLifetime(0.9999F));
+        assertEquals(2, SparkMath.electricSparkLifetime(0.0F));
+        assertEquals(3, SparkMath.electricSparkLifetime(0.9999F));
+        assertEquals(60, SparkMath.reversePortalLifetime(0.0F));
+        assertEquals(61, SparkMath.reversePortalLifetime(0.9999F));
 
         assertEquals(40, SparkMath.dustLifetime(0.0F, 1.0F));
         assertEquals(8, SparkMath.dustLifetime(1.0F, 1.0F));
@@ -94,38 +94,33 @@ class SparkParticlesTest {
 
         assertEquals(0.75F, SparkMath.endRodScale(1.0F), 0.0F);
         assertEquals(0.75F, SparkMath.electricSparkScale(1.0F), 0.0F);
-        assertEquals(0.375F, SparkMath.reversePortalScale(0.0F), 0.0001F);
-        assertEquals(0.525F, SparkMath.reversePortalScale(1.0F), 0.0001F);
+        assertEquals(0.75F, SparkMath.reversePortalScale(0.0F), 0.0001F);
+        assertEquals(1.05F, SparkMath.reversePortalScale(1.0F), 0.0001F);
         assertEquals(0.525F, SparkMath.dustScale(1.0F, 0.7F), 0.0001F);
 
         assertEquals(1.0F, SparkMath.reversePortalScaleFactor(0.0F), 0.0F);
-        assertEquals(0.25F, SparkMath.reversePortalScaleFactor(0.5F), 0.0F);
-        assertEquals(0.0F, SparkMath.reversePortalScaleFactor(1.0F), 0.0F);
-        assertEquals(1.0F, SparkMath.flashScaleFactor(0.0F), 0.0F);
-        assertEquals(0.5F, SparkMath.flashScaleFactor(0.5F), 0.0F);
-        assertEquals(0.5F, SparkMath.flashAlpha(0.5F), 0.0F);
-        assertEquals(0.0F, SparkMath.flashAlpha(1.0F), 0.0F);
+        assertEquals(1.0F / 3.0F, SparkMath.reversePortalScaleFactor(1.0F), 0.0001F);
 
-        assertEquals(1.0F, SparkMath.sparkAlpha(0, 10), 0.0F);
-        assertEquals(1.0F, SparkMath.sparkAlpha(5, 10), 0.0F);
-        assertEquals(0.4F, SparkMath.sparkAlpha(8, 10), 0.0001F);
-        assertEquals(0.0F, SparkMath.sparkAlpha(10, 10), 0.0F);
+        assertEquals(1.0F, SparkMath.endRodAlpha(0, 60), 0.0F);
+        assertEquals(1.0F, SparkMath.endRodAlpha(30, 60), 0.0F);
+        assertEquals(0.75F, SparkMath.endRodAlpha(45, 60), 0.0001F);
+        assertEquals(0.5F, SparkMath.endRodAlpha(60, 60), 0.0001F);
+        assertEquals(1.0F, SparkMath.endRodChannel(1.0F, 0.5F, 30, 60), 0.0F);
+        assertEquals(0.9F, SparkMath.endRodChannel(1.0F, 0.5F, 31, 60), 0.0001F);
 
-        assertEquals(0.96D, SparkMath.SPARK_FRICTION, 0.0D);
-        assertEquals(0.0D, SparkMath.END_ROD_GRAVITY, 0.0D);
+        assertEquals(0.91D, SparkMath.END_ROD_FRICTION, 0.0D);
+        assertEquals(0.0005D, SparkMath.END_ROD_FALL, 0.0D);
+        assertEquals(0.96D, SparkMath.ELECTRIC_SPARK_FRICTION, 0.0D);
+        assertEquals(0.25D, SparkMath.ELECTRIC_SPARK_VELOCITY_SCALE, 0.0D);
         assertEquals(0.0D, SparkMath.ELECTRIC_SPARK_GRAVITY, 0.0D);
         assertEquals(0.0D, SparkMath.REVERSE_PORTAL_GRAVITY, 0.0D);
         assertEquals(0.0D, SparkMath.DUST_GRAVITY, 0.0D);
-        assertEquals(0.96D, SparkMath.frictionStep(1.0D), 0.0D);
         assertEquals(0.96D, SparkMath.dustFrictionStep(1.0D), 0.0D);
         assertEquals(0.1D, SparkMath.dustVelocity(1.0D), 0.0D);
 
-        assertEquals(0.0D, SparkMath.reversePortalEase(0.0F), 0.0D);
-        assertEquals(0.25D, SparkMath.reversePortalEase(0.5F), 0.0D);
-        assertEquals(1.0D, SparkMath.reversePortalEase(1.0F), 0.0D);
-        assertEquals(0.0D, SparkMath.reversePortalOffset(2.0D, 0.0F), 0.0D);
-        assertEquals(0.5D, SparkMath.reversePortalOffset(2.0D, 0.5F), 0.0D);
-        assertEquals(2.0D, SparkMath.reversePortalOffset(2.0D, 1.0F), 0.0D);
+        assertEquals(0.0D, SparkMath.reversePortalStep(2.0D, 0, 60), 0.0D);
+        assertEquals(1.0D, SparkMath.reversePortalStep(2.0D, 30, 60), 0.0D);
+        assertEquals(2.0D, SparkMath.reversePortalStep(2.0D, 60, 60), 0.0D);
         assertEquals(5.0D, SparkMath.nextPosition(3.0D, 2.0D), 0.0D);
         assertEquals(0.25F, SparkMath.transitionFactor(0.5F), 0.0F);
     }

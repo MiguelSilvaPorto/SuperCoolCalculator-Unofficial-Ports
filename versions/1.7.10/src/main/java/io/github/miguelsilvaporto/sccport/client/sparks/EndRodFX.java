@@ -34,23 +34,33 @@ public final class EndRodFX extends EntityFX {
         this.prevPosX = this.posX;
         this.prevPosY = this.posY;
         this.prevPosZ = this.posZ;
-        if (this.particleAge >= this.particleMaxAge) {
+        if (this.particleAge++ >= this.particleMaxAge) {
             this.setDead();
             return;
         }
+        this.motionY -= SparkMath.END_ROD_FALL;
         this.posX += this.motionX;
         this.posY += this.motionY;
         this.posZ += this.motionZ;
-        this.motionX = SparkMath.frictionStep(this.motionX);
-        this.motionY = SparkMath.frictionStep(this.motionY);
-        this.motionZ = SparkMath.frictionStep(this.motionZ);
-        this.particleAge++;
-        float progress = this.particleAge / (float) this.particleMaxAge;
-        int frame = 167 - Math.min(7, this.particleAge * 8 / this.particleMaxAge);
-        int rgb = SparkMath.fadeFromWhite(SparkMath.END_ROD_END_RGB, progress);
-        this.setParticleTextureIndex(frame);
-        this.setRBGColorF((rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F);
-        this.setAlphaF(SparkMath.sparkAlpha(this.particleAge, this.particleMaxAge));
+        this.motionX *= SparkMath.END_ROD_FRICTION;
+        this.motionY *= SparkMath.END_ROD_FRICTION;
+        this.motionZ *= SparkMath.END_ROD_FRICTION;
+        this.setParticleTextureIndex(167 - Math.min(7, this.particleAge * 8 / this.particleMaxAge));
+        int end = SparkMath.END_ROD_END_RGB;
+        this.setRBGColorF(
+            SparkMath.endRodChannel(
+                this.particleRed,
+                (end >> 16 & 0xFF) / 255.0F,
+                this.particleAge,
+                this.particleMaxAge),
+            SparkMath.endRodChannel(
+                this.particleGreen,
+                (end >> 8 & 0xFF) / 255.0F,
+                this.particleAge,
+                this.particleMaxAge),
+            SparkMath
+                .endRodChannel(this.particleBlue, (end & 0xFF) / 255.0F, this.particleAge, this.particleMaxAge));
+        this.setAlphaF(SparkMath.endRodAlpha(this.particleAge, this.particleMaxAge));
     }
 
     @Override

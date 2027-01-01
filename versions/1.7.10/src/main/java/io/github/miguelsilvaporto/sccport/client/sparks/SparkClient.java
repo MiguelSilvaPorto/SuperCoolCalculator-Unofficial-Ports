@@ -12,9 +12,9 @@ import net.minecraft.client.particle.EntityBubbleFX;
 import net.minecraft.client.particle.EntityCritFX;
 import net.minecraft.client.particle.EntityDiggingFX;
 import net.minecraft.client.particle.EntityEnchantmentTableParticleFX;
-import net.minecraft.client.particle.EntityExplodeFX;
 import net.minecraft.client.particle.EntityFX;
 import net.minecraft.client.particle.EntityFlameFX;
+import net.minecraft.client.particle.EntityLargeExplodeFX;
 import net.minecraft.client.particle.EntityPortalFX;
 import net.minecraft.client.particle.EntitySmokeFX;
 import net.minecraft.world.World;
@@ -77,7 +77,8 @@ public final class SparkClient {
         if (minecraft == null || minecraft.theWorld == null || minecraft.effectRenderer == null) {
             return;
         }
-        int setting = particleSetting(minecraft);
+        // The original forces the bursts of its star machines: the game's particle setting does not thin them out.
+        int setting = star ? 0 : particleSetting(minecraft);
         if (setting >= 2) {
             return;
         }
@@ -236,7 +237,8 @@ public final class SparkClient {
                 effect = new DustFX(world, x, y, z, vx, vy, vz, rgb, size, toRgb, fade);
                 break;
             case EXPLOSION:
-                effect = new EntityExplodeFX(world, x, y, z, vx, vy, vz);
+                // "explosion" of 1.21 is the large one; its velocity x is the size argument.
+                effect = new EntityLargeExplodeFX(minecraft.getTextureManager(), world, x, y, z, vx, vy, vz);
                 break;
             case LARGE_SMOKE:
                 effect = new EntitySmokeFX(world, x, y, z, vx, vy, vz, 2.5F);

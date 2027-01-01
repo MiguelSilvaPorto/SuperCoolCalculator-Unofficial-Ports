@@ -1,7 +1,6 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Behaviour follows Minecraft 1.21.1 ReversePortalParticle: it starts at the given point, moves
- * away to start + velocity over its life, fades from white to portal purple and shrinks.
+ * The reverse portal spark of Minecraft 1.21.1: purple, starts at rest, speeds up and shrinks for three seconds.
  */
 package io.github.miguelsilvaporto.sccport.client.sparks;
 
@@ -16,16 +15,10 @@ import io.github.miguelsilvaporto.sccport.sparks.SparkMath;
 @SideOnly(Side.CLIENT)
 public final class ReversePortalFX extends EntityFX {
 
-    private final double startX;
-    private final double startY;
-    private final double startZ;
     private final float baseScale;
 
     public ReversePortalFX(World world, double x, double y, double z, double motionX, double motionY, double motionZ) {
         super(world, x, y, z);
-        this.startX = x;
-        this.startY = y;
-        this.startZ = z;
         this.motionX = motionX;
         this.motionY = motionY;
         this.motionZ = motionZ;
@@ -33,8 +26,9 @@ public final class ReversePortalFX extends EntityFX {
         this.particleMaxAge = SparkMath.reversePortalLifetime(this.rand.nextFloat());
         this.baseScale = SparkMath.reversePortalScale(this.rand.nextFloat());
         this.particleScale = this.baseScale;
-        this.setParticleTextureIndex(7);
-        this.setRBGColorF(1.0F, 1.0F, 1.0F);
+        float shade = this.rand.nextFloat() * 0.6F + 0.4F;
+        this.setRBGColorF(shade * 0.9F, shade * 0.3F, shade);
+        this.setParticleTextureIndex(this.rand.nextInt(8));
         this.setAlphaF(1.0F);
     }
 
@@ -43,21 +37,15 @@ public final class ReversePortalFX extends EntityFX {
         this.prevPosX = this.posX;
         this.prevPosY = this.posY;
         this.prevPosZ = this.posZ;
-        if (this.particleAge >= this.particleMaxAge) {
+        if (this.particleAge++ >= this.particleMaxAge) {
             this.setDead();
             return;
         }
-        float progress = this.particleAge / (float) this.particleMaxAge;
-        this.posX = this.startX + SparkMath.reversePortalOffset(this.motionX, progress);
-        this.posY = this.startY + SparkMath.reversePortalOffset(this.motionY, progress);
-        this.posZ = this.startZ + SparkMath.reversePortalOffset(this.motionZ, progress);
-        this.particleAge++;
-        float next = this.particleAge / (float) this.particleMaxAge;
-        this.particleScale = this.baseScale * SparkMath.reversePortalScaleFactor(next);
-        int frame = 7 - Math.min(7, this.particleAge * 8 / this.particleMaxAge);
-        int rgb = SparkMath.fadeFromWhite(SparkMath.REVERSE_PORTAL_END_RGB, next);
-        this.setParticleTextureIndex(frame);
-        this.setRBGColorF((rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F);
+        this.posX += SparkMath.reversePortalStep(this.motionX, this.particleAge, this.particleMaxAge);
+        this.posY += SparkMath.reversePortalStep(this.motionY, this.particleAge, this.particleMaxAge);
+        this.posZ += SparkMath.reversePortalStep(this.motionZ, this.particleAge, this.particleMaxAge);
+        this.particleScale = this.baseScale
+            * SparkMath.reversePortalScaleFactor(this.particleAge / (float) this.particleMaxAge);
     }
 
     @Override

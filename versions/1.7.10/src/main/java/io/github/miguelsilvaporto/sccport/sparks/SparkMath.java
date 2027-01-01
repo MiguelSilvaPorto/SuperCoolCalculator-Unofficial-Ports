@@ -7,23 +7,20 @@ package io.github.miguelsilvaporto.sccport.sparks;
  */
 public final class SparkMath {
 
-    /** 1.21.1 EndRodParticle/ElectricSparkParticle friction. */
-    public static final double SPARK_FRICTION = 0.96D;
+    /** 1.21.1 end rod: friction, and the fall per tick (gravity 0.0125 times 0.04). */
+    public static final double END_ROD_FRICTION = 0.91D;
+    public static final double END_ROD_FALL = 0.0005D;
+    /** 1.21.1 electric spark: friction, and the share of the supplied velocity that it keeps. */
+    public static final double ELECTRIC_SPARK_FRICTION = 0.96D;
+    public static final double ELECTRIC_SPARK_VELOCITY_SCALE = 0.25D;
     public static final double DUST_FRICTION = 0.96D;
     /** 1.21.1 DustParticle scales the supplied velocity by 0.1. */
     public static final double DUST_VELOCITY_SCALE = 0.1D;
-    public static final double END_ROD_GRAVITY = 0.0D;
     public static final double ELECTRIC_SPARK_GRAVITY = 0.0D;
     public static final double REVERSE_PORTAL_GRAVITY = 0.0D;
     public static final double DUST_GRAVITY = 0.0D;
 
-    public static final int END_ROD_END_RGB = 0xFFF2D8;
-    public static final int ELECTRIC_SPARK_END_RGB = 0xA8E8FF;
-    public static final int REVERSE_PORTAL_END_RGB = 0x9B4DFF;
-    public static final int FLASH_END_RGB = 0xFFFFFF;
-
-    public static final float FLASH_BASE_SCALE = 15.0F;
-    public static final int FLASH_LIFETIME = 4;
+    public static final int END_ROD_END_RGB = 0xF2DEC9;
 
     public static final int MAX_COUNT = 512;
     public static final double MAX_SPREAD = 32.0D;
@@ -54,16 +51,17 @@ public final class SparkMath {
 
     // ------------------------------------------------------------------ life
 
+    /** About three seconds: a burst needs this time to open. */
     public static int endRodLifetime(float random01) {
-        return 6 + randomInt(random01, 4);
+        return 60 + randomInt(random01, 12);
     }
 
     public static int electricSparkLifetime(float random01) {
-        return 4 + randomInt(random01, 4);
+        return 2 + randomInt(random01, 2);
     }
 
     public static int reversePortalLifetime(float random01) {
-        return 30 + randomInt(random01, 10);
+        return 60 + randomInt(random01, 2);
     }
 
     /** 1.21.1 DustParticle: (int)(8 / (random*0.8+0.2) * scale), at least 1. */
@@ -71,10 +69,6 @@ public final class SparkMath {
         float r = clamp01(random01);
         int life = (int) (8.0D / (r * 0.8D + 0.2D) * size);
         return Math.max(1, life);
-    }
-
-    public static int flashLifetime() {
-        return FLASH_LIFETIME;
     }
 
     private static int randomInt(float random01, int span) {
@@ -93,44 +87,29 @@ public final class SparkMath {
     }
 
     public static float reversePortalScale(float random01) {
-        return (clamp01(random01) * 0.2F + 0.5F) * 0.75F;
+        return (clamp01(random01) * 0.2F + 0.5F) * 1.5F;
     }
 
     public static float dustScale(float baseScale, float size) {
         return baseScale * 0.75F * size;
     }
 
+    /** Reverse portal: shrinks evenly to a third of its size. */
     public static float reversePortalScaleFactor(float progress) {
-        float left = 1.0F - clamp01(progress);
-        return left * left;
+        return 1.0F - clamp01(progress) / 1.5F;
     }
 
-    public static float flashScaleFactor(float progress) {
-        return 1.0F - clamp01(progress);
+    /** End rod: full in the first half of its life, then fades to half. */
+    public static float endRodAlpha(int age, int lifetime) {
+        return age > lifetime / 2 ? 1.0F - (float) (age - lifetime / 2) / lifetime : 1.0F;
     }
 
-    public static float flashAlpha(float progress) {
-        return 1.0F - clamp01(progress);
-    }
-
-    /** Spark alpha: full first half, linear fade in the second half (as 1.7.10 spark). */
-    public static float sparkAlpha(int age, int lifetime) {
-        if (lifetime <= 1) {
-            return 0.0F;
-        }
-        if (age * 2 <= lifetime) {
-            return 1.0F;
-        }
-        float remaining = lifetime - age;
-        return Math.max(0.0F, remaining / (lifetime - lifetime / 2.0F));
+    /** End rod colour channel: in the second half every tick goes a fifth of the way to the end colour. */
+    public static float endRodChannel(float now, float end, int age, int lifetime) {
+        return age > lifetime / 2 ? now + (end - now) * 0.2F : now;
     }
 
     // ------------------------------------------------------------------ movement
-
-    /** Velocity after one tick of friction (gravity is zero for these particles). */
-    public static double frictionStep(double velocity) {
-        return velocity * SPARK_FRICTION;
-    }
 
     public static double dustFrictionStep(double velocity) {
         return velocity * DUST_FRICTION;
@@ -140,14 +119,9 @@ public final class SparkMath {
         return inputVelocity * DUST_VELOCITY_SCALE;
     }
 
-    /** Reverse portal starts at its start and moves away to start + velocity by the end. */
-    public static double reversePortalEase(float progress) {
-        float p = clamp01(progress);
-        return p * p;
-    }
-
-    public static double reversePortalOffset(double velocity, float progress) {
-        return velocity * reversePortalEase(progress);
+    /** Reverse portal: starts at rest and speeds up to the whole velocity at the end of its life. */
+    public static double reversePortalStep(double velocity, int age, int lifetime) {
+        return velocity * age / lifetime;
     }
 
     public static double nextPosition(double position, double velocity) {
