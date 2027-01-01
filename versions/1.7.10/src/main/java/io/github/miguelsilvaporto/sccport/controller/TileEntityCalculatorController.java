@@ -1325,6 +1325,36 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         return false;
     }
 
+    private ControllerSyncData snapshotOf(NetworkView view) {
+        TileEntityCalculatorController lead = ControllerRules.lead(worldObj, view);
+        TileEntityCalculatorController source = lead == null ? this : lead;
+        long now = worldObj.getTotalWorldTime();
+        if (cachedNetworkBase == null || now < cachedNetworkBaseAt || now - cachedNetworkBaseAt >= 100L) {
+            cachedNetworkBase = ControllerSyncData.captureNetwork(worldObj, view);
+            cachedNetworkBaseAt = now;
+        }
+        return ControllerSyncData.capture(worldObj, view, source, this, cachedNetworkBase);
+    }
+
+    /** One snapshot for a player who looks from afar. */
+    public void syncTo(EntityPlayerMP player) {
+        NetworkView view = networkView();
+        if (view != null) {
+            ControllerNetwork.sendSync(player, xCoord, yCoord, zCoord, snapshotOf(view));
+        }
+    }
+
+    /** What the window shows of this controller itself. */
+    public NBTTagCompound remoteState() {
+        NBTTagCompound tag = new NBTTagCompound();
+        writeSync(tag);
+        return tag;
+    }
+
+    public void readRemoteState(NBTTagCompound tag) {
+        readSync(tag);
+    }
+
     /** Sends the current network snapshot only to players who have this controller window open. */
     public void syncViewersNow() {
         if (worldObj == null || worldObj.isRemote || viewers.isEmpty()) {
@@ -1334,14 +1364,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (view == null) {
             return;
         }
-        TileEntityCalculatorController lead = ControllerRules.lead(worldObj, view);
-        TileEntityCalculatorController source = lead == null ? this : lead;
-        long now = worldObj.getTotalWorldTime();
-        if (cachedNetworkBase == null || now < cachedNetworkBaseAt || now - cachedNetworkBaseAt >= 100L) {
-            cachedNetworkBase = ControllerSyncData.captureNetwork(worldObj, view);
-            cachedNetworkBaseAt = now;
-        }
-        ControllerSyncData data = ControllerSyncData.capture(worldObj, view, source, this, cachedNetworkBase);
+        ControllerSyncData data = snapshotOf(view);
         for (Iterator<UUID> iterator = viewers.iterator(); iterator.hasNext();) {
             UUID id = iterator.next();
             EntityPlayer target = null;
@@ -1675,7 +1698,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         tag.setLong("CNow", worldObj == null ? 0L : worldObj.getTotalWorldTime());
         NBTTagCompound pw = new NBTTagCompound();
         powerLedger.writeView(pw, lastGroupCosts, lastGroupCounts);
-        tag.setTag("CPower", pw);
+        tag.setTag("CLedger", pw);
     }
 
     private void readSync(NBTTagCompound tag) {
@@ -1715,8 +1738,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         runSkipped = tag.getInteger("CRSkipped");
         runResultKind = tag.getString("CRKind");
         runFinishedAt = tag.getLong("CRAt");
-        if (tag.hasKey("CPower")) {
-            powerView = PowerLedger.View.read(tag.getCompoundTag("CPower"));
+        if (tag.hasKey("CLedger")) {
+            powerView = PowerLedger.View.read(tag.getCompoundTag("CLedger"));
         } else {
             powerView = PowerLedger.View.EMPTY;
         }

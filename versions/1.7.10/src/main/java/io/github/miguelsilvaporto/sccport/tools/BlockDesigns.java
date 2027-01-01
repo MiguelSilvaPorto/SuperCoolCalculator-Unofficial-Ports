@@ -75,7 +75,11 @@ public final class BlockDesigns {
         if (data == null) {
             return;
         }
-        data.put(x, y, z, design == null || design.isEmpty() ? null : new Mark(design, nameOf(world.getBlock(x, y, z))));
+        data.put(
+            x,
+            y,
+            z,
+            design == null || design.isEmpty() ? null : new Mark(design, nameOf(world.getBlock(x, y, z))));
         data.markDirty();
         tellWatchers(world, x >> 4, z >> 4, data);
     }

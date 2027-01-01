@@ -9,7 +9,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-
 import net.minecraftforge.common.MinecraftForge;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
@@ -21,8 +20,6 @@ import io.github.miguelsilvaporto.sccport.client.KeyNames;
 import io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient;
 import io.github.miguelsilvaporto.sccport.tools.BlockDesignsMessage;
 import io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket;
-import io.github.miguelsilvaporto.sccport.tools.client.design.DesignBoard;
-import io.github.miguelsilvaporto.sccport.tools.client.design.DesignPaint;
 import io.github.miguelsilvaporto.sccport.tools.ContainerEnergizingSocket;
 import io.github.miguelsilvaporto.sccport.tools.ContainerPocket;
 import io.github.miguelsilvaporto.sccport.tools.DesignBrushItem;
@@ -35,6 +32,8 @@ import io.github.miguelsilvaporto.sccport.tools.ToolsClientKeys;
 import io.github.miguelsilvaporto.sccport.tools.ToolsCommonProxy;
 import io.github.miguelsilvaporto.sccport.tools.ToolsGuiHandler;
 import io.github.miguelsilvaporto.sccport.tools.ToolsItems;
+import io.github.miguelsilvaporto.sccport.tools.client.design.DesignBoard;
+import io.github.miguelsilvaporto.sccport.tools.client.design.DesignPaint;
 
 /** Client side of scc_tools. */
 @SideOnly(Side.CLIENT)

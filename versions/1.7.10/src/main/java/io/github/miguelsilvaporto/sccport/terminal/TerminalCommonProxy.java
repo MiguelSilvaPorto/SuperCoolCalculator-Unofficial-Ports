@@ -23,5 +23,8 @@ public class TerminalCommonProxy {
 
     public void handleMonitorSync(MonitorSyncMessage message) {}
 
+    public void handleRemoteController(
+        io.github.miguelsilvaporto.sccport.wireless.network.RemoteControllerMessage message) {}
+
     public void handleTransmitterView(TransmitterViewMessage message) {}
 }

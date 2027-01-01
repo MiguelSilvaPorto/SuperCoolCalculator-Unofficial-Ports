@@ -168,7 +168,8 @@ final class ClassicDesign {
             if (at <= steps[i][0]) {
                 int from = steps[i - 1][0];
                 int to = steps[i][0];
-                return DesignPalette.lerp(steps[i - 1][1], steps[i][1], to > from ? (double) (at - from) / (to - from) : 0.0D);
+                return DesignPalette
+                    .lerp(steps[i - 1][1], steps[i][1], to > from ? (double) (at - from) / (to - from) : 0.0D);
             }
         }
         return steps[steps.length - 1][1];

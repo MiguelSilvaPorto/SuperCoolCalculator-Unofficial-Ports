@@ -31,6 +31,8 @@ public final class WirelessNetwork {
         channel.registerMessage(TransmitterViewMessage.Handler.class, TransmitterViewMessage.class, 4, Side.CLIENT);
         channel.registerMessage(WirelessPickMessage.Handler.class, WirelessPickMessage.class, 5, Side.SERVER);
         channel.registerMessage(OrderHintMessage.Handler.class, OrderHintMessage.class, 6, Side.CLIENT);
+        channel
+            .registerMessage(RemoteControllerMessage.Handler.class, RemoteControllerMessage.class, 7, Side.CLIENT);
     }
 
     public static SimpleNetworkWrapper channel() {
@@ -59,6 +61,10 @@ public final class WirelessNetwork {
 
     public static boolean sendToServer(WirelessPickMessage message, net.minecraft.entity.player.EntityPlayer player) {
         return NetworkMessageGuard.sendToServer(channel(), message, player);
+    }
+
+    public static void sendToPlayer(EntityPlayerMP player, RemoteControllerMessage message) {
+        channel().sendTo(message, player);
     }
 
     public static void sendToPlayer(EntityPlayerMP player, OrderHintMessage message) {

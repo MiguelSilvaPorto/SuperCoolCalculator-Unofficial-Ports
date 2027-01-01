@@ -141,7 +141,8 @@ public final class DesignPaint {
         if (chunks != null && chunks.containsKey(key)) {
             Map<Integer, Map<Long, Map<Integer, BlockDesigns.Mark>>> all = new HashMap<Integer, Map<Long, Map<Integer, BlockDesigns.Mark>>>(
                 marks);
-            Map<Long, Map<Integer, BlockDesigns.Mark>> left = new HashMap<Long, Map<Integer, BlockDesigns.Mark>>(chunks);
+            Map<Long, Map<Integer, BlockDesigns.Mark>> left = new HashMap<Long, Map<Integer, BlockDesigns.Mark>>(
+                chunks);
             left.remove(key);
             all.put(event.world.provider.dimensionId, left);
             take(all);

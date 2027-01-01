@@ -27,6 +27,9 @@ public final class WirelessToolMessage implements IMessage {
 
     public static final int OPEN_RESTOCK = 0;
     public static final int TOGGLE_MAGNET = 1;
+    public static final int OPEN_CONTROLLER = 2;
+    /** Asked once a second by the open window. */
+    public static final int REFRESH_CONTROLLER = 3;
     public static final int TOGGLE_FEED = 4;
 
     private int action;
@@ -44,7 +47,7 @@ public final class WirelessToolMessage implements IMessage {
     }
 
     public static boolean validAction(int action) {
-        return action == OPEN_RESTOCK || action == TOGGLE_MAGNET || action == TOGGLE_FEED;
+        return action >= OPEN_RESTOCK && action <= TOGGLE_FEED;
     }
 
     public boolean isValid() {
@@ -87,6 +90,10 @@ public final class WirelessToolMessage implements IMessage {
             ItemStack terminal = WirelessAccess.findAny(player);
             if (terminal == null) {
                 player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.none"));
+                return null;
+            }
+            if (message.action() == OPEN_CONTROLLER || message.action() == REFRESH_CONTROLLER) {
+                RemoteControllerMessage.answer(player, terminal, message.action() == OPEN_CONTROLLER);
                 return null;
             }
             if (message.action() == OPEN_RESTOCK) {

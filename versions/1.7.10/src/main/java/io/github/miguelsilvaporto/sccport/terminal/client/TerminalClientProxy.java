@@ -32,7 +32,9 @@ import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessa
 import io.github.miguelsilvaporto.sccport.terminal.network.MonitorSyncMessage;
 import io.github.miguelsilvaporto.sccport.wireless.client.WirelessClientEvents;
 import io.github.miguelsilvaporto.sccport.wireless.client.WirelessKeys;
+import io.github.miguelsilvaporto.sccport.wireless.network.RemoteControllerMessage;
 import io.github.miguelsilvaporto.sccport.wireless.network.TransmitterViewMessage;
+import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 
 /** Client side proxy of scc_terminals. */
 @SideOnly(Side.CLIENT)
@@ -113,6 +115,18 @@ public class TerminalClientProxy extends TerminalCommonProxy {
                 id - TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE);
         }
         return null;
+    }
+
+    @Override
+    public void handleRemoteController(final RemoteControllerMessage message) {
+        Minecraft.getMinecraft()
+            .func_152344_a(new Runnable() {
+
+                @Override
+                public void run() {
+                    GuiCalculatorController.receiveRemote(message);
+                }
+            });
     }
 
     @Override

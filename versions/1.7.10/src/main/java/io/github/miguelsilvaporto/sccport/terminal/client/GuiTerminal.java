@@ -32,6 +32,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
@@ -1504,6 +1505,18 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
                 .selected(config.feed())
                 .help(I18n.format("scc.gui.restock.feed.tip"))
                 .keepOpen()
+                .radio());
+        entries.add(
+            TerminalBar
+                .entry("controller", "controller", I18n.format("scc.gui.terminal.controller"), new Runnable() {
+
+                    @Override
+                    public void run() {
+                        GuiCalculatorController
+                            .openRemote(mc.thePlayer, inventorySlots instanceof ContainerCraftingTerminal);
+                    }
+                })
+                .help(I18n.format("scc.gui.terminal.controller.tip"))
                 .radio());
         final TerminalPreferences own = preferences;
         entries.add(pickEntry("pick", "mouse", own.isWirelessPick(), new Runnable() {

@@ -20,6 +20,7 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import io.github.miguelsilvaporto.sccport.ModNetwork;
 import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerItemPickerModel;
@@ -35,6 +36,9 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.window.TextFit;
 import io.github.miguelsilvaporto.sccport.window.TooltipLayout;
 import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
+import io.github.miguelsilvaporto.sccport.wireless.network.RemoteControllerMessage;
+import io.github.miguelsilvaporto.sccport.wireless.network.WirelessNetwork;
+import io.github.miguelsilvaporto.sccport.wireless.network.WirelessToolMessage;
 
 /**
  * Calculator Controller window in the SCC 1.7.3 look: Blocks tab, Power tab, the five-tab strip
@@ -63,6 +67,11 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
     private final int x;
     private final int y;
     private final int z;
+    /** Set when the window was opened from afar with a wireless terminal. */
+    private TileEntityCalculatorController far;
+    private int farAge;
+    private static boolean farCrafting;
+    private int lockedAt = -1000;
     private int left;
     private int top;
     private int tab = TAB_BLOCKS;
@@ -98,10 +107,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
 
             @Override
             public void sendAction(String action) {
-                ControllerNetwork.sendAction(
-                    GuiCalculatorController.this.x,
-                    GuiCalculatorController.this.y,
-                    GuiCalculatorController.this.z,
+                send(
                     action);
             }
 
@@ -120,10 +126,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
 
             @Override
             public void sendRecipeOp(String op) {
-                ControllerNetwork.sendAction(
-                    GuiCalculatorController.this.x,
-                    GuiCalculatorController.this.y,
-                    GuiCalculatorController.this.z,
+                send(
                     "recipe:" + op);
             }
 
@@ -145,7 +148,71 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         itemPicker.open(width, height);
     }
 
+    /** The controller of the linked network, seen from afar: everything is shown, nothing can be changed. */
+    public static void receiveRemote(RemoteControllerMessage message) {
+        Minecraft mc = Minecraft.getMinecraft();
+        GuiCalculatorController open = mc.currentScreen instanceof GuiCalculatorController
+            ? (GuiCalculatorController) mc.currentScreen
+            : null;
+        boolean showing = open != null && open.far != null;
+        if (message.kind == RemoteControllerMessage.CLOSE) {
+            if (showing) {
+                mc.displayGuiScreen(null);
+            }
+            return;
+        }
+        if (mc.theWorld == null || mc.thePlayer == null || message.state == null) {
+            return;
+        }
+        if (message.kind == RemoteControllerMessage.OPEN) {
+            GuiCalculatorController screen = new GuiCalculatorController(mc.theWorld, message.x, message.y, message.z);
+            screen.far = new TileEntityCalculatorController();
+            screen.far.setWorldObj(mc.theWorld);
+            screen.far.xCoord = message.x;
+            screen.far.yCoord = message.y;
+            screen.far.zCoord = message.z;
+            screen.far.readRemoteState(message.state);
+            mc.thePlayer.openContainer = mc.thePlayer.inventoryContainer;
+            mc.displayGuiScreen(screen);
+        } else if (showing && open.x == message.x && open.y == message.y && open.z == message.z) {
+            open.far.readRemoteState(message.state);
+        }
+    }
+
+    /** Asks for the remote window; Esc leads back to the same kind of terminal. */
+    public static void openRemote(net.minecraft.entity.player.EntityPlayer player, boolean crafting) {
+        farCrafting = crafting;
+        WirelessNetwork.sendToServer(new WirelessToolMessage(WirelessToolMessage.OPEN_CONTROLLER), player);
+    }
+
+    @Override
+    public void updateScreen() {
+        super.updateScreen();
+        if (far != null && ++farAge % 20 == 0) {
+            WirelessNetwork
+                .sendToServer(new WirelessToolMessage(WirelessToolMessage.REFRESH_CONTROLLER), mc.thePlayer);
+        }
+    }
+
+    private void send(String action) {
+        if (!locked()) {
+            ControllerNetwork.sendAction(x, y, z, action);
+        }
+    }
+
+    /** True from afar; the title then says for a moment where this can be done. */
+    private boolean locked() {
+        if (far == null) {
+            return false;
+        }
+        lockedAt = farAge;
+        return true;
+    }
+
     private TileEntityCalculatorController controller() {
+        if (far != null) {
+            return far;
+        }
         if (world == null) {
             return null;
         }
@@ -183,12 +250,16 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         super.initGui();
         left = Math.max(20, (width - W + 20) / 2);
         top = (height - H) / 2;
-        ControllerNetwork.sendAction(x, y, z, "watch");
+        if (far == null) {
+            ControllerNetwork.sendAction(x, y, z, "watch");
+        }
     }
 
     @Override
     public void onGuiClosed() {
-        ControllerNetwork.sendAction(x, y, z, "unwatch");
+        if (far == null) {
+            ControllerNetwork.sendAction(x, y, z, "unwatch");
+        }
         ControllerSyncClient.clear(x, y, z);
         itemPicker.close();
         fullMapOpen = false;
@@ -234,7 +305,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         hoverTooltip = Collections.emptyList();
         TileEntityCalculatorController te = controller();
         drawMain(te, mouseX, mouseY);
-        boolean previewOpen = te != null && te.previewTier() != null
+        boolean previewOpen = far == null && te != null && te.previewTier() != null
             && !te.previewTier()
                 .isEmpty()
             && !dismissedPreview;
@@ -266,16 +337,26 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
     // Main window
     // ---------------------------------------------------------------------------------------
 
+    private String title() {
+        String name = ControllerText.tr("scc.gui.controller.title", "Calculator Controller");
+        if (far == null) {
+            return name;
+        }
+        return name + " - "
+            + (farAge - lockedAt < 40 ? ControllerText.tr("scc.gui.controller.remote.locked", "Only at the controller")
+                : ControllerText.tr("scc.gui.controller.remote.view", "Remote view"));
+    }
+
     private void drawMain(TileEntityCalculatorController te, int mouseX, int mouseY) {
         SccGui.panel(left, top, W, H, SccGui.BG);
         SccGui.header(left + 1, top + 1, W - 2, 14);
         SccGui.fitted(
             fontRendererObj,
-            ControllerText.tr("scc.gui.controller.title", "Calculator Controller"),
+            title(),
             left + 8,
             top + 4,
             W - 16,
-            SccGui.ACCENT);
+            far != null && farAge - lockedAt < 40 ? SccGui.BAD : SccGui.ACCENT);
         int right = left + W;
 
         boolean powerOn = te == null || te.powerEnabled();
@@ -903,7 +984,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
     private List<RailButton> railButtons(ControllerSyncData data) {
         List<RailButton> buttons = new ArrayList<RailButton>();
         if (tab == TAB_POWER) {
-            net.minecraft.tileentity.TileEntity raw = world == null ? null : world.getTileEntity(x, y, z);
+            net.minecraft.tileentity.TileEntity raw = controller();
             TileEntityCalculatorController te = raw instanceof TileEntityCalculatorController
                 ? (TileEntityCalculatorController) raw
                 : null;
@@ -1046,6 +1127,8 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             RailButton spec = buttons.get(i);
             if ("map".equals(spec.id)) {
                 fullMapOpen = true;
+            } else if (locked()) {
+                return true;
             } else if ("newrule".equals(spec.id)) {
                 tab = TAB_RULES;
                 rulesPanel.startNew();
@@ -1054,20 +1137,20 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                 recipesPanel.startNew();
             } else if ("compress".equals(spec.id)) {
                 int mode = data == null ? 0 : data.getCompressMode();
-                ControllerNetwork.sendAction(x, y, z, "compress:" + ((mode + 1) % 4));
+                send("compress:" + ((mode + 1) % 4));
             } else if ("timeout".equals(spec.id)) {
                 int timeout = data == null ? 0 : data.getOrderTimeout();
-                ControllerNetwork.sendAction(x, y, z, "timeout:" + OrderTimeouts.next(timeout, button == 1));
+                send("timeout:" + OrderTimeouts.next(timeout, button == 1));
             } else if ("shed".equals(spec.id)) {
-                net.minecraft.tileentity.TileEntity raw = world == null ? null : world.getTileEntity(x, y, z);
+                net.minecraft.tileentity.TileEntity raw = controller();
                 TileEntityCalculatorController te = raw instanceof TileEntityCalculatorController
                     ? (TileEntityCalculatorController) raw
                     : null;
                 boolean shedOn = te == null || te.powerView()
                     .enabled();
-                ControllerNetwork.sendAction(x, y, z, "power:" + (shedOn ? "off" : "on"));
+                send("power:" + (shedOn ? "off" : "on"));
             } else if ("powerreset".equals(spec.id)) {
-                ControllerNetwork.sendAction(x, y, z, "power:reset");
+                send("power:reset");
             }
             return true;
         }
@@ -2122,13 +2205,13 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                 dismissedPreview = true;
                 priorityOpen = false;
                 String priority = te.previewPriority() == null ? "" : te.previewPriority();
-                ControllerNetwork.sendAction(x, y, z, "!" + target.id() + ";" + priority);
+                send("!" + target.id() + ";" + priority);
                 return;
             }
             if (in(mouseX, mouseY, dx + 96, by, 60, 16)) {
                 dismissedPreview = true;
                 priorityOpen = false;
-                ControllerNetwork.sendAction(x, y, z, "cancel");
+                send("cancel");
                 return;
             }
             if (in(mouseX, mouseY, dx + 160, by, 62, 16)) {
@@ -2171,6 +2254,10 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                 return;
             }
         }
+        if ((tab == TAB_RULES || tab == TAB_RECIPES) && in(mouseX, mouseY, left + 8, contentY, W - 16, contentH)
+            && locked()) {
+            return;
+        }
         if (tab == TAB_RULES) {
             if (rulesPanel.mouseClicked(mouseX, mouseY, mouseButton, left + 8, contentY, W - 16, contentH, data)) {
                 return;
@@ -2185,7 +2272,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             for (int i = 0; i < powerArrows.size(); i++) {
                 PowerArrow arrow = powerArrows.get(i);
                 if (in(mouseX, mouseY, arrow.x, arrow.y, 9, 11)) {
-                    ControllerNetwork.sendAction(x, y, z, "power:" + (arrow.delta < 0 ? "up:" : "down:") + arrow.group);
+                    send("power:" + (arrow.delta < 0 ? "up:" : "down:") + arrow.group);
                     return;
                 }
             }
@@ -2195,7 +2282,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             String status = te.runStatus();
             if ("RUNNING".equals(status)) {
                 if (in(mouseX, mouseY, left + W - 60, footY, 52, 14)) {
-                    ControllerNetwork.sendAction(x, y, z, "stop");
+                    send("stop");
                 }
                 return;
             }
@@ -2214,7 +2301,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                         if (counts != null && counts[0] > 0) {
                             dismissedPreview = false;
                             priorityOpen = false;
-                            ControllerNetwork.sendAction(x, y, z, "?" + tier.id());
+                            send("?" + tier.id());
                         }
                         return;
                     }
@@ -2253,12 +2340,13 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                 priorityOpen = false;
                 return;
             }
-            if (te != null && te.previewTier() != null
+            if (far == null && te != null
+                && te.previewTier() != null
                 && !te.previewTier()
                     .isEmpty()
                 && !dismissedPreview) {
                 dismissedPreview = true;
-                ControllerNetwork.sendAction(x, y, z, "cancel");
+                send("cancel");
                 return;
             }
             if (tab == TAB_RULES && rulesPanel.keyTyped(typedChar, keyCode)) {
@@ -2274,6 +2362,12 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             }
         }
         if (tab == TAB_RECIPES && keyCode == 1 && recipesPanel.escape()) {
+            return;
+        }
+        if (far != null && keyCode == 1) {
+            // Back to the terminal it came from.
+            mc.displayGuiScreen(null);
+            ModNetwork.sendWirelessOpen(farCrafting);
             return;
         }
         super.keyTyped(typedChar, keyCode);
@@ -2391,7 +2485,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         if (target == null) {
             return;
         }
-        ControllerNetwork.sendAction(x, y, z, "?" + target.id() + ";" + writeLocalPriority());
+        send("?" + target.id() + ";" + writeLocalPriority());
     }
 
     private void resetPriority(TileEntityCalculatorController te, ControllerTier target) {
