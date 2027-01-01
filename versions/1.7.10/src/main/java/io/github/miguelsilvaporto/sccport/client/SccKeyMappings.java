@@ -14,16 +14,14 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * SCC key bindings that do not already exist elsewhere in this port. Defaults are unbound
- * (KEY_NONE) so they never collide with GTNH keys; the player binds them in Controls.
+ * SCC key bindings that do not already exist elsewhere in this port.
  *
  * <p>
  * Left out (already registered elsewhere): POCKET ({@code ToolsClientKeys}), GUIDE
- * ({@code GuideKeys}), MODULE_MENU ({@code ModuleHud}). Left out (function not present in this
- * port tree): OPEN (no cost calculator screen), SEARCH (no item picker screen), WIRELESS /
- * WIRELESS_CRAFTING (no wireless-open packet), SETTINGS (no settings screen), TOGGLE_MAGNET (no
- * magnet toggle packet), HOLE (no terminal hole key hook), LOCK_SLOT (no hotbar lock system).
- * WRENCH_MENU is registered when the wrench radial is wired (step 2).
+ * ({@code GuideKeys}), MODULE_MENU ({@code ModuleHud}). Left out (feature not present in this
+ * port tree): OPEN (no cost calculator screen), SEARCH (no item picker screen), SETTINGS (no
+ * settings screen), TOGGLE_MAGNET (no magnet toggle packet), HOLE (no terminal hole key hook),
+ * LOCK_SLOT (no hotbar lock system).
  * </p>
  */
 @SideOnly(Side.CLIENT)
@@ -37,6 +35,11 @@ public final class SccKeyMappings {
         CATEGORY);
     public static final KeyBinding TOGGLE_SOUNDS = new KeyBinding("key.scc.toggle_sounds", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding WRENCH_MENU = new KeyBinding("key.scc.wrench_menu", Keyboard.KEY_NONE, CATEGORY);
+    public static final KeyBinding WIRELESS = new KeyBinding("key.scc.wireless", Keyboard.KEY_B, CATEGORY);
+    public static final KeyBinding WIRELESS_CRAFTING = new KeyBinding(
+        "key.scc.wireless_crafting",
+        Keyboard.KEY_NONE,
+        CATEGORY);
 
     private SccKeyMappings() {}
 
@@ -44,5 +47,7 @@ public final class SccKeyMappings {
         ClientRegistry.registerKeyBinding(TOGGLE_ANIMATIONS);
         ClientRegistry.registerKeyBinding(TOGGLE_SOUNDS);
         ClientRegistry.registerKeyBinding(WRENCH_MENU);
+        ClientRegistry.registerKeyBinding(WIRELESS);
+        ClientRegistry.registerKeyBinding(WIRELESS_CRAFTING);
     }
 }

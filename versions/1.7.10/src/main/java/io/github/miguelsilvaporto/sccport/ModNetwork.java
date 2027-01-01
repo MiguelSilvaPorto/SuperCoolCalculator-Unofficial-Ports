@@ -31,6 +31,11 @@ public final class ModNetwork {
             io.github.miguelsilvaporto.sccport.parts.WrenchModeMessage.class,
             2,
             Side.SERVER);
+        channel.registerMessage(
+            io.github.miguelsilvaporto.sccport.wireless.WirelessOpenMessage.Handler.class,
+            io.github.miguelsilvaporto.sccport.wireless.WirelessOpenMessage.class,
+            3,
+            Side.SERVER);
     }
 
     public static void sendAction(int x, int y, int z, int encodedSide, int action, int value, String text) {
@@ -43,6 +48,12 @@ public final class ModNetwork {
     public static void sendInfo(EntityPlayerMP player, ConnectorInfoMessage message) {
         if (channel != null && player != null && message != null) {
             channel.sendTo(message, player);
+        }
+    }
+
+    public static void sendWirelessOpen(boolean crafting) {
+        if (channel != null) {
+            channel.sendToServer(new io.github.miguelsilvaporto.sccport.wireless.WirelessOpenMessage(crafting));
         }
     }
 }

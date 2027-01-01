@@ -14,6 +14,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.ModNetwork;
 import io.github.miguelsilvaporto.sccport.parts.ItemWrench;
 import io.github.miguelsilvaporto.sccport.parts.client.WrenchRadialScreen;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
@@ -22,6 +23,8 @@ import io.github.miguelsilvaporto.sccport.terminal.client.TerminalClientConfig;
 /** Reads SCC key bindings and applies their client-side actions. */
 @SideOnly(Side.CLIENT)
 public final class SccKeyHandler {
+
+    private int wirelessCooldown;
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
@@ -48,6 +51,20 @@ public final class SccKeyHandler {
             if (mc.currentScreen == null && isHoldingWrench(mc)) {
                 mc.displayGuiScreen(new WrenchRadialScreen());
             }
+        }
+        boolean wireless = false;
+        boolean wirelessCrafting = false;
+        while (consume(SccKeyMappings.WIRELESS)) {
+            wireless = true;
+        }
+        while (consume(SccKeyMappings.WIRELESS_CRAFTING)) {
+            wirelessCrafting = true;
+        }
+        if (wirelessCooldown > 0) {
+            wirelessCooldown--;
+        } else if ((wireless || wirelessCrafting) && mc.currentScreen == null) {
+            wirelessCooldown = 10;
+            ModNetwork.sendWirelessOpen(wirelessCrafting && !wireless);
         }
     }
 
