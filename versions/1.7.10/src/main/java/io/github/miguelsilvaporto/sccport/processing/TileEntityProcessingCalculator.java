@@ -2600,8 +2600,73 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
                 }
             }
             engine.clearPendingReturns();
+            flushPendingFluidsToAdjacent();
+            if (engine.pendingFluidItems()
+                .isEmpty()) {
+                engine.clearPendingFluidReturns();
+            }
         }
         syncRevision++;
+    }
+
+    private void flushPendingFluidsToAdjacent() {
+        if (engine.pendingFluidItems()
+            .isEmpty() || worldObj == null || worldObj.isRemote) {
+            return;
+        }
+        FluidStore sink = new FluidStore() {
+
+            @Override
+            public long getAmount(FluidKey fluid) {
+                return 0L;
+            }
+
+            @Override
+            public long drain(FluidKey fluid, long amount, boolean simulate) {
+                return 0L;
+            }
+
+            @Override
+            public long fill(FluidKey fluid, long amount, boolean simulate) {
+                if (fluid == null || amount <= 0L) {
+                    return 0L;
+                }
+                long remaining = amount;
+                for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS) {
+                    if (remaining <= 0L) {
+                        break;
+                    }
+                    int nx = xCoord + direction.offsetX;
+                    int ny = yCoord + direction.offsetY;
+                    int nz = zCoord + direction.offsetZ;
+                    if (!worldObj.blockExists(nx, ny, nz)) {
+                        continue;
+                    }
+                    net.minecraft.tileentity.TileEntity tile = worldObj.getTileEntity(nx, ny, nz);
+                    if (!(tile instanceof net.minecraftforge.fluids.IFluidHandler)) {
+                        continue;
+                    }
+                    net.minecraftforge.fluids.IFluidHandler handler = (net.minecraftforge.fluids.IFluidHandler) tile;
+                    ForgeDirection from = direction.getOpposite();
+                    while (remaining > 0L) {
+                        int chunk = (int) Math.min(Integer.MAX_VALUE, remaining);
+                        net.minecraftforge.fluids.FluidStack offer = fluid.toFluidStack(chunk);
+                        int filled;
+                        try {
+                            filled = handler.fill(from, offer, !simulate);
+                        } catch (Throwable ignored) {
+                            filled = 0;
+                        }
+                        if (filled <= 0) {
+                            break;
+                        }
+                        remaining -= Math.min(remaining, (long) filled);
+                    }
+                }
+                return Math.max(0L, amount - remaining);
+            }
+        };
+        engine.flushPendingFluidsTo(sink);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -2634,6 +2699,19 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             tag.setTag("station", station.writeToNBT());
         }
         tag.setInteger("activeSlot", activeSlot);
+        return tag;
+    }
+
+    /** Full state for a dropped item: settings plus any pending engine returns that must survive. */
+    public NBTTagCompound captureDropState() {
+        NBTTagCompound tag = captureState();
+        if (engine.isActive() || engine.recipe() != null
+            || engine.pendingReturns()
+            || engine.hasFlowState()
+            || engine.foreignReport() != null && !engine.foreignReport()
+                .isEmpty()) {
+            tag.setTag("engine", engine.writeToNBT());
+        }
         return tag;
     }
 
@@ -2712,6 +2790,12 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         station = tag.hasKey("station", 10) ? TableStation.readFromNBT(tag.getCompoundTag("station"))
             : new TableStation();
         activeSlot = tag.hasKey("activeSlot") ? tag.getInteger("activeSlot") : -1;
+        if (tag.hasKey("engine", 10)) {
+            engine.readFromNBT(tag.getCompoundTag("engine"));
+            if (engine.isActive()) {
+                worked = true;
+            }
+        }
         syncRevision++;
         markDirty();
     }
@@ -2742,13 +2826,6 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag);
         applyState(tag);
-        if (tag != null && tag.hasKey("engine", 10)) {
-            engine.readFromNBT(tag.getCompoundTag("engine"));
-            if (engine.isActive()) {
-                worked = true;
-            }
-            syncRevision++;
-        }
     }
 
     /** Server-to-window snapshot: settings, tier, machine, visible recipes and task progress. */

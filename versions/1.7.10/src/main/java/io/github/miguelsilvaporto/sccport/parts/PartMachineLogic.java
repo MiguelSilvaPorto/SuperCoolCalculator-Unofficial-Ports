@@ -141,21 +141,39 @@ public final class PartMachineLogic {
         return true;
     }
 
-    /** Simulates every drop fitting before anything is inserted; inserts or sinks every item. */
+    /**
+     * Inserts every drop that fits and sinks the rest. Returns false when some drops could not be
+     * stored (the caller may still have already removed the source block, so nothing is lost).
+     */
     public static boolean deliverDrops(ItemStore store, List<ItemStack> drops, Sink sink) {
         if (drops == null || drops.isEmpty()) {
             return true;
         }
-        if (!canFit(store, drops)) {
-            return false;
-        }
+        boolean allStored = true;
         for (ItemStack stack : drops) {
             if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
                 continue;
             }
-            returnItem(store, stack, sink);
+            ItemStack remainder = stack.copy();
+            if (store != null) {
+                try {
+                    remainder = store.insert(stack.copy(), false);
+                } catch (Throwable ignored) {
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
+                        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING,
+                        "Machine part operation failed",
+                        ignored);
+                    remainder = stack.copy();
+                }
+            }
+            if (remainder != null && remainder.stackSize > 0) {
+                allStored = false;
+                if (sink != null) {
+                    sink.drop(remainder.copy());
+                }
+            }
         }
-        return true;
+        return allStored;
     }
 
     /** Inserts as much as fits and returns the remaining stack, or null when all fit. */

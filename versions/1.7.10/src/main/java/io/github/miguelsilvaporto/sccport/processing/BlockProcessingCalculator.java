@@ -346,7 +346,7 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
             if (tile instanceof TileEntityProcessingCalculator) {
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
                 calculator.onBroken();
-                rememberDropped(world, x, y, z, calculator.captureState());
+                rememberDropped(world, x, y, z, calculator.captureDropState());
             }
         }
         super.breakBlock(world, x, y, z, block, metadata);
@@ -396,7 +396,7 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         }
         TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
         if (tile instanceof TileEntityProcessingCalculator) {
-            drops.add(ItemProcessingCalculator.stackFor(item, ((TileEntityProcessingCalculator) tile).captureState()));
+            drops.add(ItemProcessingCalculator.stackFor(item, ((TileEntityProcessingCalculator) tile).captureDropState()));
             return drops;
         }
         NBTTagCompound remembered = takeDropped(world, x, y, z);

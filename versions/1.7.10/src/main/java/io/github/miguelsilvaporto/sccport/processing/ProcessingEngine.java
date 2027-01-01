@@ -960,6 +960,18 @@ public final class ProcessingEngine {
         pendingFluidReturns.clear();
     }
 
+    /** Removes delivered fluid from the pending returns; keeps only what is still owed. */
+    public void setPendingFluidReturn(FluidKey key, long amount) {
+        if (key == null) {
+            return;
+        }
+        if (amount <= 0L) {
+            pendingFluidReturns.remove(key);
+        } else {
+            pendingFluidReturns.put(key, Long.valueOf(amount));
+        }
+    }
+
     /** Copy of items waiting to go back to storage (used when a block drops them instead). */
     public Map<ItemKey, Long> pendingItems() {
         return new LinkedHashMap<ItemKey, Long>(pendingReturns);
@@ -5235,6 +5247,47 @@ public final class ProcessingEngine {
         Long current = pendingFluidReturns.get(key);
         long updated = (current == null ? 0L : current.longValue()) + amount;
         pendingFluidReturns.put(key, Long.valueOf(updated));
+    }
+
+    /**
+     * Pushes pending fluid returns into the given store; removes only what was accepted.
+     * Used when the own fluid store is unavailable (for example while breaking the block).
+     */
+    public void flushPendingFluidsTo(FluidStore sink) {
+        if (pendingFluidReturns.isEmpty() || sink == null) {
+            return;
+        }
+        for (FluidKey key : new ArrayList<FluidKey>(pendingFluidReturns.keySet())) {
+            Long value = pendingFluidReturns.get(key);
+            long remaining = value == null ? 0L : value.longValue();
+            if (remaining <= 0L) {
+                pendingFluidReturns.remove(key);
+                continue;
+            }
+            try {
+                long filled = sink.fill(key, remaining, false);
+                long moved = Math.max(0L, Math.min(remaining, filled));
+                remaining -= moved;
+                if (moved > 0L && recipe != null
+                    && recipe.fluidOnly()
+                    && key.equals(recipe.mainFluid())
+                    && pendingMainFluidUnits > 0L) {
+                    long credited = Math.min(moved, pendingMainFluidUnits);
+                    pendingMainFluidUnits -= credited;
+                    fluidOutputFlushedUnits += credited;
+                }
+            } catch (Throwable ignored) {
+                // storage unavailable: keep the rest for the next tick
+            }
+            if (remaining > 0L) {
+                pendingFluidReturns.put(key, Long.valueOf(remaining));
+            } else {
+                pendingFluidReturns.remove(key);
+            }
+        }
+        if (pendingReturns.isEmpty() && pendingFluidReturns.isEmpty()) {
+            syncCreditedRuns();
+        }
     }
 
     /** Tries to put all pending items and fluids back into storage; false while something remains. */

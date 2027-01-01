@@ -410,4 +410,50 @@ class ProcessingResourceSafetyTest {
         }
         return count;
     }
+
+    @Test
+    void pendingFluidReturnsCanBeFlushedToAdjacentTankWhenOwnStoreIsFull() {
+        Item ingot = item("safe_break_ingot");
+        Item plate = item("safe_break_plate");
+        Fluid water = newFluid("scc_safe_break_water");
+        Fluid steam = newFluid("scc_safe_break_steam");
+        FluidKey steamKey = FluidKey.of(steam, null);
+        TaughtRecipe recipe = recipe(plate, ingot, water, steam).value;
+
+        LimitedStore store = new LimitedStore();
+        store.items.put(ingot, 1);
+        store.fluids.put(FluidKey.of(water, null), 500);
+        store.acceptFluids = false; // network fluid store is full
+        ProcessingEngine engine = new ProcessingEngine(store);
+        engine.setFluidStore(store);
+        ProcessingTestSupport.FakeMachine machine = new ProcessingTestSupport.FakeMachine(
+            "safe-break-machine",
+            "test:any_machine");
+        machine.attach(recipe, 0);
+
+        assertTrue(engine.start(recipe, 1));
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+        machine.tick();
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(ProcessingEngine.Status.STORAGE_FULL, engine.status());
+        assertEquals(
+            600L,
+            engine.pendingFluidItems()
+                .get(steamKey)
+                .longValue());
+        assertTrue(
+            engine.pendingItems()
+                .isEmpty(),
+            "item output was already accepted");
+
+        // Simulate break: own network fluid store is still full, but an adjacent tank can take it.
+        ProcessingTestSupport.TestFluidStore adjacentTank = new ProcessingTestSupport.TestFluidStore();
+        engine.flushPendingFluidsTo(adjacentTank);
+
+        assertTrue(engine.pendingFluidItems()
+            .isEmpty(), "pending fluid must not stay lost in the engine");
+        assertEquals(600L, adjacentTank.getAmount(steamKey), "all fluid must end up in the adjacent tank");
+        assertEquals(0L, store.getAmount(steamKey), "the full network store must not receive a duplicate");
+    }
 }
