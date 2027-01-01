@@ -6,3 +6,5 @@ branch, never push and never touch `main`.
 
 The only version of the original you may read or use is **SCC 1.7.3 or older**. Never download, open, decompile or copy anything
 from a newer version, not even to compare. The reasons are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Before porting to another Minecraft version, and after fixing a fault found in play, go through [docs/PORTING-LESSONS.md](docs/PORTING-LESSONS.md).

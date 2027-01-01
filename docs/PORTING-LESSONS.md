@@ -1,0 +1,40 @@
+# Lessons for the next versions
+
+Faults that only showed up while playing the 1.7.10 port in a large modpack. Read this before starting the port to
+another Minecraft version, and check every row there: the code will differ, but the reason usually stays. Add a row
+whenever a fault found in play is fixed.
+
+"Test" names the 1.7.10 test to carry over. "Not covered" means that only play has shown it so far.
+
+## Crashes
+
+| What the player saw | Reason | Rule for every version | Test |
+| --- | --- | --- | --- |
+| The game closes as soon as ice comes into view | The check that hides faces between glass and glass facades used the side as an array index. Ice asks with `1 - side`, so values below zero arrive | Code added to a game class must accept every value other blocks pass to it. Try it with ice, glass, stained glass and glass of other mods | `FacadeGlassTest` |
+| The game closes when a recipe is looked up while the Crafting Terminal is open | The recipe viewer calls methods that the optional adapter did not know, and the answer `null` was unpacked as a number | Optional adapters answer unknown methods with an empty list, false or 0, never with null for a plain number | `NeiAnswersTest` |
+
+## Crafting
+
+| What the player saw | Reason | Rule for every version | Test |
+| --- | --- | --- | --- |
+| A wooden pickaxe asks for a rare root although seven logs are stored | With one stick stored, sticks counted as nearer than planks, so the way over planks was left out as "taking something apart" | A shortcut may put a recipe last, but never leave it out. Test with none, one and enough of the product stored | `CraftPlannerTest.oneStoredPieceDoesNotHideTheWayToTheNextOne` |
+| Every item has a plus, even those that cannot be made | What was not worked out in time was shown as makeable | Show only what was proved; keep the rest for the next pass | `AvailabilityCheckerTest.budgetExpiryOffersNothingThatIsNotProved` |
+| After that, no item has a plus | For every item the recipes around it were collected again: seconds each with 72,000 recipes, and slow items were then given up | The list and the orders share one finished recipe graph | `AvailabilityCheckerTest.theFinishedGraphIsHandedToThePlannerAndGivesTheSameAnswers` |
+| "Recipes are missing" in the recipe window | The simple recipe was 18th of 26, pages away | List first what can be made from the stock | `RecipeWindowOrderTest` |
+
+## Building and windows
+
+| What the player saw | Reason | Rule for every version | Test |
+| --- | --- | --- | --- |
+| Connectors, cable and terminals cannot share a block | The click opened the chest instead, and the client refused the place before the server was asked | Test placing in every order, on a chest, without sneaking, on client and server | `PartPlacingTest` |
+| A connector placed alone already shows a cable | An addition of ours, not in the original | Compare the look with the original before adding to it | `everyWireRendererDrawsThePlannedWires` |
+| Typing goes into the search field although it was not clicked | The field took keys without focus | Without focus a field leaves every key to the game and to other mods | `TerminalSearchFieldTest` |
+| A held stack cannot be dragged over the crafting grid | The grid is drawn by the terminal, so the game's own dragging does not reach it | A grid of our own needs click, drag left and drag right | `CraftingGridLogicTest`, `CraftingMessagesTest` |
+| The achievement notice is drawn wrongly when its icon is a block | The block was drawn without depth test | Look at each notice that has a block as its icon | Not covered |
+| Items and names are misplaced on the Star Forge recipe page | Places were set for one kind of recipe only | Check every kind of recipe page | `NeiSlotPlacesTest` |
+
+## How to test
+
+- Small made-up recipe sets hid three of these faults. Also plan and list with the complete recipes of a large pack.
+- Measure on a real server of that pack as well: the same check took far longer there than in a quick test.
+- Walk through several biomes with each release candidate; a world of flat test squares has no ice.
