@@ -74,4 +74,38 @@ public final class OrderReservations {
         }
         return stock;
     }
+
+    /** What accepted orders will still take out of this network, for the terminal. */
+    public static Map<ItemKey, Long> promised(World world, NetworkView view) {
+        Map<ItemKey, Long> promised = new LinkedHashMap<ItemKey, Long>();
+        if (world == null || view == null) {
+            return promised;
+        }
+        try {
+            for (TileEntityCalculationCrafter tile : CrafterNetwork.crafters(world, view)) {
+                for (CrafterJob job : tile == null ? java.util.Collections.<CrafterJob>emptyList() : tile.rawJobs()) {
+                    if (job != null) {
+                        add(promised, job.taken());
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // A broken network case shows nothing as reserved.
+        }
+        return promised;
+    }
+
+    static void add(Map<ItemKey, Long> sum, Map<ItemKey, Long> taken) {
+        for (Map.Entry<ItemKey, Long> entry : taken.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                Long before = sum.get(entry.getKey());
+                long more = entry.getValue()
+                    .longValue();
+                long total = before == null ? more : before.longValue() + more;
+                sum.put(entry.getKey(), Long.valueOf(total < 0L ? Long.MAX_VALUE : total));
+            }
+        }
+    }
 }

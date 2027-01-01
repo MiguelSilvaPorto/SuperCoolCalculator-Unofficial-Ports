@@ -10,6 +10,17 @@ import io.github.miguelsilvaporto.sccport.terminal.client.JobNoticeSettings;
 /** Pure rules of the notices bell and toast suppression. */
 class JobNoticeRulesTest {
 
+    /** From play: fuel that the Supply Module ordered by itself told everybody that it was done, again and again. */
+    @Test
+    void onlyOrdersOfPlayersAreAnnounced() {
+        for (String automatic : new String[] { "supply", "ae2", "standing", "logic", "controller" }) {
+            assertTrue(JobNotices.isAutomatic(automatic), automatic);
+        }
+        assertFalse(JobNotices.isAutomatic("order"));
+        assertFalse(JobNotices.isAutomatic("requester"), "has its own button");
+        assertFalse(JobNotices.isAutomatic("transfer"), "has its own button");
+    }
+
     @Test
     void levelsFilterChatToastAndStripLikeTheOriginal() {
         assertTrue(JobNoticeSettings.allows(JobNoticeSettings.ALL, false, false));

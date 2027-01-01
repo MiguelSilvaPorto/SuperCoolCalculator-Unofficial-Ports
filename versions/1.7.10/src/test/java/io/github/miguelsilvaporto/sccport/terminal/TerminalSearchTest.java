@@ -23,6 +23,20 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 class TerminalSearchTest {
 
+    /** From play: "@tinkers" found nothing, as the mod calls itself TConstruct. */
+    @Test
+    void aModIsFoundByTheNamePlayersKnow() {
+        TerminalSearch.MOD_NAMES.put("TConstruct", TerminalSearch.searchable("Tinkers' Construct"));
+        try {
+            assertTrue(TerminalSearch.matches("Smeltery", "TConstruct", "@tinkers"));
+            assertTrue(TerminalSearch.matches("Smeltery", "TConstruct", "@TinkersConstruct smel"));
+            assertTrue(TerminalSearch.matches("Smeltery", "TConstruct", "@tcon"));
+            assertFalse(TerminalSearch.matches("Smeltery", "TConstruct", "@forestry"));
+        } finally {
+            TerminalSearch.MOD_NAMES.clear();
+        }
+    }
+
     @Test
     void searchIsCaseInsensitiveAndNeedsAllWordsInTheName() {
         assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "diamond"));

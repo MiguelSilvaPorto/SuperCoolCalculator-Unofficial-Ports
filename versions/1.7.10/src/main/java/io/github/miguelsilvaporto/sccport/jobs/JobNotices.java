@@ -23,13 +23,24 @@ public final class JobNotices {
 
     private JobNotices() {}
 
+    /**
+     * Orders that the network places by itself: a large automation would fill the screen with them. They are still
+     * written down in the list of ended orders. Requesters and transfer calculators have a button of their own.
+     */
+    static boolean isAutomatic(String origin) {
+        return "ae2".equals(origin) || "supply".equals(origin)
+            || "standing".equals(origin)
+            || "logic".equals(origin)
+            || "controller".equals(origin);
+    }
+
     public static void finished(World world, JobView view, boolean ok, boolean cancelled, boolean quiet, String reason,
         String chatReason, String detail) {
         if (view == null || view.target == null) {
             return;
         }
         JobEndLog.note(world, view, ok, cancelled, quiet, reason, detail);
-        if (world == null || quiet) {
+        if (world == null || quiet || isAutomatic(view.origin)) {
             return;
         }
         List<EntityPlayerMP> targets = new ArrayList<EntityPlayerMP>();

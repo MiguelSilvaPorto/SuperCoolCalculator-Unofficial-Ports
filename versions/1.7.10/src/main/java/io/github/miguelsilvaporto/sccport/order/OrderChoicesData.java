@@ -89,14 +89,15 @@ public final class OrderChoicesData extends WorldSavedData {
             return;
         }
         RecipeChoices previous = byPlayer.get(player);
-        if (!safe.hasChoices()) {
+        if (!safe.hasChoices() && !safe.usesEnchanted()) {
             if (byPlayer.remove(player) != null) {
                 markDirty();
             }
             return;
         }
-        if (previous != null && previous.fixedRecipes()
-            .equals(safe.fixedRecipes())
+        if (previous != null && previous.usesEnchanted() == safe.usesEnchanted()
+            && previous.fixedRecipes()
+                .equals(safe.fixedRecipes())
             && previous.fixedIngredients()
                 .equals(safe.fixedIngredients())
             && previous.baseItems()
@@ -219,8 +220,9 @@ public final class OrderChoicesData extends WorldSavedData {
                     // Skip one malformed base choice.
                 }
             }
-            RecipeChoices choices = new RecipeChoices(recipes, ingredients, bases);
-            if (choices.hasChoices()) {
+            RecipeChoices choices = new RecipeChoices(recipes, ingredients, bases)
+                .withEnchanted(entry.getBoolean("enchanted"));
+            if (choices.hasChoices() || choices.usesEnchanted()) {
                 byPlayer.put(who, choices);
             }
         }
@@ -235,11 +237,12 @@ public final class OrderChoicesData extends WorldSavedData {
         for (Map.Entry<String, RecipeChoices> entry : byPlayer.entrySet()) {
             String who = entry.getKey();
             RecipeChoices choices = entry.getValue();
-            if (who == null || who.isEmpty() || choices == null || !choices.hasChoices()) {
+            if (who == null || who.isEmpty() || choices == null || !choices.hasChoices() && !choices.usesEnchanted()) {
                 continue;
             }
             NBTTagCompound playerTag = new NBTTagCompound();
             playerTag.setString("who", who);
+            playerTag.setBoolean("enchanted", choices.usesEnchanted());
             NBTTagList recipes = new NBTTagList();
             for (Map.Entry<ItemKey, String> fixed : choices.fixedRecipes()
                 .entrySet()) {

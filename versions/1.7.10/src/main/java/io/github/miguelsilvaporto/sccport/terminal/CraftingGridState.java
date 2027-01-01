@@ -31,9 +31,20 @@ public final class CraftingGridState {
     private final ItemStack[] grid = new ItemStack[SLOTS];
     private final ItemStack[] pattern = new ItemStack[SLOTS];
     private long revision;
+    /** The result picked where a grid fits several recipes; stays until another one is picked. */
+    private ItemStack choice;
 
     public long revision() {
         return revision;
+    }
+
+    public ItemStack choice() {
+        return choice == null ? null : choice.copy();
+    }
+
+    public void setChoice(ItemStack picked) {
+        choice = normalize(picked) == null ? null : picked.copy();
+        touch();
     }
 
     private void touch() {
@@ -246,9 +257,13 @@ public final class CraftingGridState {
             grid[i] = null;
             pattern[i] = null;
         }
+        choice = null;
         if (tag == null) {
             touch();
             return;
+        }
+        if (tag.hasKey("Choice", NBT_LIST)) {
+            choice = normalize(ItemStack.loadItemStackFromNBT(tag.getCompoundTag("Choice")));
         }
         readStacks(tag.getTagList("Grid", NBT_LIST), grid);
         readStacks(tag.getTagList("Pattern", NBT_LIST), pattern);
@@ -280,6 +295,13 @@ public final class CraftingGridState {
         tag.setByte("Version", (byte) NBT_VERSION);
         tag.setTag("Grid", writeStacks(grid));
         tag.setTag("Pattern", writeStacks(pattern));
+        if (choice != null) {
+            NBTTagCompound picked = new NBTTagCompound();
+            choice.writeToNBT(picked);
+            tag.setTag("Choice", picked);
+        } else {
+            tag.removeTag("Choice");
+        }
     }
 
     private static NBTTagList writeStacks(ItemStack[] source) {

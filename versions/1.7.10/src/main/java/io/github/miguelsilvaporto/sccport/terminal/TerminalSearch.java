@@ -80,6 +80,44 @@ public final class TerminalSearch {
         return colon > 0 ? registryName.substring(0, colon) : registryName;
     }
 
+    /** Folded names of the mods, as players know them: TConstruct is "tinkers' construct tinkersconstruct". */
+    static final Map<String, String> MOD_NAMES = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+    private static String modName(String modId) {
+        if (modId == null || modId.isEmpty()) {
+            return "";
+        }
+        String known = MOD_NAMES.get(modId);
+        if (known != null) {
+            return known;
+        }
+        String name = "";
+        try {
+            for (Map.Entry<String, cpw.mods.fml.common.ModContainer> mod : cpw.mods.fml.common.Loader.instance()
+                .getIndexedModList()
+                .entrySet()) {
+                if (mod.getKey()
+                    .equalsIgnoreCase(modId)) {
+                    name = mod.getValue()
+                        .getName();
+                    break;
+                }
+            }
+        } catch (Throwable ignored) {
+            // No mod list while starting and in tests: the id alone has to do.
+            return "";
+        }
+        known = searchable(name);
+        MOD_NAMES.put(modId, known);
+        return known;
+    }
+
+    /** A name with its spaces and signs, and once more without them. */
+    static String searchable(String name) {
+        String folded = fold(name);
+        return folded + ' ' + folded.replaceAll("[^a-z0-9]", "");
+    }
+
     /** Small letters without accents, so that "agua" finds "\u00C1gua". */
     public static String fold(String text) {
         return text == null ? ""
@@ -112,8 +150,9 @@ public final class TerminalSearch {
         boolean matches(String foldedName, String modId) {
             if (!mods.isEmpty()) {
                 String lower = (modId == null ? "" : modId).toLowerCase(Locale.ROOT);
+                String shown = modName(modId);
                 for (String mod : mods) {
-                    if (!lower.contains(mod)) {
+                    if (!lower.contains(mod) && !shown.contains(mod)) {
                         return false;
                     }
                 }

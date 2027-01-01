@@ -23,6 +23,18 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 
 class OrderBookTest {
 
+    @org.junit.jupiter.api.BeforeAll
+    static void registerTheController() {
+        try {
+            net.minecraft.tileentity.TileEntity.addMapping(
+                io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController.class,
+                "scc_test_order_book_controller");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            // Another test class registered it first.
+        }
+    }
+
+
     private static ItemKey key(int id) {
         Item item = OrderTestSupport.registeredItem();
         return ItemKey.of(OrderTestSupport.stack(item, 1, id));

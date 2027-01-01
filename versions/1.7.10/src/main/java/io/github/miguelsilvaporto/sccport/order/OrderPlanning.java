@@ -887,6 +887,7 @@ public final class OrderPlanning {
             cancellation);
         boolean pinned = plan != null && !plan.isPossible()
             && (safeChoices.hasChoices() || rules != null && !rules.isEmpty());
-        return OrderPlanData.fromPlan(plan, live, planning, targetKey, amount, nonce, pinned);
+        return OrderPlanData.fromPlan(plan, live, planning, targetKey, amount, nonce, pinned)
+            .explained(source);
     }
 }

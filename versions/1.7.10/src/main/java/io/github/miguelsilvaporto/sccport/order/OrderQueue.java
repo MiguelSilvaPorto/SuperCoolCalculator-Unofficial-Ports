@@ -755,6 +755,7 @@ public final class OrderQueue {
             if (job == null) {
                 return false;
             }
+            job.setQuiet(entry.quiet);
             remove(data.store, entry);
             return true;
         }

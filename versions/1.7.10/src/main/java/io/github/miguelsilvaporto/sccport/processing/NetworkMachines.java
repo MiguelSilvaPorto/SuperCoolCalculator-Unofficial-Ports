@@ -251,7 +251,7 @@ public final class NetworkMachines {
 
     /** True when a block with a tile entity and the name from this machine id stands there. */
     static boolean sameBlockAt(World world, String machineId, int x, int y, int z) {
-        if (world.getTileEntity(x, y, z) == null) {
+        if (world.getTileEntity(x, y, z) == null && world.getBlock(x, y, z) != net.minecraft.init.Blocks.cauldron) {
             return false;
         }
         String name = Block.blockRegistry.getNameForObject(world.getBlock(x, y, z));

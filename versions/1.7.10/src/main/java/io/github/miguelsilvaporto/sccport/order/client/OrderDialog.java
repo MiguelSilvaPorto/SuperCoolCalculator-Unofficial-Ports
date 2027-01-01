@@ -8,6 +8,7 @@
 package io.github.miguelsilvaporto.sccport.order.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -25,7 +26,9 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.calculator.client.CalculatorText;
 import io.github.miguelsilvaporto.sccport.client.ItemLight;
+import io.github.miguelsilvaporto.sccport.craft.MissingReason;
 import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
 import io.github.miguelsilvaporto.sccport.order.OrderResultData;
@@ -57,6 +60,11 @@ public final class OrderDialog {
         this.terminalY = terminalY;
         this.terminalZ = terminalZ;
         this.actions = new OrderDialogModel.Actions() {
+
+            @Override
+            public void setEnchanted(boolean allowed) {
+                OrderClientState.wishEnchanted(allowed);
+            }
 
             @Override
             public void sendPlan(ItemKey item, int amount, int nonce) {
@@ -482,6 +490,11 @@ public final class OrderDialog {
                         missing.getItem()
                             .toStack(1)
                             .getDisplayName());
+                String why = whyText(missing.getWhy());
+                if (why != null) {
+                    names.append(" - ")
+                        .append(why);
+                }
             }
         }
         total += plan.getOmitted(OrderPlanData.LIST_MISSING_ITEMS);
@@ -500,6 +513,7 @@ public final class OrderDialog {
         if (names.length() > 0) {
             String text = I18n.format("scc.gui.order.missing.names", names.toString());
             fitted.wrapped(text, x + 8, top + 9, width - 16, 2, SccGui.BAD, 8);
+            fitted.rememberCut(x + 8, top + 9, width - 16, 16, text);
             if (total > 2) {
                 fitted.text(
                     I18n.format("scc.gui.order.missing.more", Integer.valueOf(total - 2)),
@@ -670,6 +684,31 @@ public final class OrderDialog {
         }
     }
 
+    private String reasonFor(io.github.miguelsilvaporto.sccport.storage.ItemKey item) {
+        OrderPlanData plan = model.getPlan();
+        if (plan != null) {
+            for (OrderPlanData.ItemAmount missing : plan.getMissingItems()) {
+                if (missing.getItem()
+                    .equals(item)) {
+                    return missing.getWhy();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Why the network cannot get a missing thing, in the player's words, or null when it is not known. */
+    private static String whyText(String why) {
+        if (why == null || why.isEmpty()) {
+            return null;
+        }
+        String machine = MissingReason.machineOf(why);
+        if (machine != null) {
+            return I18n.format("scc.gui.order.why.machine", CalculatorText.machineName(machine));
+        }
+        return I18n.format(MissingReason.RAW.equals(why) ? "scc.gui.order.why.raw" : "scc.gui.order.why.nosource");
+    }
+
     private static int costColor(OrderPlanData.Material material) {
         if (material.getMissing() > 0L) {
             return SccGui.BAD & 0xFFFFFF | 0x40000000;
@@ -714,6 +753,10 @@ public final class OrderDialog {
                     lines.add(
                         EnumChatFormatting.RED
                             + I18n.format("scc.gui.order.cost.missing", ClientLanguage.grouped(material.getMissing())));
+                    String why = whyText(reasonFor(material.getItem()));
+                    if (why != null) {
+                        lines.add(EnumChatFormatting.GOLD + why);
+                    }
                     lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.order.missing.others"));
                 }
                 SccGui.tooltip(font, lines, mouseX, mouseY, screenWidth, screenHeight);
@@ -762,6 +805,18 @@ public final class OrderDialog {
                     Collections.singletonList(EnumChatFormatting.GRAY + I18n.format("scc.gui.order.max.tip")));
             } else if (id.equals("confirm")) {
                 button.active(model.canConfirm() || model.isWaitingForPlan());
+            } else if (id.equals("enchanted")) {
+                OrderPlanData plan = model.getPlan();
+                boolean allowed = plan != null && plan.isEnchantedAllowed();
+                button.icon("wand", allowed);
+                button.selected(allowed);
+                button.active(plan != null && plan.getKind() == OrderPlanData.Kind.PLAN);
+                button.tipLines(
+                    Arrays.asList(
+                        EnumChatFormatting.WHITE + I18n.format("scc.gui.order.enchanted"),
+                        EnumChatFormatting.AQUA
+                            + I18n.format(allowed ? "scc.gui.order.enchanted.on" : "scc.gui.order.enchanted.off"),
+                        EnumChatFormatting.GRAY + I18n.format("scc.gui.order.enchanted.tip")));
             } else if (id.equals("tree")) {
                 button.glyph("list")
                     .tipLines(

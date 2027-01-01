@@ -38,7 +38,7 @@ class OrderDialogModelTest {
         return list;
     }
 
-    private static final class Recorder implements OrderDialogModel.Actions {
+    private static class Recorder implements OrderDialogModel.Actions {
 
         final List<String> calls = new ArrayList<String>();
         ItemKey lastItem;
@@ -508,6 +508,27 @@ class OrderDialogModelTest {
     }
 
     @Test
+    void theSwitchForEnchantedThingsAsksForANewPlan() {
+        final Boolean[] wish = new Boolean[1];
+        Recorder actions = new Recorder() {
+
+            @Override
+            public void setEnchanted(boolean allowed) {
+                wish[0] = Boolean.valueOf(allowed);
+            }
+        };
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 0L, 1000L, 427, 240);
+        model.tick(1250L);
+        int first = actions.lastNonce;
+        model.onPlan(impossible(key, 1, first).withEnchanted(true));
+        model.pressButton("enchanted");
+        assertEquals(Boolean.FALSE, wish[0], "it was on, so the click turns it off");
+        model.tick(3000L);
+        assertTrue(actions.lastNonce != first, "the plan is made again with the other rule");
+    }
+
+    @Test
     void treeButtonStaysReachableForMissingMaterialsAndRefreshesThePreview() {
         Recorder actions = new Recorder();
         OrderDialogModel model = new OrderDialogModel(actions);
@@ -519,9 +540,9 @@ class OrderDialogModelTest {
             }
         }
         assertNotNull(treeButton, "the order window has the tree button");
-        assertEquals(model.getX() + model.getWidth() - 58, treeButton.getX());
+        assertEquals(model.getX() + model.getWidth() - 40, treeButton.getX());
         assertEquals(model.getY() + model.getHeight() - 22, treeButton.getY());
-        assertEquals(50, treeButton.getWidth());
+        assertEquals(32, treeButton.getWidth());
         assertEquals(16, treeButton.getHeight());
         assertTrue(model.click(treeButton.getX() + 4, treeButton.getY() + 4, 0));
         assertEquals("tree", actions.calls.get(actions.calls.size() - 1));

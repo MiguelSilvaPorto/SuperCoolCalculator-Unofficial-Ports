@@ -53,6 +53,8 @@ public class CommandNetwork extends CommandBase {
         String[] words;
         if (args.length >= 2 && "guide".equalsIgnoreCase(args[0])) {
             words = guideSuggestions(args);
+        } else if (args.length == 2 && "order".equalsIgnoreCase(args[0])) {
+            words = io.github.miguelsilvaporto.sccport.order.OrderCommand.suggestions(args[1]);
         } else if (args.length == 2 && "orbitvisuals".equalsIgnoreCase(args[0])) {
             words = new String[] { "on", "off", "status" };
         } else if (args.length == 2 && "help".equalsIgnoreCase(args[0])) {

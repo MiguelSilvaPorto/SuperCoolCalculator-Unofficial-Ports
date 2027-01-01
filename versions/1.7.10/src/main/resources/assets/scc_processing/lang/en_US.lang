@@ -52,6 +52,7 @@ scc_processing.state.waiting_busy=Machine is busy
 scc_processing.state.waiting_redstone=Waiting for the redstone signal to turn off
 scc_processing.state.waiting_foreign=Foreign items in the machine
 scc_processing.state.waiting_stalled=Machine is stopped
+scc_processing.state.cauldron_dry=The cauldron is empty and the network has no water (333 mB for each stack)
 scc_processing.state.waiting_power=Machine has no power or fuel
 scc_processing.state.waiting_voltage=Machine voltage is wrong
 scc_processing.state.waiting_output_full=Machine output is full

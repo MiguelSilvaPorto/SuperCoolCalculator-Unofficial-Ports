@@ -440,7 +440,7 @@ public final class ProcessingOrders {
                     : (job.message()
                         .isEmpty() ? "scc.msg.job.reason.failed" : job.message());
                 io.github.miguelsilvaporto.sccport.jobs.JobNotices
-                    .finished(world, view, ok, cancelled, false, status, chatReason, detail);
+                    .finished(world, view, ok, cancelled, job.quiet(), status, chatReason, detail);
             }
         }
         Integer ticks = MODIFY_COUNTERS.get(world);

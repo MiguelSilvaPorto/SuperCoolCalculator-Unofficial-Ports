@@ -590,6 +590,7 @@ public final class ProcessingOrderJob {
     private boolean paused;
     private boolean queued;
     private String origin = "order";
+    private boolean quiet;
     private String rule = "";
     private String message = "";
     private final Set<String> touched = new LinkedHashSet<String>();
@@ -903,6 +904,15 @@ public final class ProcessingOrderJob {
     /** Order source that placed this job: order, standing, logic, requester or transfer. */
     public String origin() {
         return origin == null || origin.isEmpty() ? "order" : origin;
+    }
+
+    /** True when nobody wants to be told about the end of this order. */
+    public boolean quiet() {
+        return quiet;
+    }
+
+    public void setQuiet(boolean value) {
+        quiet = value;
     }
 
     public void setOrigin(String value) {
@@ -4012,6 +4022,7 @@ public final class ProcessingOrderJob {
         tag.setBoolean("paused", paused);
         tag.setBoolean("queued", queued);
         tag.setString("origin", origin());
+        tag.setBoolean("quiet", quiet);
         tag.setString("rule", rule());
         tag.setTag("initialTake", RecipeNbt.writeMap(initialTake));
         tag.setTag("stock", stock.writeToNBT());
@@ -4152,6 +4163,7 @@ public final class ProcessingOrderJob {
         job.paused = tag.getBoolean("paused");
         job.queued = tag.getBoolean("queued");
         job.origin = tag.hasKey("origin") ? tag.getString("origin") : "order";
+        job.quiet = tag.getBoolean("quiet");
         job.rule = tag.hasKey("rule") ? tag.getString("rule") : "";
         job.message = tag.getString("message");
         job.patienceTicks = Math.max(0, tag.getInteger("patience"));

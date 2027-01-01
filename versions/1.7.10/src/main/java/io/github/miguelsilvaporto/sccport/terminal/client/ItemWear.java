@@ -4,10 +4,13 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
@@ -15,6 +18,8 @@ import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 /** Shows how worn an item is without taking it out of the network. */
 @SideOnly(Side.CLIENT)
 public final class ItemWear {
+
+    private static final RenderItem RENDER = new RenderItem();
 
     private ItemWear() {}
 
@@ -62,16 +67,42 @@ public final class ItemWear {
         return 0xFF000000 | (255 - left) << 16 | left << 8;
     }
 
-    /** Draws the bar of an item whose picture begins at this place. */
+    /** Draws the wear of an item whose picture begins at this place, just as the inventory of the game shows it. */
     public static void draw(ItemStack stack, int x, int y) {
-        final double worn = worn(stack);
-        if (worn < 0.0D) {
+        if (stack == null || stack.getItem() == null || stacks(stack)) {
             return;
         }
+        final ItemStack one = stack.copy();
+        one.stackSize = 1;
+        final double worn = ownBar() ? ownCount(one) : -1.0D;
         SccGui.aboveItem(() -> {
-            SccGui.rect(x + 2, y + 13, x + 15, y + 15, 0xFF000000);
-            SccGui.rect(x + 2, y + 13, x + 2 + length(worn), y + 14, colour(worn));
+            if (worn >= 0.0D) {
+                SccGui.rect(x + 2, y + 13, x + 15, y + 15, 0xFF000000);
+                SccGui.rect(x + 2, y + 13, x + 2 + length(worn), y + 14, colour(worn));
+                return;
+            }
+            try {
+                // Mods that write a percentage or a charge on items do it in this call.
+                Minecraft mc = Minecraft.getMinecraft();
+                RENDER.zLevel = 0.0F;
+                RENDER.renderItemOverlayIntoGUI(mc.fontRenderer, mc.getTextureManager(), one, x, y, "");
+            } catch (RuntimeException | LinkageError e) {
+                // An item of another mod that cannot be drawn simply has no mark.
+            }
         });
+    }
+
+    private static boolean stacks(ItemStack stack) {
+        try {
+            return stack.getMaxStackSize() > 1;
+        } catch (RuntimeException | LinkageError e) {
+            return true;
+        }
+    }
+
+    /** DuraDisplay knows the tools of GregTech itself; without it they have no bar in the game's own call. */
+    private static boolean ownBar() {
+        return !Loader.isModLoaded("duradisplay");
     }
 
     /** "Durability: 1.461 of 1.561 (94 %)", or null when the item is not worn. */

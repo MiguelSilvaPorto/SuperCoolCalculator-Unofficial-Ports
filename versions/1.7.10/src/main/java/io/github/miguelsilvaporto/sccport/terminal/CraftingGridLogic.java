@@ -46,6 +46,11 @@ public final class CraftingGridLogic {
         default RecipeMatch match(ItemStack[] grid) {
             return null;
         }
+
+        /** The different results this grid can give; empty when there is nothing to choose. */
+        default List<ItemStack> choices(ItemStack[] grid) {
+            return java.util.Collections.emptyList();
+        }
     }
 
     /** The recipe found for a grid. */

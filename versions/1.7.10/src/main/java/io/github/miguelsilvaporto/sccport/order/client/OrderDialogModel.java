@@ -49,6 +49,9 @@ public final class OrderDialogModel {
 
         /** Opens the craft tree for the current item and amount. */
         default void openTree(ItemKey item, int amount) {}
+
+        /** Lets orders use enchanted ingredients, or not; told with the next plan. */
+        default void setEnchanted(boolean allowed) {}
     }
 
     public static final class Button {
@@ -595,6 +598,17 @@ public final class OrderDialogModel {
             actions.openTree(item, wanted);
             return;
         }
+        if ("enchanted".equals(id)) {
+            if (item != null && plan != null && plan.getKind() == OrderPlanData.Kind.PLAN) {
+                actions.setEnchanted(!plan.isEnchantedAllowed());
+                confirmWhenReady = false;
+                plan = null;
+                planDueAt = 0L;
+                awaitingPlanNonce = 0;
+                revision++;
+            }
+            return;
+        }
         if ("max".equals(id)) {
             if (item == null) {
                 return;
@@ -784,7 +798,8 @@ public final class OrderDialogModel {
         list.add(new Button("max", startX, y + PRESET_Y, maxWidth, 25));
         list.add(new Button("confirm", x + 8, y + height - 22, 96, 16));
         list.add(new Button("cancel", x + 108, y + height - 22, 60, 16));
-        list.add(new Button("tree", x + width - 58, y + height - 22, 50, 16));
+        list.add(new Button("enchanted", x + width - 58, y + height - 22, 16, 16));
+        list.add(new Button("tree", x + width - 40, y + height - 22, 32, 16));
         return list;
     }
 

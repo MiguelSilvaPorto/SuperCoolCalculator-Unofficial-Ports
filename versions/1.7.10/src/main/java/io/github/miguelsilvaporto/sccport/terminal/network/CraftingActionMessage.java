@@ -11,6 +11,8 @@ public final class CraftingActionMessage implements IMessage {
     public static final int ACTION_CLEAR = 2;
     /** The held stack is spread over several grid slots; see {@link #spread}. */
     public static final int ACTION_SPREAD = 3;
+    /** Another result for a grid that fits several recipes; button 1 goes back. */
+    public static final int ACTION_CHOICE = 4;
 
     private int x;
     private int y;

@@ -77,6 +77,7 @@ public class ContainerTerminal extends SccContainer {
     /** The network whose state the window shows. */
     private NetworkView shown;
     /** The achievements of an open terminal are looked at once, when the network has been read. */
+    private java.util.Map<io.github.miguelsilvaporto.sccport.storage.ItemKey, Long> sentReserved;
     private boolean greeted;
 
     private final TerminalFluidListTracker fluidTracker = new TerminalFluidListTracker();
@@ -410,6 +411,9 @@ public class ContainerTerminal extends SccContainer {
                 greeted = true;
                 io.github.miguelsilvaporto.sccport.achievement.SccAchievements.terminalOpened(player, active);
             }
+            if (now % 20L == 0L) {
+                sendReserved(active);
+            }
             readingTicks = 0;
             readingTimedOut = false;
             if (wasDiscovering) {
@@ -479,6 +483,18 @@ public class ContainerTerminal extends SccContainer {
      * Counts a request of this player's window. Beyond the limit the request is dropped: a held key,
      * an automatic clicker or a changed client can neither fill the tick nor a queue.
      */
+    /** Tells the open window once a second what running orders keep back, but only when that has changed. */
+    private void sendReserved(NetworkView network) {
+        java.util.Map<io.github.miguelsilvaporto.sccport.storage.ItemKey, Long> reserved = io.github.miguelsilvaporto.sccport.order.OrderReservations
+            .promised(world, network);
+        if (!reserved.equals(sentReserved) && player instanceof EntityPlayerMP) {
+            sentReserved = reserved;
+            io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwork.sendReserved(
+                (EntityPlayerMP) player,
+                new io.github.miguelsilvaporto.sccport.terminal.network.ReservedMessage(x, y, z, reserved));
+        }
+    }
+
     public boolean allowRequest() {
         return world != null && requests.allow(world.getTotalWorldTime());
     }

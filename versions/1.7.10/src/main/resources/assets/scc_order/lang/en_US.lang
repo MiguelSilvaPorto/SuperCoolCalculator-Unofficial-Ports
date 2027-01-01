@@ -41,7 +41,17 @@ scc.gui.order.preview.none=No plan for this amount - lower it, or check the repo
 scc.gui.order.cost.stored=From storage: %s
 scc.gui.order.cost.crafted=Crafted: %s
 scc.gui.order.cost.missing=Missing: %s
+scc.gui.terminal.stock.reserved=Reserved for orders: %s
+scc.gui.terminal.stock.free=Available: %s
+scc.gui.terminal.stock.none=Available: 0 - all reserved
+scc.gui.order.enchanted=Enchanted items as ingredients
+scc.gui.order.enchanted.on=Allowed
+scc.gui.order.enchanted.off=Not allowed
+scc.gui.order.enchanted.tip=Plain ones are used first. Renamed things are never used. Only for your own orders.
 scc.gui.order.missing.names=Missing: %s
+scc.gui.order.why.machine=no machine for it here: %s
+scc.gui.order.why.raw=raw material - put some into storage
+scc.gui.order.why.nosource=nothing in storage to make it from
 scc.gui.order.missing.more=... and %s more
 scc.gui.amount.math.tip=You can calculate here: 3*64+10, 64/4, (16-8)*2 - and use short forms: 12k, 1.5m
 scc.gui.amount.math.invalid== ?

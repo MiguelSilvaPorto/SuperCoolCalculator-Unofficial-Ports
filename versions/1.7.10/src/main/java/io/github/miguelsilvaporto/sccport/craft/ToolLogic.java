@@ -96,6 +96,17 @@ public final class ToolLogic {
                 .tagCount() > 0;
     }
 
+    /** True when nothing but its enchantments makes this item special. */
+    static boolean onlyEnchanted(NBTTagCompound tag) {
+        if (tag == null || !tag.hasKey("ench") && !tag.hasKey("StoredEnchantments")) {
+            return false;
+        }
+        NBTTagCompound rest = (NBTTagCompound) tag.copy();
+        rest.removeTag("ench");
+        rest.removeTag("StoredEnchantments");
+        return !precious(null, rest);
+    }
+
     static boolean regularMatch(ItemStack template, ItemStack candidate) {
         if (!isValid(template) || !isValid(candidate)) {
             return false;

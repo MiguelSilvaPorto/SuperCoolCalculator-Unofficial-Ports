@@ -43,12 +43,22 @@ public final class OrderClientState {
         }
     }
 
+    /** Sent along with the next question for a plan. */
+    private static byte enchantedWish = OrderPlanRequestMessage.KEEP;
+
+    public static void wishEnchanted(boolean allowed) {
+        enchantedWish = allowed ? OrderPlanRequestMessage.ALLOW_ENCHANTED : OrderPlanRequestMessage.PLAIN_ONLY;
+    }
+
     public static void requestPlan(int x, int y, int z, ItemKey target, int amount, int nonce) {
         if (target == null) {
             return;
         }
         ItemStack stack = target.toStack(1);
-        OrderNetwork.sendToServer(new OrderPlanRequestMessage(x, y, z, nonce, stack, amount), ClientNetwork.player());
+        OrderNetwork.sendToServer(
+            new OrderPlanRequestMessage(x, y, z, nonce, stack, amount).enchanted(enchantedWish),
+            ClientNetwork.player());
+        enchantedWish = OrderPlanRequestMessage.KEEP;
     }
 
     public static void requestMax(int x, int y, int z, ItemKey target, int nonce) {

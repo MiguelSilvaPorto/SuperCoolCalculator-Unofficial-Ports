@@ -1237,6 +1237,63 @@ class CraftingBatchTest {
     }
 
     @Test
+    void aGridThatFitsTwoRecipesLetsThePlayerChoose() {
+        final List<IRecipe> custom = new ArrayList<IRecipe>();
+        for (int amount : new int[] { 2, 2, 5 }) {
+            custom.add(
+                new ShapedRecipes(
+                    1,
+                    1,
+                    new ItemStack[] { new ItemStack(planks, 1, 32767) },
+                    new ItemStack(board, amount, 0)));
+        }
+        VanillaCraftingRecipes finder = new VanillaCraftingRecipes(
+            null,
+            new CraftingRecipeCache(new CraftingRecipeCache.RecipeTable() {
+
+                @Override
+                public List<IRecipe> recipes() {
+                    return custom;
+                }
+            }));
+        final CraftingGridState state = new CraftingGridState();
+        finder.choose(() -> state.choice());
+        ItemStack[] grid = new ItemStack[SLOTS];
+        grid[0] = new ItemStack(planks, 1, 0);
+        assertEquals(2, finder.result(grid).stackSize, "the first one as in the game");
+        assertEquals(
+            2,
+            finder.choices(grid)
+                .size(),
+            "two recipes with the same result are one choice");
+        state.setChoice(
+            finder.choices(grid)
+                .get(1));
+        assertEquals(5, finder.result(grid).stackSize);
+        assertEquals(
+            5,
+            finder.match(grid)
+                .result(grid).stackSize,
+            "what is crafted is what is shown");
+
+        ItemStack registered = new ItemStack(TerminalTestSupport.registeredItem(64), 5, 0);
+        state.setChoice(registered);
+        net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
+        state.writeToNBT(tag);
+        CraftingGridState loaded = new CraftingGridState();
+        loaded.readFromNBT(tag);
+        assertEquals(5, loaded.choice().stackSize, "remembered with the grid");
+        state.setChoice(new ItemStack(board, 5, 0));
+
+        custom.remove(2);
+        CraftingRecipeCache.recipesChanged();
+        assertEquals(2, finder.result(grid).stackSize, "a choice that does not fit is left alone");
+        assertTrue(
+            finder.choices(grid)
+                .isEmpty());
+    }
+
+    @Test
     void recipeCacheStaysSmallAndKeepsWaitingRecipesUsable() {
         final List<IRecipe> custom = new ArrayList<IRecipe>();
         custom.add(

@@ -926,7 +926,11 @@ scc.cmd.unstick.player=Apenas jogadores podem usar /scc unstick.
 scc.cmd.unstick.none=Nenhuma rede SCC encontrada em 12 blocos.
 scc.cmd.unstick.ok=%s Calculadora(s) de Processamento atualizadas e cache de rede limpo.
 scc.cmd.selftest.unavailable=/scc selftest não está disponível neste port para 1.7.10 (colocaria e removeria blocos no mundo).
-scc.cmd.order.unavailable=/scc order ainda não está disponível neste port para 1.7.10 (o planejamento sem fio não está ligado).
+scc.cmd.order.needplayer=Só um jogador pode pedir.
+scc.cmd.order.usage=Use: /scc order <item> [quantidade], por exemplo /scc order minecraft:iron_ingot 64
+scc.cmd.order.unknown=Item desconhecido: %s
+scc.cmd.order.noterminal=Você precisa de um Terminal Sem Fio ligado na rede no inventário para pedir por comando.
+scc.cmd.order.planning=Planejando %sx %s ...
 scc.cmd.orbitvisuals.unavailable=Visuais de órbita não estão disponíveis nesta árvore do port 1.7.10.
 
 # Diagnóstico e registro de falhas

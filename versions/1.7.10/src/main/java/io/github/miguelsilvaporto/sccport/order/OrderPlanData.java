@@ -115,10 +115,21 @@ public final class OrderPlanData {
 
         private final ItemKey item;
         private final long amount;
+        private final String why;
 
         public ItemAmount(ItemKey item, long amount) {
+            this(item, amount, "");
+        }
+
+        /** {@code why} is a text of {@link io.github.miguelsilvaporto.sccport.craft.MissingReason} or empty. */
+        public ItemAmount(ItemKey item, long amount, String why) {
             this.item = item;
             this.amount = amount;
+            this.why = why == null ? "" : why;
+        }
+
+        public String getWhy() {
+            return why;
         }
 
         public ItemKey getItem() {
@@ -284,6 +295,7 @@ public final class OrderPlanData {
     private final List<Material> materials;
     private final List<Taken> taken;
     private final List<ItemAmount> missingItems;
+    private boolean enchantedAllowed;
     private final List<FluidAmount> missingFluids;
     private final List<Step> steps;
     private final List<Tool> tools;
@@ -698,6 +710,50 @@ public final class OrderPlanData {
         return OrderKeys.reasonKey(problem);
     }
 
+    /** Notes whether the player lets orders use enchanted things, for the switch in the window. */
+    public OrderPlanData withEnchanted(boolean allowed) {
+        enchantedAllowed = allowed;
+        return this;
+    }
+
+    public boolean isEnchantedAllowed() {
+        return enchantedAllowed;
+    }
+
+    /** The same answer with the reason beside each missing item. */
+    public OrderPlanData explained(io.github.miguelsilvaporto.sccport.craft.RecipeSource source) {
+        if (missingItems.isEmpty() || source == null) {
+            return this;
+        }
+        List<ItemAmount> reasons = new ArrayList<ItemAmount>(missingItems.size());
+        for (ItemAmount missing : missingItems) {
+            String why = "";
+            try {
+                why = source.whyMissing(missing.getItem());
+            } catch (RuntimeException | LinkageError e) {
+                // An item of another mod that cannot be looked up simply has no reason.
+            }
+            reasons.add(new ItemAmount(missing.getItem(), missing.getAmount(), why));
+        }
+        return createDecoded(
+            nonce,
+            target,
+            amount,
+            kind,
+            possible,
+            pinned,
+            reasonKey,
+            materials,
+            taken,
+            reasons,
+            missingFluids,
+            steps,
+            tools,
+            fluidsUsed,
+            maxAmount,
+            omitted);
+    }
+
     /** Localized fluid name for the order preview, tree and missing lists. */
     public static String fluidName(FluidKey fluid) {
         if (fluid == null || fluid.getFluid() == null) {
@@ -851,7 +907,7 @@ public final class OrderPlanData {
             cut(tools, safe[LIST_TOOLS]),
             cut(fluidsUsed, safe[LIST_FLUIDS_USED]),
             maxAmount,
-            omittedFor(safe));
+            omittedFor(safe)).withEnchanted(enchantedAllowed);
     }
 
     private static <T> List<T> cut(List<T> list, int limit) {

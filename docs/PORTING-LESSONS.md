@@ -38,6 +38,10 @@ whenever a fault found in play is fixed.
 | A held stack cannot be dragged over the crafting grid | The grid is drawn by the terminal, so the game's own dragging does not reach it | A grid of our own needs click, drag left and drag right | `CraftingGridLogicTest`, `CraftingMessagesTest` |
 | The achievement notice is drawn wrongly when its icon is a block | The block was drawn without depth test | Look at each notice that has a block as its icon | Not covered |
 | Items and names are misplaced on the Star Forge recipe page | Places were set for one kind of recipe only | Check every kind of recipe page | `NeiSlotPlacesTest` |
+| Searching for a mod by the name players know ("@tinkers") finds nothing | Only the mod id was compared, and Tinkers' Construct is `TConstruct` | Compare the id and the shown name, with and without spaces and signs | `TerminalSearchTest` |
+| Icons in the order tree have holes in the shape of other items | The items of the terminal behind stay in the depth buffer | Forget the depth before any window is drawn on top, in one place for all of them | Not covered |
+| A machine that orders its own fuel tells every player again and again that it is done | An order without an owner was announced to everybody, and orders with machine steps lost the mark that silences them | Announce only what a player ordered; carry the mark through every kind of order; keep the rest in the list of ended orders | `JobNoticeRulesTest` |
+| A cauldron in front of a Processing Calculator is not taken as a machine | Machines were found by their tile entity, and a cauldron has none; GregTech lists its washing for whole stacks only | Keep the items in the calculator, wash in lots with one level of water each, and plan for single pieces | `CauldronWashTest` |
 
 ## How to test
 

@@ -111,10 +111,12 @@ public final class OrderServer {
         final NetworkView network;
         final long epoch;
         final OrderSink sink;
+        final World site;
         int attempts;
 
         PendingOrder(EntityPlayerMP player, OrderRequestMessage message, NetworkView network, long epoch,
-            OrderSink sink) {
+            OrderSink sink, World site) {
+            this.site = site;
             this.player = player;
             this.message = message;
             this.network = network;
@@ -520,7 +522,7 @@ public final class OrderServer {
                 continue;
             }
             waiting.remove();
-            handleOrderRequest(pending.player, pending.message, true, pending.sink);
+            handleOrderRequest(pending.player, pending.message, true, pending.sink, pending.site);
         }
     }
 
@@ -558,6 +560,10 @@ public final class OrderServer {
         ItemKey targetKey = ItemKey.of(targetStack);
         if (targetKey == null) {
             return;
+        }
+        if (message.getEnchanted() == OrderPlanRequestMessage.PLAIN_ONLY
+            || message.getEnchanted() == OrderPlanRequestMessage.ALLOW_ENCHANTED) {
+            OrderChoices.setEnchanted(player, message.getEnchanted() == OrderPlanRequestMessage.ALLOW_ENCHANTED);
         }
         int amount = message.getAmount();
         int nonce = message.getNonce();
@@ -678,7 +684,7 @@ public final class OrderServer {
                             // Said before anybody presses the button, not after.
                             answer = OrderPlanData.failed(nonce, targetKey, amount, "scc_order.reason.nocrafter");
                         }
-                        byte[] data = encodeBoundedOrFallback(answer);
+                        byte[] data = encodeBoundedOrFallback(answer.withEnchanted(choices.usesEnchanted()));
                         return new PlanTask(data, choices, pruned.dropped, !pruned.dropped.isEmpty());
                     } catch (CancellationException cancelled) {
                         return null;
@@ -728,21 +734,26 @@ public final class OrderServer {
 
     /** Handler entry point for order requests; must run on the server thread. */
     public static void handleOrderRequest(EntityPlayerMP player, OrderRequestMessage message) {
-        handleOrderRequest(player, message, false, null);
+        handleOrderRequest(player, message, false, null, null);
     }
 
     /** Same order with a private result receiver (the order list summary) instead of a chat result. */
     public static void handleOrderRequest(EntityPlayerMP player, OrderRequestMessage message, OrderSink sink) {
-        handleOrderRequest(player, message, false, sink);
+        handleOrderRequest(player, message, false, sink, null);
+    }
+
+    /** Order by command, without an open window. The caller has proved that the player reaches this network. */
+    public static void handleRemoteOrder(EntityPlayerMP player, World site, OrderRequestMessage message) {
+        handleOrderRequest(player, message, false, null, site);
     }
 
     private static void handleOrderRequest(final EntityPlayerMP player, final OrderRequestMessage message,
         final boolean refreshed) {
-        handleOrderRequest(player, message, refreshed, null);
+        handleOrderRequest(player, message, refreshed, null, null);
     }
 
     private static void handleOrderRequest(final EntityPlayerMP player, final OrderRequestMessage message,
-        final boolean refreshed, final OrderSink sink) {
+        final boolean refreshed, final OrderSink sink, final World site) {
         if (player == null || message == null || !message.isValid()) {
             return;
         }
@@ -755,15 +766,11 @@ public final class OrderServer {
             return;
         }
         final int amount = message.getAmount();
-        final ContainerTerminal container = OrderValidation
-            .openTerminal(player, message.getX(), message.getY(), message.getZ());
-        if (container == null || !SccSecurity.check(
-            player,
-            container.getWorld(),
-            container.getX(),
-            container.getY(),
-            container.getZ(),
-            SccSecurity.Right.ORDER)) {
+        final ContainerTerminal container = site != null ? null
+            : OrderValidation.openTerminal(player, message.getX(), message.getY(), message.getZ());
+        final World world = site != null ? site : container == null ? null : container.getWorld();
+        if (world == null || !SccSecurity
+            .check(player, world, message.getX(), message.getY(), message.getZ(), SccSecurity.Right.ORDER)) {
             if (sink != null) {
                 deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
             }
@@ -775,7 +782,6 @@ public final class OrderServer {
             deliverResult(player, OrderResultData.notReady(targetKey, amount, stateKey), sink);
             return;
         }
-        final World world = container.getWorld();
         if (world == null || world.isRemote) {
             if (sink != null) {
                 deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
@@ -797,7 +803,7 @@ public final class OrderServer {
             snapshotView = network;
             network.keepFresh(player);
             if (network.isDiscovering() && !network.readMissing()) {
-                PENDING_ORDERS.add(new PendingOrder(player, message, network, EPOCH.get(), sink));
+                PENDING_ORDERS.add(new PendingOrder(player, message, network, EPOCH.get(), sink, site));
                 SccStory.record(network, SccStory.Kind.ORDER_STUCK, targetKey, "waiting for network");
                 return;
             }
@@ -879,9 +885,9 @@ public final class OrderServer {
                     if (plan.hasMissing() && !refreshed && snapshotView.isRefreshing()) {
                         snapshotView.keepFresh(player);
                         if (snapshotView.readMissing()) {
-                            handleOrderRequest(player, message, true, sink);
+                            handleOrderRequest(player, message, true, sink, site);
                         } else {
-                            PENDING_ORDERS.add(new PendingOrder(player, message, snapshotView, epoch, sink));
+                            PENDING_ORDERS.add(new PendingOrder(player, message, snapshotView, epoch, sink, site));
                         }
                         return;
                     }
@@ -922,7 +928,7 @@ public final class OrderServer {
                 if (hasMachineStep(plan)) {
                     network.keepFresh(player);
                     if ((network.isDiscovering() || network.isRefreshing()) && !network.readMissing()) {
-                        PENDING_ORDERS.add(new PendingOrder(player, message, network, epoch, sink));
+                        PENDING_ORDERS.add(new PendingOrder(player, message, network, epoch, sink, site));
                         return;
                     }
                     if (!FluidOutputStorage

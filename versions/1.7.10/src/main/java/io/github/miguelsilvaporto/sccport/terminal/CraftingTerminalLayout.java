@@ -77,6 +77,13 @@ public final class CraftingTerminalLayout {
         return row * GRID_SIZE + col;
     }
 
+    /** The small box below the result where another result is picked. */
+    public static boolean overChoice(int localX, int localY, int columns, int rows) {
+        int left = resultX(columns) - 4;
+        int top = resultY(rows) + 21;
+        return localX >= left && localY >= top && localX < left + 26 && localY < top + 11;
+    }
+
     public static boolean overResult(int localX, int localY, int columns, int rows) {
         int left = resultX(columns);
         int top = resultY(rows);

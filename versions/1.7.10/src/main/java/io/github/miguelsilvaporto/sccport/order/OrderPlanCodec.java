@@ -22,7 +22,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 public final class OrderPlanCodec {
 
     private static final int MAGIC = 0x53434F50;
-    private static final int VERSION = 5;
+    private static final int VERSION = 6;
     private static final int MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024;
     private static final int MAX_LIST_ENTRIES = 1000000;
     private static final int MAX_TEXT_CHARS = 512;
@@ -72,6 +72,7 @@ public final class OrderPlanCodec {
                     .ordinal());
             out.writeBoolean(data.isPossible());
             out.writeBoolean(data.isPinned());
+            out.writeBoolean(data.isEnchantedAllowed());
             writeText(out, data.getReasonKey(), "reason");
             for (int i = 0; i < OrderPlanData.LIST_COUNT; i++) {
                 OrderWire.writeVarInt(out, data.getOmitted(i));
@@ -117,6 +118,11 @@ public final class OrderPlanCodec {
         for (OrderPlanData.ItemAmount entry : list) {
             OrderWire.writeKey(out, entry.getItem(), resolver);
             OrderWire.writeVarLong(out, entry.getAmount());
+            writeText(
+                out,
+                entry.getWhy()
+                    .length() > MAX_TEXT_CHARS ? "" : entry.getWhy(),
+                "why");
         }
     }
 
@@ -205,6 +211,7 @@ public final class OrderPlanCodec {
             OrderPlanData.Kind kind = OrderPlanData.Kind.values()[kindOrdinal];
             boolean possible = in.readBoolean();
             boolean pinned = in.readBoolean();
+            boolean enchanted = in.readBoolean();
             String reason = readText(in);
             int[] omitted = new int[OrderPlanData.LIST_COUNT];
             for (int i = 0; i < OrderPlanData.LIST_COUNT; i++) {
@@ -223,23 +230,25 @@ public final class OrderPlanCodec {
             if (in.read() != -1) {
                 throw new IOException("trailing bytes");
             }
-            return new OrderPlanDataFactory().create(
-                nonce,
-                target,
-                amount,
-                kind,
-                possible,
-                pinned,
-                reason,
-                materials,
-                taken,
-                missingItems,
-                missingFluids,
-                steps,
-                tools,
-                fluidsUsed,
-                maxAmount,
-                omitted);
+            return new OrderPlanDataFactory()
+                .create(
+                    nonce,
+                    target,
+                    amount,
+                    kind,
+                    possible,
+                    pinned,
+                    reason,
+                    materials,
+                    taken,
+                    missingItems,
+                    missingFluids,
+                    steps,
+                    tools,
+                    fluidsUsed,
+                    maxAmount,
+                    omitted)
+                .withEnchanted(enchanted);
         } catch (IOException e) {
             throw new IllegalArgumentException("Invalid order plan data", e);
         } catch (RuntimeException e) {
@@ -278,7 +287,7 @@ public final class OrderPlanCodec {
         int count = readCount(in);
         List<OrderPlanData.ItemAmount> list = new ArrayList<OrderPlanData.ItemAmount>(Math.min(count, 1024));
         for (int i = 0; i < count; i++) {
-            list.add(new OrderPlanData.ItemAmount(OrderWire.readKey(in, resolver), readNonNegative(in)));
+            list.add(new OrderPlanData.ItemAmount(OrderWire.readKey(in, resolver), readNonNegative(in), readText(in)));
         }
         return list;
     }

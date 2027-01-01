@@ -313,15 +313,16 @@ public final class Ae2AntennaTile extends TileEntityNetworkAntenna
     }
 
     private boolean order(NetworkView view, final ItemKey key, final int amount) {
-        return NetworkBuilder.build(worldObj, view, xCoord, yCoord, zCoord, key, amount, new NetworkBuilder.Built() {
+        return NetworkBuilder
+            .build(worldObj, view, xCoord, yCoord, zCoord, key, amount, "ae2", new NetworkBuilder.Built() {
 
-            @Override
-            public void built(boolean started) {
-                if (!started && worldObj != null) {
-                    holdUntil.put(key, Long.valueOf(worldObj.getTotalWorldTime() + NO_PLAN_TICKS));
+                @Override
+                public void built(boolean started) {
+                    if (!started && worldObj != null) {
+                        holdUntil.put(key, Long.valueOf(worldObj.getTotalWorldTime() + NO_PLAN_TICKS));
+                    }
                 }
-            }
-        });
+            });
     }
 
     /** Hands items to the waiting job. What already lies in the ME network is not taken out for it. */

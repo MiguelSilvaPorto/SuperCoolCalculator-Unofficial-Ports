@@ -131,6 +131,14 @@ public final class CalculatorText {
         if (machineType == null || machineType.isEmpty()) {
             return tr("tile.calculation_crafter.name");
         }
+        if (machineType.startsWith("gregtech:")) {
+            // GregTech names its recipe lists in its own language file.
+            String key = machineType.substring("gregtech:".length());
+            String name = StatCollector.translateToLocal(key);
+            if (name != null && !name.isEmpty() && !name.equals(key)) {
+                return name;
+            }
+        }
         try {
             Object block = Block.blockRegistry.getObject(machineType);
             if (block instanceof Block) {

@@ -6,6 +6,7 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -44,6 +45,8 @@ public final class CraftingRecipeCache {
     }
 
     public static final int DEFAULT_CAPACITY = 256;
+    /** So many results of one grid can be chosen from. */
+    public static final int MAX_CHOICES = 16;
 
     private static final AtomicLong RECIPE_EPOCH = new AtomicLong();
 
@@ -60,6 +63,7 @@ public final class CraftingRecipeCache {
     private final int capacity;
     private final Map<GridKey, Found> exact;
     private final Map<ItemSet, int[]> candidates;
+    private final Map<GridKey, List<Found>> all;
 
     private long epoch = -1L;
     private List<IRecipe> source;
@@ -84,6 +88,7 @@ public final class CraftingRecipeCache {
         this.capacity = capacity;
         this.exact = limited();
         this.candidates = limited();
+        this.all = limited();
     }
 
     private <K, V> Map<K, V> limited() {
@@ -123,6 +128,92 @@ public final class CraftingRecipeCache {
         return asked;
     }
 
+    /**
+     * The recipes that match this grid and give different things, in the order of the game; empty when there is
+     * nothing to choose.
+     */
+    public synchronized List<CraftingGridLogic.RecipeMatch> choices(World world, ItemStack[] grid) {
+        List<CraftingGridLogic.RecipeMatch> result = new ArrayList<CraftingGridLogic.RecipeMatch>();
+        if (grid == null || grid.length != CraftingGridState.SLOTS || isRepairGrid(grid) || !refresh()) {
+            return result;
+        }
+        ItemKey[] keys = new ItemKey[grid.length];
+        Item[] items = new Item[grid.length];
+        int count = 0;
+        for (int i = 0; i < grid.length; i++) {
+            ItemStack stack = CraftingGridState.normalize(grid[i]);
+            if (stack != null) {
+                keys[i] = ItemKey.of(stack);
+                items[count++] = stack.getItem();
+            }
+        }
+        if (count == 0) {
+            return result;
+        }
+        InventoryCrafting matrix = CraftingGridLogic.matrixOf(grid);
+        GridKey key = new GridKey(keys);
+        List<Found> found = all.get(key);
+        if (found == null) {
+            found = new ArrayList<Found>();
+            for (int index : candidatesOf(items, count)) {
+                if (matches(recipes[index], matrix, world)) {
+                    found.add(new Found(recipes[index], dependsOnKindsOnly(recipes[index])));
+                }
+            }
+            all.put(key, found);
+        }
+        List<ItemStack> outputs = new ArrayList<ItemStack>();
+        for (Found each : found) {
+            if (result.size() >= MAX_CHOICES) {
+                break;
+            }
+            if (!each.repeatable && !matches(each.recipe, matrix, world)) {
+                continue;
+            }
+            CraftingGridLogic.RecipeMatch match = new Match(each.recipe, each.repeatable);
+            ItemStack output = CraftingGridState.normalize(match.result(grid));
+            if (output != null && !containsSame(outputs, output)) {
+                outputs.add(output);
+                result.add(match);
+            }
+        }
+        if (result.size() < 2) {
+            result.clear();
+        }
+        return result;
+    }
+
+    private static boolean containsSame(List<ItemStack> outputs, ItemStack output) {
+        for (ItemStack each : outputs) {
+            if (ItemStack.areItemStacksEqual(each, output)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The recipe that gives the wanted thing, or else the first one of the game's list. */
+    public synchronized CraftingGridLogic.RecipeMatch lookup(World world, ItemStack[] grid, ItemStack wanted) {
+        if (wanted != null) {
+            for (CraftingGridLogic.RecipeMatch match : choices(world, grid)) {
+                if (ItemStack.areItemStacksEqual(match.result(grid), wanted)) {
+                    return match;
+                }
+            }
+        }
+        return lookup(world, grid);
+    }
+
+    private int[] candidatesOf(Item[] items, int count) {
+        ItemSet set = new ItemSet(items, count);
+        int[] possible = candidates.get(set);
+        if (possible == null) {
+            possible = findCandidates(items, count);
+            candidates.put(set, possible);
+        }
+        return possible;
+    }
+
     /** The first recipe of the game's list that matches this grid, or null. */
     public synchronized CraftingGridLogic.RecipeMatch lookup(World world, ItemStack[] grid) {
         if (grid == null || grid.length != CraftingGridState.SLOTS) {
@@ -154,12 +245,7 @@ public final class CraftingRecipeCache {
         if (found != null && (found.repeatable || matches(found.recipe, matrix, world))) {
             return new Match(found.recipe, found.repeatable);
         }
-        ItemSet set = new ItemSet(items, count);
-        int[] possible = candidates.get(set);
-        if (possible == null) {
-            possible = findCandidates(items, count);
-            candidates.put(set, possible);
-        }
+        int[] possible = candidatesOf(items, count);
         for (int i = 0; i < possible.length; i++) {
             IRecipe recipe = recipes[possible[i]];
             if (matches(recipe, matrix, world)) {
@@ -192,6 +278,7 @@ public final class CraftingRecipeCache {
         }
         exact.clear();
         candidates.clear();
+        all.clear();
         recipes = list.toArray(new IRecipe[0]);
         ingredients = new Object[recipes.length];
         ingredientCounts = new byte[recipes.length];

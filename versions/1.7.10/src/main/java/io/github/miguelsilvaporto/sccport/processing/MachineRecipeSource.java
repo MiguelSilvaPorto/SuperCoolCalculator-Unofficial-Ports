@@ -17,6 +17,7 @@ import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.MissingKind;
+import io.github.miguelsilvaporto.sccport.craft.MissingReason;
 import io.github.miguelsilvaporto.sccport.craft.ReachabilitySource;
 import io.github.miguelsilvaporto.sccport.craft.RecipeGraph;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
@@ -363,6 +364,16 @@ public final class MachineRecipeSource implements ReachabilitySource {
             return MissingKind.MADE_ELSEWHERE;
         }
         return kind;
+    }
+
+    @Override
+    public String whyMissing(ItemKey key) {
+        String reason = ReachabilitySource.super.whyMissing(key);
+        if (!lazy || !MissingReason.RAW.equals(reason) || MissingReason.isGathered(key)) {
+            return reason;
+        }
+        String maker = MachineRecipeCatalog.makerOf(key);
+        return maker == null ? reason : MissingReason.MACHINE + maker;
     }
 
     private static void addAll(List<CraftRecipe> target, List<CraftRecipe> source) {

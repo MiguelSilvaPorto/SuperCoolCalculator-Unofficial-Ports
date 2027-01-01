@@ -926,7 +926,11 @@ scc.cmd.unstick.player=Only players can use /scc unstick.
 scc.cmd.unstick.none=No SCC network found within 12 blocks.
 scc.cmd.unstick.ok=Refreshed %s Processing Calculator(s) and cleared the network cache.
 scc.cmd.selftest.unavailable=/scc selftest is not available in this 1.7.10 port (it would place and remove blocks in the world).
-scc.cmd.order.unavailable=/scc order is not available in this 1.7.10 port yet (wireless order planning is not wired).
+scc.cmd.order.needplayer=Only a player can order.
+scc.cmd.order.usage=Use: /scc order <item> [amount], for example /scc order minecraft:iron_ingot 64
+scc.cmd.order.unknown=Unknown item: %s
+scc.cmd.order.noterminal=You need a linked Wireless Terminal in your inventory to order by command.
+scc.cmd.order.planning=Planning %sx %s ...
 scc.cmd.orbitvisuals.unavailable=Orbit visuals are not available in this 1.7.10 port tree.
 
 # Diagnostics and failure log

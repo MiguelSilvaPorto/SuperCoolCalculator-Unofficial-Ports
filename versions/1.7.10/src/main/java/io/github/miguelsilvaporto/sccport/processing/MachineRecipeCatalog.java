@@ -11,6 +11,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,7 +36,7 @@ public final class MachineRecipeCatalog {
     private static final ConcurrentHashMap<String, MachineRecipeStats.ListStats> STATS = new ConcurrentHashMap<String, MachineRecipeStats.ListStats>();
     private static volatile Map<String, Object> gregTechMaps;
     private static volatile int gregTechRegistrySize = -1;
-    private static volatile Set<ItemKey> everyOutput;
+    private static volatile Map<ItemKey, String> everyOutput;
     private static final ConcurrentHashMap<Class<?>, Method> BACKEND_METHODS = new ConcurrentHashMap<Class<?>, Method>();
     private static final ConcurrentHashMap<Class<?>, Method> CATEGORY_METHODS = new ConcurrentHashMap<Class<?>, Method>();
     private static volatile Field allMapsField;
@@ -70,6 +71,9 @@ public final class MachineRecipeCatalog {
             }
             if (io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.TYPE.equals(machineType)) {
                 return MachineRecipeIndex.of(io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.recipes());
+            }
+            if (CauldronTarget.TYPE.equals(machineType)) {
+                return MachineRecipeIndex.of(taughtRecipesFor(machineType));
             }
             if (Ae2InscriberTarget.MACHINE_TYPE.equals(machineType)) {
                 return MachineRecipeIndex.of(Ae2InscriberRecipes.recipes());
@@ -139,6 +143,9 @@ public final class MachineRecipeCatalog {
             }
             if (io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.TYPE.equals(machineType)) {
                 return io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.recipes();
+            }
+            if (CauldronTarget.TYPE.equals(machineType)) {
+                return CauldronTarget.recipes();
             }
             if (Ae2InscriberTarget.MACHINE_TYPE.equals(machineType)) {
                 return new ArrayList<TaughtRecipe>(Ae2InscriberRecipes.recipes());
@@ -333,35 +340,62 @@ public final class MachineRecipeCatalog {
         return maps;
     }
 
-    /**
-     * True when any machine of the pack, on this network or not, gives this item. Reads only the
-     * outputs of the lists, once.
-     */
+    /** True when any machine of the pack, on this network or not, gives this item. */
     static boolean madeSomewhere(ItemKey key) {
-        Set<ItemKey> made = everyOutput;
+        return makerOf(key) != null;
+    }
+
+    /**
+     * Type of a machine of the pack that gives this item, or null. Reads only the outputs of the lists, once. The
+     * furnace comes first as everybody can build one, and machines that take finished things apart come last.
+     */
+    static String makerOf(ItemKey key) {
+        Map<ItemKey, String> made = everyOutput;
         if (made == null) {
             synchronized (MachineRecipeCatalog.class) {
                 made = everyOutput;
                 if (made == null) {
-                    made = new HashSet<ItemKey>();
-                    for (Object map : gregTechMaps().values()) {
+                    made = new HashMap<ItemKey, String>();
+                    for (TaughtRecipe recipe : MachineRecipeSource.furnaceRecipes()) {
+                        made.put(recipe.output(), FurnaceMachineTarget.TYPE);
+                    }
+                    for (TaughtRecipe recipe : io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.recipes()) {
+                        addMaker(made, recipe.output(), io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.TYPE);
+                    }
+                    for (Map.Entry<String, Object> map : gregTechMaps().entrySet()) {
                         try {
-                            GregTechRecipeReader.addOutputs(map, made);
+                            Set<ItemKey> outputs = new HashSet<ItemKey>();
+                            GregTechRecipeReader.addOutputs(map.getValue(), outputs);
+                            for (ItemKey output : outputs) {
+                                addMaker(made, output, map.getKey());
+                            }
                         } catch (RuntimeException | LinkageError error) {
                             SccPort.LOG.warn("Could not read the outputs of a machine recipe list", error);
                         }
-                    }
-                    for (TaughtRecipe recipe : MachineRecipeSource.furnaceRecipes()) {
-                        made.add(recipe.output());
-                    }
-                    for (TaughtRecipe recipe : io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.recipes()) {
-                        made.add(recipe.output());
                     }
                     everyOutput = made;
                 }
             }
         }
-        return made.contains(ItemKey.of(new ItemStack(key.getItem(), 1, key.getDamage())));
+        return made.get(ItemKey.of(new ItemStack(key.getItem(), 1, key.getDamage())));
+    }
+
+    static void addMaker(Map<ItemKey, String> made, ItemKey output, String type) {
+        String known = made.get(output);
+        if (known == null || takesApart(known) && !takesApart(type)) {
+            made.put(output, type);
+        }
+    }
+
+    private static boolean takesApart(String type) {
+        String name = type.toLowerCase(java.util.Locale.ROOT);
+        for (String part : new String[] { "macerator", "arcfurnace", "fluidextract", "disassembl", "unpack", "scrap",
+            "recycl", "replicator", "massfab" }) {
+            if (name.contains(part)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Drops every cached index, stats and interning pool (server start/stop, tests). */

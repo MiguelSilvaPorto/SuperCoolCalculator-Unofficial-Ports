@@ -3258,13 +3258,19 @@ public final class CraftPlanner {
         boolean workCopied = false;
         Contribution contribution = new Contribution();
         long remaining = uses;
-        for (int ti = 0; ti < orderedTemplates.size(); ti++) {
-            ItemStack template = orderedTemplates.get(ti);
+        // Where enchanted things are allowed they come after every plain one, no matter which template they fit.
+        int kinds = orderedTemplates.size();
+        for (int ti = 0; ti < (choices.usesEnchanted() ? kinds * 2 : kinds); ti++) {
+            ItemStack template = orderedTemplates.get(ti % kinds);
             checkCancelled();
             if (remaining <= 0L) {
                 break;
             }
             List<ItemKey> keys = matchingKeys(work, template, strictNbt);
+            if (choices.usesEnchanted()) {
+                final boolean enchantedTurn = ti >= kinds;
+                keys.removeIf(key -> (key.hasTag() && ToolLogic.onlyEnchanted(key.getTag())) != enchantedTurn);
+            }
             sortByPreference(keys, networkPreferred);
             for (int ki = 0; ki < keys.size(); ki++) {
                 ItemKey key = keys.get(ki);
@@ -4801,6 +4807,11 @@ public final class CraftPlanner {
         }
     }
 
+    /** Kept out of every recipe, unless the player lets orders use enchanted things. */
+    private boolean precious(ItemStack template, net.minecraft.nbt.NBTTagCompound tag) {
+        return ToolLogic.precious(template, tag) && !(choices.usesEnchanted() && ToolLogic.onlyEnchanted(tag));
+    }
+
     private void addContainerRemainder(State state, ItemKey key, long count) {
         if (key == null || count <= 0L) {
             return;
@@ -5970,7 +5981,7 @@ public final class CraftPlanner {
             if (stockRemaining(state, key) <= 0L) {
                 continue;
             }
-            if (key.hasTag() && template.stackTagCompound == null && ToolLogic.precious(template, key.getTag())) {
+            if (key.hasTag() && template.stackTagCompound == null && precious(template, key.getTag())) {
                 continue;
             }
             if (RecipeSource.patternMatches(template, key)) {
@@ -6006,7 +6017,7 @@ public final class CraftPlanner {
             for (int i = 0; i < stockCandidates.size(); i++) {
                 ItemKey stockKey = stockCandidates.get(i);
                 if (stockRemaining(state, stockKey) > 0L
-                    && (!stockKey.hasTag() || !ToolLogic.precious(template, stockKey.getTag()))
+                    && (!stockKey.hasTag() || !precious(template, stockKey.getTag()))
                     && templateMatches(template, stockKey, info)) {
                     return true;
                 }
@@ -6157,7 +6168,7 @@ public final class CraftPlanner {
             if (stockRemaining(state, key) <= 0L) {
                 continue;
             }
-            if (key.hasTag() && ToolLogic.precious(template, key.getTag())) {
+            if (key.hasTag() && precious(template, key.getTag())) {
                 continue;
             }
             if (plain) {

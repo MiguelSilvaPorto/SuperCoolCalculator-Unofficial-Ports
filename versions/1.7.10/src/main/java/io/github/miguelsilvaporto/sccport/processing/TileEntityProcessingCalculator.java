@@ -74,6 +74,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     private final ProcessingSettings settings = ProcessingSettings.ofNewCalculator();
     private final List<CustomPort> ports = new ArrayList<CustomPort>();
     private final NetworkStore networkStore = new NetworkStore();
+    private final CauldronWash wash = new CauldronWash();
     private final ProcessingEngine engine = new ProcessingEngine(networkStore);
     private FluidStackFactory fluidStacks = FluidStackFactory.FORGE;
 
@@ -1940,6 +1941,16 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             if (block == null || block.getMaterial() == net.minecraft.block.material.Material.air) {
                 return null;
             }
+            if (block == net.minecraft.init.Blocks.cauldron) {
+                // Another look at the same calculator must see the same items.
+                TileEntity here = worldObj.getTileEntity(xCoord, yCoord, zCoord);
+                CauldronWash own = here instanceof TileEntityProcessingCalculator
+                    ? ((TileEntityProcessingCalculator) here).wash
+                    : wash;
+                return new CauldronTarget(
+                    own,
+                    "calculator:" + xCoord + "," + yCoord + "," + zCoord + ":" + CauldronTarget.TYPE);
+            }
             TileEntity tile = worldObj.getTileEntity(tx, ty, tz);
             if (tile == null) {
                 return null;
@@ -2286,6 +2297,53 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     }
 
     /** The Supply Module works whether an order runs or not, as in the original. */
+    private void tickWash() {
+        if (wash.isEmpty() || !worldObj.blockExists(targetX(), targetY(), targetZ())) {
+            return;
+        }
+        try {
+            CauldronWash.Basin basin = new CauldronWash.Basin() {
+
+                @Override
+                public int level() {
+                    return worldObj.getBlock(targetX(), targetY(), targetZ()) == net.minecraft.init.Blocks.cauldron
+                        ? worldObj.getBlockMetadata(targetX(), targetY(), targetZ()) & 3
+                        : -1;
+                }
+
+                @Override
+                public void setLevel(int level) {
+                    worldObj.setBlockMetadataWithNotify(targetX(), targetY(), targetZ(), level, 3);
+                }
+
+                @Override
+                public boolean takeWater() {
+                    FluidKey water = FluidKey.of(net.minecraftforge.fluids.FluidRegistry.WATER, null);
+                    long all = CauldronWash.WATER_PER_LEVEL;
+                    return networkStore.drain(water, all, true) >= all && networkStore.drain(water, all, false) > 0L;
+                }
+            };
+            if (basin.level() < 0) {
+                emptyWash();
+            } else if (wash.tick(basin, MachineRecipeCatalog.taughtRecipesFor(CauldronTarget.TYPE))) {
+                markDirty();
+            }
+        } catch (RuntimeException | LinkageError e) {
+            SccLog.warning(SccLog.Part.PROCESSING, "A cauldron could not wash", e);
+        }
+    }
+
+    /** The cauldron is gone: what lay in it goes home, and what the network does not take stays for now. */
+    private void emptyWash() {
+        for (int slot = 0; slot < wash.getSizeInventory(); slot++) {
+            ItemStack there = wash.getStackInSlot(slot);
+            if (there != null) {
+                wash.setInventorySlotContents(slot, networkStore.insert(there.copy(), false));
+                markDirty();
+            }
+        }
+    }
+
     private void tickSupply() {
         if (!settings.supplyModule()) {
             supplyTarget = null;
@@ -2340,11 +2398,12 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         fuelWaiting = 600;
         if (!ProcessingOrders.activeTargets(worldObj, WorldOrderHost.networkKeyOf(view))
             .containsKey(fuel)) {
-            NetworkBuilder.build(worldObj, view, xCoord, yCoord, zCoord, fuel, missing, new NetworkBuilder.Built() {
+            NetworkBuilder
+                .build(worldObj, view, xCoord, yCoord, zCoord, fuel, missing, "supply", new NetworkBuilder.Built() {
 
-                @Override
-                public void built(boolean started) {}
-            });
+                    @Override
+                    public void built(boolean started) {}
+                });
         }
     }
 
@@ -2453,6 +2512,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
         }
         tickStation();
         tickSupply();
+        tickWash();
         boolean shed = isShedByNetwork();
         boolean engineActive = engine.isActive();
         if (!engineActive && !externalActive) {
@@ -2615,6 +2675,14 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
     /** Called by the block before it is removed: cancel and return what can be returned now. */
     public void onBroken() {
+        for (int slot = 0; slot < wash.getSizeInventory(); slot++) {
+            ItemStack there = wash.getStackInSlot(slot);
+            wash.setInventorySlotContents(slot, null);
+            if (there != null && worldObj != null && !worldObj.isRemote && !WrenchDrops.record(there)) {
+                worldObj
+                    .spawnEntityInWorld(new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, there));
+            }
+        }
         if (!engine.isActive() && !engine.pendingReturns()) {
             return;
         }
@@ -2871,6 +2939,11 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             tag.setTag("recipes", state.getTag("recipes"));
         }
         tag.setInteger("activeSlot", activeSlot);
+        if (!wash.isEmpty()) {
+            NBTTagCompound washing = new NBTTagCompound();
+            wash.writeToNBT(washing);
+            tag.setTag("wash", washing);
+        }
         if (engine.isActive() || engine.recipe() != null
             || engine.pendingReturns()
             || engine.hasFlowState()
@@ -2884,6 +2957,9 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
     public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag);
         applyState(tag);
+        if (tag != null) {
+            wash.readFromNBT(tag.getCompoundTag("wash"));
+        }
         if (tag != null && tag.hasKey("engine", 10)) {
             engine.readFromNBT(tag.getCompoundTag("engine"));
             if (engine.isActive()) {

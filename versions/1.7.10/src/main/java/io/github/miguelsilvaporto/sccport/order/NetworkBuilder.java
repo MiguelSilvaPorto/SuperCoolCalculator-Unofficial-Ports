@@ -127,7 +127,7 @@ public final class NetworkBuilder {
 
     /** Plans an order and starts it. False when it cannot be planned yet. */
     public static boolean build(final World world, NetworkView view, final int x, final int y, final int z,
-        final ItemKey item, int amount, final Built answer) {
+        final ItemKey item, int amount, final String origin, final Built answer) {
         RecipePreparer preparer = recipes();
         if (preparer == null || amount <= 0) {
             return false;
@@ -170,7 +170,7 @@ public final class NetworkBuilder {
                 answer.built(
                     error == null && plan != null
                         && plan.isPossible()
-                        && ProcessingOrders.start(world, x, y, z, null, plan, "ae2") != null);
+                        && ProcessingOrders.start(world, x, y, z, null, plan, origin) != null);
             }
         });
         return true;

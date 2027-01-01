@@ -52,6 +52,7 @@ scc_processing.state.waiting_busy=Máquina ocupada
 scc_processing.state.waiting_redstone=Aguardando o sinal de redstone desligar
 scc_processing.state.waiting_foreign=Itens estranhos na máquina
 scc_processing.state.waiting_stalled=A máquina parou
+scc_processing.state.cauldron_dry=O caldeirão está vazio e o sistema não tem água (333 mB para cada pilha)
 scc_processing.state.waiting_power=A máquina está sem energia ou combustível
 scc_processing.state.waiting_voltage=A voltagem da máquina está errada
 scc_processing.state.waiting_output_full=A saída da máquina está cheia

@@ -2291,6 +2291,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
                 | GL11.GL_CURRENT_BIT
                 | GL11.GL_LIGHTING_BIT
                 | GL11.GL_TEXTURE_BIT);
+        // The items of the terminal behind are as near as the icons of the window on top and would cut pieces out.
+        GL11.glDepthMask(true);
+        GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
@@ -2614,9 +2617,24 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
         String stacks = TerminalNumbers.stacks(entry.getCount(), stack.getMaxStackSize());
         String count = ClientLanguage.grouped(entry.getCount()) + (stacks.isEmpty() ? "" : "  (" + stacks + ")");
         lines.add(1, EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.stock.total", count));
+        int next = 2;
+        long reserved = io.github.miguelsilvaporto.sccport.order.client.ReservedClient
+            .amount(terminalX, terminalY, terminalZ, entry.getKey());
+        if (reserved > 0L) {
+            long free = Math.max(0L, entry.getCount() - reserved);
+            lines.add(
+                next++,
+                EnumChatFormatting.GOLD
+                    + I18n.format("scc.gui.terminal.stock.reserved", ClientLanguage.grouped(reserved)));
+            lines.add(
+                next++,
+                free <= 0L ? EnumChatFormatting.RED + I18n.format("scc.gui.terminal.stock.none")
+                    : EnumChatFormatting.GREEN
+                        + I18n.format("scc.gui.terminal.stock.free", ClientLanguage.grouped(free)));
+        }
         String wear = ItemWear.line(stack);
         if (wear != null) {
-            lines.add(2, EnumChatFormatting.GRAY + wear);
+            lines.add(next, EnumChatFormatting.GRAY + wear);
         }
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint"));
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint2"));
@@ -3014,7 +3032,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
                     }
                     ItemWear.draw(entry.getIcon(), x + 1, y + 1);
                     // Also a single one: without its number it looks like a thing that could only be made.
-                    if (entry.getCount() > 0L) {
+                    boolean wornOne = entry.getCount() == 1L && ItemWear.worn(entry.getIcon()) > 0.0D;
+                    if (entry.getCount() > 0L && !wornOne) {
                         int color = SccGui.blend(SccGui.COUNT_TEXT, SccGui.FLASH_TO, TerminalFlashes.STRENGTH * flash);
                         SccGui.count(fontRendererObj, x, y, TerminalNumbers.shortNumber(entry.getCount()), true, color);
                     }

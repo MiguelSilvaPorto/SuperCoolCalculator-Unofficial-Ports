@@ -61,6 +61,12 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         this.access = serverSide ? access : null;
         this.finder = serverSide ? finder : null;
         this.craftListener = serverSide ? craftListener : null;
+        if (this.finder instanceof VanillaCraftingRecipes) {
+            ((VanillaCraftingRecipes) this.finder).choose(() -> {
+                CraftingGridState state = gridState();
+                return state == null ? null : state.choice();
+            });
+        }
     }
 
     /** Factory for the standalone Crafting Terminal block. */
@@ -264,8 +270,17 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         ItemStack[] grid = state.snapshotGrid();
         ItemStack result = finder == null ? null : finder.result(state.snapshotGrid());
         lastSentRevision = state.revision();
-        CraftingTerminalNetwork
-            .sendGridSync((EntityPlayerMP) terminalPlayer(), getX(), getY(), getZ(), state.revision(), grid, result);
+        List<ItemStack> choices = finder == null ? java.util.Collections.<ItemStack>emptyList()
+            : finder.choices(state.snapshotGrid());
+        CraftingTerminalNetwork.sendGridSync(
+            (EntityPlayerMP) terminalPlayer(),
+            getX(),
+            getY(),
+            getZ(),
+            state.revision(),
+            grid,
+            result,
+            choices);
     }
 
     public List<ItemStack> handleCraftingAction(int action, int slot, int button, boolean shift) {
@@ -296,6 +311,12 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
             return homeless;
         }
         cancelPendingShift();
+        if (action == CraftingActionMessage.ACTION_CHOICE) {
+            pickNext(state, button == 1 ? -1 : 1);
+            markTerminalDirty();
+            gridSyncWanted = true;
+            return homeless;
+        }
         ItemStore network = NetworkCache.view(world, getX(), getY(), getZ());
         IInventory playerMain = getPlayerMainInventory();
         InventoryPlayer inventory = terminalPlayer().inventory;
@@ -315,6 +336,27 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         markTerminalDirty();
         gridSyncWanted = true;
         return homeless;
+    }
+
+    /** The next or the last one of the results that this grid can give. */
+    private void pickNext(CraftingGridState state, int step) {
+        List<ItemStack> choices = finder == null ? java.util.Collections.<ItemStack>emptyList()
+            : finder.choices(state.snapshotGrid());
+        if (choices.size() < 2) {
+            return;
+        }
+        int now = Math.max(0, indexOf(choices, finder.result(state.snapshotGrid())));
+        state.setChoice(choices.get(Math.floorMod(now + step, choices.size())));
+    }
+
+    /** Place of this result among the choices, or -1. */
+    public static int indexOf(List<ItemStack> choices, ItemStack result) {
+        for (int i = 0; i < choices.size(); i++) {
+            if (ItemStack.areItemStacksEqual(choices.get(i), result)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public List<ItemStack> handleRecipeTransfer(ItemStack[] targets) {

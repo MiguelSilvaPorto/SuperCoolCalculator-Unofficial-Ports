@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 
 import org.lwjgl.opengl.GL11;
 
@@ -42,6 +43,7 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
 
     private final ItemStack[] grid = new ItemStack[CraftingGridState.SLOTS];
     private ItemStack result;
+    private List<ItemStack> choices = Collections.emptyList();
     private long gridRevision = Long.MIN_VALUE;
     /** Mouse button that drags the held stack over the grid, or -1. */
     private int spreadButton = -1;
@@ -110,6 +112,7 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
             grid[i] = stack == null ? null : stack.copy();
         }
         result = message.getResult();
+        choices = message.getChoices();
         gridRevision = message.getRevision();
     }
 
@@ -127,6 +130,20 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
 
     private boolean overResult(int mouseX, int mouseY) {
         return CraftingTerminalLayout.overResult(localX(mouseX), localY(mouseY), cols(), rows()) && !modalOpen();
+    }
+
+    private boolean overChoice(int mouseX, int mouseY) {
+        return choices.size() > 1 && !modalOpen()
+            && CraftingTerminalLayout.overChoice(localX(mouseX), localY(mouseY), cols(), rows());
+    }
+
+    /** "1/2" below the result when this grid fits several recipes. */
+    private void drawChoice(int x, int y, boolean hover) {
+        String text = Math.max(1, ContainerCraftingTerminal.indexOf(choices, result) + 1) + "/" + choices.size();
+        SccGui.rect(x, y, x + 26, y + 11, hover ? SccGui.ROW_HOVER : SccGui.BG);
+        SccGui.outline(x, y, 26, 11, hover ? SccGui.ACCENT : SccGui.BORDER);
+        int width = fontRendererObj.getStringWidth(text);
+        fontRendererObj.drawString(text, x + (27 - width) / 2, y + 2, hover ? SccGui.ACCENT : SccGui.TEXT);
     }
 
     private int gridSlotAt(int mouseX, int mouseY) {
@@ -260,6 +277,9 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
                 true,
                 SccGui.COUNT_TEXT);
         }
+        if (choices.size() > 1) {
+            drawChoice(rx - 4, ry + 21, overChoice(mouseX, mouseY));
+        }
         drawClearCross(
             CraftingTerminalLayout.clearX(columns),
             CraftingTerminalLayout.clearY(rows),
@@ -285,6 +305,20 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
                     SccButton.clickSound();
                     CraftingTerminalNetwork
                         .sendAction(terminalX, terminalY, terminalZ, CraftingActionMessage.ACTION_CLEAR, -1, 0, false);
+                }
+                return;
+            }
+            if (overChoice(mouseX, mouseY)) {
+                if (mouseButton == 0 || mouseButton == 1) {
+                    SccButton.clickSound();
+                    CraftingTerminalNetwork.sendAction(
+                        terminalX,
+                        terminalY,
+                        terminalZ,
+                        CraftingActionMessage.ACTION_CHOICE,
+                        -1,
+                        mouseButton,
+                        false);
                 }
                 return;
             }
@@ -408,6 +442,21 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
         }
         if (overClear(mouseX, mouseY)) {
             drawTooltip(Collections.singletonList(I18n.format("scc.gui.crafting_terminal.clear.tip")), mouseX, mouseY);
+            return;
+        }
+        if (overChoice(mouseX, mouseY)) {
+            List<String> lines = new ArrayList<String>();
+            lines.add(I18n.format("scc.gui.crafting_terminal.choice.title"));
+            int picked = ContainerCraftingTerminal.indexOf(choices, result);
+            for (int i = 0; i < choices.size(); i++) {
+                ItemStack choice = choices.get(i);
+                lines.add(
+                    (i == picked ? EnumChatFormatting.GREEN + "> " : EnumChatFormatting.GRAY + "  ") + choice.stackSize
+                        + "x "
+                        + choice.getDisplayName());
+            }
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.crafting_terminal.choice.tip"));
+            drawTooltip(lines, mouseX, mouseY);
             return;
         }
         if (overResult(mouseX, mouseY) && result != null && result.getItem() != null) {

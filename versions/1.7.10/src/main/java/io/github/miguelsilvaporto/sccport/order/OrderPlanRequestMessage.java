@@ -11,12 +11,17 @@ import io.netty.buffer.ByteBuf;
 /** Client to server: ask for an order plan for an item and amount at the open terminal. */
 public final class OrderPlanRequestMessage implements IMessage {
 
+    public static final byte KEEP = 0;
+    public static final byte PLAIN_ONLY = 1;
+    public static final byte ALLOW_ENCHANTED = 2;
+
     private int x;
     private int y;
     private int z;
     private int nonce;
     private int amount;
     private boolean maxRequest;
+    private byte enchanted = KEEP;
     private boolean hasItem;
     private int itemId;
     private int damage;
@@ -61,6 +66,7 @@ public final class OrderPlanRequestMessage implements IMessage {
             nonce = buf.readInt();
             amount = buf.readInt();
             maxRequest = buf.readBoolean();
+            enchanted = buf.readByte();
             hasItem = buf.readBoolean();
             if (hasItem) {
                 itemId = buf.readInt();
@@ -90,6 +96,7 @@ public final class OrderPlanRequestMessage implements IMessage {
         buf.writeInt(nonce);
         buf.writeInt(amount);
         buf.writeBoolean(maxRequest);
+        buf.writeByte(enchanted);
         buf.writeBoolean(hasItem);
         if (hasItem) {
             buf.writeInt(itemId);
@@ -99,6 +106,16 @@ public final class OrderPlanRequestMessage implements IMessage {
                 ByteBufUtils.writeTag(buf, tag);
             }
         }
+    }
+
+    /** Changes the player's own switch for enchanted ingredients before planning. */
+    public OrderPlanRequestMessage enchanted(byte wish) {
+        enchanted = wish;
+        return this;
+    }
+
+    public byte getEnchanted() {
+        return enchanted;
     }
 
     public boolean isValid() {

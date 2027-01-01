@@ -50,7 +50,7 @@ final class SccExtraCommands {
             return true;
         }
         if ("order".equalsIgnoreCase(cmd)) {
-            sender.addChatMessage(new ChatComponentTranslation("scc.cmd.order.unavailable"));
+            io.github.miguelsilvaporto.sccport.order.OrderCommand.run(sender, args);
             return true;
         }
         if ("orbitvisuals".equalsIgnoreCase(cmd)) {

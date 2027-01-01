@@ -28,6 +28,7 @@ public final class CraftingTerminalNetwork {
         channel.registerMessage(CraftingGridRequestHandler.class, CraftingGridRequestMessage.class, 3, Side.SERVER);
         channel.registerMessage(MonitorSyncHandler.class, MonitorSyncMessage.class, 4, Side.CLIENT);
         channel.registerMessage(MonitorReportRequestHandler.class, MonitorReportRequestMessage.class, 5, Side.SERVER);
+        channel.registerMessage(ReservedHandler.class, ReservedMessage.class, 6, Side.CLIENT);
     }
 
     public static void requestGridSync(int x, int y, int z) {
@@ -78,8 +79,15 @@ public final class CraftingTerminalNetwork {
         }
     }
 
+    public static void sendReserved(EntityPlayerMP player, ReservedMessage message) {
+        SimpleNetworkWrapper active = channel();
+        if (active != null && player != null) {
+            active.sendTo(message, player);
+        }
+    }
+
     public static void sendGridSync(EntityPlayerMP player, int x, int y, int z, long revision, ItemStack[] grid,
-        ItemStack result) {
+        ItemStack result, java.util.List<ItemStack> choices) {
         if (channel == null) {
             init();
         }
@@ -88,7 +96,7 @@ public final class CraftingTerminalNetwork {
             for (int i = 0; i < copy.length; i++) {
                 copy[i] = i < grid.length && grid[i] != null ? grid[i].copy() : null;
             }
-            channel.sendTo(new CraftingGridSyncMessage(x, y, z, revision, copy, result), player);
+            channel.sendTo(new CraftingGridSyncMessage(x, y, z, revision, copy, result, choices), player);
         }
     }
 }

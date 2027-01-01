@@ -41,7 +41,17 @@ scc.gui.order.preview.none=Sem plano para esta quantidade - diminua-a ou veja no
 scc.gui.order.cost.stored=Do armazenamento: %s
 scc.gui.order.cost.crafted=Fabricado: %s
 scc.gui.order.cost.missing=Faltando: %s
+scc.gui.terminal.stock.reserved=Reservado para pedidos: %s
+scc.gui.terminal.stock.free=Livre: %s
+scc.gui.terminal.stock.none=Livre: 0 - tudo reservado
+scc.gui.order.enchanted=Itens encantados como ingrediente
+scc.gui.order.enchanted.on=Pode usar
+scc.gui.order.enchanted.off=Não usa
+scc.gui.order.enchanted.tip=Os comuns são usados primeiro. Itens com nome nunca são usados. Vale só para os seus pedidos.
 scc.gui.order.missing.names=Falta: %s
+scc.gui.order.why.machine=falta a máquina: %s
+scc.gui.order.why.raw=matéria-prima - guarde no sistema
+scc.gui.order.why.nosource=nada guardado serve para fazer
 scc.gui.order.missing.more=... e mais %s
 scc.gui.amount.math.tip=Você pode fazer contas aqui: 3*64+10, 64/4, (16-8)*2 - e usar abreviações: 12k, 1.5m
 scc.gui.amount.math.invalid== ?

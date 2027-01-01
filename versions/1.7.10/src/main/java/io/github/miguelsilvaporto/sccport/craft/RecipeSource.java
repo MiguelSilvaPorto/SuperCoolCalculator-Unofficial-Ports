@@ -107,6 +107,13 @@ public interface RecipeSource {
         return recipesMatchingOutput(any).isEmpty() ? MissingKind.UNKNOWN : MissingKind.MADE_ELSEWHERE;
     }
 
+    /** Why a plan lacks this item; one of the texts of {@link MissingReason}. */
+    default String whyMissing(ItemKey key) {
+        ItemStack any = key.toStack(1);
+        any.stackTagCompound = null;
+        return recipesMatchingOutput(any).isEmpty() ? MissingReason.RAW : MissingReason.NO_SOURCE;
+    }
+
     /** False while recipes are still being prepared or after preparation failed. */
     default boolean isReady() {
         return true;

@@ -37,7 +37,8 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             int action = message.getAction();
             if (action != CraftingActionMessage.ACTION_GRID && action != CraftingActionMessage.ACTION_RESULT
                 && action != CraftingActionMessage.ACTION_CLEAR
-                && action != CraftingActionMessage.ACTION_SPREAD) {
+                && action != CraftingActionMessage.ACTION_SPREAD
+                && action != CraftingActionMessage.ACTION_CHOICE) {
                 return null;
             }
             int button = message.getButton();
@@ -62,7 +63,7 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             player.updateHeldItem();
             if (action == CraftingActionMessage.ACTION_RESULT) {
                 TerminalSounds.itemTaken(player);
-            } else if (action != CraftingActionMessage.ACTION_CLEAR) {
+            } else if (action != CraftingActionMessage.ACTION_CLEAR && action != CraftingActionMessage.ACTION_CHOICE) {
                 TerminalSounds.itemStored(player);
             }
         } catch (RuntimeException e) {

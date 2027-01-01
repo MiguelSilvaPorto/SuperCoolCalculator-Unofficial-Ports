@@ -86,6 +86,7 @@ public final class RecipeChoices {
     private final Map<ItemKey, String> recipes;
     private final Map<String, IngredientChoice> ingredients;
     private final Set<ItemKey> bases;
+    private final boolean enchanted;
 
     public RecipeChoices(Map<ItemKey, String> fixedRecipes, Map<String, IngredientChoice> fixedIngredients) {
         this(fixedRecipes, fixedIngredients, Collections.<ItemKey>emptySet());
@@ -93,6 +94,11 @@ public final class RecipeChoices {
 
     public RecipeChoices(Map<ItemKey, String> fixedRecipes, Map<String, IngredientChoice> fixedIngredients,
         Set<ItemKey> fixedBases) {
+        this(fixedRecipes, fixedIngredients, fixedBases, false);
+    }
+
+    private RecipeChoices(Map<ItemKey, String> fixedRecipes, Map<String, IngredientChoice> fixedIngredients,
+        Set<ItemKey> fixedBases, boolean enchanted) {
         Map<ItemKey, String> recipeCopy = new LinkedHashMap<ItemKey, String>();
         if (fixedRecipes != null) {
             for (Map.Entry<ItemKey, String> entry : fixedRecipes.entrySet()) {
@@ -126,10 +132,20 @@ public final class RecipeChoices {
         this.recipes = Collections.unmodifiableMap(recipeCopy);
         this.ingredients = Collections.unmodifiableMap(ingredientCopy);
         this.bases = Collections.unmodifiableSet(baseCopy);
+        this.enchanted = enchanted;
     }
 
     public static RecipeChoices of(Map<ItemKey, String> fixedRecipes, Map<String, IngredientChoice> fixedIngredients) {
         return new RecipeChoices(fixedRecipes, fixedIngredients);
+    }
+
+    /** Whether orders may also use enchanted copies of an ingredient. */
+    public RecipeChoices withEnchanted(boolean allowed) {
+        return allowed == enchanted ? this : new RecipeChoices(recipes, ingredients, bases, allowed);
+    }
+
+    public boolean usesEnchanted() {
+        return enchanted;
     }
 
     /** Returns a new object with a recipe fixed (id null or empty clears it). */
@@ -144,7 +160,7 @@ public final class RecipeChoices {
         } else {
             next.put(item, id);
         }
-        return new RecipeChoices(next, ingredients, bases);
+        return new RecipeChoices(next, ingredients, bases, enchanted);
     }
 
     /** Returns a new object with an item treated as a base resource (not crafted). */
@@ -158,7 +174,7 @@ public final class RecipeChoices {
         } else {
             next.remove(item);
         }
-        return new RecipeChoices(recipes, ingredients, next);
+        return new RecipeChoices(recipes, ingredients, next, enchanted);
     }
 
     /** Returns a new object with an ingredient choice set (null clears it). */
@@ -172,7 +188,7 @@ public final class RecipeChoices {
         } else {
             next.put(ingredientKey, choice);
         }
-        return new RecipeChoices(recipes, next, bases);
+        return new RecipeChoices(recipes, next, bases, enchanted);
     }
 
     public String fixedRecipe(ItemKey item) {

@@ -4,6 +4,10 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
@@ -12,6 +16,8 @@ public final class VanillaCraftingRecipes implements CraftingGridLogic.RecipeFin
 
     private final World world;
     private final CraftingRecipeCache cache;
+    /** What the player picked for this grid, or null. */
+    private Supplier<ItemStack> chosen = () -> null;
 
     public VanillaCraftingRecipes(World world) {
         this(world, CraftingRecipeCache.vanilla());
@@ -23,13 +29,30 @@ public final class VanillaCraftingRecipes implements CraftingGridLogic.RecipeFin
         this.cache = cache;
     }
 
+    void choose(Supplier<ItemStack> picked) {
+        chosen = picked;
+    }
+
+    @Override
+    public List<ItemStack> choices(ItemStack[] grid) {
+        List<ItemStack> results = new ArrayList<ItemStack>();
+        try {
+            for (CraftingGridLogic.RecipeMatch match : cache.choices(world, grid)) {
+                results.add(match.result(grid));
+            }
+        } catch (RuntimeException e) {
+            results.clear();
+        }
+        return results;
+    }
+
     @Override
     public ItemStack result(ItemStack[] grid) {
         if (grid == null || grid.length != CraftingGridState.SLOTS) {
             return null;
         }
         try {
-            CraftingGridLogic.RecipeMatch match = cache.lookup(world, grid);
+            CraftingGridLogic.RecipeMatch match = cache.lookup(world, grid, chosen.get());
             if (match == null) {
                 return null;
             }
@@ -46,7 +69,7 @@ public final class VanillaCraftingRecipes implements CraftingGridLogic.RecipeFin
             return null;
         }
         try {
-            return cache.lookup(world, grid);
+            return cache.lookup(world, grid, chosen.get());
         } catch (RuntimeException e) {
             return null;
         }

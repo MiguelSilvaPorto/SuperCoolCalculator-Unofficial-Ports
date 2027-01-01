@@ -231,6 +231,18 @@ public final class OrderChoices {
         }
     }
 
+    /** Lets the orders of this player use enchanted ingredients, or not. */
+    public static void setEnchanted(EntityPlayerMP player, boolean allowed) {
+        OrderChoicesData store = data(player);
+        String key = playerKey(player);
+        if (store != null && key != null) {
+            store.setChoices(
+                key,
+                store.choices(key)
+                    .withEnchanted(allowed));
+        }
+    }
+
     /** Marks or unmarks one item as a base resource for this player. */
     public static void setBase(EntityPlayerMP player, ItemKey item, boolean base) {
         if (player == null || item == null) {
