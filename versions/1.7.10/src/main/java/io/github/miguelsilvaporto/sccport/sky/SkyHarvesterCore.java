@@ -281,6 +281,7 @@ public final class SkyHarvesterCore {
                 world.burst(x, y, z, 0);
                 if (size > 1) {
                     world.burst(x, y, z, 1);
+                    world.awardStarLog("great_harvester");
                 }
             }
             world.sync();
@@ -391,6 +392,7 @@ public final class SkyHarvesterCore {
                         break;
                     }
                     progress[ordinal] -= 1.0D;
+                    world.awardStarLog("sky");
                     world.playSound(
                         "harvester_collect",
                         x + 0.5D,

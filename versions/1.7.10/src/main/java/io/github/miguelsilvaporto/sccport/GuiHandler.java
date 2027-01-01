@@ -56,6 +56,9 @@ public class GuiHandler implements IGuiHandler {
                 io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardTerminal(player);
                 io.github.miguelsilvaporto.sccport.storage.NetworkView view = io.github.miguelsilvaporto.sccport.storage.NetworkCache
                     .view(world, x, y, z);
+                if (view != null && !view.storages().isEmpty()) {
+                    io.github.miguelsilvaporto.sccport.cosmos.StarLog.award(player, "network");
+                }
                 if (view != null && view.nodeCount() >= 100) {
                     io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardBigNetwork(player);
                 }

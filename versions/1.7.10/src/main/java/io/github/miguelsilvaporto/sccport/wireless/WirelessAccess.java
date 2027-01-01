@@ -58,6 +58,7 @@ public final class WirelessAccess {
             link.z());
         try {
             io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardWireless(player);
+            io.github.miguelsilvaporto.sccport.cosmos.StarLog.award(player, "wireless");
         } catch (Throwable ignored) {}
         return true;
     }

@@ -16,6 +16,7 @@ import io.github.miguelsilvaporto.sccport.sparks.StarBurstPayload;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
+import io.github.miguelsilvaporto.sccport.cosmos.StarLog;
 import io.github.miguelsilvaporto.sccport.structure.StructureKind;
 import io.github.miguelsilvaporto.sccport.structure.StructureSurvey;
 import io.github.miguelsilvaporto.sccport.structure.StructureWorld;
@@ -257,5 +258,13 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
             }
         }
         return false;
+    }
+
+    @Override
+    public void awardStarLog(String id) {
+        if (world == null || id == null) {
+            return;
+        }
+        io.github.miguelsilvaporto.sccport.cosmos.StarLog.awardNear(world, x, y, z, 32.0D, id);
     }
 }

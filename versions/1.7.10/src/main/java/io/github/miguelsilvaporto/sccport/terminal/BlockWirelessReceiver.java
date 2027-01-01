@@ -116,6 +116,13 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
             return;
         }
         NetworkCache.invalidate(world);
+        if (placer instanceof EntityPlayer && world.getTileEntity(x, y, z) instanceof TileEntityWirelessReceiver) {
+            TileEntityWirelessReceiver receiver = (TileEntityWirelessReceiver) world.getTileEntity(x, y, z);
+            if (receiver.linked()) {
+                io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardBridge((EntityPlayer) placer);
+                io.github.miguelsilvaporto.sccport.cosmos.StarLog.award((EntityPlayer) placer, "bridge");
+            }
+        }
     }
 
     @Override
