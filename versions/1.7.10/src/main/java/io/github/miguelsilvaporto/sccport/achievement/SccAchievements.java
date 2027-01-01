@@ -163,7 +163,7 @@ public final class SccAchievements {
 
     /** True when somebody was near enough. */
     public static boolean awardNear(World world, int x, int y, int z, String id) {
-        if (world == null || world.isRemote) {
+        if (world == null || world.isRemote || world.playerEntities == null) {
             return false;
         }
         boolean given = false;

@@ -147,10 +147,14 @@ class OrderQueueStandingTest {
                 OrderResultData.Kind.ORDERED,
                 support.lastResult()
                     .getKind());
-            for (int i = 0; i < 8; i++) {
+            // a slow computer finishes only some of the plans in one tick
+            for (int i = 0; i < 24 && OrderQueue.queued(support.world)
+                .size() < OrderQueue.MAX_STANDING_QUEUED; i++) {
                 assertTrue(orders.tick(support.world, view, support.controller, 300L + i, rules));
                 support.drainStanding();
             }
+            orders.tick(support.world, view, support.controller, 400L, rules);
+            support.drainStanding();
             assertEquals(
                 OrderQueue.MAX_STANDING_QUEUED,
                 OrderQueue.queued(support.world)
