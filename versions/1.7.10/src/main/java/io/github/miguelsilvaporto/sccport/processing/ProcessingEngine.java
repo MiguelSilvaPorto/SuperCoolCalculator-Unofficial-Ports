@@ -10,6 +10,7 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -206,6 +207,9 @@ public final class ProcessingEngine {
     private ItemKey problemItem;
     private MachineTarget machine;
     private String restoredMachineId = "";
+    /** The ingredients are in the machine, behind the work of another task that still owns it. */
+    private boolean behind;
+    private int behindWait;
     /** Where the bound machine stands, {@link Integer#MIN_VALUE} when nobody told. */
     private int machineX = Integer.MIN_VALUE;
     private int machineY = Integer.MIN_VALUE;
@@ -1217,6 +1221,8 @@ public final class ProcessingEngine {
     }
 
     private void clearTaskState() {
+        behind = false;
+        behindWait = 0;
         foreignReport = "";
         flowStaged.clear();
         ownedPortItems.clear();
@@ -1333,6 +1339,14 @@ public final class ProcessingEngine {
      * to wait: the new one is not ready yet or another order was faster.
      */
     private boolean followMachine(MachineTarget next) {
+        if (behind) {
+            leaveBehind();
+            behind = true;
+            behindWait = 0;
+            restoredMachineId = safeId(next);
+            machine = null;
+            return true;
+        }
         Object owner = safeOwner(next);
         if (Objects.equals(owner, ownerKey) && Objects.equals(safeIdentity(machine), safeIdentity(next))) {
             return true;
@@ -1416,6 +1430,215 @@ public final class ProcessingEngine {
         if (!waitingTools.isEmpty()) {
             waitingTools.clear();
         }
+        if (behind && !tickBehind(offers)) {
+            return;
+        }
+        tickOwned(offers);
+        if (machine != null && !behind) {
+            boolean allSent = phase == Phase.WAITING_OUTPUT && runsSent >= runsPlanned;
+            MachineClaims.open(
+                machine.sharedClaim(),
+                ownerKey,
+                allSent && !windingDown && !logicPaused && !flowRouted() && pipelineAllowed() ? pileOf(recipe) : null);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Two tasks in one machine without a lock
+    // ---------------------------------------------------------------------------------------------
+
+    private static final int BEHIND_WAIT_TICKS = 100;
+
+    /** What has to be equal so that the ingredients of two tasks may lie in one pile; null when they never may. */
+    private static Object pileOf(TaughtRecipe recipe) {
+        if (!isSimpleRecipe(recipe) || recipe.output() == null
+            || recipe.consumedPerRun()
+                .size() != 1) {
+            return null;
+        }
+        return Arrays.<Object>asList(
+            recipe.machineType(),
+            new ArrayList<Object>(
+                recipe.consumedPerRun()
+                    .entrySet()),
+            recipe.output(),
+            recipe.outputCount());
+    }
+
+    static boolean mayStartBehind(MachineTarget target, TaughtRecipe recipe) {
+        try {
+            return target != null && MachineClaims.mayJoin(target.sharedClaim(), pileOf(recipe));
+        } catch (Throwable broken) {
+            SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", broken);
+            return false;
+        }
+    }
+
+    /**
+     * Starts a task whose ingredients go into a machine that still works for another one with the same recipe. False
+     * when nothing fitted in; then nothing was taken either.
+     */
+    boolean startBehind(MachineTarget target, TaughtRecipe newRecipe, long amount) {
+        if (!mayStartBehind(target, newRecipe) || !start(newRecipe, amount)) {
+            return false;
+        }
+        Map.Entry<ItemKey, Long> one = newRecipe.consumedPerRun()
+            .entrySet()
+            .iterator()
+            .next();
+        ItemKey key = one.getKey();
+        int perRun = (int) Math.min(
+            Integer.MAX_VALUE,
+            one.getValue()
+                .longValue());
+        int room = Math.max(0, maxStack(key) - safeCountIngredient(target, key));
+        int want = (int) Math.min(runsPlanned, room / perRun) * perRun;
+        int got = stackCount(extractQuietly(key, want));
+        int placed = safeInsertIngredient(target, key, got - got % perRun);
+        int odd = placed % perRun;
+        if (odd > 0) {
+            placed -= safeTakeIngredient(target, key, odd);
+        }
+        addPending(key, got - placed);
+        if (placed < perRun || placed % perRun != 0
+            || !MachineClaims.join(target.sharedClaim(), ownerKey, key, placed)) {
+            addPending(key, safeTakeIngredient(target, key, placed));
+            beginStop(Status.CANCELLED, "", null);
+            tickStopping();
+            return phase != Phase.IDLE;
+        }
+        machine = target;
+        behind = true;
+        runsSent = placed / perRun;
+        addOwnerInput(key, placed);
+        placedThisRun.clear();
+        placedThisRun.put(key, Long.valueOf(placed));
+        phase = Phase.WAITING_OUTPUT;
+        status = Status.WAITING_BUSY;
+        return true;
+    }
+
+    /** True when the machine is ours now and the task goes on as any other. */
+    private boolean tickBehind(List<Offer> offers) {
+        if (machine == null && !findBehind(offers)) {
+            status = phase == Phase.STOPPING ? stoppingStatus() : Status.WAITING_MACHINE;
+            return false;
+        }
+        if (!behind) {
+            return true;
+        }
+        if (!safeAvailable(machine)) {
+            leaveBehind();
+            return true;
+        }
+        if (Objects.equals(safeOwner(machine), ownerKey)) {
+            behind = false;
+            return true;
+        }
+        if (phase == Phase.STOPPING) {
+            Map.Entry<ItemKey, Long> mine = ownedInputs.isEmpty() ? null
+                : ownedInputs.entrySet()
+                    .iterator()
+                    .next();
+            if (mine != null && safeCountIngredient(machine, mine.getKey()) >= mine.getValue()) {
+                int taken = safeTakeIngredient(machine, mine.getKey(), (int) (long) mine.getValue());
+                addPending(mine.getKey(), taken);
+                subtractOwnerInput(mine.getKey(), taken);
+                releaseMachine();
+                return true;
+            }
+            // The machine works on ours already: it is given back when the machine is ours.
+            status = stoppingStatus();
+            return false;
+        }
+        status = Status.WAITING_BUSY;
+        message = "";
+        return false;
+    }
+
+    /** After loading: the other task has to come back first, or its results would be taken for ours. */
+    private boolean findBehind(List<Offer> offers) {
+        for (Offer offer : offers) {
+            if (offer == null || offer.target == null
+                || !safeAvailable(offer.target)
+                || !restoredMachineId.equals(safeId(offer.target))
+                || !samePlace(offer)) {
+                continue;
+            }
+            Object owner = safeOwner(offer.target);
+            if (owner == null) {
+                if (++behindWait < BEHIND_WAIT_TICKS) {
+                    return false;
+                }
+                behind = false; // the other one was finished; the usual way takes the machine
+                return true;
+            }
+            if (ownedInputs.isEmpty()) {
+                return false;
+            }
+            Map.Entry<ItemKey, Long> mine = ownedInputs.entrySet()
+                .iterator()
+                .next();
+            if (!MachineClaims
+                .join(offer.target.sharedClaim(), ownerKey, mine.getKey(), (int) (long) mine.getValue())) {
+                return false;
+            }
+            machine = offer.target;
+            restoredMachineId = "";
+            rememberPlace(offer);
+            activeSettings = offer.settings == null ? settings : offer.settings;
+            activePowered = offer.redstonePowered;
+            return true;
+        }
+        return false;
+    }
+
+    private void leaveBehind() {
+        if (behind && machine != null) {
+            MachineClaims.leave(machine.sharedClaim(), ownerKey);
+        }
+        behind = false;
+    }
+
+    /** What another task has waiting behind this one in the machine, or null. */
+    private MachineClaims.Behind behindMe(MachineTarget target) {
+        if (target == null || behind || target != machine) {
+            return null;
+        }
+        MachineClaims.Behind other = MachineClaims.behind(target.sharedClaim());
+        return other == null || Objects.equals(other.task, ownerKey) ? null : other;
+    }
+
+    /** How much of this item in the machine is not ours. */
+    private int notMine(MachineTarget target, ItemKey key) {
+        MachineClaims.Behind other = behindMe(target);
+        return other == null || !other.key.equals(key) ? 0
+            : Math.min(other.count, Math.max(0, target.countIngredient(key)));
+    }
+
+    /** The machine has gone on to the ingredients of the task behind; what it does now is not our work. */
+    private boolean worksForOther(MachineTarget target) {
+        MachineClaims.Behind other = behindMe(target);
+        return other != null && (target.countIngredient(other.key) < other.count
+            || runsSent >= runsPlanned && mainOutputsTaken(runsSent));
+    }
+
+    private Map<ItemKey, Integer> onlyMine(MachineTarget target, Map<ItemKey, Integer> contents) {
+        MachineClaims.Behind other = behindMe(target);
+        if (other == null || !contents.containsKey(other.key)) {
+            return contents;
+        }
+        Map<ItemKey, Integer> mine = new LinkedHashMap<ItemKey, Integer>(contents);
+        int left = mine.get(other.key) - notMine(target, other.key);
+        if (left > 0) {
+            mine.put(other.key, left);
+        } else {
+            mine.remove(other.key);
+        }
+        return mine;
+    }
+
+    private void tickOwned(List<Offer> offers) {
         StructuredTarget bound = structuredOf(machine);
         if (bound != null && bound.replaced()) {
             unbindReplaced();
@@ -5476,6 +5699,9 @@ public final class ProcessingEngine {
         tag.setTag("problemItem", problemItem == null ? new NBTTagCompound() : RecipeNbt.writeKey(problemItem));
         tag.setBoolean("cancelRequested", cancelRequested);
         tag.setBoolean("windingDown", windingDown);
+        if (behind) {
+            tag.setBoolean("behind", true);
+        }
         tag.setLong("runOutputTaken", runOutputTaken);
         tag.setLong("outputTakenUnits", outputTakenUnits);
         tag.setLong("outputFlushedUnits", outputFlushedUnits);
@@ -5763,6 +5989,8 @@ public final class ProcessingEngine {
         ghostMachineId = ghostSaved ? tag.getString("ghostMachineId") : "";
         savedGhostCircuit = ghostSaved ? RecipeNbt.readKey(tag.getCompoundTag("savedGhost")) : null;
         restoredMachineId = tag.getString("machineId");
+        behind = tag.getBoolean("behind") && !restoredMachineId.isEmpty();
+        behindWait = 0;
         int[] place = tag.getIntArray("machinePlace");
         if (place.length == 3) {
             machineX = place[0];
@@ -5849,6 +6077,7 @@ public final class ProcessingEngine {
         if (machine == null) {
             return;
         }
+        leaveBehind();
         restoreMachineMode(machine);
         restoreGhostSelection(machine);
         try {
@@ -5999,7 +6228,7 @@ public final class ProcessingEngine {
 
     private boolean safeBusy(MachineTarget target) {
         try {
-            return target.busy();
+            return target.busy() && !worksForOther(target);
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return true;
@@ -6017,7 +6246,7 @@ public final class ProcessingEngine {
 
     private boolean safeRunning(MachineTarget target) {
         try {
-            return target.running();
+            return target.running() && !worksForOther(target);
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;
@@ -6026,7 +6255,7 @@ public final class ProcessingEngine {
 
     private int safeProgress(MachineTarget target) {
         try {
-            return target.progress();
+            return worksForOther(target) ? -1 : target.progress();
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return -1;
@@ -6035,7 +6264,7 @@ public final class ProcessingEngine {
 
     private String safeStallReason(MachineTarget target, TaughtRecipe value) {
         try {
-            String reason = target.stallReason(value);
+            String reason = worksForOther(target) ? null : target.stallReason(value);
             return reason == null || reason.trim()
                 .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
@@ -6064,7 +6293,7 @@ public final class ProcessingEngine {
 
     private int safeCountTool(MachineTarget target, ItemKey key) {
         try {
-            return Math.max(0, target.countTool(key));
+            return Math.max(0, target.countTool(key) - notMine(target, key));
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
@@ -6082,7 +6311,8 @@ public final class ProcessingEngine {
 
     private int safeTakeTool(MachineTarget target, ItemKey key, int count) {
         try {
-            return Math.max(0, Math.min(count, target.takeTool(key, count)));
+            int most = behindMe(target) == null ? count : Math.min(count, safeCountTool(target, key));
+            return most <= 0 ? 0 : Math.max(0, Math.min(most, target.takeTool(key, most)));
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
@@ -6091,7 +6321,7 @@ public final class ProcessingEngine {
 
     private int safeCountIngredient(MachineTarget target, ItemKey key) {
         try {
-            return Math.max(0, target.countIngredient(key));
+            return Math.max(0, target.countIngredient(key) - notMine(target, key));
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
@@ -6109,7 +6339,8 @@ public final class ProcessingEngine {
 
     private int safeTakeIngredient(MachineTarget target, ItemKey key, int count) {
         try {
-            return Math.max(0, Math.min(count, target.takeIngredient(key, count)));
+            int most = behindMe(target) == null ? count : Math.min(count, safeCountIngredient(target, key));
+            return most <= 0 ? 0 : Math.max(0, Math.min(most, target.takeIngredient(key, most)));
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return 0;
@@ -6165,7 +6396,7 @@ public final class ProcessingEngine {
     private Map<ItemKey, Integer> safeInputContents(MachineTarget target) {
         try {
             Map<ItemKey, Integer> map = target.inputContents();
-            return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
+            return map == null ? Collections.<ItemKey, Integer>emptyMap() : onlyMine(target, map);
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
@@ -6175,16 +6406,17 @@ public final class ProcessingEngine {
     private Map<ItemKey, Integer> safeStoredItemContents(MachineTarget target) {
         try {
             Map<ItemKey, Integer> map = target.storedItemContents();
-            return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
+            return map == null ? Collections.<ItemKey, Integer>emptyMap() : onlyMine(target, map);
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return Collections.emptyMap();
         }
     }
 
-    private static boolean safeHasStoredItemContents(MachineTarget target) {
+    private boolean safeHasStoredItemContents(MachineTarget target) {
         try {
-            return target != null && target.hasStoredItemContents();
+            return target != null && target.hasStoredItemContents()
+                && (behindMe(target) == null || !safeStoredItemContents(target).isEmpty());
         } catch (Throwable ignored) {
             SccLog.warning(SccLog.Part.PROCESSING, "ProcessingEngine call failed", ignored);
             return false;

@@ -5,36 +5,67 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
-import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
 
-/** Per-machine owner reservation shared by every adapter of the same tile entity. */
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
+/**
+ * Who works in a machine; shared by every adapter of the same tile entity.
+ * <p>
+ * One task owns the machine. When it has sent everything it needs and its calculator does not lock, one more task may
+ * wait behind it with its ingredients already in the same slots. They are kept apart by counting: the machine uses up
+ * what the owner put in first. When the owner lets go, the machine belongs to the task behind it.
+ */
 public final class MachineClaims {
 
-    private static final Map<Object, Object> OWNERS = Collections.synchronizedMap(new WeakHashMap<Object, Object>());
+    /** The ingredients that wait behind the work of the owner. */
+    static final class Behind {
+
+        final Object task;
+        final ItemKey key;
+        final int count;
+
+        private Behind(Object task, ItemKey key, int count) {
+            this.task = task;
+            this.key = key;
+            this.count = count;
+        }
+    }
+
+    private static final class Claim {
+
+        private Object owner;
+        /** What a task behind has to make to fit in, null while nothing may be added. */
+        private Object open;
+        private Behind behind;
+    }
+
+    private static final Map<Object, Claim> CLAIMS = new WeakHashMap<Object, Claim>();
 
     private MachineClaims() {}
 
     public static Object owner(Object host) {
-        if (host == null) {
-            return null;
+        synchronized (CLAIMS) {
+            Claim claim = host == null ? null : CLAIMS.get(host);
+            return claim == null ? null : claim.owner;
         }
-        return OWNERS.get(host);
     }
 
     public static boolean claim(Object host, Object owner) {
         if (host == null || owner == null) {
             return false;
         }
-        synchronized (OWNERS) {
-            Object current = OWNERS.get(host);
-            if (current == null || Objects.equals(current, owner)) {
-                OWNERS.put(host, owner);
+        synchronized (CLAIMS) {
+            Claim claim = CLAIMS.get(host);
+            if (claim == null) {
+                claim = new Claim();
+                claim.owner = owner;
+                CLAIMS.put(host, claim);
                 return true;
             }
-            return false;
+            return Objects.equals(claim.owner, owner);
         }
     }
 
@@ -42,10 +73,63 @@ public final class MachineClaims {
         if (host == null || owner == null) {
             return;
         }
-        synchronized (OWNERS) {
-            if (Objects.equals(OWNERS.get(host), owner)) {
-                OWNERS.remove(host);
+        synchronized (CLAIMS) {
+            Claim claim = CLAIMS.get(host);
+            if (claim == null || !Objects.equals(claim.owner, owner)) {
+                return;
             }
+            if (claim.behind == null) {
+                CLAIMS.remove(host);
+                return;
+            }
+            claim.owner = claim.behind.task;
+            claim.behind = null;
+            claim.open = null;
+        }
+    }
+
+    /** The owner says what may be added behind its work, null for nothing. */
+    static void open(Object host, Object owner, Object work) {
+        synchronized (CLAIMS) {
+            Claim claim = host == null ? null : CLAIMS.get(host);
+            if (claim != null && Objects.equals(claim.owner, owner)) {
+                claim.open = work;
+            }
+        }
+    }
+
+    static boolean mayJoin(Object host, Object work) {
+        synchronized (CLAIMS) {
+            Claim claim = host == null ? null : CLAIMS.get(host);
+            return claim != null && work != null && claim.behind == null && work.equals(claim.open);
+        }
+    }
+
+    /** Only for a task that checked {@link #mayJoin} or that waited here before the world was loaded again. */
+    static boolean join(Object host, Object task, ItemKey key, int count) {
+        synchronized (CLAIMS) {
+            Claim claim = host == null ? null : CLAIMS.get(host);
+            if (claim == null || claim.behind != null || Objects.equals(claim.owner, task)) {
+                return false;
+            }
+            claim.behind = new Behind(task, key, count);
+            return true;
+        }
+    }
+
+    static void leave(Object host, Object task) {
+        synchronized (CLAIMS) {
+            Claim claim = host == null ? null : CLAIMS.get(host);
+            if (claim != null && claim.behind != null && Objects.equals(claim.behind.task, task)) {
+                claim.behind = null;
+            }
+        }
+    }
+
+    static Behind behind(Object host) {
+        synchronized (CLAIMS) {
+            Claim claim = host == null ? null : CLAIMS.get(host);
+            return claim == null ? null : claim.behind;
         }
     }
 }

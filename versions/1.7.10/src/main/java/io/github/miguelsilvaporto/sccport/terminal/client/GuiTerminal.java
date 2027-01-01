@@ -772,7 +772,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
             io.github.miguelsilvaporto.sccport.tag.TagGrouping.Section section = g.sections.get(s);
             padToRowStart(out, cols);
             String name = section.tag == null ? I18n.format("scc.gui.tags.ungrouped")
-                : I18n.format(section.tag.getName());
+                : section.tag.getName();
             net.minecraft.item.ItemStack icon = section.tag == null ? null : section.tag.getIcon();
             int color = section.tag == null ? 0x888888 : section.tag.getColor();
             boolean collapsed = isSectionCollapsed(section);

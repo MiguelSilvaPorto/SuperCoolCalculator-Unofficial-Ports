@@ -148,6 +148,25 @@ public final class NetworkTag {
         return out;
     }
 
+    /** A copy with short enough texts and not too many entries. */
+    NetworkTag withinLimits() {
+        NetworkTag out = new NetworkTag(shorten(name.trim(), NetworkTags.MAX_NAME), icon, color, rule);
+        for (TagEntry entry : entries) {
+            if (out.entries.size() < NetworkTags.MAX_ENTRIES_PER_TAG) {
+                String value = entry.getValue();
+                if (entry.getType() == TagEntry.Type.ITEM ? entry.getItem() != null
+                    : !value.isEmpty() && value.length() <= NetworkTags.MAX_VALUE) {
+                    out.entries.add(entry);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String shorten(String text, int length) {
+        return text.length() > length ? text.substring(0, length) : text;
+    }
+
     public NetworkTag copy() {
         NetworkTag out = new NetworkTag(name, icon, color, rule);
         for (int i = 0; i < entries.size(); i++) {

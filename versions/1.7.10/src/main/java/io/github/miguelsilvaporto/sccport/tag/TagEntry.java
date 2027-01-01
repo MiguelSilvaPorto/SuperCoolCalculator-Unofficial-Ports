@@ -22,8 +22,15 @@ public final class TagEntry {
     /** For ITEM: normalized stack (count 1). For others: the raw string value. */
     private final ItemStack item;
     private final String value;
+    /** For SEARCH: what the word is called in the language of the player who typed it. */
+    private final FoundItems found;
 
     private TagEntry(boolean include, Type type, ItemStack item, String value) {
+        this(include, type, item, value, FoundItems.NONE);
+    }
+
+    private TagEntry(boolean include, Type type, ItemStack item, String value, FoundItems found) {
+        this.found = found == null ? FoundItems.NONE : found;
         this.include = include;
         this.type = type == null ? Type.ITEM : type;
         this.item = item == null ? null : copyOne(item);
@@ -44,6 +51,15 @@ public final class TagEntry {
 
     public static TagEntry search(boolean include, String word) {
         return new TagEntry(include, Type.SEARCH, null, word);
+    }
+
+    /** The word together with the items it means to the player. */
+    public static TagEntry search(boolean include, String word, FoundItems found) {
+        return new TagEntry(include, Type.SEARCH, null, word, found);
+    }
+
+    public FoundItems getFound() {
+        return found;
     }
 
     public boolean isInclude() {
@@ -99,48 +115,24 @@ public final class TagEntry {
                 if (value == null || value.isEmpty()) {
                     return false;
                 }
-                String needle = value.toLowerCase(java.util.Locale.ROOT)
-                    .trim();
-                if (needle.isEmpty()) {
-                    return false;
+                if (found.contains(stack)) {
+                    return true;
                 }
-                java.util.List<String> haystacks = new java.util.ArrayList<String>();
+                String word = FoundItems.fold(value);
                 String id = Item.itemRegistry.getNameForObject(stack.getItem());
-                if (id != null) {
-                    haystacks.add(id);
-                }
-                try {
-                    String unloc = stack.getItem()
-                        .getUnlocalizedName(stack);
-                    if (unloc != null) {
-                        haystacks.add(unloc);
-                    }
-                } catch (Throwable ignored) {}
-                for (String h : haystacks) {
-                    if (h != null && containsWordStart(h.toLowerCase(java.util.Locale.ROOT), needle)) {
-                        return true;
-                    }
-                }
-                return false;
+                return FoundItems.hasWord(FoundItems.fold(id), word)
+                    || FoundItems.hasWord(FoundItems.fold(unlocalizedName(stack)), word);
             default:
                 return false;
         }
     }
 
-    private static boolean containsWordStart(String hay, String needle) {
-        if (hay == null || needle == null || needle.isEmpty()) {
-            return false;
-        }
-        int idx = 0;
-        while (true) {
-            int found = hay.indexOf(needle, idx);
-            if (found < 0) {
-                return false;
-            }
-            if (found == 0 || !Character.isLetterOrDigit(hay.charAt(found - 1))) {
-                return true;
-            }
-            idx = found + 1;
+    private static String unlocalizedName(ItemStack stack) {
+        try {
+            return stack.getItem()
+                .getUnlocalizedName(stack);
+        } catch (Throwable broken) {
+            return "";
         }
     }
 
@@ -206,6 +198,9 @@ public final class TagEntry {
         } else if (value != null && !value.isEmpty()) {
             tag.setString("value", value);
         }
+        if (found.size() > 0) {
+            tag.setTag("found", found.write());
+        }
         return tag;
     }
 
@@ -234,7 +229,7 @@ public final class TagEntry {
             case OREDICT:
                 return oreDict(include, value);
             case SEARCH:
-                return search(include, value);
+                return search(include, value, FoundItems.read(tag.getTagList("found", 10)));
             default:
                 return null;
         }

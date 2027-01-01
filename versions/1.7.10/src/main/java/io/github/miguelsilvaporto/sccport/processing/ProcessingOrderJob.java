@@ -2400,6 +2400,8 @@ public final class ProcessingOrderJob {
                     continue;
                 }
                 int start = candidates.uniformTicks() ? candidates.cursor % total : 0;
+                ProcessingOrderHost.MachineSlot behindSlot = null;
+                boolean started = false;
                 for (int stepCursor = 0; stepCursor < total; stepCursor++) {
                     if (aborting || cancelRequested) {
                         return;
@@ -2441,6 +2443,10 @@ public final class ProcessingOrderJob {
                         }
                     }
                     if (!usable) {
+                        if (behindSlot == null && unlocked(liveSlot)
+                            && ProcessingEngine.mayStartBehind(liveTarget, step.recipe)) {
+                            behindSlot = liveSlot;
+                        }
                         continue;
                     }
                     if (!ensureTools(host, liveTarget, step, slots, now)) {
@@ -2448,10 +2454,7 @@ public final class ProcessingOrderJob {
                         continue;
                     }
                     long chunk = Math.min(remaining, Math.min(stockRuns, fluidRuns));
-                    ProcessingSettings.LockMode lock = liveSlot.settings == null ? ProcessingSettings.LockMode.RESULT
-                        : liveSlot.settings.lockMode();
-                    boolean unlocked = lock == ProcessingSettings.LockMode.OFF
-                        || lock == ProcessingSettings.LockMode.REDSTONE && !liveSlot.redstonePowered;
+                    boolean unlocked = unlocked(liveSlot);
                     if (candidates.uniformTicks() && candidates.tickMin > 1) {
                         // Divided by the machines that are there: the tier allows far more jobs than there are
                         // furnaces.
@@ -2487,7 +2490,8 @@ public final class ProcessingOrderJob {
                         break;
                     }
                     SlotInfo info = new SlotInfo(liveSlot);
-                    if (startMachineUse(host, info, i, chunk, slots, slotsById, now)) {
+                    if (startMachineUse(host, info, i, chunk, false, slots, slotsById, now)) {
+                        started = true;
                         if (candidates.uniformTicks()) {
                             candidates.cursor = (index + 1) % total;
                         }
@@ -2498,6 +2502,16 @@ public final class ProcessingOrderJob {
                         activeSteps.add(Integer.valueOf(i));
                         progress = true;
                         break;
+                    }
+                }
+                if (!started && behindSlot != null) {
+                    // Every machine works, this one on the same: our ingredients wait in it already.
+                    SlotInfo info = new SlotInfo(behindSlot);
+                    long runs = Math
+                        .min(Math.min(remaining, ProcessingEngine.UNLOCKED_RUNS), Math.min(stockRuns, fluidRuns));
+                    if (runs > 0L && startMachineUse(host, info, i, runs, true, slots, slotsById, now)) {
+                        activeSteps.add(Integer.valueOf(i));
+                        progress = true;
                     }
                 }
             }
@@ -2550,7 +2564,14 @@ public final class ProcessingOrderJob {
         return false;
     }
 
-    private boolean startMachineUse(ProcessingOrderHost host, SlotInfo info, int stepIndex, long runs,
+    private static boolean unlocked(ProcessingOrderHost.MachineSlot slot) {
+        ProcessingSettings.LockMode lock = slot.settings == null ? ProcessingSettings.LockMode.RESULT
+            : slot.settings.lockMode();
+        return lock == ProcessingSettings.LockMode.OFF
+            || lock == ProcessingSettings.LockMode.REDSTONE && !slot.redstonePowered;
+    }
+
+    private boolean startMachineUse(ProcessingOrderHost host, SlotInfo info, int stepIndex, long runs, boolean behind,
         List<ProcessingOrderHost.MachineSlot> slots, Map<String, ProcessingOrderHost.MachineSlot> slotsById, long now) {
         Step step = steps.get(stepIndex);
         ProcessingEngine engine = new ProcessingEngine(stock);
@@ -2561,16 +2582,23 @@ public final class ProcessingOrderJob {
             // foreign fluid store
         }
         Object owner = engine.ownerKey();
-        if (!safeClaim(info.target, owner)) {
+        if (!behind && !safeClaim(info.target, owner)) {
             return false;
         }
         long gain = step.recipe.fluidOnly() ? step.recipe.mainFluidAmount()
             : step.selfConsuming() ? step.recipe.netGainPerRun() : step.recipe.outputCount();
-        if (gain <= 0L || !engine.start(step.recipe, saturatedMultiply(runs, gain))) {
-            safeRelease(info.target, owner);
-            return false;
+        long amount = gain <= 0L ? 0L : saturatedMultiply(runs, gain);
+        if (behind) {
+            if (!engine.startBehind(info.target, step.recipe, amount)) {
+                return false;
+            }
+        } else {
+            if (!engine.start(step.recipe, amount)) {
+                safeRelease(info.target, owner);
+                return false;
+            }
+            ledger.adopt(info.slot, engine);
         }
-        ledger.adopt(info.slot, engine);
         MachineUse use = new MachineUse(stepIndex, engine, 0L, info.id);
         use.machineIdentity = info.identity;
         use.machineName = info.type == null ? "" : info.type;

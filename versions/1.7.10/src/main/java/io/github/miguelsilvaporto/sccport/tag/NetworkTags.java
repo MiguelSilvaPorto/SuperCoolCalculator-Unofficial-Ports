@@ -1,11 +1,14 @@
 package io.github.miguelsilvaporto.sccport.tag;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTSizeTracker;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.oredict.OreDictionary;
@@ -13,12 +16,16 @@ import net.minecraftforge.oredict.OreDictionary;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.craft.ToolKind;
 import io.github.miguelsilvaporto.sccport.craft.ToolLogic;
+import io.netty.buffer.ByteBuf;
 
 /** Ordered list of network tags. Stored on the network controller. */
 public final class NetworkTags {
 
     public static final int MAX_TAGS = 256;
     public static final int MAX_ENTRIES_PER_TAG = 256;
+    public static final int MAX_NAME = 64;
+    public static final int MAX_VALUE = 256;
+    private static final long MAX_NBT_BYTES = 32L << 20;
 
     private final List<NetworkTag> tags = new ArrayList<NetworkTag>();
     private int version;
@@ -365,6 +372,35 @@ public final class NetworkTags {
         return tag;
     }
 
+    /** The tags as they travel; compressed, with a whole number as length. */
+    void writeTo(ByteBuf buf) {
+        try {
+            byte[] bytes = CompressedStreamTools.compress(write());
+            buf.writeInt(bytes.length);
+            buf.writeBytes(bytes);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Tags from outside: kept within the limits. */
+    static NetworkTags readFrom(ByteBuf buf) throws IOException {
+        int length = buf.readInt();
+        if (length < 0 || length > buf.readableBytes()) {
+            throw new IOException("Bad tag length");
+        }
+        byte[] bytes = new byte[length];
+        buf.readBytes(bytes);
+        NetworkTags out = read(CompressedStreamTools.func_152457_a(bytes, new NBTSizeTracker(MAX_NBT_BYTES)));
+        for (int i = 0; i < out.tags.size(); i++) {
+            out.tags.set(
+                i,
+                out.tags.get(i)
+                    .withinLimits());
+        }
+        return out;
+    }
+
     public static NetworkTags read(NBTTagCompound tag) {
         NetworkTags out = new NetworkTags();
         if (tag == null) {
@@ -593,10 +629,14 @@ public final class NetworkTags {
         }
     }
 
-    /** Default mod-provided tag set (own port addition). Can be created by the player with one button. */
-    public static NetworkTags defaultSet() {
+    /**
+     * Default mod-provided tag set (own port addition). Can be created by the player with one button.
+     *
+     * @param text gives the names in the language of the player
+     */
+    public static NetworkTags defaultSet(java.util.function.Function<String, String> text) {
         NetworkTags tags = new NetworkTags();
-        NetworkTag tools = new NetworkTag("scc.gui.tags.default.tools", null, 0x6B8E9C, TagRule.NONE);
+        NetworkTag tools = new NetworkTag(text.apply("scc.gui.tags.default.tools"), null, 0x6B8E9C, TagRule.NONE);
         tools.addEntry(TagEntry.search(true, "wrench"));
         tools.addEntry(TagEntry.search(true, "hammer"));
         tools.addEntry(TagEntry.search(true, "screwdriver"));
@@ -607,15 +647,15 @@ public final class NetworkTags {
         tools.addEntry(TagEntry.search(true, "mortar"));
         tags.add(tools);
 
-        NetworkTag ores = new NetworkTag("scc.gui.tags.default.ores", null, 0x8A7A5A, TagRule.NONE);
+        NetworkTag ores = new NetworkTag(text.apply("scc.gui.tags.default.ores"), null, 0x8A7A5A, TagRule.NONE);
         ores.addEntry(TagEntry.oreDict(true, "ore*"));
         tags.add(ores);
 
-        NetworkTag ingots = new NetworkTag("scc.gui.tags.default.ingots", null, 0xC0C0C0, TagRule.NONE);
+        NetworkTag ingots = new NetworkTag(text.apply("scc.gui.tags.default.ingots"), null, 0xC0C0C0, TagRule.NONE);
         ingots.addEntry(TagEntry.oreDict(true, "ingot*"));
         tags.add(ingots);
 
-        NetworkTag storage = new NetworkTag("scc.gui.tags.default.storage", null, 0x4A90D9, TagRule.NONE);
+        NetworkTag storage = new NetworkTag(text.apply("scc.gui.tags.default.storage"), null, 0x4A90D9, TagRule.NONE);
         storage.addEntry(TagEntry.mod(true, "AppliedEnergistics2"));
         storage.addEntry(TagEntry.search(true, "chest"));
         storage.addEntry(TagEntry.search(true, "barrel"));

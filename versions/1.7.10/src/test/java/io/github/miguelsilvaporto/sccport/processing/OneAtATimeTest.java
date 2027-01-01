@@ -108,7 +108,6 @@ class OneAtATimeTest {
         int maxProgress;
         boolean running;
         boolean outputBlocked;
-        Object claimedBy;
 
         int maxRunsInside;
         int insertWhileRunning;
@@ -646,23 +645,22 @@ class OneAtATimeTest {
 
         @Override
         public Object owner() {
-            return claimedBy;
+            return MachineClaims.owner(this);
         }
 
         @Override
         public boolean claim(Object owner) {
-            if (claimedBy == null || claimedBy.equals(owner)) {
-                claimedBy = owner;
-                return true;
-            }
-            return false;
+            return MachineClaims.claim(this, owner);
         }
 
         @Override
         public void release(Object owner) {
-            if (claimedBy != null && claimedBy.equals(owner)) {
-                claimedBy = null;
-            }
+            MachineClaims.release(this, owner);
+        }
+
+        @Override
+        public Object sharedClaim() {
+            return this;
         }
 
         int totalItems() {
@@ -1128,6 +1126,6 @@ class OneAtATimeTest {
         assertEquals(2L, store.count(key(b)));
         assertEquals(2L, reloaded.runsDone());
         assertEquals(0L, store.count(key(a)));
-        assertNull(machine.claimedBy, "released after completion");
+        assertNull(machine.owner(), "released after completion");
     }
 }

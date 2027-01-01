@@ -421,6 +421,11 @@ final class OrderSafetyWorld {
         }
 
         @Override
+        public Object sharedClaim() {
+            return state().sharedClaim();
+        }
+
+        @Override
         public boolean claim(Object owner) {
             return state().claim(owner);
         }

@@ -7,6 +7,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.item.Item;
 import net.minecraft.util.StatCollector;
 
 import org.lwjgl.input.Keyboard;
@@ -14,6 +15,7 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.tag.FoundItems;
 import io.github.miguelsilvaporto.sccport.tag.NetworkTag;
 import io.github.miguelsilvaporto.sccport.tag.NetworkTags;
 import io.github.miguelsilvaporto.sccport.tag.TagActionMessage;
@@ -21,14 +23,14 @@ import io.github.miguelsilvaporto.sccport.tag.TagEntry;
 import io.github.miguelsilvaporto.sccport.tag.TagNetwork;
 import io.github.miguelsilvaporto.sccport.tag.TagRule;
 import io.github.miguelsilvaporto.sccport.tag.TagViewMessage;
-import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 
 /** Network tag editor (own port addition). */
 @SideOnly(Side.CLIENT)
-public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
+public final class GuiTagEditor extends SizedScreen {
 
     private static final int W = 420;
     private static final int H = 240;
@@ -39,6 +41,10 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
     private static final int ROW_H = 14;
     private static final int ROWS = 10;
     private static final int BTN_H = 14;
+    private static final int ENTRY_Y = 144;
+    private static final int ENTRY_H = 10;
+    private static final int ENTRY_ROWS = 6;
+    private static final long NAME_STEP_NANOS = 8_000_000L;
 
     private final int cx;
     private final int cy;
@@ -55,13 +61,17 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
     private GuiTextField nameField;
     private GuiTextField amountField;
     private GuiTextField entryField;
-    private GuiTextField importField;
+    /** The names of all items in the language of this player; read bit by bit while the window is open. */
+    private FoundItems.Names names;
+    private int entryScroll;
     private final List<SccButton> buttons = new ArrayList<SccButton>();
     private boolean layoutDone;
     private boolean refreshSent;
     private List<String> tipLines = Collections.emptyList();
     private String status = "";
+    /** The version on the server once all that was sent has arrived. */
     private int baseVersion;
+    private boolean loaded;
 
     public GuiTagEditor(int x, int y, int z) {
         this.cx = x;
@@ -86,11 +96,20 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         }
         GuiTagEditor screen = (GuiTagEditor) mc.currentScreen;
         if (screen.cx == message.x() && screen.cy == message.y() && screen.cz == message.z()) {
-            screen.apply(message.tags());
+            int version = message.tags()
+                .getVersion();
+            if (message.refused()) {
+                screen.apply(message.tags());
+                screen.status = tr("scc.gui.tags.refused");
+            } else if (!screen.loaded || version > screen.baseVersion) {
+                // Any other version is the answer to a change of this window, which shows it already.
+                screen.apply(message.tags());
+            }
         }
     }
 
     private void apply(NetworkTags networkTags) {
+        loaded = true;
         tags.clear();
         if (networkTags != null) {
             for (NetworkTag tag : networkTags.getTags()) {
@@ -110,8 +129,13 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
     }
 
     @Override
+    public int[] windowBounds() {
+        return new int[] { left, top, W, H };
+    }
+
+    @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, W, H);
+        return SccGuiScale.wanted(chosenGuiScale(), W, H);
     }
 
     @Override
@@ -131,8 +155,9 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         amountField.setMaxStringLength(6);
         entryField = new GuiTextField(fontRendererObj, editX, top + 126, editW - 44, 12);
         entryField.setMaxStringLength(256);
-        importField = new GuiTextField(fontRendererObj, left + 8, top + H - 34, W - 16 - 132, 12);
-        importField.setMaxStringLength(4096);
+        if (names == null) {
+            names = new FoundItems.Names(Item.itemRegistry);
+        }
         layoutDone = true;
         syncFieldsFromSelected();
         rebuildButtons();
@@ -176,8 +201,13 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
 
             @Override
             public void run() {
-                TagNetwork.sendAction(TagActionMessage.resetDefault(cx, cy, cz));
-                status = tr("scc.gui.tags.default.sent");
+                replaceAll(NetworkTags.defaultSet(new java.util.function.Function<String, String>() {
+
+                    @Override
+                    public String apply(String key) {
+                        return tr(key);
+                    }
+                }), "scc.gui.tags.default.sent");
             }
         }).bounds(left + 106, top + LIST_Y + ROWS * ROW_H + 4, 54, BTN_H)
             .icon("cycle")
@@ -290,9 +320,19 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
             status = tr("scc.gui.tags.entry.bad");
             return;
         }
+        entry = withFoundItems(entry);
         tag.addEntry(entry);
         entryField.setText("");
         saveAll();
+        if (entry.getType() == TagEntry.Type.SEARCH) {
+            int found = entry.getFound()
+                .size();
+            status = found == 0 ? StatCollector.translateToLocalFormatted("scc.gui.tags.found.none", entry.getValue())
+                : StatCollector.translateToLocalFormatted(
+                    found >= FoundItems.MAX ? "scc.gui.tags.found.many" : "scc.gui.tags.found",
+                    found,
+                    entry.getValue());
+        }
     }
 
     private void saveAll() {
@@ -303,8 +343,48 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
                 tags.get(i)
                     .copy());
         }
-        TagNetwork.sendAction(TagActionMessage.setAll(cx, cy, cz, out, baseVersion));
-        status = tr("scc.gui.tags.saved");
+        send(out);
+    }
+
+    private void send(NetworkTags out) {
+        if (TagNetwork.sendAction(TagActionMessage.setAll(cx, cy, cz, out, baseVersion))) {
+            baseVersion++;
+            status = tr("scc.gui.tags.saved");
+        } else {
+            status = tr("scc.gui.tags.toolong");
+        }
+    }
+
+    /** Takes over a whole list; the searched words are looked up in the language of this player. */
+    private void replaceAll(NetworkTags all, String done) {
+        NetworkTags out = new NetworkTags();
+        for (NetworkTag tag : all.getTags()) {
+            NetworkTag copy = tag.copy();
+            List<TagEntry> entries = new ArrayList<TagEntry>();
+            for (TagEntry entry : tag.getEntries()) {
+                entries.add(withFoundItems(entry));
+            }
+            copy.setEntries(entries);
+            out.add(copy);
+        }
+        send(out);
+        tags.clear();
+        for (NetworkTag tag : out.getTags()) {
+            tags.add(tag.copy());
+        }
+        selected = tags.isEmpty() ? -1 : 0;
+        entryScroll = 0;
+        clampScroll();
+        syncFieldsFromSelected();
+        status = tr(done);
+    }
+
+    private TagEntry withFoundItems(TagEntry entry) {
+        if (entry.getType() != TagEntry.Type.SEARCH) {
+            return entry;
+        }
+        names.step(Long.MAX_VALUE);
+        return TagEntry.search(entry.isInclude(), entry.getValue(), names.find(entry.getValue()));
     }
 
     private void exportText() {
@@ -315,27 +395,17 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
                 tags.get(i)
                     .copy());
         }
-        String text = out.toExportText();
-        if (importField != null) {
-            importField.setText(text.replace("\n", "\\n"));
-            importField.setCursorPositionEnd();
-        }
+        setClipboardString(out.toExportText());
         status = tr("scc.gui.tags.exported");
     }
 
     private void importText() {
-        if (importField == null) {
-            return;
-        }
-        String text = importField.getText();
-        if (text == null || text.trim()
-            .isEmpty()) {
+        NetworkTags read = NetworkTags.fromImportText(getClipboardString());
+        if (read.size() == 0) {
             status = tr("scc.gui.tags.import.empty");
             return;
         }
-        String normalized = text.replace("\\n", "\n");
-        TagNetwork.sendAction(TagActionMessage.importText(cx, cy, cz, normalized, baseVersion));
-        status = tr("scc.gui.tags.import.sent");
+        replaceAll(read, "scc.gui.tags.import.sent");
     }
 
     private void applyEditorToSelected() {
@@ -400,7 +470,7 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         if (nameField != null) nameField.updateCursorCounter();
         if (amountField != null) amountField.updateCursorCounter();
         if (entryField != null) entryField.updateCursorCounter();
-        if (importField != null) importField.updateCursorCounter();
+        names.step(NAME_STEP_NANOS);
     }
 
     @Override
@@ -423,7 +493,8 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
             tipLines = buttonTip;
         }
         if (status != null && !status.isEmpty()) {
-            fontRendererObj.drawStringWithShadow(status, left + 8, top + H - 46, SccGui.MUTED);
+            fontRendererObj
+                .drawStringWithShadow(fontRendererObj.trimStringToWidth(status, W - 16), left + 8, top + H - 32, SccGui.ACCENT);
         }
         if (!tipLines.isEmpty()) {
             SccGui.tooltip(fontRendererObj, tipLines, mouseX, mouseY, width, height);
@@ -496,7 +567,6 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         NetworkTag tag = selectedTag();
         if (tag == null) {
             fontRendererObj.drawSplitString(tr("scc.gui.tags.none"), editX, top + 40, editW, SccGui.MUTED);
-            drawImportBox(editX, editW);
             return;
         }
 
@@ -520,32 +590,54 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         fontRendererObj.drawString(tr("scc.gui.tags.entry.hint"), editX, top + 112, SccGui.MUTED);
         drawField(entryField, editX, top + 126, editW - 44, 12);
 
-        // entries list
-        int listY = top + 142;
-        int maxRows = 4;
         List<TagEntry> entries = tag.getEntries();
-        for (int i = 0; i < maxRows && i < entries.size(); i++) {
-            TagEntry e = entries.get(i);
-            String line = e.toText();
-            String shown = fontRendererObj.trimStringToWidth(line, editW - 18);
-            int ly = listY + i * 10;
-            fontRendererObj.drawString(shown, editX, ly, e.isInclude() ? SccGui.TEXT : SccGui.WARN);
-            boolean hoverX = over(mouseX, mouseY, editX + editW - 12, ly - 1, 10, 10);
-            fontRendererObj.drawString("x", editX + editW - 10, ly, hoverX ? SccGui.BAD : SccGui.MUTED);
-            if (hoverX) {
+        entryScroll = Math.max(0, Math.min(entryScroll, entries.size() - ENTRY_ROWS));
+        for (int i = 0; i < ENTRY_ROWS && entryScroll + i < entries.size(); i++) {
+            TagEntry entry = entries.get(entryScroll + i);
+            String line = entryText(entry);
+            int y = top + ENTRY_Y + i * ENTRY_H;
+            String shown = fontRendererObj.trimStringToWidth(line, editW - 20);
+            fontRendererObj.drawString(shown, editX, y, entry.isInclude() ? SccGui.TEXT : SccGui.WARN);
+            boolean remove = over(mouseX, mouseY, editX + editW - 16, y - 1, 10, ENTRY_H);
+            fontRendererObj.drawString("x", editX + editW - 14, y, remove ? SccGui.BAD : SccGui.MUTED);
+            if (remove) {
                 tipLines = Collections.singletonList(tr("scc.gui.tags.entry.remove"));
+            } else if (over(mouseX, mouseY, editX, y - 1, editW - 20, ENTRY_H)) {
+                tipLines = Collections.singletonList(line);
             }
         }
-        if (entries.size() > maxRows) {
-            fontRendererObj.drawString("+" + (entries.size() - maxRows), editX, listY + maxRows * 10, SccGui.MUTED);
-        }
-
-        drawImportBox(editX, editW);
+        SccGui.verticalScrollbar(
+            editX + editW - 3,
+            top + ENTRY_Y,
+            ENTRY_ROWS * ENTRY_H,
+            entries.size(),
+            1,
+            ENTRY_ROWS,
+            entryScroll);
     }
 
-    private void drawImportBox(int editX, int editW) {
-        fontRendererObj.drawString(tr("scc.gui.tags.import.label"), left + 8, top + H - 44, SccGui.MUTED);
-        drawField(importField, left + 8, top + H - 34, W - 16 - 132, 12);
+    private static String entryText(TagEntry entry) {
+        String what;
+        switch (entry.getType()) {
+            case ITEM:
+                what = entry.getItem()
+                    .getDisplayName();
+                break;
+            case MOD:
+                what = "mod: " + entry.getValue();
+                break;
+            case OREDICT:
+                what = "ore: " + entry.getValue();
+                break;
+            default:
+                what = "\"" + entry.getValue()
+                    + "\" ("
+                    + entry.getFound()
+                        .size()
+                    + ")";
+                break;
+        }
+        return (entry.isInclude() ? "+ " : "- ") + what;
     }
 
     private void drawField(GuiTextField field, int x, int y, int w, int h) {
@@ -585,7 +677,7 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         if (handleEntryRemoveClick(mouseX, mouseY)) {
             return;
         }
-        focusField(mouseX, mouseY, mouseButton, nameField, amountField, entryField, importField);
+        focusField(mouseX, mouseY, mouseButton, nameField, amountField, entryField);
         super.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
@@ -663,6 +755,7 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         }
         applyEditorToSelected();
         selected = index;
+        entryScroll = 0;
         syncFieldsFromSelected();
         rebuildButtons();
     }
@@ -674,15 +767,11 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         }
         int editX = left + LIST_X + LIST_W + 10;
         int editW = left + W - 8 - editX;
-        int listY = top + 142;
-        int maxRows = 4;
         List<TagEntry> entries = tag.getEntries();
-        for (int i = 0; i < maxRows && i < entries.size(); i++) {
-            int ly = listY + i * 10;
-            if (over(mouseX, mouseY, editX + editW - 12, ly - 1, 10, 10)) {
-                // remove by rebuilding list (entries is unmodifiable view)
+        for (int i = 0; i < ENTRY_ROWS && entryScroll + i < entries.size(); i++) {
+            if (over(mouseX, mouseY, editX + editW - 16, top + ENTRY_Y + i * ENTRY_H - 1, 10, ENTRY_H)) {
                 List<TagEntry> copy = new ArrayList<TagEntry>(entries);
-                copy.remove(i);
+                copy.remove(entryScroll + i);
                 tag.setEntries(copy);
                 saveAll();
                 return true;
@@ -743,11 +832,6 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
                 return;
             }
         }
-        if (importField != null && importField.isFocused()) {
-            if (importField.textboxKeyTyped(typedChar, keyCode)) {
-                return;
-            }
-        }
         super.keyTyped(typedChar, keyCode);
     }
 
@@ -756,8 +840,13 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
-            int max = Math.max(0, tags.size() - ROWS);
-            scroll = Math.max(0, Math.min(max, scroll - (wheel > 0 ? 1 : -1)));
+            int step = wheel > 0 ? -1 : 1;
+            if (Mouse.getEventX() * width / mc.displayWidth > left + LIST_X + LIST_W) {
+                entryScroll = Math.max(0, entryScroll + step);
+            } else {
+                scroll += step;
+                clampScroll();
+            }
         }
     }
 
@@ -790,13 +879,13 @@ public final class GuiTagEditor extends GuiScreen implements ScaledWindow {
             case NONE:
                 return "-";
             case ALLOW:
-                return "allow";
+                return tr("scc.tag.rule.allow");
             case NEVER:
-                return "never";
+                return tr("scc.tag.rule.never");
             case KEEP_ITEMS:
-                return "keep " + rule.getAmount();
+                return ">" + rule.getAmount();
             case KEEP_TOOL_USES:
-                return "uses " + rule.getAmount();
+                return ">" + rule.getAmount() + "u";
             case KEEP_TOOL_PERCENT:
                 return rule.getAmount() + "%";
             default:

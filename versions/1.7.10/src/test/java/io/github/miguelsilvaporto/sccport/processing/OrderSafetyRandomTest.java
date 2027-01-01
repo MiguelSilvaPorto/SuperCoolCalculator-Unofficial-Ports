@@ -96,6 +96,7 @@ class OrderSafetyRandomTest {
         int cancelled = 0;
         int failed = 0;
         int deliveredWhileRunning = 0;
+        int shared = 0;
         List<String> broken = new ArrayList<String>();
         for (int seed = FIRST_SEED; seed < FIRST_SEED + SEEDS; seed++) {
             Run run = new Run(seed);
@@ -114,6 +115,7 @@ class OrderSafetyRandomTest {
             } finally {
                 OrderShare.clear();
             }
+            shared += run.sharedTicks > 0 ? 1 : 0;
             for (Order order : run.orders) {
                 done += order.job.state() == ProcessingOrderJob.State.DONE ? 1 : 0;
                 cancelled += order.job.state() == ProcessingOrderJob.State.CANCELLED ? 1 : 0;
@@ -132,11 +134,14 @@ class OrderSafetyRandomTest {
                 + " failed="
                 + failed
                 + " early="
-                + deliveredWhileRunning);
+                + deliveredWhileRunning
+                + " shared="
+                + shared);
         assertTrue(
             broken.isEmpty(),
             broken.size() + " of " + SEEDS + " seeds: " + broken.subList(0, Math.min(6, broken.size())));
         assertTrue(done > SEEDS / 2 && cancelled > SEEDS / 20, "the test must not be about nothing");
+        assertTrue(shared > SEEDS / 20, "two orders met in one machine: " + shared);
         assertTrue(
             deliveredWhileRunning > SEEDS / 4,
             "finished pieces reached the storage while their order was still running: " + deliveredWhileRunning);
@@ -178,6 +183,8 @@ class OrderSafetyRandomTest {
     private static final class Run {
 
         final Random random;
+        final boolean crowd;
+        int sharedTicks;
         final OrderSafetyWorld world = new OrderSafetyWorld();
         final List<Order> orders = new ArrayList<Order>();
         final List<FakeMachine> machines = new ArrayList<FakeMachine>();
@@ -197,6 +204,7 @@ class OrderSafetyRandomTest {
 
         Run(int seed) {
             random = new Random(seed * 7919L + 13L);
+            crowd = seed % 3 == 0;
             int networks = 1 + random.nextInt(2);
             for (int n = 0; n < networks; n++) {
                 build(n);
@@ -251,7 +259,8 @@ class OrderSafetyRandomTest {
 
         private void order(FakeNetwork network, int index) {
             Item[] targets = { END, PLATE, GLASS, WET, BOTH, MID };
-            Item target = targets[random.nextInt(targets.length)];
+            // In every third world all orders want the same, so that they meet in one machine.
+            Item target = crowd ? PLATE : targets[random.nextInt(targets.length)];
             int amount = 1 + random.nextInt(40);
             Order order = new Order(network, target, amount);
             Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
@@ -444,6 +453,9 @@ class OrderSafetyRandomTest {
                             "finished pieces reach storage in the tick they are made for " + describe(order));
                     }
                 }
+            }
+            for (FakeMachine machine : machines) {
+                sharedTicks += MachineClaims.behind(machine.tile.state) == null ? 0 : 1;
             }
             world.tickMachines();
             conserved();

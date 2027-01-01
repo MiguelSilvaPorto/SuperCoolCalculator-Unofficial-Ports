@@ -245,6 +245,63 @@ class OneAtATimeOrderTest {
         assertEquals(1, runsLoadedAtOnce("shut", ProcessingSettings.LockMode.RESULT), "the lock keeps batch 1");
     }
 
+    /** Two orders of the same thing and one furnace: without a lock both lie in it at once, each gets its own. */
+    @Test
+    void withoutALockTheSecondOrderWaitsInsideTheMachine() {
+        for (ProcessingSettings.LockMode lock : new ProcessingSettings.LockMode[] { ProcessingSettings.LockMode.OFF,
+            ProcessingSettings.LockMode.RESULT }) {
+            for (boolean cancelSecond : new boolean[] { false, true }) {
+                String name = "behind_" + lock + cancelSecond;
+                Item a = item("a_" + name);
+                Item b = item("b_" + name);
+                TaughtRecipe recipe = recipe(name, b, a);
+                Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+                stock.put(key(a), 8L);
+                OrderHost host = new OrderHost();
+                host.storage.put(a, 16);
+                FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
+                machine.cookTicks = 10;
+                ProcessingSettings settings = new ProcessingSettings();
+                settings.setLockMode(lock);
+                host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine, settings, false));
+                ProcessingOrderJob first = ProcessingOrderJob
+                    .create(201L, 10, 64, 0, "player", plan(stack(b, 1), 8, stock, recipe));
+                ProcessingOrderJob second = ProcessingOrderJob
+                    .create(202L, 10, 64, 0, "player", plan(stack(b, 1), 8, stock, recipe));
+                assertTrue(first.begin(host));
+                assertTrue(second.begin(host));
+                int most = 0;
+                long firstDone = -1L;
+                for (int i = 0; i < 900 && !(first.isFinished() && second.isFinished()); i++) {
+                    first.tick(host);
+                    second.tick(host);
+                    most = Math.max(most, machine.countIngredient(key(a)));
+                    if (cancelSecond && i == 15) {
+                        second.cancel(host);
+                    }
+                    machine.tick();
+                    assertEquals(16L, total(host, machine, first, second), name + " step " + i);
+                    if (firstDone < 0L && first.isFinished()) {
+                        firstDone = host.storage.count(key(b));
+                    }
+                }
+                assertEquals(ProcessingOrderJob.State.DONE, first.state(), name + first.message());
+                assertEquals(
+                    cancelSecond ? ProcessingOrderJob.State.CANCELLED : ProcessingOrderJob.State.DONE,
+                    second.state(),
+                    name + second.message());
+                assertEquals(8L, firstDone, name + ": the first order gets exactly its own");
+                assertEquals(cancelSecond ? 8L : 16L, host.storage.count(key(b)), name);
+                assertEquals(cancelSecond ? 8L : 0L, host.storage.count(key(a)), name);
+                if (lock == ProcessingSettings.LockMode.OFF) {
+                    assertTrue(most > 8, name + ": both orders lie in the machine, most " + most);
+                } else {
+                    assertTrue(most <= 1, name + ": the lock keeps one run, most " + most);
+                }
+            }
+        }
+    }
+
     private int runsLoadedAtOnce(String name, ProcessingSettings.LockMode lock) {
         Item a = item("order_fill_a_" + name);
         Item b = item("order_fill_b_" + name);

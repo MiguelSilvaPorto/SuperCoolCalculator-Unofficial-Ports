@@ -1124,6 +1124,11 @@ public class InventoryMachineTarget implements MachineTarget {
     }
 
     @Override
+    public Object sharedClaim() {
+        return host;
+    }
+
+    @Override
     public boolean claim(Object owner) {
         return MachineClaims.claim(host, owner);
     }

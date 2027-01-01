@@ -369,6 +369,11 @@ public interface MachineTarget {
     /** Releases the reservation if held by {@code owner}. */
     void release(Object owner);
 
+    /** What {@link MachineClaims} knows this machine by, or null when no second task may wait behind the first. */
+    default Object sharedClaim() {
+        return null;
+    }
+
     /** The tile entity behind this view; another one at the same place means the chunk was loaded again. */
     default Object machineObject() {
         return this;
