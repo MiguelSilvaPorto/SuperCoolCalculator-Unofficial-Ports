@@ -24,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import org.lwjgl.opengl.GL11;
@@ -64,8 +65,8 @@ public final class NeiRecipeAdapter {
                 template);
             registerCrafting.invoke(null, proxy);
             registerUsage.invoke(null, proxy);
-            registerHandlerInfo(kind, pages.handlerId(kind), template.width(), template.height());
             ItemStack catalyst = pages.catalyst(kind);
+            registerHandlerInfo(kind, pages.handlerId(kind), template.width(), template.height(), catalyst);
             if (catalyst != null) {
                 try {
                     api.getMethod("addRecipeCatalyst", ItemStack.class, recipeHandlerInterface)
@@ -87,7 +88,8 @@ public final class NeiRecipeAdapter {
     }
 
     @SuppressWarnings("unchecked")
-    private static void registerHandlerInfo(NeiPage.Kind kind, String handlerId, int width, int height) {
+    private static void registerHandlerInfo(NeiPage.Kind kind, String handlerId, int width, int height,
+        ItemStack icon) {
         try {
             Class<?> tab = Class.forName("codechicken.nei.recipe.GuiRecipeTab");
             Field mapField = tab.getDeclaredField("handlerMap");
@@ -102,10 +104,95 @@ public final class NeiRecipeAdapter {
             Object info = constructor.newInstance(handlerId, "Super Cool Calculator", SccPort.MODID, Boolean.FALSE, "");
             infoClass.getMethod("setHandlerDimensions", int.class, int.class)
                 .invoke(info, Integer.valueOf(width), Integer.valueOf(height));
+            String iconName = icon == null ? null : Item.itemRegistry.getNameForObject(icon.getItem());
+            if (iconName != null) {
+                // Without an item the tab shows the first two letters of the page name.
+                infoClass.getMethod("setItem", String.class, String.class)
+                    .invoke(info, iconName + ":" + icon.getItemDamage(), "");
+            }
             ((Map<Object, Object>) map).put(handlerId, info);
+            // NEI empties the first map when it reads its own list and then adds this second one again.
+            Object kept = tab.getField("handlerAdderFromIMC")
+                .get(null);
+            if (kept instanceof Map) {
+                ((Map<Object, Object>) kept).put(handlerId, info);
+            }
         } catch (Throwable error) {
             warnOnce("Could not register NEI handler info for " + kind, error);
         }
+    }
+
+    private static boolean isFacadeCross(NeiPage page) {
+        return page != null && page.id()
+            .contains(":cross:");
+    }
+
+    static int slotX(NeiPage.Kind kind, NeiPage page, int slot) {
+        if (kind == NeiPage.Kind.STAR_FORGING) {
+            return 5;
+        }
+        if (kind == NeiPage.Kind.STAR_ANVIL) {
+            if (page != null && page.slots()
+                .size() >= 3) {
+                return slot == 0 ? 5 : slot == 1 ? 27 : slot == 2 ? 49 : 100;
+            }
+            return slot == 0 ? 5 : slot == 1 ? 33 : 100;
+        }
+        if (kind == NeiPage.Kind.FACADE) {
+            if (isFacadeCross(page)) {
+                if (slot == 0) {
+                    return 27;
+                }
+                if (slot == 1) {
+                    return 5;
+                }
+                if (slot == 2) {
+                    return 49;
+                }
+                if (slot == 3) {
+                    return 27;
+                }
+                return 27;
+            }
+            return slot == 0 ? 5 : 27;
+        }
+        return slot == 0 ? 5 : 100;
+    }
+
+    static int slotY(NeiPage.Kind kind, NeiPage page, int slot) {
+        if (kind == NeiPage.Kind.STAR_FORGING) {
+            return slot == 0 ? 4 : 24;
+        }
+        if (kind == NeiPage.Kind.STAR_ANVIL) {
+            return 12;
+        }
+        if (kind == NeiPage.Kind.FACADE) {
+            if (isFacadeCross(page)) {
+                if (slot == 0) {
+                    return 4;
+                }
+                if (slot == 1 || slot == 2 || slot == 4) {
+                    return 24;
+                }
+                return 44;
+            }
+            return 20;
+        }
+        return kind == NeiPage.Kind.CRADLE ? 8 : 12;
+    }
+
+    static int resultX(NeiPage.Kind kind) {
+        return kind == NeiPage.Kind.STAR_FORGING ? 70 : kind == NeiPage.Kind.FACADE ? 90 : 100;
+    }
+
+    static int resultY(NeiPage.Kind kind, NeiPage page) {
+        if (kind == NeiPage.Kind.STAR_FORGING) {
+            return 14;
+        }
+        if (kind == NeiPage.Kind.FACADE) {
+            return isFacadeCross(page) ? 24 : 20;
+        }
+        return kind == NeiPage.Kind.CRADLE ? 8 : 12;
     }
 
     private static final class Handler implements InvocationHandler {
@@ -335,65 +422,6 @@ public final class NeiRecipeAdapter {
             return 50;
         }
 
-        private static boolean isFacadeCross(NeiPage page) {
-            return page != null && page.id()
-                .contains(":cross:");
-        }
-
-        private int slotX(NeiPage page, int slot) {
-            if (kind == NeiPage.Kind.STAR_FORGING) {
-                return slot == 1 ? 5 : 70;
-            }
-            if (kind == NeiPage.Kind.STAR_ANVIL) {
-                if (page != null && page.slots()
-                    .size() >= 3) {
-                    return slot == 0 ? 5 : slot == 1 ? 27 : slot == 2 ? 49 : 100;
-                }
-                return slot == 0 ? 5 : slot == 1 ? 33 : 100;
-            }
-            if (kind == NeiPage.Kind.FACADE) {
-                if (isFacadeCross(page)) {
-                    if (slot == 0) {
-                        return 27;
-                    }
-                    if (slot == 1) {
-                        return 5;
-                    }
-                    if (slot == 2) {
-                        return 49;
-                    }
-                    if (slot == 3) {
-                        return 27;
-                    }
-                    return 27;
-                }
-                return slot == 0 ? 5 : 27;
-            }
-            return slot == 0 ? 5 : 100;
-        }
-
-        private int slotY(NeiPage page, int slot) {
-            if (kind == NeiPage.Kind.STAR_FORGING) {
-                return slot == 1 ? 24 : slot == 0 ? 4 : 14;
-            }
-            if (kind == NeiPage.Kind.STAR_ANVIL) {
-                return 12;
-            }
-            if (kind == NeiPage.Kind.FACADE) {
-                if (isFacadeCross(page)) {
-                    if (slot == 0) {
-                        return 4;
-                    }
-                    if (slot == 1 || slot == 2 || slot == 4) {
-                        return 24;
-                    }
-                    return 44;
-                }
-                return 20;
-            }
-            return 12;
-        }
-
         private List<Object> ingredientStacks(int recipeIndex) {
             NeiPage page = pageAt(recipeIndex);
             if (page == null) {
@@ -411,8 +439,8 @@ public final class NeiRecipeAdapter {
                             Object positioned = positioned(
                                 slots.get(i)
                                     .stacks(),
-                                slotX(page, i),
-                                slotY(page, i));
+                                slotX(kind, page, i),
+                                slotY(kind, page, i));
                             if (positioned != null) {
                                 created.add(positioned);
                             }
@@ -436,11 +464,10 @@ public final class NeiRecipeAdapter {
                 synchronized (resultCache) {
                     cached = resultCache.get(key);
                     if (cached == null) {
-                        int x = kind == NeiPage.Kind.STAR_FORGING ? 70 : kind == NeiPage.Kind.FACADE ? 90 : 100;
-                        int y = kind == NeiPage.Kind.STAR_FORGING ? 14
-                            : kind == NeiPage.Kind.FACADE ? (isFacadeCross(page) ? 24 : 20)
-                                : kind == NeiPage.Kind.CRADLE ? 8 : 12;
-                        cached = positioned(Collections.singletonList(page.result()), x, y);
+                        cached = positioned(
+                            Collections.singletonList(page.result()),
+                            resultX(kind),
+                            resultY(kind, page));
                         if (cached != null) {
                             resultCache.put(key, cached);
                         }
@@ -594,8 +621,8 @@ public final class NeiRecipeAdapter {
                     drawCentered(
                         font,
                         tier,
-                        46,
-                        31,
+                        66,
+                        43,
                         page.tier()
                             .color() & 0xFFFFFF);
                     if (page.event() != io.github.miguelsilvaporto.sccport.forge.ForgeRecipe.Event.NORMAL) {
@@ -604,7 +631,7 @@ public final class NeiRecipeAdapter {
                                 .id(),
                             page.event()
                                 .id());
-                        drawCentered(font, event, 46, 41, 0xC07020);
+                        drawText(font, event, Math.max(56, 79 - font.getStringWidth(event) / 2), 34, 0xC07020);
                     }
                 } else if (kind == NeiPage.Kind.STAR_ANVIL) {
                     if (page.slots()
@@ -630,11 +657,11 @@ public final class NeiRecipeAdapter {
                 } else if (kind == NeiPage.Kind.CRADLE) {
                     String label = page.resultName();
                     if ("chronon".equals(label)) {
-                        drawCentered(font, "Chronon", 66, 4, 0x5FF0F0);
+                        drawCentered(font, "Chronon", 66, 29, 0x5FF0F0);
                     } else if ("stellar_cradle".equals(label)) {
-                        drawCentered(font, "Stellar Cradle", 66, 4, 0xF0C040);
+                        drawCentered(font, "Stellar Cradle", 66, 29, 0xF0C040);
                     } else {
-                        drawCentered(font, "Star life", 66, 4, 0xF0C040);
+                        drawCentered(font, "Star life", 66, 29, 0xF0C040);
                     }
                 } else {
                     if (page.skyObject() != null) {
