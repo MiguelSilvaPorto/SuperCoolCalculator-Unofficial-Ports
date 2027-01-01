@@ -11,7 +11,6 @@ import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.util.StatCollector;
 
@@ -20,7 +19,6 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.security.ContainerSecurity;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.security.SecurityActionMessage;
@@ -30,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSounds;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 
 /** The 248x202 Security Terminal window: owner, trusted players and the four right boxes. */
 @SideOnly(Side.CLIENT)
@@ -178,16 +177,25 @@ public final class GuiSecurityTerminal extends SizedScreen {
             public void run() {
                 SecurityNetwork.sendAction(SecurityActionMessage.refresh(cx, cy, cz, side));
             }
-        }).bounds(left + 6, top + FOOT_Y, 70, FOOT_H)
+        }).bounds(left + 6, top + FOOT_Y, 52, FOOT_H)
             .icon("cycle")
             .tipLines(Collections.singletonList(tr("scc.gui.security.refresh.tip"))));
+        buttons.add(new SccButton(tr("scc.gui.tags.title"), new Runnable() {
+
+            @Override
+            public void run() {
+                io.github.miguelsilvaporto.sccport.tag.client.GuiTagEditor.open(cx, cy, cz);
+            }
+        }).bounds(left + 62, top + FOOT_Y, 42, FOOT_H)
+            .icon("list")
+            .tipLines(Collections.singletonList(tr("scc.gui.tags.open.tip"))));
         buttons.add(new SccButton(tr("scc.gui.report.close"), new Runnable() {
 
             @Override
             public void run() {
                 mc.displayGuiScreen(null);
             }
-        }).bounds(left + PANEL_W - 66, top + FOOT_Y, 60, FOOT_H)
+        }).bounds(left + PANEL_W - 56, top + FOOT_Y, 50, FOOT_H)
             .icon("close"));
         if (view != null && view.owner()
             .isEmpty()) {
@@ -197,7 +205,7 @@ public final class GuiSecurityTerminal extends SizedScreen {
                 public void run() {
                     SecurityNetwork.sendAction(SecurityActionMessage.claim(cx, cy, cz, side));
                 }
-            }).bounds(left + 80, top + FOOT_Y, 96, FOOT_H)
+            }).bounds(left + 108, top + FOOT_Y, 74, FOOT_H)
                 .icon("flag")
                 .alert(true)
                 .tipLines(Collections.singletonList(tr("scc.gui.security.claim.tip"))));

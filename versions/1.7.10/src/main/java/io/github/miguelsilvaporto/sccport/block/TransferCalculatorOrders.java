@@ -172,6 +172,15 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
     }
 
     @Override
+    public io.github.miguelsilvaporto.sccport.tag.NetworkTags networkTags() {
+        NetworkView current = view();
+        if (current == null) {
+            return null;
+        }
+        return ControllerRules.networkTags(world(), current);
+    }
+
+    @Override
     public boolean hasTerminal() {
         NetworkView current = view();
         World world = world();
@@ -204,15 +213,16 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
     public java.util.function.BooleanSupplier queue(ItemKey key, int amount, boolean quiet, CraftPlan plan) {
         World world = world();
         NetworkView current = world == null || world.isRemote ? null : view();
-        if (current == null || io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
-            .lacksCrafter(world, current, plan)) {
+        if (current == null
+            || io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.lacksCrafter(world, current, plan)) {
             return null;
         }
         long id = io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
             .queue(world, current, tile.xCoord, tile.yCoord, tile.zCoord, key, amount, "transfer", quiet, plan);
         return id < 0L ? null : () -> {
             NetworkView live = view();
-            return id > 0L && live != null && io.github.miguelsilvaporto.sccport.order.OrderQueue.alive(world, live, id);
+            return id > 0L && live != null
+                && io.github.miguelsilvaporto.sccport.order.OrderQueue.alive(world, live, id);
         };
     }
 
@@ -224,8 +234,8 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
         }
         try {
             NetworkView current = NetworkCache.view(world, tile.xCoord, tile.yCoord, tile.zCoord);
-            if (current == null || io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
-                .lacksCrafter(world, current, plan)) {
+            if (current == null
+                || io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.lacksCrafter(world, current, plan)) {
                 return null;
             }
             return CraftExecutor.execute(plan, current, new TransferFluidStore(new NetworkFluids(current)));

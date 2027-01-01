@@ -366,7 +366,6 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
         return fallback == null ? "?" : fallback;
     }
 
-
     private int templateAt(int mouseX, int mouseY) {
         int y = guiTop + TEMPLATE_Y;
         if (mouseY < y || mouseY >= y + 18) {
@@ -415,8 +414,11 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
             if (mouseButton == 0) {
                 ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
                 if (carried == null || carried.stackSize <= 0 || carried.getItem() == null) {
-                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick
-                        .open(this, stack -> setEntryClient(slot, io.github.miguelsilvaporto.sccport.storage.ItemFilter.chosenEntry(stack)));
+                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(
+                        this,
+                        stack -> setEntryClient(
+                            slot,
+                            io.github.miguelsilvaporto.sccport.storage.ItemFilter.chosenEntry(stack)));
                     return;
                 }
                 String entry = io.github.miguelsilvaporto.sccport.storage.ItemFilter.chosenEntry(carried);

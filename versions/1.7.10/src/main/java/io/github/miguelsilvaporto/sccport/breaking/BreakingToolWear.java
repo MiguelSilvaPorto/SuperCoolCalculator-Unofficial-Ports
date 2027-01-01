@@ -147,13 +147,22 @@ final class BreakingToolWear {
             if (canAccept <= 0) {
                 break;
             }
-            long drawn = GearNetworkEnergy.draw(world, view, canAccept, false, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
+            long drawn = GearNetworkEnergy.draw(
+                world,
+                view,
+                canAccept,
+                false,
+                io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
             if (drawn <= 0L) {
                 break;
             }
             int accepted = GearEnergy.receiveEnergy(tool, (int) Math.min(Integer.MAX_VALUE, drawn), false);
             if (accepted < drawn) {
-                GearNetworkEnergy.giveBack(world, view, drawn - accepted, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
+                GearNetworkEnergy.giveBack(
+                    world,
+                    view,
+                    drawn - accepted,
+                    io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
             }
             if (accepted <= 0) {
                 break;
@@ -268,7 +277,8 @@ final class BreakingToolWear {
 
     static void giveNetworkEnergyBack(World world, NetworkView view, long amount) {
         if (amount > 0L) {
-            GearNetworkEnergy.giveBack(world, view, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
+            GearNetworkEnergy
+                .giveBack(world, view, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES);
         }
     }
 

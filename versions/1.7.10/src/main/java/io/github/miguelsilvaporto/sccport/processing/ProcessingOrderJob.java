@@ -2453,7 +2453,8 @@ public final class ProcessingOrderJob {
                     boolean unlocked = lock == ProcessingSettings.LockMode.OFF
                         || lock == ProcessingSettings.LockMode.REDSTONE && !liveSlot.redstonePowered;
                     if (candidates.uniformTicks() && candidates.tickMin > 1) {
-                        // Divided by the machines that are there: the tier allows far more jobs than there are furnaces.
+                        // Divided by the machines that are there: the tier allows far more jobs than there are
+                        // furnaces.
                         int idle = 0;
                         for (Candidate each : candidates.free) {
                             if (!usedIdentities.contains(each.info.id)

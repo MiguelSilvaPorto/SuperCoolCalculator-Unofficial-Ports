@@ -26,7 +26,6 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.guide.Guide;
 import io.github.miguelsilvaporto.sccport.guide.GuideRecipes;
@@ -35,6 +34,7 @@ import io.github.miguelsilvaporto.sccport.guide.GuideText;
 import io.github.miguelsilvaporto.sccport.guide.GuideViewport;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 
 @SideOnly(Side.CLIENT)
 public final class GuideScreen extends SizedScreen {

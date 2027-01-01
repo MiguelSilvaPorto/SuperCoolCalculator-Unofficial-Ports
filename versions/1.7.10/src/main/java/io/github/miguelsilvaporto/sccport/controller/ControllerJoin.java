@@ -33,6 +33,7 @@ import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
@@ -264,6 +265,7 @@ public final class ControllerJoin {
             homeless,
             new OrderStates(),
             rules,
+            null,
             worker,
             null);
     }
@@ -404,6 +406,7 @@ public final class ControllerJoin {
                 new ControllerDropSink(world, controller),
                 states,
                 ControllerRules.recipeRules(world, view),
+                ControllerRules.networkTags(world, view),
                 null,
                 world);
         }
@@ -545,18 +548,19 @@ public final class ControllerJoin {
 
         private final NetworkPlanner network;
         private final RecipeSource recipes;
+        private final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
 
-        Planner(NetworkPlanner network, RecipeSource recipes) {
+        Planner(NetworkPlanner network, RecipeSource recipes, io.github.miguelsilvaporto.sccport.tag.NetworkTags tags) {
             this.network = network;
             this.recipes = recipes;
+            this.tags = tags;
         }
 
         RecipeSource source() {
             return network == null ? recipes : network.source();
         }
 
-        CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, FluidStore fluids,
-            RecipeRules rules) {
+        CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, FluidStore fluids, RecipeRules rules) {
             if (network != null) {
                 return network.plan(
                     target,
@@ -579,7 +583,10 @@ public final class ControllerJoin {
                 Collections.<ItemKey>emptySet(),
                 Collections.<String>emptySet(),
                 RecipeChoices.NONE,
-                rules);
+                PlanEnvironment.DEFAULT,
+                rules,
+                tags,
+                null);
         }
     }
 
@@ -593,18 +600,21 @@ public final class ControllerJoin {
         private final HomelessSink homeless;
         private final OrderStates states;
         private final RecipeRules rules;
+        private final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
         private final OrderWorker worker;
         private final World world;
         private Planner planner;
 
         JoinAutocrafting(ItemStore items, RecipeSource source, FluidStore fluids, HomelessSink homeless,
-            OrderStates states, RecipeRules rules, OrderWorker worker, World world) {
+            OrderStates states, RecipeRules rules, io.github.miguelsilvaporto.sccport.tag.NetworkTags tags,
+            OrderWorker worker, World world) {
             this.items = items;
             this.source = source;
             this.fluids = fluids == null ? FluidStore.empty() : fluids;
             this.homeless = homeless;
             this.states = states == null ? new OrderStates() : states;
             this.rules = rules == null ? RecipeRules.EMPTY : rules;
+            this.tags = tags;
             this.worker = worker;
             this.world = world;
         }
@@ -614,7 +624,7 @@ public final class ControllerJoin {
             if (planner == null) {
                 NetworkPlanner network = items instanceof NetworkView ? NetworkPlanner.of(world, (NetworkView) items)
                     : null;
-                planner = new Planner(network, source);
+                planner = new Planner(network, source, tags);
             }
             return planner;
         }
@@ -828,8 +838,8 @@ public final class ControllerJoin {
                 states.finishStale(item, token);
                 return;
             }
-            if (items instanceof NetworkView
-                && io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting.lacksCrafter((NetworkView) items, plan)) {
+            if (items instanceof NetworkView && io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting
+                .lacksCrafter((NetworkView) items, plan)) {
                 states.finishFailed(item, token);
                 return;
             }

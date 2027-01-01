@@ -121,6 +121,12 @@ public final class RequesterOrders {
 
     public static PlannedOrder planOrder(ItemStack target, int amount, Map<ItemKey, Long> stock, RecipeSource source,
         FluidStore fluids, RecipeChoices choices, int batchSize, RecipeRules rules) {
+        return planOrder(target, amount, stock, source, fluids, choices, batchSize, rules, null);
+    }
+
+    public static PlannedOrder planOrder(ItemStack target, int amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluids, RecipeChoices choices, int batchSize, RecipeRules rules,
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags) {
         CraftPlan plan = OrderPlanning.planCraft(
             target,
             amount,
@@ -130,8 +136,12 @@ public final class RequesterOrders {
             FluidOption.AUTO,
             Collections.<ItemKey, Long>emptyMap(),
             Collections.<ItemKey>emptySet(),
-            choices,
-            rules);
+            Collections.<String>emptySet(),
+            choices == null ? io.github.miguelsilvaporto.sccport.craft.RecipeChoices.NONE : choices,
+            io.github.miguelsilvaporto.sccport.craft.PlanEnvironment.DEFAULT,
+            rules == null ? io.github.miguelsilvaporto.sccport.craft.RecipeRules.EMPTY : rules,
+            tags,
+            null);
         int ordered = amount;
         if (plan != null && !plan.isPossible() && plan.hasMissing() && amount > 1) {
             OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
@@ -144,7 +154,8 @@ public final class RequesterOrders {
                 Collections.<ItemKey>emptySet(),
                 Collections.<String>emptySet(),
                 choices,
-                rules);
+                rules,
+                tags);
             int partial = Math.min(partialAmount(max.getMaxAmount(), batchSize), amount);
             if (partial > 0 && partial < amount) {
                 CraftPlan retry = OrderPlanning.planCraft(
@@ -156,8 +167,12 @@ public final class RequesterOrders {
                     FluidOption.AUTO,
                     Collections.<ItemKey, Long>emptyMap(),
                     Collections.<ItemKey>emptySet(),
-                    choices,
-                    rules);
+                    Collections.<String>emptySet(),
+                    choices == null ? io.github.miguelsilvaporto.sccport.craft.RecipeChoices.NONE : choices,
+                    io.github.miguelsilvaporto.sccport.craft.PlanEnvironment.DEFAULT,
+                    rules == null ? io.github.miguelsilvaporto.sccport.craft.RecipeRules.EMPTY : rules,
+                    tags,
+                    null);
                 if (retry != null && retry.isPossible()) {
                     plan = retry;
                     ordered = partial;
@@ -374,6 +389,7 @@ public final class RequesterOrders {
         final RecipeChoices choices = OrderChoices.choicesFor(world, tile.owner());
         final int batch = row.batchSize();
         final RecipeRules rules = ControllerRules.recipeRules(world, view);
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags = ControllerRules.networkTags(world, view);
         final int token = ++row.requestId;
         row.inFlight = true;
         row.waiting = 600;
@@ -385,7 +401,7 @@ public final class RequesterOrders {
 
             @Override
             public PlannedOrder run() {
-                return planOrder(key.toStack(1), amount, stock, source, fluids, choices, batch, rules);
+                return planOrder(key.toStack(1), amount, stock, source, fluids, choices, batch, rules, tags);
             }
         }, new OrderWorker.Done<PlannedOrder>() {
 

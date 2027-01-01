@@ -33,7 +33,8 @@ import io.github.miguelsilvaporto.sccport.window.client.FittedDraw;
  * lock, void mode, drain and energy warning are intentionally not present. Adapted from Super
  * Cool Calculator 1.7.3 (MIT, XxRonaldxX), StorageConnectorScreen.
  */
-public class GuiConnector extends GuiContainer implements io.github.miguelsilvaporto.sccport.terminal.client.SizedWindow {
+public class GuiConnector extends GuiContainer
+    implements io.github.miguelsilvaporto.sccport.terminal.client.SizedWindow {
 
     private final io.github.miguelsilvaporto.sccport.terminal.client.SizeGrip sizeGrip = new io.github.miguelsilvaporto.sccport.terminal.client.SizeGrip();
 
@@ -564,8 +565,7 @@ public class GuiConnector extends GuiContainer implements io.github.miguelsilvap
                     // Nobody has what was typed: the slot is in use all the same and must not look empty.
                     fontRendererObj.drawString("?", x + 4, y + 5, 0xFFFF5555);
                 } else {
-                    itemRender
-                        .renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), icon, x + 1, y + 1);
+                    itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), icon, x + 1, y + 1);
                 }
                 String tag = ItemFilter.tagOf(entry);
                 if (tag != null) {
@@ -834,7 +834,8 @@ public class GuiConnector extends GuiContainer implements io.github.miguelsilvap
                         setEntry(slot, entry);
                     }
                 } else {
-                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick.open(this, stack -> setEntry(slot, ItemFilter.chosenEntry(stack)));
+                    io.github.miguelsilvaporto.sccport.logic.client.ItemPick
+                        .open(this, stack -> setEntry(slot, ItemFilter.chosenEntry(stack)));
                 }
             }
             return;

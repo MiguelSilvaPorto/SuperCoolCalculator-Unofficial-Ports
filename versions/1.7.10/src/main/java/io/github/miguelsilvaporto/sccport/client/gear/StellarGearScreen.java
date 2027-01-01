@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.client.gear;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -11,13 +10,13 @@ import net.minecraft.util.StatCollector;
 
 import org.lwjgl.opengl.GL11;
 
-import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.client.SccButton;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
 import io.github.miguelsilvaporto.sccport.gear.GearNetwork;
 import io.github.miguelsilvaporto.sccport.gear.GearScreens;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 
 /**
  * Stellar Gear settings window, adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),

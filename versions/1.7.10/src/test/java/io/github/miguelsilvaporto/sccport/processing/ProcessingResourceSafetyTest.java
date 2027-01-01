@@ -451,8 +451,10 @@ class ProcessingResourceSafetyTest {
         ProcessingTestSupport.TestFluidStore adjacentTank = new ProcessingTestSupport.TestFluidStore();
         engine.flushPendingFluidsTo(adjacentTank);
 
-        assertTrue(engine.pendingFluidItems()
-            .isEmpty(), "pending fluid must not stay lost in the engine");
+        assertTrue(
+            engine.pendingFluidItems()
+                .isEmpty(),
+            "pending fluid must not stay lost in the engine");
         assertEquals(600L, adjacentTank.getAmount(steamKey), "all fluid must end up in the adjacent tank");
         assertEquals(0L, store.getAmount(steamKey), "the full network store must not receive a duplicate");
     }

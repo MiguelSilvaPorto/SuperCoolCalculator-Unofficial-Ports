@@ -71,6 +71,11 @@ public final class TransferOrders {
             return RecipeRules.EMPTY;
         }
 
+        /** Network tag rules for automatic use; null when the network has none. */
+        default io.github.miguelsilvaporto.sccport.tag.NetworkTags networkTags() {
+            return null;
+        }
+
         /**
          * Leaves table work to a Calculation Crafter. Null when the plan is carried out by {@link #execute} instead;
          * otherwise it says whether the order is still being worked on, or was refused from the start.
@@ -211,6 +216,7 @@ public final class TransferOrders {
         final FluidStore fluids;
         final RecipeChoices choices;
         final RecipeRules rules;
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
         try {
             Map<ItemKey, Long> live = backend.stockSnapshot();
             stock = live == null ? Collections.<ItemKey, Long>emptyMap() : new LinkedHashMap<ItemKey, Long>(live);
@@ -220,6 +226,7 @@ public final class TransferOrders {
             choices = backendChoices == null ? RecipeChoices.NONE : backendChoices;
             RecipeRules backendRules = backend.recipeRules();
             rules = backendRules == null ? RecipeRules.EMPTY : backendRules;
+            tags = backend.networkTags();
         } catch (Throwable failure) {
             markFailure(key, now);
             if (!quiet) {
@@ -268,8 +275,12 @@ public final class TransferOrders {
                     FluidOption.AUTO,
                     Collections.<ItemKey, Long>emptyMap(),
                     Collections.<ItemKey>emptySet(),
-                    choices,
-                    rules);
+                    Collections.<String>emptySet(),
+                    choices == null ? io.github.miguelsilvaporto.sccport.craft.RecipeChoices.NONE : choices,
+                    io.github.miguelsilvaporto.sccport.craft.PlanEnvironment.DEFAULT,
+                    rules == null ? io.github.miguelsilvaporto.sccport.craft.RecipeRules.EMPTY : rules,
+                    tags,
+                    null);
             }
         }, new OrderWorker.Done<CraftPlan>() {
 
@@ -423,8 +434,7 @@ public final class TransferOrders {
         while (iterator.hasNext()) {
             Entry entry = iterator.next()
                 .getValue();
-            if (!entry.inFlight && entry.waitUntil <= now
-                && (entry.working == null || !entry.working.getAsBoolean())) {
+            if (!entry.inFlight && entry.waitUntil <= now && (entry.working == null || !entry.working.getAsBoolean())) {
                 iterator.remove();
             }
         }

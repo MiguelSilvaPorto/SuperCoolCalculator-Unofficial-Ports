@@ -16,11 +16,11 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import io.github.miguelsilvaporto.sccport.forge.StarForgeTarget;
-import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.forge.StarForgeTarget;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Available machines of one network and the recipes/tools they provide. */
 public final class NetworkMachines {
@@ -217,13 +217,13 @@ public final class NetworkMachines {
         if (calculatorX == machineX && calculatorY == machineY && calculatorZ == machineZ) {
             // A forge that took the order itself, also when a calculator was put at it since.
             TileEntity tile = world.getTileEntity(machineX, machineY, machineZ);
-            return tile instanceof io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge && StarForgeTarget
-                .ownId((io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge) tile)
-                .equals(machineId)
-                    ? new StarForgeTarget(
-                        (io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge) tile,
-                        machineId)
-                    : null;
+            return tile instanceof io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge
+                && StarForgeTarget.ownId((io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge) tile)
+                    .equals(machineId)
+                        ? new StarForgeTarget(
+                            (io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge) tile,
+                            machineId)
+                        : null;
         }
         for (final ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             if (calculatorX + side.offsetX != machineX || calculatorY + side.offsetY != machineY

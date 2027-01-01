@@ -36,7 +36,6 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
 import appeng.api.util.DimensionalCoord;
 import io.github.miguelsilvaporto.sccport.fluid.FluidSide;
-
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
 
 /** Only loaded when Applied Energistics 2 is installed. */
@@ -59,8 +58,8 @@ public final class Ae2Compat {
     public static boolean isNetworkBlock(TileEntity tile) {
         return tile instanceof IGridHost && !(tile instanceof TileEntityNetworkAntenna)
             && !MACHINES.contains(
-            tile.getClass()
-                .getName());
+                tile.getClass()
+                    .getName());
     }
 
     /** Takes items for an ME network, so not from an ME network. */

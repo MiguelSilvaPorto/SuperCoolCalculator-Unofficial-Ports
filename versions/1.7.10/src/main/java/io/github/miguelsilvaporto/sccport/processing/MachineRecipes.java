@@ -83,24 +83,25 @@ public final class MachineRecipes {
         if (output == null && fluidOutputs.isEmpty()) {
             return null;
         }
-        return CraftRecipe.machine(
-            output,
-            machineType,
-            tools,
-            ingredients,
-            fluids,
-            fluidOutputs,
-            recipe.circuit() == null ? null
-                : recipe.circuit()
-                    .toStack(1),
-            recipe.specialItem() == null ? null
-                : recipe.specialItem()
-                    .toStack(1),
-            recipe.circuitGhostable(),
-            recipe.gtEut(),
-            recipe.gtDuration(),
-            extraOutputs,
-            fluidOutputChances)
+        return CraftRecipe
+            .machine(
+                output,
+                machineType,
+                tools,
+                ingredients,
+                fluids,
+                fluidOutputs,
+                recipe.circuit() == null ? null
+                    : recipe.circuit()
+                        .toStack(1),
+                recipe.specialItem() == null ? null
+                    : recipe.specialItem()
+                        .toStack(1),
+                recipe.circuitGhostable(),
+                recipe.gtEut(),
+                recipe.gtDuration(),
+                extraOutputs,
+                fluidOutputChances)
             .withFlow(recipe.flow());
     }
 

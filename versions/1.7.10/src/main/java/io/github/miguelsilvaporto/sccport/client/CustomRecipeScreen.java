@@ -617,19 +617,28 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
         ItemStack carried = mc.thePlayer.inventory.getItemStack();
         if (carried == null) {
             mc.displayGuiScreen(
-                new io.github.miguelsilvaporto.sccport.logic.client.LogicItemPickerScreen(this, field >= 120, picked -> {
-                    if (field >= 120) {
-                        if (picked.isFluid() && draft.putFluid(field - 120, FluidKey.of(picked.fluid().getFluid(), null), 1000)) {
-                            dirty = true;
-                            feedback = tr("scc_processing.gui.custom.unsaved");
+                new io.github.miguelsilvaporto.sccport.logic.client.LogicItemPickerScreen(
+                    this,
+                    field >= 120,
+                    picked -> {
+                        if (field >= 120) {
+                            if (picked.isFluid() && draft.putFluid(
+                                field - 120,
+                                FluidKey.of(
+                                    picked.fluid()
+                                        .getFluid(),
+                                    null),
+                                1000)) {
+                                dirty = true;
+                                feedback = tr("scc_processing.gui.custom.unsaved");
+                            }
+                        } else if (picked.item() != null) {
+                            putStack(
+                                field,
+                                picked.item()
+                                    .toStack(1));
                         }
-                    } else if (picked.item() != null) {
-                        putStack(
-                            field,
-                            picked.item()
-                                .toStack(1));
-                    }
-                }));
+                    }));
             return;
         }
         if (field >= 120) {

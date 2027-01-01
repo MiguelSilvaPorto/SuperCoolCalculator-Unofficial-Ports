@@ -591,6 +591,7 @@ public final class OrderServer {
         final NetworkMachines.Info machines;
         final NetworkView network;
         final RecipeRules rules;
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
         try {
             network = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
             network.keepFresh(player);
@@ -602,6 +603,7 @@ public final class OrderServer {
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
             rules = ControllerRules.recipeRules(world, network);
+            tags = ControllerRules.networkTags(world, network);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Could not list storage for order plan", e);
             sendPlan(
@@ -651,6 +653,7 @@ public final class OrderServer {
                                 choices,
                                 environment,
                                 rules,
+                                tags,
                                 search::isCancelled);
                             answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
                         } else {
@@ -668,6 +671,7 @@ public final class OrderServer {
                                 choices,
                                 environment,
                                 rules,
+                                tags,
                                 search::isCancelled);
                         }
                         if (!crafter && answer.isPossible() && answer.hasTableStep()) {
@@ -786,6 +790,7 @@ public final class OrderServer {
         final NetworkMachines.Info machines;
         final NetworkView network;
         final RecipeRules rules;
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
         final NetworkView snapshotView;
         try {
             network = NetworkCache.view(world, x, y, z);
@@ -800,6 +805,7 @@ public final class OrderServer {
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
             rules = ControllerRules.recipeRules(world, network);
+            tags = ControllerRules.networkTags(world, network);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Could not list storage for order", e);
             deliverResult(player, OrderResultData.executionFailed(targetKey, amount), sink);
@@ -831,6 +837,7 @@ public final class OrderServer {
                     pruned.kept,
                     environment,
                     rules,
+                    tags,
                     null);
                 return new OrderTask(planned, pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
             }
@@ -1092,14 +1099,16 @@ public final class OrderServer {
         final NetworkMachines.Info machines;
         final PlanEnvironment environment;
         final RecipeRules rules;
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
 
         NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines,
-            PlanEnvironment environment, RecipeRules rules) {
+            PlanEnvironment environment, RecipeRules rules, io.github.miguelsilvaporto.sccport.tag.NetworkTags tags) {
             this.environment = environment;
             this.stock = stock;
             this.fluids = fluids;
             this.machines = machines;
             this.rules = rules;
+            this.tags = tags;
         }
     }
 
@@ -1137,6 +1146,7 @@ public final class OrderServer {
             RecipeChoices.NONE,
             snap.environment,
             snap.rules,
+            snap.tags,
             null);
         if (plan == null || !plan.isPossible() || !hasMachineStep(plan)) {
             return false;
@@ -1152,7 +1162,8 @@ public final class OrderServer {
         NetworkMachines.Info machines = NetworkMachines.scan(world, network);
         PlanEnvironment environment = planEnvironment(world, network, machines);
         RecipeRules rules = ControllerRules.recipeRules(world, network);
-        return new NetworkSnapshot(stock, fluids, machines, environment, rules);
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags = ControllerRules.networkTags(world, network);
+        return new NetworkSnapshot(stock, fluids, machines, environment, rules, tags);
     }
 
     /** Server thread handler for tree, recipe page, ingredient option and fixed choice requests. */
@@ -1291,7 +1302,8 @@ public final class OrderServer {
                         snap.machines.selectableCircuitTypes(),
                         pruned.kept,
                         snap.environment,
-                        snap.rules);
+                        snap.rules,
+                        snap.tags);
                     return new TreeTask(treeBytes(tree), pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Craft tree failed", e);
@@ -1574,7 +1586,8 @@ public final class OrderServer {
                         snap.machines.selectableCircuitTypes(),
                         updated,
                         snap.environment,
-                        snap.rules);
+                        snap.rules,
+                        snap.tags);
                     return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Fixed recipe request failed", e);
@@ -1709,7 +1722,8 @@ public final class OrderServer {
                         snap.machines.selectableCircuitTypes(),
                         updated,
                         snap.environment,
-                        snap.rules);
+                        snap.rules,
+                        snap.tags);
                     return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Fixed ingredient request failed", e);

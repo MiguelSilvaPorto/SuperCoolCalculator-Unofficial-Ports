@@ -321,6 +321,7 @@ public class SccPort {
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, new GuiHandler());
         ModNetwork.init();
         SecurityNetwork.init();
+        io.github.miguelsilvaporto.sccport.tag.TagNetwork.init();
         OrderNetwork.init();
         OrderBookNetwork.init();
         TransferCalculatorNetwork.init();

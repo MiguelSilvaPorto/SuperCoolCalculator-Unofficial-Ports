@@ -39,6 +39,15 @@ impossible, the difference is written down.
 
 Not ported in 1.7.10: meteorites and meteor showers.
 
+**Own addition of this port (not in SCC 1.7.3):** network tags (made from scratch).
+
+- The player can open Security Terminal -> Tags and create/remove/rename tags, set a rule (none/allow/never/keep N pieces/keep N tool uses/keep N% tool durability), add text entries (`+mod:id`, `+ore:name`, `+search:text`, `-...`), reorder (up/down/drag handle), save, export/import text, and load the default mod tag set.
+- Tags belong to the network (saved on controller) and the server checks Security Terminal management permission before changes; lengths/counts are limited.
+- The Storage Terminal shows collapsible tag headings (arrow/icon/name/line); click toggles collapse and the state is remembered per player. Item tooltip shows the rule that counts and tags that lost.
+- Tags with no rule are passed over; first matching tag in priority order with a rule decides automatic use. Tool wear is counted in uses across tools of the same kind; not enough allowed uses fails before taking anything.
+
+Not done: icon/colour picker in the editor; in-game 20k-item performance measurement (a unit-level measurement exists, see report).
+
 **Not planned:** integrations with mods that only exist in newer Minecraft versions.
 
 Versions newer than 1.7.3 are not followed: the original author asked ports to stay at 1.7.3 or older. This changes only if

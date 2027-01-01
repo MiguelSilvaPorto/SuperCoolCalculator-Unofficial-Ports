@@ -1512,10 +1512,9 @@ public final class ControllerConfig {
             "wormholeRemoteCost", "wormholeRemoteCooldown", "wormholeRemoteOpen", "wormholeRemoteShared",
             "wormholePreview", "wormholeBlockedDimensions", "cradleSpeed", "cradleRange", "cradleHoleMerges",
             "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast", "factoryLog", "ae2Provider", "meteors",
-            "meteorChance",
-            "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors", "littleStarLightBlocks",
-            "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost", "orbitMagicResistPerStrength",
-            "orbitMagicResistCap", "orbitVisualsEnabled" };
+            "meteorChance", "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors",
+            "littleStarLightBlocks", "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost",
+            "orbitMagicResistPerStrength", "orbitMagicResistCap", "orbitVisualsEnabled" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {

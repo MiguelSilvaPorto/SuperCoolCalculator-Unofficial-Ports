@@ -13,7 +13,7 @@ import net.minecraftforge.oredict.OreDictionary;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Tool and ingredient matching helpers. Tool wear is always obtained from the item itself. */
-final class ToolLogic {
+public final class ToolLogic {
 
     /** How many container requests we try before declaring the wear impossible to compare. */
     static final int MAX_WEAR_COMPARE_USES = 100000;
@@ -115,7 +115,7 @@ final class ToolLogic {
     }
 
     /** Asks the item once for its container item, on a copy, and returns a normalized copy or null. */
-    static ItemStack containerItem(ItemStack stack) {
+    public static ItemStack containerItem(ItemStack stack) {
         if (!isValid(stack)) {
             return null;
         }
@@ -135,7 +135,7 @@ final class ToolLogic {
      * Key of a tool without its wear, keeping material NBT and the tool type. Used to name a
      * tool once in a plan even when its wear changed between steps.
      */
-    static ItemKey normalizedToolKey(ItemStack stack, ToolKind kind) {
+    public static ItemKey normalizedToolKey(ItemStack stack, ToolKind kind) {
         if (!isValid(stack)) {
             return null;
         }
@@ -162,11 +162,15 @@ final class ToolLogic {
             NBTTagCompound stats = (NBTTagCompound) copy.getCompoundTag("GT.ToolStats")
                 .copy();
             stats.removeTag("Damage");
-            copy.setTag("GT.ToolStats", stats);
+            if (stats.hasNoTags()) {
+                copy.removeTag("GT.ToolStats");
+            } else {
+                copy.setTag("GT.ToolStats", stats);
+            }
         }
         copy.removeTag("wear");
         copy.removeTag("Damage");
-        return copy;
+        return copy.hasNoTags() ? null : copy;
     }
 
     /** Material named by a tool's own NBT, or null when it does not name one. */
@@ -195,7 +199,7 @@ final class ToolLogic {
         return null;
     }
 
-    static boolean isToolStack(ItemStack stack) {
+    public static boolean isToolStack(ItemStack stack) {
         if (!isValid(stack) || isFluidContainer(stack)) {
             return false;
         }
@@ -216,7 +220,7 @@ final class ToolLogic {
      * Describes a concrete stack that is known to be held by a player or produced by a
      * recipe. A container callback returning nothing is then a real one-use tool.
      */
-    static ToolKind describeKnown(ItemStack template) {
+    public static ToolKind describeKnown(ItemStack template) {
         return describe(template, true);
     }
 
@@ -290,7 +294,7 @@ final class ToolLogic {
     }
 
     /** Calls the item once on a copy for one use and returns the next state, or null when broken. */
-    static ItemStack useTool(ItemStack current, ToolKind kind) {
+    public static ItemStack useTool(ItemStack current, ToolKind kind) {
         if (!isValid(current) || current.getItem() != kind.getItem()) {
             return null;
         }
@@ -308,7 +312,7 @@ final class ToolLogic {
      * Simulates uses until the tool breaks. Returns the number of uses including the breaking use,
      * or -1 when the wear cannot be compared within the probe limit.
      */
-    static long remainingUses(ItemStack stack, ToolKind kind) {
+    public static long remainingUses(ItemStack stack, ToolKind kind) {
         if (kind == null) {
             return -1L;
         }

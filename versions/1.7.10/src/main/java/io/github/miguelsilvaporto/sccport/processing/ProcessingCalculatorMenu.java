@@ -101,7 +101,8 @@ public final class ProcessingCalculatorMenu extends SccContainer {
     @Override
     public ItemStack transferStackInSlot(EntityPlayer player, int index) {
         // Shift-click puts a module in, as in the original; only the server moves it.
-        TileEntityProcessingCalculator tile = world == null || world.isRemote || index < 0
+        TileEntityProcessingCalculator tile = world == null || world.isRemote
+            || index < 0
             || index >= inventorySlots.size() ? null : tile();
         Slot slot = tile == null ? null : (Slot) inventorySlots.get(index);
         if (slot != null && slot.getHasStack() && ProcessingModules.installFrom(player, tile, slot.getStack())) {

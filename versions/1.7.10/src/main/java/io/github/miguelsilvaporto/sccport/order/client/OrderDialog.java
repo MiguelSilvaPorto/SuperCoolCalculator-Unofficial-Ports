@@ -373,7 +373,7 @@ public final class OrderDialog {
         if (plan.getKind() != OrderPlanData.Kind.PLAN) {
             String key = plan.getReasonKey();
             if (key != null) {
-                fitted.text(I18n.format(key), x + 8, top, width - 16, SccGui.BAD);
+                fitted.text(translateTagRule(key), x + 8, top, width - 16, SccGui.BAD);
             }
             return;
         }
@@ -504,6 +504,32 @@ public final class OrderDialog {
                 .append(OrderPlanData.fluidName(step.getOutputFluid()));
         }
         return all.toString();
+    }
+
+    private static String translateTagRule(String key) {
+        if (key == null) {
+            return "";
+        }
+        int idx = key.indexOf(": ");
+        if (idx < 0) {
+            return I18n.format(key);
+        }
+        String name = key.substring(0, idx);
+        String rule = key.substring(idx + 2)
+            .trim();
+        if (rule.startsWith("scc.tag.rule.keep_items:")) {
+            String n = rule.substring("scc.tag.rule.keep_items:".length());
+            return name + ": " + I18n.format("scc.tag.rule.keep_items", n);
+        }
+        if (rule.startsWith("scc.tag.rule.keep_tool_uses:")) {
+            String n = rule.substring("scc.tag.rule.keep_tool_uses:".length());
+            return name + ": " + I18n.format("scc.tag.rule.keep_tool_uses", n);
+        }
+        if (rule.startsWith("scc.tag.rule.keep_tool_percent:")) {
+            String n = rule.substring("scc.tag.rule.keep_tool_percent:".length());
+            return name + ": " + I18n.format("scc.tag.rule.keep_tool_percent", n);
+        }
+        return name + ": " + I18n.format(rule);
     }
 
     private static String describeTools(OrderPlanData plan) {

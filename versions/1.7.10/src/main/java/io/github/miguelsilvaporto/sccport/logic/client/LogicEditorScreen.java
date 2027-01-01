@@ -44,7 +44,6 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.logic.LogicEditPayload;
 import io.github.miguelsilvaporto.sccport.logic.LogicItemKey;
 import io.github.miguelsilvaporto.sccport.logic.LogicLibrary;
@@ -56,6 +55,7 @@ import io.github.miguelsilvaporto.sccport.logic.LogicTemplates;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
 
 /** Full-screen node editor of the Logic Calculator. */

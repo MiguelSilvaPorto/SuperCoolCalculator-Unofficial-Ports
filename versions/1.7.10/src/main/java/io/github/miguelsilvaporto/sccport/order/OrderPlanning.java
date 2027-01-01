@@ -384,6 +384,28 @@ public final class OrderPlanning {
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules,
         BooleanSupplier cancellation) {
+        return planCraft(
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            environment,
+            rules,
+            null,
+            cancellation);
+    }
+
+    /** Full plan with environment, network recipe rules, tag rules and cancellation. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules,
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags, BooleanSupplier cancellation) {
         if (target == null) {
             throw new IllegalArgumentException("target");
         }
@@ -403,6 +425,7 @@ public final class OrderPlanning {
             choices == null ? RecipeChoices.NONE : choices,
             environment,
             rules == null ? RecipeRules.EMPTY : rules,
+            tags,
             cancellation);
     }
 
@@ -432,6 +455,28 @@ public final class OrderPlanning {
         FluidStore liveFluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules,
         BooleanSupplier cancellation) {
+        return planFluid(
+            fluid,
+            amount,
+            liveStock,
+            source,
+            liveFluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            environment,
+            rules,
+            null,
+            cancellation);
+    }
+
+    /** Plans a new fluid amount obeying the network's recipe rules and tag rules. */
+    public static CraftPlan planFluid(FluidKey fluid, long amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore liveFluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules,
+        io.github.miguelsilvaporto.sccport.tag.NetworkTags tags, BooleanSupplier cancellation) {
         if (fluid == null) {
             throw new IllegalArgumentException("fluid");
         }
@@ -451,6 +496,7 @@ public final class OrderPlanning {
             choices == null ? RecipeChoices.NONE : choices,
             environment,
             rules == null ? RecipeRules.EMPTY : rules,
+            tags,
             cancellation);
     }
 
@@ -793,6 +839,29 @@ public final class OrderPlanning {
         RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment,
         RecipeRules rules, BooleanSupplier cancellation) {
+        return planAnswer(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            environment,
+            rules,
+            null,
+            cancellation);
+    }
+
+    /** Full plan answer with free-circuit types, choices, environment, rules, tag rules and cancellation. */
+    public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment,
+        RecipeRules rules, io.github.miguelsilvaporto.sccport.tag.NetworkTags tags, BooleanSupplier cancellation) {
         ItemKey targetKey = target == null ? null : ItemKey.of(target);
         Map<ItemKey, Long> live = liveStock == null ? Collections.<ItemKey, Long>emptyMap() : liveStock;
         if (target == null || targetKey == null) {
@@ -814,6 +883,7 @@ public final class OrderPlanning {
             safeChoices,
             environment,
             rules == null ? RecipeRules.EMPTY : rules,
+            tags,
             cancellation);
         boolean pinned = plan != null && !plan.isPossible()
             && (safeChoices.hasChoices() || rules != null && !rules.isEmpty());

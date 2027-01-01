@@ -12,10 +12,9 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 
-import io.github.miguelsilvaporto.sccport.wireless.WirelessRange;
-
 import cpw.mods.fml.common.Loader;
 import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.wireless.WirelessRange;
 
 /** Network Antenna: wireless terminal range and upgrade state. */
 public class TileEntityNetworkAntenna extends TileEntity {

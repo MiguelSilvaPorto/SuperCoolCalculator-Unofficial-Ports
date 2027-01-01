@@ -26,7 +26,6 @@ import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.order.OrderBook;
 import io.github.miguelsilvaporto.sccport.order.OrderBookPayload;
 import io.github.miguelsilvaporto.sccport.order.StockWatch;
@@ -35,6 +34,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.WindowFade;
 import io.github.miguelsilvaporto.sccport.window.TextFit;
 

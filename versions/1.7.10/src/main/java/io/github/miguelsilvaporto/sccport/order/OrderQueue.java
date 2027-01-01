@@ -793,6 +793,7 @@ public final class OrderQueue {
             NetworkMachines.Info machines = NetworkMachines.scan(world, view);
             FluidStore fluids = NetworkFluidStore.snapshot(new NetworkFluids(view));
             RecipeRules rules = ControllerRules.recipeRules(world, view);
+            io.github.miguelsilvaporto.sccport.tag.NetworkTags tags = ControllerRules.networkTags(world, view);
             RecipeChoices choices = choices(world, entry);
             RecipeSource source = machines.source(preparer);
             ItemStack target = entry.target.toStack(1);
@@ -807,7 +808,10 @@ public final class OrderQueue {
                 machines.heldTools(),
                 machines.selectableCircuitTypes(),
                 choices,
-                rules);
+                io.github.miguelsilvaporto.sccport.craft.PlanEnvironment.DEFAULT,
+                rules,
+                tags,
+                null);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Could not plan queued order " + entry.id, e);
             return null;

@@ -223,6 +223,83 @@ class CraftToolTest {
 
     @ParameterizedTest
     @MethodSource("variants")
+    void severalWornToolsAreCountedTogetherAndUsedMostWornFirst(ToolVariant variant) {
+        int maxUses = 20;
+        Item tool = variant.newTool(maxUses);
+        Item base = TestItems.item();
+        Item out = TestItems.item();
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(recipe(stack(out, 1), stack(base, 1), variant.fresh(tool)));
+
+        // Most worn has 3 uses left, next has 5. Need 4: use 3 from the worn one (it breaks),
+        // then 1 from the next. The freshest tool must stay untouched.
+        ItemStack worn3 = variant.withRemaining(tool, maxUses, 3);
+        ItemStack worn5 = variant.withRemaining(tool, maxUses, 5);
+        ItemStack fresh = variant.fresh(tool);
+        CraftPlan plan = CraftPlanner.plan(stack(out, 1), 4L, stock(worn3, worn5, fresh, stack(base, 4)), source);
+        assertTrue(plan.isPossible(), String.valueOf(plan.getProblem()) + " " + plan.getProblemMessage());
+        ToolSummary summary = plan.getTools()
+            .get(0);
+        assertEquals(4L, summary.getUsesNeeded());
+        assertEquals(2L, summary.getToolsTaken());
+        assertEquals(0L, summary.getToolsCrafted());
+        assertEquals(1L, summary.getToolsBroken());
+        assertEquals(1L, summary.getToolsReturned());
+        assertCount(plan.getItemsTaken(), worn3, 1L);
+        assertCount(plan.getItemsTaken(), worn5, 1L);
+        assertCount(plan.getItemsTaken(), fresh, 0L);
+        ItemStack worn5after = variant.withRemaining(tool, maxUses, 4);
+        assertCount(plan.getItemsLeft(), worn5after, 1L);
+
+        TestInventory inventory = new TestInventory(10);
+        inventory.put(0, worn3.copy());
+        inventory.put(1, worn5.copy());
+        inventory.put(2, fresh.copy());
+        inventory.put(3, stack(base, 4));
+        ExecutionResult result = CraftExecutor.execute(plan, inventories(inventory));
+        assertTrue(result.isSuccess(), result.getReason());
+        Map<ItemKey, Long> after = contents(inventory);
+        assertCount(after, fresh, 1L);
+        assertCount(after, worn5after, 1L);
+        assertEquals(2L, totalToolItems(after, tool));
+        assertCount(after, stack(out, 1), 4L);
+    }
+
+    @ParameterizedTest
+    @MethodSource("variants")
+    void notEnoughToolUsesTogetherFailsBeforeAnythingIsTaken(ToolVariant variant) {
+        int maxUses = 20;
+        Item tool = variant.newTool(maxUses);
+        Item base = TestItems.item();
+        Item out = TestItems.item();
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(recipe(stack(out, 1), stack(base, 1), variant.fresh(tool)));
+
+        // 3 + 2 = 5 uses total, but 6 are needed. No recipe makes the tool.
+        ItemStack worn3 = variant.withRemaining(tool, maxUses, 3);
+        ItemStack worn2 = variant.withRemaining(tool, maxUses, 2);
+        CraftPlan plan = CraftPlanner.plan(stack(out, 1), 6L, stock(worn3, worn2, stack(base, 6)), source);
+        assertFalse(plan.isPossible(), "plan must fail when total tool uses are not enough");
+        assertTrue(
+            plan.hasMissing() || plan.getProblem() != PlanProblem.NONE,
+            "plan must explain why: " + plan.getProblem() + " " + plan.getProblemMessage());
+
+        // Nothing taken: executing an impossible plan is refused.
+        TestInventory inventory = new TestInventory(10);
+        inventory.put(0, worn3.copy());
+        inventory.put(1, worn2.copy());
+        inventory.put(2, stack(base, 6));
+        ExecutionResult result = CraftExecutor.execute(plan, inventories(inventory));
+        assertFalse(result.isSuccess());
+        Map<ItemKey, Long> after = contents(inventory);
+        assertCount(after, worn3, 1L);
+        assertCount(after, worn2, 1L);
+        assertCount(after, stack(base, 1), 6L);
+        assertCount(after, stack(out, 1), 0L);
+    }
+
+    @ParameterizedTest
+    @MethodSource("variants")
     void toolBreaksInTheMiddleAndExactlyOneNewToolIsCrafted(ToolVariant variant) {
         int maxUses = 10;
         Item tool = variant.newTool(maxUses);

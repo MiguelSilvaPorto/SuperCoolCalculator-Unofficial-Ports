@@ -48,12 +48,18 @@ public class GearWirelessEvents {
 
             @Override
             public long draw(long amount, boolean simulate) {
-                return GearNetworkEnergy.draw(world, view, amount, simulate, io.github.miguelsilvaporto.sccport.controller.PowerGroups.CHARGING);
+                return GearNetworkEnergy.draw(
+                    world,
+                    view,
+                    amount,
+                    simulate,
+                    io.github.miguelsilvaporto.sccport.controller.PowerGroups.CHARGING);
             }
 
             @Override
             public void giveBack(long amount) {
-                GearNetworkEnergy.giveBack(world, view, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.CHARGING);
+                GearNetworkEnergy
+                    .giveBack(world, view, amount, io.github.miguelsilvaporto.sccport.controller.PowerGroups.CHARGING);
             }
         });
     }

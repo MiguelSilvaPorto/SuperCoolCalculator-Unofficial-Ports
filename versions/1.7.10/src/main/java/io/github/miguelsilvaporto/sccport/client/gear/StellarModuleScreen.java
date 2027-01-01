@@ -18,7 +18,6 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.client.StarFx;
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
@@ -32,6 +31,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gear.StellarGearItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSounds;
+import io.github.miguelsilvaporto.sccport.terminal.client.SizedScreen;
 
 /**
  * Stellar Module window adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),

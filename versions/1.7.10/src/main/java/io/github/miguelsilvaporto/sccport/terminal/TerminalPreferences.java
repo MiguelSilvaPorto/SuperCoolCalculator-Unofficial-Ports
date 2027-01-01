@@ -57,6 +57,7 @@ public final class TerminalPreferences {
     private static final String KEY_WIRELESS_PICK = "wirelessPick";
     private static final String KEY_WIRELESS_PICK_ORDER = "wirelessPickOrder";
     private static final String KEY_PICK_KEEP_TOOLS = "pickKeepTools";
+    private static final String KEY_COLLAPSED_TAGS = "collapsedTags";
 
     /** Row counts the crafting terminal layout button cycles through, as in the original. */
     public static final int[] CRAFTING_ROWS = { 2, 3, 4, 5, 6, 8, 10, 12, 14, 16 };
@@ -107,6 +108,7 @@ public final class TerminalPreferences {
     private boolean wirelessPick = true;
     private boolean wirelessPickOrder = true;
     private boolean pickKeepTools = true;
+    private Set<String> collapsedTags = new LinkedHashSet<String>();
     private boolean orbitHideFromOthers;
     private String orbitOwn = "third";
     private String orbitStyle = "constellation";
@@ -460,6 +462,26 @@ public final class TerminalPreferences {
         this.pickKeepTools = pickKeepTools;
     }
 
+    /** Collapsed network-tag group names in the terminal grid, remembered per player. */
+    public Set<String> collapsedTags() {
+        return new LinkedHashSet<String>(collapsedTags);
+    }
+
+    public boolean isTagCollapsed(String name) {
+        return name != null && collapsedTags.contains(name);
+    }
+
+    public void setTagCollapsed(String name, boolean collapsed) {
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        if (collapsed) {
+            collapsedTags.add(name);
+        } else {
+            collapsedTags.remove(name);
+        }
+    }
+
     /** Next row count for the crafting terminal layout button; falls back to the smallest when it would not fit. */
     public static int nextCraftingRows(int current, int maxRows) {
         int next = CRAFTING_ROWS[0];
@@ -746,6 +768,12 @@ public final class TerminalPreferences {
         orbitSize = sanitizeOrbitSize(properties.getProperty(KEY_ORBIT_SIZE));
         orbitTrail = readBoolean(properties, KEY_ORBIT_TRAIL, true);
         littleStarGlow = readBoolean(properties, KEY_LITTLE_STAR_GLOW, true);
+        collapsedTags.clear();
+        for (String value : decodeStringTokens(properties.getProperty(KEY_COLLAPSED_TAGS))) {
+            if (value != null && !value.isEmpty()) {
+                collapsedTags.add(value);
+            }
+        }
         mutedSounds = new ArrayList<String>();
         for (String sound : splitComma(properties.getProperty(KEY_MUTED_SOUNDS))) {
             setMuted(sound, true);
@@ -811,6 +839,7 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_ORBIT_SIZE, orbitSize);
         properties.setProperty(KEY_ORBIT_TRAIL, Boolean.toString(orbitTrail));
         properties.setProperty(KEY_LITTLE_STAR_GLOW, Boolean.toString(littleStarGlow));
+        properties.setProperty(KEY_COLLAPSED_TAGS, encodeStringTokens(new ArrayList<String>(collapsedTags)));
         properties.setProperty(KEY_SEARCH_HISTORY, encodeSearchHistory());
         properties.setProperty(KEY_PINNED_ITEMS, joinList(pinnedItems));
         properties.setProperty(KEY_WINDOW_POS, encodeWindowPos());
@@ -899,11 +928,15 @@ public final class TerminalPreferences {
         windowPos = new LinkedHashMap<String, String>();
         windowPinned = new ArrayList<String>();
         windowGui = new LinkedHashMap<String, Integer>();
+        collapsedTags.clear();
     }
 
-    private String encodeSearchHistory() {
+    private static String encodeStringTokens(List<String> values) {
         StringBuilder builder = new StringBuilder();
-        for (String value : searchHistory) {
+        if (values == null) {
+            return "";
+        }
+        for (String value : values) {
             if (value == null || value.isEmpty()) {
                 continue;
             }
@@ -913,9 +946,36 @@ public final class TerminalPreferences {
             builder.append(
                 Base64.getUrlEncoder()
                     .withoutPadding()
-                    .encodeToString(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    .encodeToString(value.getBytes(StandardCharsets.UTF_8)));
         }
         return builder.toString();
+    }
+
+    private static List<String> decodeStringTokens(String raw) {
+        List<String> result = new ArrayList<String>();
+        if (raw == null) {
+            return result;
+        }
+        for (String token : raw.split(",", -1)) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                result.add(
+                    new String(
+                        Base64.getUrlDecoder()
+                            .decode(trimmed),
+                        StandardCharsets.UTF_8));
+            } catch (RuntimeException ignored) {
+                // Skip broken entries from old or hand-edited config files.
+            }
+        }
+        return result;
+    }
+
+    private String encodeSearchHistory() {
+        return encodeStringTokens(searchHistory);
     }
 
     private static List<String> decodeSearchHistory(String raw) {

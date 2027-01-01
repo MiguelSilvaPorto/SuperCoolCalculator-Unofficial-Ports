@@ -174,6 +174,8 @@ public final class AvailabilityChecker {
             machineTools,
             Collections.<String>emptySet(),
             craftableKeys,
+            RecipeRules.EMPTY,
+            null,
             budgetNanos,
             cancel,
             resolved.passCache());
@@ -183,8 +185,9 @@ public final class AvailabilityChecker {
     public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
         FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes,
         Set<ItemKey> craftableKeys, long budgetNanos, CancelCheck cancel) {
+        AvailabilityRecipes resolved = graph == null ? AvailabilityRecipes.of(AvailabilityIndex.empty()) : graph;
         return compute(
-            graph,
+            resolved,
             stock,
             fluids,
             option,
@@ -193,8 +196,10 @@ public final class AvailabilityChecker {
             freeCircuitTypes,
             craftableKeys,
             RecipeRules.EMPTY,
+            null,
             budgetNanos,
-            cancel);
+            cancel,
+            resolved.passCache());
     }
 
     /** Same pass obeying the network's recipe rules. */
@@ -212,6 +217,7 @@ public final class AvailabilityChecker {
             freeCircuitTypes,
             craftableKeys,
             rules,
+            null,
             budgetNanos,
             cancel,
             resolved.passCache());
@@ -253,6 +259,7 @@ public final class AvailabilityChecker {
             freeCircuitTypes,
             craftableKeys,
             RecipeRules.EMPTY,
+            null,
             budgetNanos,
             cancel,
             cache);
@@ -262,6 +269,26 @@ public final class AvailabilityChecker {
     public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
         FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes,
         Set<ItemKey> craftableKeys, RecipeRules rules, long budgetNanos, CancelCheck cancel, Cache cache) {
+        return compute(
+            graph,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            craftableKeys,
+            rules,
+            null,
+            budgetNanos,
+            cancel,
+            cache);
+    }
+
+    public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
+        FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes,
+        Set<ItemKey> craftableKeys, RecipeRules rules, io.github.miguelsilvaporto.sccport.tag.NetworkTags tags,
+        long budgetNanos, CancelCheck cancel, Cache cache) {
         long started = System.nanoTime();
         long deadline = deadline(started, budgetNanos);
         AvailabilityRecipes recipes = graph == null ? AvailabilityRecipes.of(AvailabilityIndex.empty()) : graph;
@@ -273,7 +300,8 @@ public final class AvailabilityChecker {
             seedStock,
             machineTools,
             freeCircuitTypes,
-            rules);
+            rules,
+            tags);
         Set<ItemKey> allowed = craftableKeys == null ? Collections.<ItemKey>emptySet() : craftableKeys;
         Cheap cheap = cheapClosure(ctx, deadline, cancel);
         long cheapDone = System.nanoTime();
@@ -539,7 +567,8 @@ public final class AvailabilityChecker {
             seedStock,
             machineTools,
             freeCircuitTypes,
-            rules);
+            rules,
+            null);
         Search search = new Search(
             ctx,
             deadlineNanos,
@@ -552,12 +581,7 @@ public final class AvailabilityChecker {
         if (verdict == Verdict.YES && (ctx.baseStockCount(key) >= amount || isTrivialPlan(ctx, key))) {
             return Verdict.YES;
         }
-        PlannerAnswer confirmed = confirmWithPlanner(
-            ctx,
-            target,
-            amount,
-            false,
-            new PassCancel(cancel, deadlineNanos));
+        PlannerAnswer confirmed = confirmWithPlanner(ctx, target, amount, false, new PassCancel(cancel, deadlineNanos));
         return confirmed == PlannerAnswer.YES ? Verdict.YES
             : confirmed == PlannerAnswer.NO ? Verdict.NO : Verdict.LIMIT;
     }
@@ -1245,6 +1269,7 @@ public final class AvailabilityChecker {
         final Set<ItemKey> machineTools;
         final Set<String> freeCircuitTypes;
         final RecipeRules rules;
+        final io.github.miguelsilvaporto.sccport.tag.NetworkTags tags;
         final String rulesSignature;
         final Map<ItemKey, Boolean> preferredAvailableCache = new HashMap<ItemKey, Boolean>();
         final Map<ItemKey, Optional<ItemKey>> containerCache = new HashMap<ItemKey, Optional<ItemKey>>();
@@ -1258,11 +1283,12 @@ public final class AvailabilityChecker {
 
         RunContext(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids, FluidOption option,
             Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes) {
-            this(graph, stock, fluids, option, seedStock, machineTools, freeCircuitTypes, RecipeRules.EMPTY);
+            this(graph, stock, fluids, option, seedStock, machineTools, freeCircuitTypes, RecipeRules.EMPTY, null);
         }
 
         RunContext(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids, FluidOption option,
-            Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeRules rules) {
+            Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeRules rules,
+            io.github.miguelsilvaporto.sccport.tag.NetworkTags tags) {
             this.graph = graph;
             Map<ItemKey, Long> stockCopy = new LinkedHashMap<ItemKey, Long>();
             if (stock != null) {
@@ -1333,6 +1359,7 @@ public final class AvailabilityChecker {
             }
             this.freeCircuitTypes = Collections.unmodifiableSet(freeCircuits);
             this.rules = rules == null ? RecipeRules.EMPTY : rules;
+            this.tags = tags;
             this.rulesSignature = this.rules.isEmpty() ? "" : this.rules.encode();
         }
 
