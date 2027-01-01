@@ -237,6 +237,7 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
         }
         for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
             ItemStack stack = shown[slot];
+            ItemWear.draw(stack, gx + slot % 3 * 18 + 1, gy + slot / 3 * 18 + 1);
             if (stack != null && stack.stackSize > 1) {
                 int col = slot % 3;
                 int row = slot / 3;
@@ -249,6 +250,7 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
                     SccGui.COUNT_TEXT);
             }
         }
+        ItemWear.draw(result, rx + 1, ry + 1);
         if (result != null && result.stackSize > 1) {
             SccGui.count(
                 this.fontRendererObj,
@@ -425,6 +427,18 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
     }
 
     /** Called by the optional NEI recipe transfer adapter; sends the nine target stacks. */
+    /** What a recipe can use here also lies in the grid, which is emptied into the network first. */
+    @Override
+    public List<ItemStack> itemsAtHand() {
+        List<ItemStack> result = super.itemsAtHand();
+        for (ItemStack stack : currentGrid()) {
+            if (stack != null && stack.getItem() != null) {
+                result.add(stack);
+            }
+        }
+        return result;
+    }
+
     public void requestRecipeTransfer(ItemStack[] targets) {
         if (targets == null) {
             return;

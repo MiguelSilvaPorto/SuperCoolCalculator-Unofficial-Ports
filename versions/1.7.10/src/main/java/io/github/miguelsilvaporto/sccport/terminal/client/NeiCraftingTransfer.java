@@ -5,12 +5,16 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.common.Loader;
@@ -19,6 +23,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.client.nei.NeiAnswers;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
+import io.github.miguelsilvaporto.sccport.terminal.GridFill;
 
 /** Registers an NEI IOverlayHandler for {@link GuiCraftingTerminal} when NEI is installed. */
 @SideOnly(Side.CLIENT)
@@ -115,13 +120,22 @@ public final class NeiCraftingTransfer {
     /** Which ingredients are at hand: in the network, in the grid or with the player. Empty lets NEI look itself. */
     private static Object present(GuiCraftingTerminal gui, Object recipe, Object index, Method question) {
         try {
-            Object slots = Class.forName("codechicken.nei.recipe.IRecipeHandler")
-                .getMethod("getIngredientStacks", int.class)
-                .invoke(recipe, index);
-            Object found = Class.forName("codechicken.nei.NEIClientUtils")
-                .getMethod("presenceOverlay", List.class, List.class)
-                .invoke(null, slots, gui.itemsAtHand());
-            if (found != null) {
+            List<?> slots = slots(recipe, index);
+            GridFill fill = GridFill.choose(accepted(slots), gui.itemsAtHand());
+            Constructor<?> state = null;
+            for (Constructor<?> each : Class.forName("codechicken.nei.recipe.GuiOverlayButton$ItemOverlayState")
+                .getConstructors()) {
+                if (each.getParameterTypes().length == 2) {
+                    state = each;
+                }
+            }
+            if (state != null) {
+                List<Object> found = new ArrayList<Object>();
+                for (int i = 0; i < slots.size(); i++) {
+                    if (fill.targets[i] != null) {
+                        found.add(state.newInstance(slots.get(i), Boolean.valueOf(fill.present[i])));
+                    }
+                }
                 return found;
             }
         } catch (Throwable error) {
@@ -133,35 +147,50 @@ public final class NeiCraftingTransfer {
         return NeiAnswers.unknown(question);
     }
 
+    private static List<?> slots(Object recipe, Object index) throws ReflectiveOperationException {
+        Object slots = Class.forName("codechicken.nei.recipe.IRecipeHandler")
+            .getMethod("getIngredientStacks", int.class)
+            .invoke(recipe, index);
+        return slots instanceof List ? (List<?>) slots : Collections.emptyList();
+    }
+
+    private static List<List<ItemStack>> accepted(List<?> slots) {
+        List<List<ItemStack>> result = new ArrayList<List<ItemStack>>(slots.size());
+        for (Object slot : slots) {
+            result.add(slot == null ? Collections.<ItemStack>emptyList() : stacksOf(slot));
+        }
+        return result;
+    }
+
     private static boolean transfer(GuiCraftingTerminal gui, Object recipe, Object recipeIndexObject) {
         if (gui == null || recipe == null || !(recipeIndexObject instanceof Number)) {
             return false;
         }
         try {
-            Object stacks = recipe.getClass()
-                .getMethod("getIngredientStacks", int.class)
-                .invoke(recipe, Integer.valueOf(((Number) recipeIndexObject).intValue()));
-            if (!(stacks instanceof List)) {
-                return false;
+            Integer index = Integer.valueOf(((Number) recipeIndexObject).intValue());
+            if (GuiScreen.isShiftKeyDown()) {
+                Object result = Class.forName("codechicken.nei.recipe.IRecipeHandler")
+                    .getMethod("getResultStack", int.class)
+                    .invoke(recipe, index);
+                List<ItemStack> made = result == null ? Collections.<ItemStack>emptyList() : stacksOf(result);
+                if (!made.isEmpty()) {
+                    gui.orderFromRecipe(made.get(0));
+                    return true;
+                }
             }
+            List<?> slots = slots(recipe, index);
+            GridFill fill = GridFill.choose(accepted(slots), gui.itemsAtHand());
             ItemStack[] targets = new ItemStack[CraftingGridState.SLOTS];
             boolean any = false;
-            for (Object element : (List<?>) stacks) {
-                if (element == null) {
+            for (int i = 0; i < slots.size(); i++) {
+                if (fill.targets[i] == null) {
                     continue;
                 }
-                ItemStack stack = firstStack(element);
-                if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
-                    continue;
-                }
-                int x = fieldInt(element, "relx");
-                int y = fieldInt(element, "rely");
+                int x = fieldInt(slots.get(i), "relx");
+                int y = fieldInt(slots.get(i), "rely");
                 int col = Math.max(0, Math.min(2, (x - 25 + 9) / 18));
                 int row = Math.max(0, Math.min(2, (y - 6 + 9) / 18));
-                int slot = row * 3 + col;
-                ItemStack one = stack.copy();
-                one.stackSize = 1;
-                targets[slot] = one;
+                targets[row * 3 + col] = fill.targets[i];
                 any = true;
             }
             if (!any) {
@@ -188,28 +217,24 @@ public final class NeiCraftingTransfer {
         }
     }
 
-    private static ItemStack firstStack(Object positioned) {
-        try {
-            Field itemsField = positioned.getClass()
-                .getField("items");
-            Object value = itemsField.get(positioned);
-            if (value instanceof ItemStack[]) {
-                for (ItemStack stack : (ItemStack[]) value) {
+    /** Everything that NEI accepts in one place, the shown one first. */
+    private static List<ItemStack> stacksOf(Object positioned) {
+        List<ItemStack> result = new ArrayList<ItemStack>();
+        for (String name : new String[] { "item", "items" }) {
+            try {
+                Object value = positioned.getClass()
+                    .getField(name)
+                    .get(positioned);
+                for (ItemStack stack : value instanceof ItemStack[] ? (ItemStack[]) value
+                    : new ItemStack[] { (ItemStack) value }) {
                     if (stack != null && stack.getItem() != null && stack.stackSize > 0) {
-                        return stack;
+                        result.add(stack);
                     }
                 }
+            } catch (ReflectiveOperationException | ClassCastException ignored) {
+                // Another NEI version may have only one of the two.
             }
-        } catch (Throwable ignored) {
-            // fall through to the legacy single item field
         }
-        try {
-            Field itemField = positioned.getClass()
-                .getField("item");
-            Object value = itemField.get(positioned);
-            return value instanceof ItemStack ? (ItemStack) value : null;
-        } catch (Throwable ignored) {
-            return null;
-        }
+        return result;
     }
 }

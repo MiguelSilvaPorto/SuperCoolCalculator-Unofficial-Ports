@@ -79,10 +79,11 @@ public final class AvailabilityChecker {
         private final long totalNanos;
         private final boolean cancelled;
         private final boolean budgetExceeded;
+        private final boolean answersOwed;
 
         Result(Set<ItemKey> available, Set<ItemKey> unconfirmed, int candidateCount, int checkedCount,
             int confirmedNoCount, int plannerCheckCount, int cacheHitCount, int searchLimitedCount, long cheapNanos,
-            long exactNanos, long totalNanos, boolean cancelled, boolean budgetExceeded) {
+            long exactNanos, long totalNanos, boolean cancelled, boolean budgetExceeded, boolean answersOwed) {
             this.available = Collections.unmodifiableSet(new LinkedHashSet<ItemKey>(available));
             this.unconfirmed = Collections.unmodifiableSet(new LinkedHashSet<ItemKey>(unconfirmed));
             this.candidateCount = candidateCount;
@@ -96,6 +97,7 @@ public final class AvailabilityChecker {
             this.totalNanos = totalNanos;
             this.cancelled = cancelled;
             this.budgetExceeded = budgetExceeded;
+            this.answersOwed = answersOwed;
         }
 
         public Set<ItemKey> getAvailable() {
@@ -153,6 +155,11 @@ public final class AvailabilityChecker {
 
         public boolean isBudgetExceeded() {
             return budgetExceeded;
+        }
+
+        /** Some refusals are older than the stock and wait for {@link Cache#SWEEP_NANOS}. */
+        public boolean isAnswersOwed() {
+            return answersOwed;
         }
     }
 
@@ -331,7 +338,7 @@ public final class AvailabilityChecker {
         Set<ItemKey> denied = new HashSet<ItemKey>();
         if (!cancelled) {
             PassCancel passCancel = new PassCancel(cancel, deadline);
-            Map<ItemKey, Boolean> cachedVerdicts = null;
+            Map<ItemKey, Known> cachedVerdicts = null;
             if (cache != null && !budgetExceeded
                 && !isCancelled(cancel)
                 && !Thread.currentThread()
@@ -346,16 +353,33 @@ public final class AvailabilityChecker {
                     ctx.rulesSignature,
                     ctx.fluids);
             }
-            // What the network does not have comes first: the list of the player waits for that. Whether one more of a
-            // stored item can be made is asked like an order for it, which does not use up what is there.
-            List<ItemKey> candidates = new ArrayList<ItemKey>();
+            // A plus that may be wrong by now comes first, then what was never asked, and old refusals last. Whether
+            // one
+            // more of a stored item can be made is asked like an order for it, which does not use up what is there.
+            List<ItemKey> settled = new ArrayList<ItemKey>();
+            List<ItemKey> doubtful = new ArrayList<ItemKey>();
+            List<ItemKey> missing = new ArrayList<ItemKey>();
             List<ItemKey> stored = new ArrayList<ItemKey>();
+            List<ItemKey> refused = new ArrayList<ItemKey>();
             for (ItemKey key : cheap.reachable) {
                 if (allowed.contains(key)) {
-                    (ctx.baseStockCount(key) >= 1L ? stored : candidates).add(key);
+                    Known old = cachedVerdicts == null ? null : cachedVerdicts.get(key);
+                    (old != null ? !old.stale ? settled : old.yes ? doubtful : refused
+                        : ctx.baseStockCount(key) >= 1L ? stored : missing).add(key);
                 }
             }
-            candidates.addAll(stored);
+            List<ItemKey> candidates = settled;
+            candidates.addAll(doubtful);
+            for (int i = 0; i < missing.size() || i < stored.size(); i++) {
+                if (i < stored.size()) {
+                    candidates.add(stored.get(i));
+                }
+                if (i < missing.size()) {
+                    candidates.add(missing.get(i));
+                }
+            }
+            candidates.addAll(refused);
+            boolean planOnly = ctx.graph.recipeSource() instanceof ReachabilitySource;
             for (ItemKey key : candidates) {
                 if (budgetExceeded || isCancelled(cancel)
                     || Thread.currentThread()
@@ -369,10 +393,10 @@ public final class AvailabilityChecker {
                     }
                     break;
                 }
-                Boolean cached = cachedVerdicts == null ? null : cachedVerdicts.get(key);
-                if (cached != null) {
+                Known cached = cachedVerdicts == null ? null : cachedVerdicts.get(key);
+                if (cached != null && !cached.stale) {
                     cacheHits++;
-                    if (cached.booleanValue()) {
+                    if (cached.yes) {
                         available.add(key);
                     } else {
                         denied.add(key);
@@ -386,7 +410,8 @@ public final class AvailabilityChecker {
                 checked++;
                 State fresh = new State(ctx);
                 fresh.decrementStock(key, ctx.baseStockCount(key));
-                Verdict verdict = search.check(key, 1L, fresh);
+                // With the finished graph the planner itself is the quicker of the two.
+                Verdict verdict = planOnly ? Verdict.NO : search.check(key, 1L, fresh);
                 if (search.aborted) {
                     if (isCancelled(cancel) || Thread.currentThread()
                         .isInterrupted()) {
@@ -400,7 +425,7 @@ public final class AvailabilityChecker {
                 if (verdict == Verdict.YES && isTrivialPlan(ctx, key)) {
                     available.add(key);
                     if (cachedVerdicts != null) {
-                        cachedVerdicts.put(key, Boolean.TRUE);
+                        cachedVerdicts.put(key, Known.YES);
                     }
                     continue;
                 }
@@ -409,12 +434,13 @@ public final class AvailabilityChecker {
                     // As in the original: what cannot be worked out is not offered; the order window decides.
                     denied.add(key);
                     if (cachedVerdicts != null) {
-                        cachedVerdicts.put(key, Boolean.FALSE);
+                        cachedVerdicts.put(key, Known.GIVEN_UP);
                     }
                     continue;
                 }
                 plannerChecks++;
-                PlannerAnswer confirmed = confirmWithPlanner(ctx, key.toStack(1), 1L, true, passCancel);
+                Known[] found = new Known[1];
+                PlannerAnswer confirmed = confirmWithPlanner(ctx, key.toStack(1), 1L, true, passCancel, found);
                 if (confirmed == PlannerAnswer.CANCELLED) {
                     if (passCancel.cancelHit || isCancelled(cancel)
                         || Thread.currentThread()
@@ -430,18 +456,18 @@ public final class AvailabilityChecker {
                     searchLimited++;
                     denied.add(key);
                     if (cachedVerdicts != null) {
-                        cachedVerdicts.put(key, Boolean.FALSE);
+                        cachedVerdicts.put(key, Known.GIVEN_UP);
                     }
                 } else if (confirmed == PlannerAnswer.YES) {
                     available.add(key);
                     if (cachedVerdicts != null) {
-                        cachedVerdicts.put(key, Boolean.TRUE);
+                        cachedVerdicts.put(key, found[0]);
                     }
                 } else {
                     denied.add(key);
                     confirmedNo++;
                     if (cachedVerdicts != null) {
-                        cachedVerdicts.put(key, Boolean.FALSE);
+                        cachedVerdicts.put(key, found[0]);
                     }
                 }
             }
@@ -468,13 +494,14 @@ public final class AvailabilityChecker {
             ended - cheapDone,
             ended - started,
             cancelled,
-            budgetExceeded);
+            budgetExceeded,
+            cache != null && cache.isOwed());
     }
 
     /** An item that used up the time of a whole pass by itself would do so in every pass. */
-    private static void giveUpWhenAlone(ItemKey key, int checked, Map<ItemKey, Boolean> verdicts, Set<ItemKey> denied) {
+    private static void giveUpWhenAlone(ItemKey key, int checked, Map<ItemKey, Known> verdicts, Set<ItemKey> denied) {
         if (checked == 1 && verdicts != null) {
-            verdicts.put(key, Boolean.FALSE);
+            verdicts.put(key, Known.GIVEN_UP);
             denied.add(key);
         }
     }
@@ -608,7 +635,13 @@ public final class AvailabilityChecker {
         if (verdict == Verdict.YES && (ctx.baseStockCount(key) >= amount || isTrivialPlan(ctx, key))) {
             return Verdict.YES;
         }
-        PlannerAnswer confirmed = confirmWithPlanner(ctx, target, amount, false, new PassCancel(cancel, deadlineNanos));
+        PlannerAnswer confirmed = confirmWithPlanner(
+            ctx,
+            target,
+            amount,
+            false,
+            new PassCancel(cancel, deadlineNanos),
+            new Known[1]);
         return confirmed == PlannerAnswer.YES ? Verdict.YES
             : confirmed == PlannerAnswer.NO ? Verdict.NO : Verdict.LIMIT;
     }
@@ -687,7 +720,7 @@ public final class AvailabilityChecker {
     }
 
     private static PlannerAnswer confirmWithPlanner(RunContext ctx, ItemStack target, long amount, boolean oneMore,
-        PassCancel cancellation) {
+        PassCancel cancellation, Known[] found) {
         try {
             // With the finished graph the whole stock is as good as its useful part, and finding that part costs far
             // more.
@@ -715,7 +748,9 @@ public final class AvailabilityChecker {
             if (plan.isLimitReached()) {
                 return PlannerAnswer.LIMIT;
             }
-            return plan.isPossible() && !plan.hasMissing() ? PlannerAnswer.YES : PlannerAnswer.NO;
+            boolean yes = plan.isPossible() && !plan.hasMissing();
+            found[0] = Known.of(plan, yes);
+            return yes ? PlannerAnswer.YES : PlannerAnswer.NO;
         } catch (CancellationException e) {
             return PlannerAnswer.CANCELLED;
         } catch (ArithmeticException e) {
@@ -911,12 +946,78 @@ public final class AvailabilityChecker {
         }
     }
 
+    /** One remembered answer and what it rests on, so that a changed stock only reopens what it can have changed. */
+    static final class Known {
+
+        /** Found without a plan: any loss of stock reopens it. */
+        static final Known YES = new Known(true, null, null, true, false);
+        /** Too much work to find out; looked at again with the other refusals. */
+        static final Known GIVEN_UP = new Known(false, null, Collections.<ItemKey>emptySet(), false, false);
+
+        final boolean yes;
+        /** What the plan takes out of the stock, or null when that is not known exactly. */
+        final Map<ItemKey, Long> needs;
+        /** What the best try was short of. */
+        final Set<ItemKey> lacks;
+        final boolean usesFluids;
+        final boolean stale;
+
+        private Known(boolean yes, Map<ItemKey, Long> needs, Set<ItemKey> lacks, boolean usesFluids, boolean stale) {
+            this.yes = yes;
+            this.needs = needs;
+            this.lacks = lacks;
+            this.usesFluids = usesFluids;
+            this.stale = stale;
+        }
+
+        static Known of(CraftPlan plan, boolean yes) {
+            if (!yes) {
+                return new Known(
+                    false,
+                    null,
+                    new HashSet<ItemKey>(
+                        plan.getMissingItems()
+                            .keySet()),
+                    false,
+                    false);
+            }
+            boolean tools = !plan.getTools()
+                .isEmpty();
+            return new Known(
+                true,
+                tools ? null : new HashMap<ItemKey, Long>(plan.getItemsTaken()),
+                null,
+                !plan.getFluidUsed()
+                    .isEmpty(),
+                false);
+        }
+
+        Known reopened() {
+            return stale ? this : new Known(yes, needs, lacks, usesFluids, true);
+        }
+
+        /** True while the same plan can still be carried out. */
+        private boolean covered(Map<ItemKey, Long> stock) {
+            for (Map.Entry<ItemKey, Long> need : needs.entrySet()) {
+                Long there = stock.get(need.getKey());
+                if (there == null || there.longValue() < need.getValue()
+                    .longValue()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
     /**
-     * Verdict cache for repeated availability passes. Each generation is bound to the exact
-     * snapshot it was computed from; a changed graph part, stock count, fluid amount, option,
-     * seed or machine tool set replaces the generation instead of reusing stale answers.
+     * Remembered answers for repeated passes, as in the original. Another recipe set, option, tool set or rule starts
+     * again. A changed stock keeps every answer that it cannot have changed: a yes while its own plan is still covered,
+     * a no while nothing was added. What was only added to is asked again at most every {@link #SWEEP_NANOS}, unless it
+     * is a new kind or just what was short.
      */
     public static final class Cache {
+
+        public static final long SWEEP_NANOS = 10_000_000_000L;
 
         private List<AvailabilityIndex> parts = Collections.emptyList();
         private FluidOption option;
@@ -926,27 +1027,18 @@ public final class AvailabilityChecker {
         private Set<String> freeCircuitTypes = Collections.emptySet();
         private List<FluidKey> fluidKeys = Collections.emptyList();
         private long[] fluidAmounts = new long[0];
-        private Map<ItemKey, Boolean> verdicts = new ConcurrentHashMap<ItemKey, Boolean>();
-
+        private Map<ItemKey, Known> verdicts = new ConcurrentHashMap<ItemKey, Known>();
         private String rulesSignature = "";
+        private boolean owed;
+        private long lastSweep = System.nanoTime();
 
-        synchronized Map<ItemKey, Boolean> prepare(AvailabilityRecipes recipes, FluidOption passOption,
-            Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock, Set<ItemKey> passMachineTools,
-            FluidStore fluids) {
-            return prepare(
-                recipes,
-                passOption,
-                passStock,
-                passSeedStock,
-                passMachineTools,
-                Collections.<String>emptySet(),
-                "",
-                fluids);
+        synchronized boolean isOwed() {
+            return owed;
         }
 
-        synchronized Map<ItemKey, Boolean> prepare(AvailabilityRecipes recipes, FluidOption passOption,
+        synchronized Map<ItemKey, Known> prepare(AvailabilityRecipes recipes, FluidOption passOption,
             Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock, Set<ItemKey> passMachineTools,
-            Set<String> passFreeCircuitTypes, FluidStore fluids) {
+            Set<String> passFreeCircuitTypes, String passRulesSignature, FluidStore fluids) {
             return prepare(
                 recipes,
                 passOption,
@@ -954,32 +1046,74 @@ public final class AvailabilityChecker {
                 passSeedStock,
                 passMachineTools,
                 passFreeCircuitTypes,
-                "",
-                fluids);
+                passRulesSignature,
+                fluids,
+                System.nanoTime());
         }
 
-        synchronized Map<ItemKey, Boolean> prepare(AvailabilityRecipes recipes, FluidOption passOption,
+        synchronized Map<ItemKey, Known> prepare(AvailabilityRecipes recipes, FluidOption passOption,
             Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock, Set<ItemKey> passMachineTools,
-            Set<String> passFreeCircuitTypes, String passRulesSignature, FluidStore fluids) {
+            Set<String> passFreeCircuitTypes, String passRulesSignature, FluidStore fluids, long now) {
             List<FluidKey> keys = recipes.fluidKeys();
-            boolean same = parts.equals(recipes.parts()) && option == passOption
-                && stock.equals(passStock)
-                && seedStock.equals(passSeedStock)
+            String signature = passRulesSignature == null ? "" : passRulesSignature;
+            long[] amounts = new long[keys.size()];
+            for (int i = 0; i < amounts.length; i++) {
+                amounts[i] = fluids.getAmount(keys.get(i));
+            }
+            boolean sameNetwork = parts.equals(recipes.parts()) && option == passOption
                 && machineTools.equals(passMachineTools)
                 && freeCircuitTypes.equals(passFreeCircuitTypes)
-                && rulesSignature.equals(passRulesSignature == null ? "" : passRulesSignature)
-                && fluidKeys.equals(keys)
-                && fluidAmounts.length == keys.size();
-            if (same) {
-                for (int i = 0; i < fluidKeys.size(); i++) {
-                    if (fluids.getAmount(fluidKeys.get(i)) != fluidAmounts[i]) {
-                        same = false;
-                        break;
+                && rulesSignature.equals(signature)
+                && fluidKeys.equals(keys);
+            Map<ItemKey, Known> kept = new ConcurrentHashMap<ItemKey, Known>();
+            if (sameNetwork) {
+                boolean sweep = now - lastSweep >= SWEEP_NANOS;
+                Set<ItemKey> more = new HashSet<ItemKey>();
+                boolean newKind = false;
+                boolean less = false;
+                for (Map<ItemKey, Long>[] pair : pairs(passStock, passSeedStock)) {
+                    for (Map.Entry<ItemKey, Long> entry : pair[1].entrySet()) {
+                        Long before = pair[0].get(entry.getKey());
+                        newKind |= before == null || before.longValue() <= 0L;
+                        if (before == null || before.longValue() < entry.getValue()
+                            .longValue()) {
+                            more.add(entry.getKey());
+                        }
+                    }
+                    for (Map.Entry<ItemKey, Long> entry : pair[0].entrySet()) {
+                        Long after = pair[1].get(entry.getKey());
+                        less |= after == null || after.longValue() < entry.getValue()
+                            .longValue();
                     }
                 }
-            }
-            if (same) {
-                return verdicts;
+                boolean moreFluid = false;
+                boolean lessFluid = false;
+                for (int i = 0; i < amounts.length; i++) {
+                    newKind |= fluidAmounts[i] <= 0L && amounts[i] > 0L;
+                    moreFluid |= amounts[i] > fluidAmounts[i];
+                    lessFluid |= amounts[i] < fluidAmounts[i];
+                }
+                boolean added = moreFluid || !more.isEmpty();
+                boolean late = false;
+                for (Map.Entry<ItemKey, Known> entry : verdicts.entrySet()) {
+                    Known known = entry.getValue();
+                    boolean reopen;
+                    if (known.yes) {
+                        reopen = known.usesFluids && lessFluid
+                            || (known.needs == null ? less : less && !known.covered(passStock));
+                    } else {
+                        reopen = newKind || (added || owed) && sweep || !Collections.disjoint(more, known.lacks);
+                        late |= !reopen && !known.stale && (added || owed);
+                    }
+                    kept.put(entry.getKey(), reopen ? known.reopened() : known);
+                }
+                if (newKind || sweep && (added || owed)) {
+                    lastSweep = now;
+                }
+                owed = late;
+            } else {
+                owed = false;
+                lastSweep = now;
             }
             parts = new ArrayList<AvailabilityIndex>(recipes.parts());
             option = passOption;
@@ -987,14 +1121,26 @@ public final class AvailabilityChecker {
             seedStock = new LinkedHashMap<ItemKey, Long>(passSeedStock);
             machineTools = new LinkedHashSet<ItemKey>(passMachineTools);
             freeCircuitTypes = new LinkedHashSet<String>(passFreeCircuitTypes);
-            rulesSignature = passRulesSignature == null ? "" : passRulesSignature;
+            rulesSignature = signature;
             fluidKeys = new ArrayList<FluidKey>(keys);
-            fluidAmounts = new long[keys.size()];
-            for (int i = 0; i < keys.size(); i++) {
-                fluidAmounts[i] = fluids.getAmount(keys.get(i));
-            }
-            verdicts = new ConcurrentHashMap<ItemKey, Boolean>();
+            fluidAmounts = amounts;
+            // A new map each time: a pass that was called off may still write into its own.
+            verdicts = kept;
             return verdicts;
+        }
+
+        private List<Map<ItemKey, Long>[]> pairs(Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock) {
+            List<Map<ItemKey, Long>[]> result = new ArrayList<Map<ItemKey, Long>[]>(2);
+            result.add(pair(stock, passStock));
+            if (passSeedStock != passStock || !seedStock.equals(stock)) {
+                result.add(pair(seedStock, passSeedStock));
+            }
+            return result;
+        }
+
+        @SuppressWarnings("unchecked")
+        private static Map<ItemKey, Long>[] pair(Map<ItemKey, Long> before, Map<ItemKey, Long> after) {
+            return new Map[] { before, after };
         }
     }
 

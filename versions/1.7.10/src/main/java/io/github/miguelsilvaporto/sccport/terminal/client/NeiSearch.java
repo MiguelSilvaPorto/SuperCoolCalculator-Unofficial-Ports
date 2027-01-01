@@ -26,6 +26,23 @@ public final class NeiSearch {
         }
     }
 
+    /** What NEI's own search field shows, or null when that cannot be read. */
+    public static String text() {
+        if (!available() || warned) {
+            return null;
+        }
+        try {
+            Object text = Class.forName(SYNC_CLASS)
+                .getMethod("text")
+                .invoke(null);
+            return text instanceof String ? (String) text : null;
+        } catch (Throwable error) {
+            warned = true;
+            SccPort.LOG.warn("Could not read the search of NEI", error);
+            return null;
+        }
+    }
+
     public static void sync(String query) {
         if (!available()) {
             return;

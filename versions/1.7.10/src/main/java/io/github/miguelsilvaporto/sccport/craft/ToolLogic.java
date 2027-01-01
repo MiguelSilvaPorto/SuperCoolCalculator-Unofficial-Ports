@@ -285,6 +285,11 @@ public final class ToolLogic {
         }
     }
 
+    /** Whether a stack can take the place of one shown in a recipe; a tool in any state of wear can. */
+    public static boolean fits(ItemStack shown, ItemStack offered) {
+        return templateMatches(shown, offered);
+    }
+
     static boolean templateMatches(ItemStack template, ItemStack candidate) {
         if (regularMatch(template, candidate)) {
             return true;

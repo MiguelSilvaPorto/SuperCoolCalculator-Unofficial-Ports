@@ -6,6 +6,7 @@ package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -20,6 +21,10 @@ public final class ItemWear {
     /** Worn part from 0 (new) to 1 (gone), or -1 for an item without a bar; an item of another mod may fail. */
     static double worn(ItemStack stack) {
         try {
+            double ownCount = ownCount(stack);
+            if (ownCount >= 0.0D) {
+                return ownCount;
+            }
             if (stack == null || stack.getItem() == null
                 || !stack.getItem()
                     .showDurabilityBar(stack)) {
@@ -33,6 +38,17 @@ public final class ItemWear {
         } catch (LinkageError e) {
             return -1.0D;
         }
+    }
+
+    /** GregTech tools count their wear in their own data and have no bar of the game; a new one shows a full bar. */
+    private static double ownCount(ItemStack stack) {
+        NBTTagCompound tag = stack == null ? null : stack.stackTagCompound;
+        if (tag == null || !tag.hasKey("GT.ToolStats", 10)) {
+            return -1.0D;
+        }
+        NBTTagCompound stats = tag.getCompoundTag("GT.ToolStats");
+        long most = stats.getLong("MaxDamage");
+        return most <= 0L ? -1.0D : Math.max(0.0D, Math.min(1.0D, stats.getLong("Damage") / (double) most));
     }
 
     /** Length of the coloured part in pixels, of 13. */

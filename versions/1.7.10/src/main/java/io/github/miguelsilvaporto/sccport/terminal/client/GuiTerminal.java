@@ -190,6 +190,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
     private final TerminalSweep sweep = new TerminalSweep();
     private boolean draggingScrollbar;
     private long neiSyncAt;
+    private final NeiSearchLink neiLink = new NeiSearchLink();
+    private ItemStack recipeOrder;
     private boolean lastSearchDirty;
     private final TerminalLifecycle lifecycle = new TerminalLifecycle();
 
@@ -2171,6 +2173,11 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
         if (hint != null) {
             openOrderDialog(ItemKey.of(hint), 0L);
         }
+        if (recipeOrder != null) {
+            ItemStack wanted = recipeOrder;
+            recipeOrder = null;
+            openOrderDialog(ItemKey.of(wanted), wanted.stackSize);
+        }
         orderDialog.tick(System.currentTimeMillis());
         int hidden = NeiHidden.revision();
         if (hiddenRevision != hidden) {
@@ -2208,6 +2215,14 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
             neiSyncAt = 0L;
             if (preferences.isNeiSync() && NeiSearch.available()) {
                 NeiSearch.sync(searchField.getText());
+                neiLink.sent(searchField.getText());
+            }
+        } else if (neiSyncAt == 0L && preferences.isNeiSync() && NeiSearch.available()) {
+            String typed = neiLink.heard(NeiSearch.text());
+            if (typed != null && !typed.equals(searchField.getText())) {
+                searchField.setText(typed);
+                onQueryChanged();
+                neiSyncAt = 0L;
             }
         }
     }
@@ -2333,6 +2348,11 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
             lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.keep"));
         }
         return lines;
+    }
+
+    /** Shift and the plus of a recipe in NEI: the order window for its result, as soon as this window is back. */
+    public void orderFromRecipe(ItemStack made) {
+        recipeOrder = made.copy();
     }
 
     private void openOrderDialog(ItemKey key, long presetAmount) {
@@ -2993,7 +3013,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
                             .aboveItem(() -> SccGui.rect(flashX + 1, flashY + 1, flashX + 17, flashY + 17, flashColor));
                     }
                     ItemWear.draw(entry.getIcon(), x + 1, y + 1);
-                    if (entry.getCount() > 1L) {
+                    // Also a single one: without its number it looks like a thing that could only be made.
+                    if (entry.getCount() > 0L) {
                         int color = SccGui.blend(SccGui.COUNT_TEXT, SccGui.FLASH_TO, TerminalFlashes.STRENGTH * flash);
                         SccGui.count(fontRendererObj, x, y, TerminalNumbers.shortNumber(entry.getCount()), true, color);
                     }

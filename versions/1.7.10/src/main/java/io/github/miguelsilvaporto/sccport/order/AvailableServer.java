@@ -53,6 +53,7 @@ import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 public final class AvailableServer {
 
     public static final long MIN_INTERVAL_NANOS = 1_000_000_000L;
+    private static final long NEXT_PART_NANOS = 250_000_000L;
     public static final long BUDGET_NANOS = AvailabilityChecker.DEFAULT_BUDGET_NANOS;
     private static final int REMEMBERED_RECIPES = 4;
     private static final Map<List<Object>, AvailabilityRecipes> RECIPES = new LinkedHashMap<List<Object>, AvailabilityRecipes>(
@@ -119,6 +120,10 @@ public final class AvailableServer {
         long stockVersion;
         boolean dirty = true;
         long lastScheduledNanos = Long.MIN_VALUE;
+        /** The last pass ran out of time: the next one follows soon. */
+        boolean unfinished;
+        /** When refusals older than the stock are due, or 0. */
+        long recheckNanos;
         RecipeCache lastCache;
         String lastRules = "";
         ComputeToken runningToken;
@@ -298,7 +303,13 @@ public final class AvailableServer {
                         cancelRunning(state);
                     }
                 }
-                if (state.dirty && state.runningToken == null && due(state.lastScheduledNanos, now)) {
+                if (state.recheckNanos != 0L && now - state.recheckNanos >= 0L) {
+                    state.recheckNanos = 0L;
+                    state.dirty = true;
+                }
+                if (state.dirty && state.runningToken == null
+                    && (due(state.lastScheduledNanos, now)
+                        || state.unfinished && now - state.lastScheduledNanos >= NEXT_PART_NANOS)) {
                     schedule(state, cache, now);
                 }
             }
@@ -531,7 +542,11 @@ public final class AvailableServer {
             }
         }
         state.availableSet = shown;
-        if (result.isBudgetExceeded() && result.getCheckedCount() > 0) {
+        state.unfinished = result.isBudgetExceeded() && result.getCheckedCount() > 0;
+        state.recheckNanos = result.isAnswersOwed()
+            ? Math.max(1L, state.lastScheduledNanos + AvailabilityChecker.Cache.SWEEP_NANOS)
+            : 0L;
+        if (state.unfinished) {
             // The answers so far are kept, the next pass goes on behind them.
             state.dirty = true;
         }

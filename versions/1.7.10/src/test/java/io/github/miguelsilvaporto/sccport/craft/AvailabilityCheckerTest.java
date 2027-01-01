@@ -1215,6 +1215,69 @@ class AvailabilityCheckerTest {
                 .contains(ItemKey.of(stack(simple, 1))));
     }
 
+    /** As in the original: a changed stock only reopens the answers it can have changed. */
+    @Test
+    void aChangedStockKeepsTheAnswersItCannotHaveChanged() {
+        Item log = TestItems.item();
+        Item planks = TestItems.item();
+        Item stone = TestItems.item();
+        Item wall = TestItems.item();
+        Item gem = TestItems.item();
+        Item crown = TestItems.item();
+        List<CraftRecipe> recipes = Arrays.asList(
+            recipe(stack(planks, 2), slot(stack(log, 1))),
+            recipe(stack(wall, 1), slot(stack(stone, 1)), slot(stack(stone, 1))),
+            recipe(stack(crown, 1), slot(stack(gem, 1)), slot(stack(gem, 1))));
+        AvailabilityRecipes graph = AvailabilityRecipes
+            .of(AvailabilityIndex.ofRecipes(recipes), null, RecipeGraph.of(recipes));
+        Set<ItemKey> wanted = new LinkedHashSet<ItemKey>(
+            Arrays.asList(ItemKey.of(stack(planks, 1)), ItemKey.of(stack(wall, 1)), ItemKey.of(stack(crown, 1))));
+        AvailabilityChecker.Cache cache = new AvailabilityChecker.Cache();
+        AvailabilityChecker.Result result = pass(graph, wanted, cache, stack(log, 9), stack(stone, 9), stack(gem, 1));
+        assertEquals(3, result.getCheckedCount());
+        assertEquals(
+            2,
+            result.getAvailable()
+                .size());
+
+        result = pass(graph, wanted, cache, stack(log, 5), stack(stone, 7), stack(gem, 1));
+        assertEquals(0, result.getCheckedCount(), "enough is left for both");
+        assertEquals(
+            2,
+            result.getAvailable()
+                .size());
+
+        result = pass(graph, wanted, cache, stack(log, 5), stack(stone, 1), stack(gem, 1));
+        assertEquals(1, result.getCheckedCount(), "only the wall lost something");
+        assertEquals(Collections.singleton(ItemKey.of(stack(planks, 1))), result.getAvailable());
+
+        result = pass(graph, wanted, cache, stack(log, 64), stack(stone, 1), stack(gem, 1));
+        assertEquals(0, result.getCheckedCount(), "more logs help no refused one");
+        assertTrue(result.isAnswersOwed(), "but they are asked again later");
+
+        result = pass(graph, wanted, cache, stack(log, 64), stack(stone, 1), stack(gem, 2));
+        assertTrue(
+            result.getAvailable()
+                .contains(ItemKey.of(stack(crown, 1))),
+            "just what was short has come");
+    }
+
+    private static AvailabilityChecker.Result pass(AvailabilityRecipes graph, Set<ItemKey> wanted,
+        AvailabilityChecker.Cache cache, ItemStack... stored) {
+        Map<ItemKey, Long> stock = CraftTestUtil.stock(stored);
+        return AvailabilityChecker.compute(
+            graph,
+            stock,
+            FluidStore.empty(),
+            FluidOption.AUTO,
+            stock,
+            Collections.<ItemKey>emptySet(),
+            wanted,
+            Long.MAX_VALUE,
+            null,
+            cache);
+    }
+
     @Test
     void passCacheReusesOnlyMatchingSnapshot() {
         Item base = TestItems.item();
@@ -1341,7 +1404,7 @@ class AvailabilityCheckerTest {
         assertTrue(
             moreFluid.getAvailable()
                 .contains(ItemKey.of(stack(fluidOut, 1))));
-        assertEquals(0, moreFluid.getCacheHitCount());
+        assertEquals(1, moreFluid.getCacheHitCount(), "more fluid cannot make it impossible");
         fluids.set(fluidKey, 0L);
         AvailabilityChecker.Result noFluid = AvailabilityChecker.compute(
             fluidGraph,

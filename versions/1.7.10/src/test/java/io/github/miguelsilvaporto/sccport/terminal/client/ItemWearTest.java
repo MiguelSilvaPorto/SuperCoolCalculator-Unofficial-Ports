@@ -4,10 +4,26 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.jupiter.api.Test;
 
 class ItemWearTest {
+
+    /** GregTech keeps the wear of its tools in their own data. */
+    @Test
+    void aGregTechToolShowsItsWear() {
+        ItemStack tool = new ItemStack(new Item(), 1, 12);
+        tool.stackTagCompound = new NBTTagCompound();
+        NBTTagCompound stats = new NBTTagCompound();
+        stats.setLong("MaxDamage", 12800L);
+        tool.stackTagCompound.setTag("GT.ToolStats", stats);
+        assertEquals(0.0D, ItemWear.worn(tool), 0.0001D);
+        stats.setLong("Damage", 3200L);
+        assertEquals(0.25D, ItemWear.worn(tool), 0.0001D);
+        stats.setLong("MaxDamage", 0L);
+        assertEquals(-1.0D, ItemWear.worn(tool), 0.0001D);
+    }
 
     @Test
     void onlyWornItemsHaveABarAndABrokenItemOfAnotherModIsLeftAlone() {

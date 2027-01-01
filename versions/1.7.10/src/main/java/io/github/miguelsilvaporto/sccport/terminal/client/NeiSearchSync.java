@@ -15,6 +15,16 @@ public final class NeiSearchSync {
 
     private NeiSearchSync() {}
 
+    public static String text() throws Exception {
+        Object widget = Class.forName("codechicken.nei.LayoutManager")
+            .getField("searchField")
+            .get(null);
+        return widget == null ? null
+            : (String) widget.getClass()
+                .getMethod("text")
+                .invoke(widget);
+    }
+
     public static void apply(String query) throws Exception {
         try {
             Class<?> layout = Class.forName("codechicken.nei.LayoutManager");

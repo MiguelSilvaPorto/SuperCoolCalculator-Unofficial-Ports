@@ -745,12 +745,48 @@ public final class CraftingGridLogic {
                 continue;
             }
             ItemStack taken = network == null ? null : network.extract(key, 1, false);
-            if (taken != null && taken.stackSize > 0 && taken.getItem() != null) {
+            if (isNothing(taken)) {
+                taken = takeFromPlayer(playerMain, key, one);
+            }
+            if (isNothing(taken) && network != null) {
+                ItemKey other = GridFill.substitute(
+                    network.list()
+                        .keySet(),
+                    one);
+                taken = other == null ? null : network.extract(other, 1, false);
+            }
+            if (!isNothing(taken)) {
                 ItemStack placed = taken.copy();
                 placed.stackSize = 1;
                 state.setStack(slot, placed);
             }
         }
+    }
+
+    private static boolean isNothing(ItemStack stack) {
+        return stack == null || stack.stackSize <= 0 || stack.getItem() == null;
+    }
+
+    /** One piece out of the player's inventory: exactly this, otherwise what can stand in for it. */
+    private static ItemStack takeFromPlayer(IInventory player, ItemKey key, ItemStack wanted) {
+        if (player == null) {
+            return null;
+        }
+        int found = -1;
+        for (int slot = 0; slot < player.getSizeInventory(); slot++) {
+            ItemStack stack = player.getStackInSlot(slot);
+            if (isNothing(stack)) {
+                continue;
+            }
+            if (key.equals(ItemKey.of(stack))) {
+                found = slot;
+                break;
+            }
+            if (found < 0 && io.github.miguelsilvaporto.sccport.craft.ToolLogic.fits(wanted, stack)) {
+                found = slot;
+            }
+        }
+        return found < 0 ? null : player.decrStackSize(found, 1);
     }
 
     /** Collects grid stacks into a fresh list (for callers that drop them). */
