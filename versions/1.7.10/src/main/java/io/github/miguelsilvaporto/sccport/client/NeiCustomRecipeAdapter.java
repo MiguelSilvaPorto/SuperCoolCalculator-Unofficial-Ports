@@ -17,6 +17,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.nei.NeiAnswers;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeDraft;
 
 @SideOnly(Side.CLIENT)
@@ -89,22 +90,10 @@ public final class NeiCustomRecipeAdapter {
                 }
                 return Boolean.FALSE;
             }
-            Class<?> returnType = method.getReturnType();
-            if ("hideItemPanelSlot".equals(name) || "handleClick".equals(name)
-                || "handleScroll".equals(name)
-                || "handleKeyPress".equals(name)) {
-                return Boolean.FALSE;
+            if ("modifyVisiblity".equals(name) && args != null && args.length >= 2) {
+                return args[1];
             }
-            if (returnType == boolean.class) {
-                return Boolean.FALSE;
-            }
-            if (returnType == int.class) {
-                return Integer.valueOf(0);
-            }
-            if (List.class.isAssignableFrom(returnType)) {
-                return new ArrayList<Object>();
-            }
-            return null;
+            return NeiAnswers.unknown(method);
         }
     }
 
@@ -133,13 +122,7 @@ public final class NeiCustomRecipeAdapter {
                     return method.getReturnType() == boolean.class ? Boolean.TRUE : Integer.valueOf(1);
                 }
             }
-            if (method.getReturnType() == boolean.class) {
-                return Boolean.FALSE;
-            }
-            if (method.getReturnType() == int.class) {
-                return Integer.valueOf(0);
-            }
-            return null;
+            return NeiAnswers.unknown(method);
         }
     }
 

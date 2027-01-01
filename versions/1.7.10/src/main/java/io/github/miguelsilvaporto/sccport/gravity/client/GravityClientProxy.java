@@ -17,6 +17,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.SolidIcon;
 import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
 import io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift;
 import io.github.miguelsilvaporto.sccport.gravity.Gadgets;
@@ -45,7 +46,7 @@ public final class GravityClientProxy extends GravityCommonProxy {
             .bus()
             .register(lift);
         BlockGravityLift.renderId = RenderingRegistry.getNextAvailableRenderId();
-        RenderingRegistry.registerBlockHandler(new GravityLiftBlockRenderer(BlockGravityLift.renderId));
+        SolidIcon.register(new GravityLiftBlockRenderer(BlockGravityLift.renderId));
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityGravityLift.class, new GravityLiftRenderer());
         RenderingRegistry.registerEntityRenderingHandler(LiftedBlockEntity.class, new LiftedBlockRenderer());
         RenderingRegistry

@@ -93,15 +93,6 @@ class CableWiringTest {
         assertBox(standalone.get(0), 0, 1, 1, 3, 15, 15);
     }
 
-    @Test
-    void aLoneConnectorHasWiresToEverySideButItsPlate() {
-        for (int facing = 0; facing < 6; facing++) {
-            assertEquals(0x3f & ~(1 << facing), CableWiring.wiresBehind(0x3f, facing));
-            assertEquals(0, CableWiring.wiresBehind(1 << facing, facing));
-            assertEquals(1 << (facing ^ 1), CableWiring.wiresBehind(1 << (facing ^ 1), facing));
-        }
-    }
-
     private static void assertBox(double[] box, int x1, int y1, int z1, int x2, int y2, int z2) {
         assertEquals(x1 / 16.0D, box[0], 1e-9);
         assertEquals(y1 / 16.0D, box[1], 1e-9);

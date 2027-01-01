@@ -11,6 +11,8 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
@@ -29,6 +31,14 @@ public class ItemStorageConnector extends ItemBlock {
 
     public ItemStorageConnector(Block block) {
         super(block);
+    }
+
+    /** The game asks for room beside the clicked block; a part goes into the block itself. */
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean func_150936_a(World world, int x, int y, int z, int side, EntityPlayer player, ItemStack stack) {
+        return NetworkBlocks.takesPart(world, x, y, z, side)
+            || super.func_150936_a(world, x, y, z, side, player, stack);
     }
 
     @Override
@@ -137,21 +147,7 @@ public class ItemStorageConnector extends ItemBlock {
             if (connector == null || connector.facing() == facing) {
                 return false;
             }
-            int existingFacing = connector.facing();
-            ConnectorState existingState = connector.state()
-                .copy();
-            world.setBlock(x, y, z, SccPort.cable, 0, 3);
-            TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
-            if (cable == null) {
-                cable = new TileEntityCable(false);
-                cable.setWorldObj(world);
-                cable.xCoord = x;
-                cable.yCoord = y;
-                cable.zCoord = z;
-                world.setTileEntity(x, y, z, cable);
-            }
-            cable.setHasCable(false);
-            cable.addPart(existingFacing, existingState);
+            TileEntityCable cable = openForParts(world, x, y, z, connector);
             cable.addPart(facing, stateFromStack(stack, facing));
             cable.markPartChanged();
             world.notifyBlocksOfNeighborChange(x, y, z, SccPort.cable);
@@ -181,6 +177,42 @@ public class ItemStorageConnector extends ItemBlock {
             NetworkCache.invalidate(world);
         }
         return true;
+    }
+
+    /** Turns a lone connector into a block that takes more parts; the connector and its settings stay. */
+    private static TileEntityCable openForParts(World world, int x, int y, int z,
+        TileEntityStorageConnector connector) {
+        int facing = connector.facing();
+        ConnectorState state = connector.state()
+            .copy();
+        world.setBlock(x, y, z, SccPort.cable, 0, 3);
+        TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
+        if (cable == null) {
+            cable = new TileEntityCable(false);
+            cable.setWorldObj(world);
+            cable.xCoord = x;
+            cable.yCoord = y;
+            cable.zCoord = z;
+            world.setTileEntity(x, y, z, cable);
+        }
+        cable.setHasCable(false);
+        cable.addPart(facing, state);
+        return cable;
+    }
+
+    /** Lets a panel or monitor into the block of a lone connector, if that side is free. */
+    public static void makeRoom(EntityPlayer player, World world, int x, int y, int z, int side) {
+        TileEntityStorageConnector connector = world.getBlock(x, y, z) instanceof BlockStorageConnector
+            ? BlockStorageConnector.connectorAt(world, x, y, z)
+            : null;
+        if (connector == null || world.isRemote
+            || player.isSneaking()
+            || connector.facing() == side
+            || !SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+            return;
+        }
+        openForParts(world, x, y, z, connector).markPartChanged();
+        NetworkCache.invalidate(world);
     }
 
     /** Shows the part on the client at once; {@link PlacementGuess} removes it if the server refuses. */

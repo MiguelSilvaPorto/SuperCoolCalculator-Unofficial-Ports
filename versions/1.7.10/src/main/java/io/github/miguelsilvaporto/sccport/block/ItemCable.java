@@ -10,7 +10,10 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
@@ -33,36 +36,55 @@ public class ItemCable extends ItemBlock {
         return BlockCable.META_CABLE;
     }
 
+    /** The game asks for room beside the clicked block; a part goes into the block itself. */
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean func_150936_a(World world, int x, int y, int z, int side, EntityPlayer player, ItemStack stack) {
+        return NetworkBlocks.takesPart(world, x, y, z, side)
+            || super.func_150936_a(world, x, y, z, side, player, stack);
+    }
+
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
         if (stack == null || player == null) {
             return false;
         }
-        Block clicked = world.getBlock(x, y, z);
-        if (clicked instanceof BlockStorageConnector) {
-            if (world.isRemote) {
-                showCable(world, x, y, z);
-            } else if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
-                return true;
-            } else if (addCableToStandalone(world, x, y, z)) {
-                playPlaceSound(world, x, y, z);
-                consume(player, stack);
-            }
-            return true;
+        if (joins(world, x, y, z)) {
+            return join(stack, player, world, x, y, z);
         }
-        if (clicked instanceof BlockCable && !BlockCable.hasCable(world.getBlockMetadata(x, y, z))) {
-            if (world.isRemote) {
-                showCable(world, x, y, z);
-            } else if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
-                return true;
-            } else if (addCableToHost(world, x, y, z)) {
-                playPlaceSound(world, x, y, z);
-                consume(player, stack);
-            }
-            return true;
+        ForgeDirection direction = ForgeDirection.getOrientation(side);
+        int nextX = x + direction.offsetX;
+        int nextY = y + direction.offsetY;
+        int nextZ = z + direction.offsetZ;
+        if (joins(world, nextX, nextY, nextZ)) {
+            return join(stack, player, world, nextX, nextY, nextZ);
         }
         return super.onItemUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
+    }
+
+    /** A connector or a block with parts only, which takes a cable into itself. */
+    private static boolean joins(World world, int x, int y, int z) {
+        Block block = world.getBlock(x, y, z);
+        return block instanceof BlockStorageConnector
+            || block instanceof BlockCable && !BlockCable.hasCable(world.getBlockMetadata(x, y, z));
+    }
+
+    private static boolean join(ItemStack stack, EntityPlayer player, World world, int x, int y, int z) {
+        if (world.isRemote) {
+            showCable(world, x, y, z);
+            return true;
+        }
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+            return true;
+        }
+        boolean added = world.getBlock(x, y, z) instanceof BlockStorageConnector ? addCableToStandalone(world, x, y, z)
+            : addCableToHost(world, x, y, z);
+        if (added) {
+            playPlaceSound(world, x, y, z);
+            consume(player, stack);
+        }
+        return true;
     }
 
     /** Shows the cable on the client at once; {@link PlacementGuess} restores the old block if the server refuses. */

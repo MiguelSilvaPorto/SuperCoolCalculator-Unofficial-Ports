@@ -17,6 +17,7 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.KeyNames;
+import io.github.miguelsilvaporto.sccport.client.SolidIcon;
 import io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient;
 import io.github.miguelsilvaporto.sccport.tools.BlockDesignsMessage;
 import io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket;
@@ -76,7 +77,7 @@ public final class ToolsClientProxy extends ToolsCommonProxy {
         };
         int socketRenderId = RenderingRegistry.getNextAvailableRenderId();
         BlockEnergizingSocket.renderId = socketRenderId;
-        RenderingRegistry.registerBlockHandler(new SocketBlockRenderer(socketRenderId));
+        SolidIcon.register(new SocketBlockRenderer(socketRenderId));
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityEnergizingSocket.class, new SocketTileRenderer());
         if (SocketCompat.available()) {
             try {

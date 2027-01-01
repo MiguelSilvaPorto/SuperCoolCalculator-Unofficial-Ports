@@ -41,9 +41,9 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
  *
  * <p>
  * Search limits are the same as {@link CraftPlanner}: depth 64, 4096 steps and 100000 visited
- * nodes per check. The pass additionally has a wall-clock budget and a cancellation check; an
- * expired budget or search limit is neither YES nor NO, so unconfirmed candidates stay visible
- * while confirmed NOs are hidden. Cancelled passes never report false positives.
+ * nodes per check. What runs into such a limit is not listed. The pass additionally has a wall-clock
+ * budget and a cancellation check; candidates left over by an expired budget are given back as
+ * unconfirmed. Cancelled passes never report false positives.
  */
 public final class AvailabilityChecker {
 
@@ -66,6 +66,7 @@ public final class AvailabilityChecker {
     public static final class Result {
 
         private final Set<ItemKey> available;
+        private final Set<ItemKey> unconfirmed;
         private final int candidateCount;
         private final int checkedCount;
         private final int confirmedNoCount;
@@ -78,10 +79,11 @@ public final class AvailabilityChecker {
         private final boolean cancelled;
         private final boolean budgetExceeded;
 
-        Result(Set<ItemKey> available, int candidateCount, int checkedCount, int confirmedNoCount,
-            int plannerCheckCount, int cacheHitCount, int searchLimitedCount, long cheapNanos, long exactNanos,
-            long totalNanos, boolean cancelled, boolean budgetExceeded) {
+        Result(Set<ItemKey> available, Set<ItemKey> unconfirmed, int candidateCount, int checkedCount,
+            int confirmedNoCount, int plannerCheckCount, int cacheHitCount, int searchLimitedCount, long cheapNanos,
+            long exactNanos, long totalNanos, boolean cancelled, boolean budgetExceeded) {
             this.available = Collections.unmodifiableSet(new LinkedHashSet<ItemKey>(available));
+            this.unconfirmed = Collections.unmodifiableSet(new LinkedHashSet<ItemKey>(unconfirmed));
             this.candidateCount = candidateCount;
             this.checkedCount = checkedCount;
             this.confirmedNoCount = confirmedNoCount;
@@ -97,6 +99,11 @@ public final class AvailabilityChecker {
 
         public Set<ItemKey> getAvailable() {
             return available;
+        }
+
+        /** Candidates for which the time was not enough; the next pass goes on with them. */
+        public Set<ItemKey> getUnconfirmed() {
+            return unconfirmed;
         }
 
         public int getCandidateCount() {
@@ -306,6 +313,7 @@ public final class AvailabilityChecker {
         Cheap cheap = cheapClosure(ctx, deadline, cancel);
         long cheapDone = System.nanoTime();
         LinkedHashSet<ItemKey> available = new LinkedHashSet<ItemKey>();
+        LinkedHashSet<ItemKey> unconfirmed = new LinkedHashSet<ItemKey>();
         int allowedCandidates = 0;
         for (ItemKey key : cheap.reachable) {
             if (allowed.contains(key)) {
@@ -382,6 +390,7 @@ public final class AvailabilityChecker {
                         cancelled = true;
                     } else {
                         budgetExceeded = true;
+                        giveUpWhenAlone(key, checked, cachedVerdicts, denied);
                     }
                     break;
                 }
@@ -394,8 +403,11 @@ public final class AvailabilityChecker {
                 }
                 if (verdict == Verdict.LIMIT) {
                     searchLimited++;
-                    // A search limit is neither possible nor impossible: keep the item visible.
-                    available.add(key);
+                    // As in the original: what cannot be worked out is not offered; the order window decides.
+                    denied.add(key);
+                    if (cachedVerdicts != null) {
+                        cachedVerdicts.put(key, Boolean.FALSE);
+                    }
                     continue;
                 }
                 plannerChecks++;
@@ -407,12 +419,16 @@ public final class AvailabilityChecker {
                         cancelled = true;
                     } else {
                         budgetExceeded = true;
+                        giveUpWhenAlone(key, checked, cachedVerdicts, denied);
                     }
                     break;
                 }
                 if (confirmed == PlannerAnswer.LIMIT) {
                     searchLimited++;
-                    available.add(key);
+                    denied.add(key);
+                    if (cachedVerdicts != null) {
+                        cachedVerdicts.put(key, Boolean.FALSE);
+                    }
                 } else if (confirmed == PlannerAnswer.YES) {
                     available.add(key);
                     if (cachedVerdicts != null) {
@@ -427,11 +443,10 @@ public final class AvailabilityChecker {
                 }
             }
             if (!cancelled && budgetExceeded) {
-                // An exhausted budget is not a NO: keep every surviving candidate that was not
-                // already confirmed impossible visible instead of dropping it from the list.
+                // An exhausted budget is neither a yes nor a no: these wait for the next pass.
                 for (ItemKey key : cheap.reachable) {
-                    if (allowed.contains(key) && !denied.contains(key)) {
-                        available.add(key);
+                    if (allowed.contains(key) && !denied.contains(key) && !available.contains(key)) {
+                        unconfirmed.add(key);
                     }
                 }
             }
@@ -439,6 +454,7 @@ public final class AvailabilityChecker {
         long ended = System.nanoTime();
         return new Result(
             available,
+            unconfirmed,
             allowedCandidates,
             checked,
             confirmedNo,
@@ -450,6 +466,14 @@ public final class AvailabilityChecker {
             ended - started,
             cancelled,
             budgetExceeded);
+    }
+
+    /** An item that used up the time of a whole pass by itself would do so in every pass. */
+    private static void giveUpWhenAlone(ItemKey key, int checked, Map<ItemKey, Boolean> verdicts, Set<ItemKey> denied) {
+        if (checked == 1 && verdicts != null) {
+            verdicts.put(key, Boolean.FALSE);
+            denied.add(key);
+        }
     }
 
     /**

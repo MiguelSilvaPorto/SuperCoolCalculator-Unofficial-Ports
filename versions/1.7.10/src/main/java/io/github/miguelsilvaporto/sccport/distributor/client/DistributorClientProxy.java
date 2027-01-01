@@ -5,6 +5,7 @@ import net.minecraftforge.common.MinecraftForge;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.SolidIcon;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorCommonProxy;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorRendererIds;
 
@@ -16,7 +17,7 @@ public class DistributorClientProxy extends DistributorCommonProxy {
     public void preInit() {
         int renderId = RenderingRegistry.getNextAvailableRenderId();
         DistributorRendererIds.RENDER = renderId;
-        RenderingRegistry.registerBlockHandler(new DistributorRenderer(renderId));
+        SolidIcon.register(new DistributorRenderer(renderId));
         MinecraftForge.EVENT_BUS.register(new DistributorOverlay());
     }
 }

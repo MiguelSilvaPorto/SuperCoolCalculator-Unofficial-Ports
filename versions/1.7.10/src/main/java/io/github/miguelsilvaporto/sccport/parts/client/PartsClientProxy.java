@@ -11,6 +11,7 @@ import net.minecraft.world.World;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.SolidIcon;
 import io.github.miguelsilvaporto.sccport.parts.ConstructorMenu;
 import io.github.miguelsilvaporto.sccport.parts.DestructorMenu;
 import io.github.miguelsilvaporto.sccport.parts.EmitterMenu;
@@ -28,7 +29,7 @@ public class PartsClientProxy extends PartsCommonProxy {
     public void preInit() {
         int emitterId = RenderingRegistry.getNextAvailableRenderId();
         PartsRendererIds.emitter = emitterId;
-        RenderingRegistry.registerBlockHandler(new PartsBlockRenderer(emitterId));
+        SolidIcon.register(new PartsBlockRenderer(emitterId));
         io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
             .register(PartsMod.itemWrench, "item/wrench");
         io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient

@@ -59,11 +59,6 @@ public final class CableWiring {
         return mask;
     }
 
-    /** The arms of a plate on its own block: every linked side but the one the plate covers. */
-    public static int wiresBehind(int mask, int facing) {
-        return mask & 0x3f & ~(1 << facing);
-    }
-
     public static int armCount(int mask) {
         return Integer.bitCount(mask & 0x3f);
     }

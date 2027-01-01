@@ -1483,6 +1483,15 @@ final class WrenchTestSupport {
         }
 
         @Override
+        public void setTileEntity(int x, int y, int z, TileEntity tile) {
+            tile.setWorldObj(this);
+            tile.xCoord = x;
+            tile.yCoord = y;
+            tile.zCoord = z;
+            putTile(x, y, z, tile);
+        }
+
+        @Override
         public void removeTileEntity(int x, int y, int z) {
             tiles.remove(Long.valueOf(key(x, y, z)));
         }

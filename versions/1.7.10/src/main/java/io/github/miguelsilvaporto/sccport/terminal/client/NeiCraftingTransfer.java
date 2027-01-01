@@ -17,6 +17,7 @@ import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.nei.NeiAnswers;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
 
 /** Registers an NEI IOverlayHandler for {@link GuiCraftingTerminal} when NEI is installed. */
@@ -102,14 +103,34 @@ public final class NeiCraftingTransfer {
             if ("requireShiftForOverlayRecipe".equals(name)) {
                 return Boolean.FALSE;
             }
-            if (method.getReturnType() == boolean.class) {
-                return Boolean.FALSE;
+            if ("presenceOverlay".equals(name) && args != null
+                && args.length >= 3
+                && args[0] instanceof GuiCraftingTerminal) {
+                return present((GuiCraftingTerminal) args[0], args[1], args[2], method);
             }
-            if (method.getReturnType() == int.class) {
-                return Integer.valueOf(0);
-            }
-            return null;
+            return NeiAnswers.unknown(method);
         }
+    }
+
+    /** Which ingredients are at hand: in the network, in the grid or with the player. Empty lets NEI look itself. */
+    private static Object present(GuiCraftingTerminal gui, Object recipe, Object index, Method question) {
+        try {
+            Object slots = Class.forName("codechicken.nei.recipe.IRecipeHandler")
+                .getMethod("getIngredientStacks", int.class)
+                .invoke(recipe, index);
+            Object found = Class.forName("codechicken.nei.NEIClientUtils")
+                .getMethod("presenceOverlay", List.class, List.class)
+                .invoke(null, slots, gui.itemsAtHand());
+            if (found != null) {
+                return found;
+            }
+        } catch (Throwable error) {
+            if (!warned) {
+                warned = true;
+                SccPort.LOG.warn("Could not tell NEI which ingredients are at hand", error);
+            }
+        }
+        return NeiAnswers.unknown(question);
     }
 
     private static boolean transfer(GuiCraftingTerminal gui, Object recipe, Object recipeIndexObject) {

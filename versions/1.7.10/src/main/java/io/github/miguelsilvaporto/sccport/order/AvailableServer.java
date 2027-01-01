@@ -467,7 +467,20 @@ public final class AvailableServer {
             state.dirty = true;
             return;
         }
-        state.availableSet = result.getAvailable();
+        Set<ItemKey> shown = new LinkedHashSet<ItemKey>(result.getAvailable());
+        if (state.availableSet != null) {
+            // Not worked out yet: as it was, so that nothing blinks.
+            for (ItemKey key : result.getUnconfirmed()) {
+                if (state.availableSet.contains(key)) {
+                    shown.add(key);
+                }
+            }
+        }
+        state.availableSet = shown;
+        if (result.isBudgetExceeded() && result.getCheckedCount() > 0) {
+            // The answers so far are kept, the next pass goes on behind them.
+            state.dirty = true;
+        }
         for (Session session : state.sessions) {
             if (isOnline(session.player)) {
                 session.delivery.offer(state.availableSet);

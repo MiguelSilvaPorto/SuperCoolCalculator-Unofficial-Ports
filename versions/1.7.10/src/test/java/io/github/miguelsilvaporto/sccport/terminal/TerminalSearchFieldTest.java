@@ -30,7 +30,7 @@ class TerminalSearchFieldTest {
     }
 
     @Test
-    void typingWithoutFocusStartsTypingButEWaitClosesTheWindow() {
+    void onlyAClickedFieldTakesLettersSoThatTheRecipeKeysStayFree() {
         TerminalSearchField field = new TerminalSearchField(64);
         assertEquals(
             TerminalSearchField.Result.CLOSE_WINDOW,
@@ -38,6 +38,14 @@ class TerminalSearchFieldTest {
         assertEquals("", field.getText());
         assertFalse(field.isFocused());
 
+        assertEquals(TerminalSearchField.Result.UNHANDLED, field.pressKey(19, 'r', false, ""));
+        assertEquals(
+            TerminalSearchField.Result.UNHANDLED,
+            field.pressKey(TerminalSearchField.KEY_BACK, '\b', false, ""));
+        assertFalse(field.isFocused());
+        assertEquals("", field.getText());
+
+        field.click();
         assertEquals(TerminalSearchField.Result.CHANGED, field.pressKey(0, 'i', false, ""));
         assertTrue(field.isFocused());
         assertEquals("i", field.getText());

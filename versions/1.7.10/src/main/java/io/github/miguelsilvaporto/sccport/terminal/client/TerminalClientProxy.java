@@ -16,6 +16,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.client.SolidIcon;
 import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.terminal.BlockMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
@@ -51,24 +52,23 @@ public class TerminalClientProxy extends TerminalCommonProxy {
             "item/wireless_crafting_terminal");
         int panelId = RenderingRegistry.getNextAvailableRenderId();
         BlockTerminalPanel.renderId = panelId;
-        RenderingRegistry.registerBlockHandler(new TerminalPanelRenderer(panelId));
+        SolidIcon.register(new TerminalPanelRenderer(panelId));
 
         int antennaId = RenderingRegistry.getNextAvailableRenderId();
         BlockNetworkAntenna.renderId = antennaId;
-        RenderingRegistry.registerBlockHandler(new WirelessBlockRenderer(antennaId, WirelessBlockRenderer.ANTENNA));
+        SolidIcon.register(new WirelessBlockRenderer(antennaId, WirelessBlockRenderer.ANTENNA));
 
         int transmitterId = RenderingRegistry.getNextAvailableRenderId();
         BlockWirelessTransmitter.renderId = transmitterId;
-        RenderingRegistry
-            .registerBlockHandler(new WirelessBlockRenderer(transmitterId, WirelessBlockRenderer.TRANSMITTER));
+        SolidIcon.register(new WirelessBlockRenderer(transmitterId, WirelessBlockRenderer.TRANSMITTER));
 
         int receiverId = RenderingRegistry.getNextAvailableRenderId();
         BlockWirelessReceiver.renderId = receiverId;
-        RenderingRegistry.registerBlockHandler(new WirelessBlockRenderer(receiverId, WirelessBlockRenderer.RECEIVER));
+        SolidIcon.register(new WirelessBlockRenderer(receiverId, WirelessBlockRenderer.RECEIVER));
 
         int monitorId = RenderingRegistry.getNextAvailableRenderId();
         BlockMonitor.renderId = monitorId;
-        RenderingRegistry.registerBlockHandler(new MonitorBlockRenderer(monitorId));
+        SolidIcon.register(new MonitorBlockRenderer(monitorId));
 
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityMonitor.class, new MonitorTileRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityCable.class, new CableMonitorRenderer());

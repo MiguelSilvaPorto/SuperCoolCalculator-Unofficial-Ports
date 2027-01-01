@@ -1172,7 +1172,7 @@ class AvailabilityCheckerTest {
     }
 
     @Test
-    void searchLimitStaysVisibleInsteadOfBecomingNo() {
+    void whatCannotBeWorkedOutIsNotOffered() {
         Item base = TestItems.item();
         Item blocked = TestItems.item();
         Item simple = TestItems.item();
@@ -1206,10 +1206,10 @@ class AvailabilityCheckerTest {
             Long.MAX_VALUE,
             null);
         assertEquals(1, result.getSearchLimitedCount());
-        assertTrue(
+        assertFalse(
             result.getAvailable()
                 .contains(ItemKey.of(stack(blocked, 1))),
-            "a search limit must stay visible");
+            "a search limit must not promise anything");
         assertTrue(
             result.getAvailable()
                 .contains(ItemKey.of(stack(simple, 1))));
@@ -1411,10 +1411,13 @@ class AvailabilityCheckerTest {
             null);
         assertTrue(result.isBudgetExceeded());
         assertFalse(result.isCancelled());
-        assertTrue(
+        assertFalse(
             result.getAvailable()
+                .contains(ItemKey.of(stack(out, 1))));
+        assertTrue(
+            result.getUnconfirmed()
                 .contains(ItemKey.of(stack(out, 1))),
-            "an unconfirmed candidate must stay visible when the budget expires");
+            "an unconfirmed candidate waits for the next pass");
     }
 
     @Test

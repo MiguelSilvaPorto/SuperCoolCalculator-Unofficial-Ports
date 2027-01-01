@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.client.ChatNumberClient;
 import io.github.miguelsilvaporto.sccport.client.FacadeXray;
 import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
+import io.github.miguelsilvaporto.sccport.client.SolidIcon;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
 import io.github.miguelsilvaporto.sccport.client.gear.GearClient;
 import io.github.miguelsilvaporto.sccport.client.gear.GearLook;
@@ -195,7 +196,7 @@ public class ClientProxy extends CommonProxy {
         int cableId = RenderingRegistry.getNextAvailableRenderId();
         CableRendererIds.cable = cableId;
         CableRendererIds.connector = cableId;
-        RenderingRegistry.registerBlockHandler(cableId, new CableRenderer(cableId));
+        SolidIcon.register(cableId, new CableRenderer(cableId));
         FMLCommonHandler.instance()
             .bus()
             .register(this);
@@ -206,27 +207,25 @@ public class ClientProxy extends CommonProxy {
 
         int renderId = RenderingRegistry.getNextAvailableRenderId();
         BlockStorageTerminal.renderId = renderId;
-        RenderingRegistry.registerBlockHandler(new TerminalBlockRenderer(renderId));
+        SolidIcon.register(new TerminalBlockRenderer(renderId));
         int transferId = RenderingRegistry.getNextAvailableRenderId();
         BlockTransferCalculator.renderId = transferId;
-        RenderingRegistry.registerBlockHandler(new TransferCalculatorRenderer(transferId));
+        SolidIcon.register(new TransferCalculatorRenderer(transferId));
         int processingId = RenderingRegistry.getNextAvailableRenderId();
         io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator.modelRenderId = processingId;
-        RenderingRegistry.registerBlockHandler(
-            new io.github.miguelsilvaporto.sccport.client.ProcessingCalculatorRenderer(processingId));
+        SolidIcon.register(new io.github.miguelsilvaporto.sccport.client.ProcessingCalculatorRenderer(processingId));
         int wallProcessingId = RenderingRegistry.getNextAvailableRenderId();
         io.github.miguelsilvaporto.sccport.processing.BlockWallProcessingCalculator.renderId = wallProcessingId;
-        RenderingRegistry.registerBlockHandler(
+        SolidIcon.register(
             new io.github.miguelsilvaporto.sccport.processing.client.WallProcessingRenderer(wallProcessingId));
         int forgeId = RenderingRegistry.getNextAvailableRenderId();
         ForgeRendererIds.RENDER = forgeId;
-        RenderingRegistry.registerBlockHandler(forgeId, new ForgeRenderer(forgeId));
+        SolidIcon.register(forgeId, new ForgeRenderer(forgeId));
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarForge.class, new StarForgeRenderer());
         int cradleId = RenderingRegistry.getNextAvailableRenderId();
         io.github.miguelsilvaporto.sccport.cradle.CradleRendererIds.RENDER = cradleId;
-        RenderingRegistry.registerBlockHandler(
-            cradleId,
-            new io.github.miguelsilvaporto.sccport.cradle.client.CradleBlockRenderer(cradleId));
+        SolidIcon
+            .register(cradleId, new io.github.miguelsilvaporto.sccport.cradle.client.CradleBlockRenderer(cradleId));
         ClientRegistry.bindTileEntitySpecialRenderer(
             io.github.miguelsilvaporto.sccport.cradle.TileEntityStellarCradle.class,
             new io.github.miguelsilvaporto.sccport.cradle.client.StellarCradleRenderer());

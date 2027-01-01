@@ -140,7 +140,7 @@ public class BlockStorageConnector extends SettingsBlockContainer {
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
         TileEntityStorageConnector connector = connectorAt(world, x, y, z);
-        if (connector == null || NetworkBlocks.placesPart(player)) {
+        if (connector == null || NetworkBlocks.placesPart(player) || NetworkBlocks.holdsPart(player)) {
             return false;
         }
         if (!world.isRemote && player != null) {

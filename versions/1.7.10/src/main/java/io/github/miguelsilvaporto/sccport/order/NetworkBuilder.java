@@ -113,9 +113,13 @@ public final class NetworkBuilder {
                 if (error != null) {
                     SccLog.warning(SccLog.Part.ORDER, "Could not find out what the network can build", error);
                 }
-                answer.found(
-                    error != null || result == null || result.isCancelled() ? null
-                        : new LinkedHashSet<ItemKey>(result.getAvailable()));
+                if (error != null || result == null || result.isCancelled()) {
+                    answer.found(null);
+                    return;
+                }
+                LinkedHashSet<ItemKey> found = new LinkedHashSet<ItemKey>(result.getAvailable());
+                found.addAll(result.getUnconfirmed());
+                answer.found(found);
             }
         });
         return true;

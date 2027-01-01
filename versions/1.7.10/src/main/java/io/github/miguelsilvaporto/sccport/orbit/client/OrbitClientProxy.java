@@ -16,6 +16,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.SolidIcon;
 import io.github.miguelsilvaporto.sccport.logic.client.LogicHud;
 import io.github.miguelsilvaporto.sccport.orbit.ConstellationPedestalBlock;
 import io.github.miguelsilvaporto.sccport.orbit.OrbitClientData;
@@ -38,7 +39,7 @@ public final class OrbitClientProxy extends OrbitCommonProxy {
     @Override
     public void preInit() {
         ConstellationPedestalBlock.renderId = RenderingRegistry.getNextAvailableRenderId();
-        RenderingRegistry.registerBlockHandler(new OrbitPedestalRenderer(ConstellationPedestalBlock.renderId));
+        SolidIcon.register(new OrbitPedestalRenderer(ConstellationPedestalBlock.renderId));
         RenderingRegistry.registerEntityRenderingHandler(StarBoltEntity.class, new StarBoltRenderer());
         TOGGLE = new KeyBinding("key.scc.orbit_toggle", Keyboard.KEY_NONE, "key.categories.scc");
         SETTINGS = new KeyBinding("key.scc.settings", Keyboard.KEY_F7, "key.categories.scc");

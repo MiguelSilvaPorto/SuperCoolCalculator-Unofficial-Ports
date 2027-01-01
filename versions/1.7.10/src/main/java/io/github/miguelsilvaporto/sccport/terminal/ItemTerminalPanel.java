@@ -17,7 +17,11 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.ItemStorageConnector;
+import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
@@ -40,6 +44,14 @@ public class ItemTerminalPanel extends ItemBlock {
         return panel != null && panel.crafting();
     }
 
+    /** The game asks for room beside the clicked block; a part goes into the block itself. */
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean func_150936_a(World world, int x, int y, int z, int side, EntityPlayer player, ItemStack stack) {
+        return NetworkBlocks.takesPart(world, x, y, z, side)
+            || super.func_150936_a(world, x, y, z, side, player, stack);
+    }
+
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
@@ -51,6 +63,7 @@ public class ItemTerminalPanel extends ItemBlock {
             return false;
         }
         ForgeDirection direction = ForgeDirection.getOrientation(side);
+        ItemStorageConnector.makeRoom(player, world, x, y, z, side);
         Block clickedBlock = world.getBlock(x, y, z);
         boolean clickedCable = clickedBlock instanceof BlockCable;
         if (clickedCable && !player.isSneaking()) {

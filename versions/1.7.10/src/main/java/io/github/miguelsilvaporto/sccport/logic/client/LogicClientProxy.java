@@ -11,6 +11,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.SolidIcon;
 import io.github.miguelsilvaporto.sccport.logic.LogicCommonProxy;
 import io.github.miguelsilvaporto.sccport.logic.LogicRendererIds;
 
@@ -22,7 +23,7 @@ public class LogicClientProxy extends LogicCommonProxy {
     public void preInit() {
         int renderId = RenderingRegistry.getNextAvailableRenderId();
         LogicRendererIds.RENDER = renderId;
-        RenderingRegistry.registerBlockHandler(new LogicCalculatorRenderer(renderId));
+        SolidIcon.register(new LogicCalculatorRenderer(renderId));
         FMLCommonHandler.instance()
             .bus()
             .register(new LogicClientBridge());

@@ -204,8 +204,8 @@ public final class TerminalSearchField {
     }
 
     /**
-     * Applies one key press to the field. When unfocused, Escape and the inventory key E close
-     * the window; other printable keys focus the field and start typing.
+     * Applies one key press to the field. As in the original only a clicked field takes letters: without focus Escape
+     * and the inventory key E close the window and every other key belongs to somebody else, such as the recipe keys.
      */
     public Result pressKey(int keyCode, char typedChar, boolean ctrlDown, String clipboard) {
         if (keyCode == KEY_ESCAPE) {
@@ -229,14 +229,16 @@ public final class TerminalSearchField {
             }
             return Result.UNHANDLED;
         }
+        if (!focused) {
+            boolean closes = !ctrlDown && (keyCode == KEY_E || typedChar == 'e' || typedChar == 'E');
+            return closes ? Result.CLOSE_WINDOW : Result.UNHANDLED;
+        }
         if (ctrlDown) {
             if (keyCode == KEY_A) {
-                focus();
                 input.selectAll();
                 return Result.HANDLED;
             }
             if (keyCode == KEY_V || typedChar == 22) {
-                focus();
                 boolean changed = input.paste(clipboard);
                 if (changed) {
                     noteTyping();
@@ -244,7 +246,6 @@ public final class TerminalSearchField {
                 return changed ? Result.CHANGED : Result.HANDLED;
             }
             if (keyCode == KEY_BACK) {
-                focus();
                 boolean changed = input.deleteWordBack();
                 if (changed) {
                     noteTyping();
@@ -254,7 +255,6 @@ public final class TerminalSearchField {
             return Result.UNHANDLED;
         }
         if (keyCode == KEY_BACK) {
-            focus();
             boolean changed = input.backspace();
             if (changed) {
                 noteTyping();
@@ -262,7 +262,6 @@ public final class TerminalSearchField {
             return changed ? Result.CHANGED : Result.HANDLED;
         }
         if (keyCode == KEY_DELETE) {
-            focus();
             boolean changed = input.delete();
             if (changed) {
                 noteTyping();
@@ -270,10 +269,6 @@ public final class TerminalSearchField {
             return changed ? Result.CHANGED : Result.HANDLED;
         }
         if (typedChar >= 32 && typedChar != 127) {
-            if (!focused && (keyCode == KEY_E || typedChar == 'e' || typedChar == 'E')) {
-                return Result.CLOSE_WINDOW;
-            }
-            focus();
             boolean changed = input.typeChar(typedChar);
             if (changed) {
                 noteTyping();

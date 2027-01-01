@@ -555,6 +555,28 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
         rowsOld = true;
     }
 
+    /** What a recipe could use here: the network, and the grid and inventory beside it. Amounts stop at ten stacks. */
+    public List<ItemStack> itemsAtHand() {
+        List<ItemStack> result = new ArrayList<ItemStack>();
+        for (TerminalEntry entry : viewModel.all()) {
+            if (entry.getCount() > 0L && entry.getKey() != null) {
+                ItemStack stack = entry.getKey()
+                    .toStack((int) Math.min(640L, entry.getCount()));
+                if (stack != null && stack.getItem() != null) {
+                    result.add(stack);
+                }
+            }
+        }
+        for (Object each : inventorySlots.inventorySlots) {
+            Slot slot = (Slot) each;
+            ItemStack stack = slot.getStack();
+            if (stack != null && stack.getItem() != null && stack.stackSize > 0 && slot.isItemValid(stack)) {
+                result.add(stack.copy());
+            }
+        }
+        return result;
+    }
+
     private void showCount(ItemKey key, long count) {
         if (count > 0L || shownCraftable.contains(key)) {
             viewModel.set(key, count);

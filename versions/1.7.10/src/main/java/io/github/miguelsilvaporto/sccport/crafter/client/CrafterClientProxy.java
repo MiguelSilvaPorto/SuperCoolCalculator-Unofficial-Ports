@@ -8,6 +8,7 @@ import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.SolidIcon;
 import io.github.miguelsilvaporto.sccport.crafter.ContainerGreatCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterMod;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
@@ -20,7 +21,7 @@ public class CrafterClientProxy extends CrafterProxy {
     public void registerClientOnly() {
         int id = RenderingRegistry.getNextAvailableRenderId();
         CrafterRendererIds.RENDER = id;
-        RenderingRegistry.registerBlockHandler(id, new CrafterRenderer(id));
+        SolidIcon.register(id, new CrafterRenderer(id));
         ClientRegistry.bindTileEntitySpecialRenderer(
             io.github.miguelsilvaporto.sccport.crafter.TileEntityGreatCrafter.class,
             new GreatCrafterRenderer());

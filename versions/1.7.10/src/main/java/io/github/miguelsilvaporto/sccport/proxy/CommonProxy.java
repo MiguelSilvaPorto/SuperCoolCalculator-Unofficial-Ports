@@ -129,6 +129,8 @@ public class CommonProxy {
         Sky.init();
         io.github.miguelsilvaporto.sccport.cradle.Cradle.init();
         TerminalFluidNetwork.register();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS
+            .register(new io.github.miguelsilvaporto.sccport.block.ConnectorClick());
         io.github.miguelsilvaporto.sccport.block.TransferBootstrap.register();
     }
 }

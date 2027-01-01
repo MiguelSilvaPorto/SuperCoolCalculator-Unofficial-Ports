@@ -3,6 +3,8 @@ package io.github.miguelsilvaporto.sccport.block;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
@@ -33,6 +35,26 @@ import io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage;
 public final class NetworkBlocks {
 
     private NetworkBlocks() {}
+
+    /** True while a part for a cable block is in the hand: with it a click on a cable or connector builds. */
+    public static boolean holdsPart(EntityPlayer player) {
+        ItemStack held = player == null ? null : player.getCurrentEquippedItem();
+        return held != null && (held.getItem() instanceof ItemCable || held.getItem() instanceof ItemStorageConnector
+            || held.getItem() instanceof ItemTerminalPanel
+            || held.getItem() instanceof ItemMonitor
+            || held.getItem() instanceof io.github.miguelsilvaporto.sccport.security.ItemSecurityTerminal);
+    }
+
+    /** True when the clicked block or the one before its side can take a part into itself. */
+    public static boolean takesPart(World world, int x, int y, int z, int side) {
+        ForgeDirection direction = ForgeDirection.getOrientation(side);
+        return hostsParts(world.getBlock(x, y, z))
+            || hostsParts(world.getBlock(x + direction.offsetX, y + direction.offsetY, z + direction.offsetZ));
+    }
+
+    private static boolean hostsParts(Block block) {
+        return block instanceof BlockCable || block instanceof BlockStorageConnector;
+    }
 
     /**
      * A click opens the window of a machine whatever is in the hand; a cable or connector goes onto it with Shift. The
