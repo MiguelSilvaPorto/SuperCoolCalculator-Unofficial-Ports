@@ -197,8 +197,7 @@ public final class TierUpgrades {
             PlayerItems.changed(player);
         }
         send(player, "scc.msg.upgrade.done", tierComponent(item.to()));
-        io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardUpgrade(player);
-        io.github.miguelsilvaporto.sccport.cosmos.StarLog.award(player, "upgrade");
+        io.github.miguelsilvaporto.sccport.achievement.SccAchievements.award(player, "upgrade");
         return true;
     }
 

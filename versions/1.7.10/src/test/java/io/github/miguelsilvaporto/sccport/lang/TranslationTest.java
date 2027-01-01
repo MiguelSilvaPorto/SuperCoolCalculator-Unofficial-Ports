@@ -65,6 +65,8 @@ class TranslationTest {
         ALLOWED_EQUAL.put("item.interface.name", "proper name Interface");
         ALLOWED_EQUAL.put("scc.gui.interface.title", "proper name Interface");
         ALLOWED_EQUAL.put("item.chronon.name", "proper name Chronon");
+        ALLOWED_EQUAL.put("achievement.scc.root", "name of the mod");
+        ALLOWED_EQUAL.put("achievement.scc.supernova", "Supernova is the same word in Portuguese");
         ALLOWED_EQUAL.put("scc.design.jade", "proper gem name Jade");
         ALLOWED_EQUAL.put("scc.gui.forge.event.supernova", "event sound Supernova");
         ALLOWED_EQUAL.put("subtitles.scc.forge_supernova", "event sound Supernova");

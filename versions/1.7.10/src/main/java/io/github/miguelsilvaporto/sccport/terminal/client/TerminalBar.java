@@ -270,7 +270,7 @@ public final class TerminalBar {
             String glyph;
             if (group != null) {
                 selected = group.equals(open) || (RADIO.equals(group) && radioSelected());
-                glyph = RADIO.equals(group) ? "flow_both" : "more";
+                glyph = RADIO.equals(group) ? "radio" : "more";
             } else {
                 Entry entry = entryOf.get(button);
                 if (entry == null) {

@@ -22,7 +22,6 @@ import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.Cancelable;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.Event.Result;
@@ -52,10 +51,6 @@ class MagnetPickupTest {
     private static final Item LOOT = TerminalTestSupport.registeredItem(64);
     private static final Item FILLER = TerminalTestSupport.registeredItem(64);
 
-    static {
-        installHeadlessLoader();
-    }
-
     private static Unsafe unsafe() {
         try {
             Field field = Unsafe.class.getDeclaredField("theUnsafe");
@@ -63,27 +58,6 @@ class MagnetPickupTest {
             return (Unsafe) field.get(null);
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
-        }
-    }
-
-    /** Plain JUnit has no LaunchClassLoader, so Loader cannot be constructed; FML needs its instance. */
-    private static void installHeadlessLoader() {
-        try {
-            Class<?> loader = Class
-                .forName("cpw.mods.fml.common.Loader", true, MagnetPickupTest.class.getClassLoader());
-            Field instance = loader.getDeclaredField("instance");
-            instance.setAccessible(true);
-            if (instance.get(null) == null) {
-                instance.set(null, UNSAFE.allocateInstance(loader));
-                try {
-                    FMLCommonHandler.instance();
-                } finally {
-                    // FMLCommonHandler keeps its own event bus; leave Loader as the suite found it.
-                    instance.set(null, null);
-                }
-            }
-        } catch (Throwable ignored) {
-            // Leave FML untouched; tests that need it report the original failure.
         }
     }
 

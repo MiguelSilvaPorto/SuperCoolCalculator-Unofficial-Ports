@@ -270,6 +270,7 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
     private long syncedRate;
     private int syncedMaxTargets = 16;
     private long deliveredPerTick;
+    private boolean announced;
     private long drawnPerTick;
     private int playersCharged;
     private int state = DistributorRow.STATE_IDLE;
@@ -779,6 +780,10 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
         if (hasFE && !targets.isEmpty() && !engineInput.isEmpty()) {
             long delivered = engine.tick(engineInput, budget);
             deliveredPerTick = delivered;
+            if (delivered > 0L && !announced) {
+                announced = io.github.miguelsilvaporto.sccport.achievement.SccAchievements
+                    .awardNear(worldObj, xCoord, yCoord, zCoord, "distributor");
+            }
             drawnPerTick = Math.max(0L, engine.lastDrawn());
             lastEngineTick = now;
             used = Math.min(budget, drawnPerTick);

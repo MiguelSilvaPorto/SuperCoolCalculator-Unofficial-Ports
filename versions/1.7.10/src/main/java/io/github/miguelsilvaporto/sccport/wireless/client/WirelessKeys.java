@@ -23,9 +23,15 @@ public final class WirelessKeys {
         Keyboard.KEY_NONE,
         "key.categories.scc");
 
+    public static final KeyBinding LOCK_SLOT = new KeyBinding(
+        "key.scc.lock_slot",
+        Keyboard.KEY_NONE,
+        "key.categories.scc");
+
     private WirelessKeys() {}
 
     public static void init() {
         ClientRegistry.registerKeyBinding(TOGGLE_MAGNET);
+        ClientRegistry.registerKeyBinding(LOCK_SLOT);
     }
 }

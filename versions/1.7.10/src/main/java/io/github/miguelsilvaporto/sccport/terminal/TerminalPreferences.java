@@ -47,6 +47,11 @@ public final class TerminalPreferences {
     private static final String KEY_AUTOCRAFT_NOTICES = "autocraftNotices";
     private static final String KEY_GEAR_CHARGE_WARNING = "gearChargeWarning";
     private static final String KEY_STAR_SOUNDS = "starSounds";
+    private static final String KEY_WIRELESS_PICK = "wirelessPick";
+    private static final String KEY_WIRELESS_PICK_ORDER = "wirelessPickOrder";
+    private static final String KEY_PICK_KEEP_TOOLS = "pickKeepTools";
+    private static final String KEY_WIRELESS_STORE_AIR = "wirelessStoreAir";
+    private static final String KEY_PICK_LOCKED = "pickLockedSlots";
     private static final String KEY_MUTED_SOUNDS = "mutedSounds";
     private static final String KEY_MODULE_HUD = "moduleHud";
     private static final String KEY_MODULE_HUD_POS = "moduleHudPos";
@@ -54,9 +59,6 @@ public final class TerminalPreferences {
     private static final String KEY_RECENT_ROW = "terminalRecentRow";
     private static final String KEY_HIDDEN_CRAFTABLES = "hiddenCraftables";
     private static final String KEY_CRAFTING_ROWS = "craftingRows";
-    private static final String KEY_WIRELESS_PICK = "wirelessPick";
-    private static final String KEY_WIRELESS_PICK_ORDER = "wirelessPickOrder";
-    private static final String KEY_PICK_KEEP_TOOLS = "pickKeepTools";
     private static final String KEY_COLLAPSED_TAGS = "collapsedTags";
 
     /** Row counts the crafting terminal layout button cycles through, as in the original. */
@@ -97,6 +99,11 @@ public final class TerminalPreferences {
     private String autocraftNotices = "all";
     private boolean gearChargeWarning = true;
     private boolean starSounds = true;
+    private boolean wirelessPick = true;
+    private boolean wirelessPickOrder = true;
+    private boolean pickKeepTools = true;
+    private boolean wirelessStoreAir = true;
+    private int pickLockedSlots;
     private List<String> mutedSounds = new ArrayList<String>();
     private boolean moduleHud = true;
     private String moduleHudPos = "bottom_right";
@@ -105,9 +112,6 @@ public final class TerminalPreferences {
     private List<String> hiddenCraftables = new ArrayList<String>();
     private int hiddenRevision;
     private int craftingRows = 3;
-    private boolean wirelessPick = true;
-    private boolean wirelessPickOrder = true;
-    private boolean pickKeepTools = true;
     private Set<String> collapsedTags = new LinkedHashSet<String>();
     private boolean orbitHideFromOthers;
     private String orbitOwn = "third";
@@ -288,6 +292,51 @@ public final class TerminalPreferences {
         this.gearChargeWarning = gearChargeWarning;
     }
 
+    /** Middle click takes a block from the network, as SccConfig.wirelessPick. */
+    public boolean isWirelessPick() {
+        return wirelessPick;
+    }
+
+    public void setWirelessPick(boolean value) {
+        wirelessPick = value;
+    }
+
+    /** ... and opens the order window when there is none. */
+    public boolean isWirelessPickOrder() {
+        return wirelessPickOrder;
+    }
+
+    public void setWirelessPickOrder(boolean value) {
+        wirelessPickOrder = value;
+    }
+
+    /** Tools stay in the hotbar when a block is picked. */
+    public boolean isPickKeepTools() {
+        return pickKeepTools;
+    }
+
+    public void setPickKeepTools(boolean value) {
+        pickKeepTools = value;
+    }
+
+    /** Middle click in the air stores the held stack. */
+    public boolean isWirelessStoreAir() {
+        return wirelessStoreAir;
+    }
+
+    public void setWirelessStoreAir(boolean value) {
+        wirelessStoreAir = value;
+    }
+
+    /** One bit for every hotbar slot that picking leaves alone. */
+    public int getPickLockedSlots() {
+        return pickLockedSlots;
+    }
+
+    public void setPickLockedSlots(int value) {
+        pickLockedSlots = value & 511;
+    }
+
     /** Original SccConfig.starSounds: Star Forge and Sky Harvester sounds, default on. */
     public boolean isStarSounds() {
         return starSounds;
@@ -433,33 +482,6 @@ public final class TerminalPreferences {
                 return;
             }
         }
-    }
-
-    /** Original SccConfig.wirelessPick: middle click pulls the block from the linked network. */
-    public boolean isWirelessPick() {
-        return wirelessPick;
-    }
-
-    public void setWirelessPick(boolean wirelessPick) {
-        this.wirelessPick = wirelessPick;
-    }
-
-    /** Original SccConfig.wirelessPickOrder: also order the block when the network has none. */
-    public boolean isWirelessPickOrder() {
-        return wirelessPickOrder;
-    }
-
-    public void setWirelessPickOrder(boolean wirelessPickOrder) {
-        this.wirelessPickOrder = wirelessPickOrder;
-    }
-
-    /** Original SccConfig.pickKeepTools: a held tool stays in the hand when picking a block. */
-    public boolean isPickKeepTools() {
-        return pickKeepTools;
-    }
-
-    public void setPickKeepTools(boolean pickKeepTools) {
-        this.pickKeepTools = pickKeepTools;
     }
 
     /** Collapsed network-tag group names in the terminal grid, remembered per player. */
@@ -732,6 +754,11 @@ public final class TerminalPreferences {
         autocraftNotices = normalizeNotices(properties.getProperty(KEY_AUTOCRAFT_NOTICES));
         gearChargeWarning = readBoolean(properties, KEY_GEAR_CHARGE_WARNING, true);
         starSounds = readBoolean(properties, KEY_STAR_SOUNDS, true);
+        wirelessPick = readBoolean(properties, KEY_WIRELESS_PICK, true);
+        wirelessPickOrder = readBoolean(properties, KEY_WIRELESS_PICK_ORDER, true);
+        pickKeepTools = readBoolean(properties, KEY_PICK_KEEP_TOOLS, true);
+        wirelessStoreAir = readBoolean(properties, KEY_WIRELESS_STORE_AIR, true);
+        setPickLockedSlots((int) readFloat(properties, KEY_PICK_LOCKED, 0.0F, 0.0F, 511.0F));
         moduleHud = readBoolean(properties, KEY_MODULE_HUD, true);
         moduleHudPos = sanitizeCorner(properties.getProperty(KEY_MODULE_HUD_POS));
         moduleFx = readBoolean(properties, KEY_MODULE_FX, true);
@@ -759,9 +786,6 @@ public final class TerminalPreferences {
                 // keep the default
             }
         }
-        wirelessPick = readBoolean(properties, KEY_WIRELESS_PICK, true);
-        wirelessPickOrder = readBoolean(properties, KEY_WIRELESS_PICK_ORDER, true);
-        pickKeepTools = readBoolean(properties, KEY_PICK_KEEP_TOOLS, true);
         orbitHideFromOthers = readBoolean(properties, KEY_ORBIT_HIDE, false);
         orbitOwn = sanitizeOrbitOwn(properties.getProperty(KEY_ORBIT_OWN));
         orbitStyle = sanitizeOrbitStyle(properties.getProperty(KEY_ORBIT_STYLE));
@@ -823,6 +847,11 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_AUTOCRAFT_NOTICES, autocraftNotices);
         properties.setProperty(KEY_GEAR_CHARGE_WARNING, Boolean.toString(gearChargeWarning));
         properties.setProperty(KEY_STAR_SOUNDS, Boolean.toString(starSounds));
+        properties.setProperty(KEY_WIRELESS_PICK, Boolean.toString(wirelessPick));
+        properties.setProperty(KEY_WIRELESS_PICK_ORDER, Boolean.toString(wirelessPickOrder));
+        properties.setProperty(KEY_PICK_KEEP_TOOLS, Boolean.toString(pickKeepTools));
+        properties.setProperty(KEY_WIRELESS_STORE_AIR, Boolean.toString(wirelessStoreAir));
+        properties.setProperty(KEY_PICK_LOCKED, Integer.toString(pickLockedSlots));
         properties.setProperty(KEY_MUTED_SOUNDS, joinList(mutedSounds));
         properties.setProperty(KEY_MODULE_HUD, Boolean.toString(moduleHud));
         properties.setProperty(KEY_MODULE_HUD_POS, moduleHudPos);
@@ -830,9 +859,6 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_RECENT_ROW, Boolean.toString(recentRow));
         properties.setProperty(KEY_HIDDEN_CRAFTABLES, joinList(hiddenCraftables));
         properties.setProperty(KEY_CRAFTING_ROWS, Integer.toString(craftingRows));
-        properties.setProperty(KEY_WIRELESS_PICK, Boolean.toString(wirelessPick));
-        properties.setProperty(KEY_WIRELESS_PICK_ORDER, Boolean.toString(wirelessPickOrder));
-        properties.setProperty(KEY_PICK_KEEP_TOOLS, Boolean.toString(pickKeepTools));
         properties.setProperty(KEY_ORBIT_HIDE, Boolean.toString(orbitHideFromOthers));
         properties.setProperty(KEY_ORBIT_OWN, orbitOwn);
         properties.setProperty(KEY_ORBIT_STYLE, orbitStyle);
@@ -906,6 +932,11 @@ public final class TerminalPreferences {
         autocraftNotices = "all";
         gearChargeWarning = true;
         starSounds = true;
+        wirelessPick = true;
+        wirelessPickOrder = true;
+        pickKeepTools = true;
+        wirelessStoreAir = true;
+        pickLockedSlots = 0;
         moduleHud = true;
         moduleHudPos = "bottom_right";
         moduleFx = true;
@@ -913,9 +944,6 @@ public final class TerminalPreferences {
         hiddenCraftables = new ArrayList<String>();
         hiddenRevision++;
         craftingRows = 3;
-        wirelessPick = true;
-        wirelessPickOrder = true;
-        pickKeepTools = true;
         orbitHideFromOthers = false;
         orbitOwn = "third";
         orbitStyle = "constellation";

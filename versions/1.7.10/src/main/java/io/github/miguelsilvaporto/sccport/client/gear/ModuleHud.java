@@ -262,6 +262,7 @@ public final class ModuleHud {
             return;
         }
         if (mc.thePlayer != null && mc.theWorld != null) {
+            GearKeys.tick(mc);
             while (MODULE_MENU.isPressed()) {
                 if (mc.currentScreen == null) {
                     ModuleQuickScreen.open();

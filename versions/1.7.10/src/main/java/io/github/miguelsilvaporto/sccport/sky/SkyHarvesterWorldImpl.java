@@ -273,6 +273,10 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
         if (world == null || id == null) {
             return;
         }
-        io.github.miguelsilvaporto.sccport.cosmos.StarLog.awardNear(world, x, y, z, 32.0D, id);
+        if (id.startsWith("matter_")) {
+            io.github.miguelsilvaporto.sccport.cosmos.StarLog.awardNear(world, x, y, z, 32.0D, id);
+        } else {
+            io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardNear(world, x, y, z, id);
+        }
     }
 }

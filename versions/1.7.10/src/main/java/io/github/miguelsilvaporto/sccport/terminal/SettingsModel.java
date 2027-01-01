@@ -104,6 +104,8 @@ public final class SettingsModel {
         rows.add(toggle("showCraftable", "scc.settings.showCraftable"));
         rows.add(toggle("onlyAvailable", "scc.settings.onlyAvailable"));
         rows.add(toggle("recentRow", "scc.settings.recentRow"));
+        rows.add(toggle("wirelessStoreAir", "scc.settings.wirelessStoreAir"));
+        rows.add(toggle("pickKeepTools", "scc.settings.pickKeepTools"));
 
         rows.add(section("section:gear", "scc.settings.section.gear"));
         rows.add(toggle("gearChargeWarning", "scc.settings.gearChargeWarning"));
@@ -301,6 +303,12 @@ public final class SettingsModel {
         if ("recentRow".equals(id)) {
             return prefs.isRecentRow();
         }
+        if ("wirelessStoreAir".equals(id)) {
+            return prefs.isWirelessStoreAir();
+        }
+        if ("pickKeepTools".equals(id)) {
+            return prefs.isPickKeepTools();
+        }
         if ("gearChargeWarning".equals(id)) {
             return prefs.isGearChargeWarning();
         }
@@ -337,6 +345,10 @@ public final class SettingsModel {
             prefs.setOnlyAvailableCraftable(value);
         } else if ("recentRow".equals(id)) {
             prefs.setRecentRow(value);
+        } else if ("wirelessStoreAir".equals(id)) {
+            prefs.setWirelessStoreAir(value);
+        } else if ("pickKeepTools".equals(id)) {
+            prefs.setPickKeepTools(value);
         } else if ("gearChargeWarning".equals(id)) {
             prefs.setGearChargeWarning(value);
         } else if ("moduleHud".equals(id)) {

@@ -7,13 +7,14 @@ package io.github.miguelsilvaporto.sccport.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
-import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IChatComponent;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.ModNetwork;
 import io.github.miguelsilvaporto.sccport.parts.ItemWrench;
 import io.github.miguelsilvaporto.sccport.parts.client.WrenchRadialScreen;
@@ -104,10 +105,8 @@ public final class SccKeyHandler {
         }
         ChatComponentTranslation name = new ChatComponentTranslation(key);
         ChatComponentTranslation value = new ChatComponentTranslation(on ? "scc.settings.on" : "scc.settings.off");
-        ChatComponentText line = new ChatComponentText("");
-        line.appendSibling(name);
-        line.appendText(": ");
-        line.appendSibling(value);
-        mc.thePlayer.addChatMessage(line);
+        IChatComponent line = name.appendText(": ")
+            .appendSibling(value);
+        SccNotices.actionBar(mc.thePlayer, line);
     }
 }

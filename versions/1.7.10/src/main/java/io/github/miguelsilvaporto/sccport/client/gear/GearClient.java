@@ -73,6 +73,7 @@ public final class GearClient {
         MinecraftForge.EVENT_BUS.register(new HammerPreview());
         MinecraftForge.EVENT_BUS.register(new ModuleHud());
         ModuleHud.registerKey();
+        GearKeys.register();
     }
 
     @SubscribeEvent

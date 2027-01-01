@@ -620,8 +620,8 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
         doneEvent = event;
         doneTier = tier;
         if (worldObj != null && !worldObj.isRemote) {
-            io.github.miguelsilvaporto.sccport.cosmos.StarLog
-                .awardNear(worldObj, xCoord, yCoord, zCoord, 32.0D, "forge");
+            io.github.miguelsilvaporto.sccport.achievement.SccAchievements
+                .awardNear(worldObj, xCoord, yCoord, zCoord, "star_forge");
             io.github.miguelsilvaporto.sccport.cosmos.StarStats.addNear(
                 worldObj,
                 xCoord,
@@ -629,17 +629,12 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
                 zCoord,
                 32.0D,
                 io.github.miguelsilvaporto.sccport.cosmos.StarStats.FORGED,
-                sets);
-            String resultName = String.valueOf(Item.itemRegistry.getNameForObject(result.getItem()));
-            if ("scc_unofficial:blue_giant_seed".equals(resultName)) {
-                io.github.miguelsilvaporto.sccport.cosmos.StarLog
-                    .awardNear(worldObj, xCoord, yCoord, zCoord, 32.0D, "supernova");
-            } else if ("scc_unofficial:pulsar_prism".equals(resultName)) {
-                io.github.miguelsilvaporto.sccport.cosmos.StarLog
-                    .awardNear(worldObj, xCoord, yCoord, zCoord, 32.0D, "pulsar");
-            } else if ("scc_unofficial:star_core_singularity".equals(resultName)) {
-                io.github.miguelsilvaporto.sccport.cosmos.StarLog
-                    .awardNear(worldObj, xCoord, yCoord, zCoord, 32.0D, "singularity");
+                1L);
+            String id = event == ForgeRecipe.Event.SUPERNOVA ? "supernova"
+                : event == ForgeRecipe.Event.COLLAPSE ? "singularity" : null;
+            if (id != null) {
+                io.github.miguelsilvaporto.sccport.achievement.SccAchievements
+                    .awardNear(worldObj, xCoord, yCoord, zCoord, id);
             }
         }
         if (event == ForgeRecipe.Event.NORMAL) {

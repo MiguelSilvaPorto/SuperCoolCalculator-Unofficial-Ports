@@ -17,11 +17,8 @@ import cpw.mods.fml.relauncher.SideOnly;
  * SCC key bindings that do not already exist elsewhere in this port.
  *
  * <p>
- * Left out (already registered elsewhere): POCKET ({@code ToolsClientKeys}), GUIDE
- * ({@code GuideKeys}), MODULE_MENU ({@code ModuleHud}). Left out (feature not present in this
- * port tree): OPEN (no cost calculator screen), SEARCH (no item picker screen), SETTINGS (no
- * settings screen), TOGGLE_MAGNET (no magnet toggle packet), HOLE (no terminal hole key hook),
- * LOCK_SLOT (no hotbar lock system).
+ * Elsewhere: {@code ToolsClientKeys}, {@code GuideKeys}, {@code ModuleHud}, {@code GearKeys}, {@code WirelessKeys},
+ * {@code CalculatorKeys} and {@code HoleKey}.
  * </p>
  */
 @SideOnly(Side.CLIENT)

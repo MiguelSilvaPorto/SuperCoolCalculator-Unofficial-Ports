@@ -1,212 +1,202 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Achievement milestones adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
- * network/SccAdvancements.java. See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ * Adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), network/SccAdvancements.java and its advancements.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
 package io.github.miguelsilvaporto.sccport.achievement;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.stats.Achievement;
+import net.minecraft.stats.StatisticsFile;
+import net.minecraft.world.World;
 import net.minecraftforge.common.AchievementPage;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.BlockEvent;
 
-/** The 26 SCC milestones as 1.7.10 achievements. */
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.cosmos.StarLog;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+
+/** The achievements of the original; each one also fills its line of the star log. */
 public final class SccAchievements {
 
-    public static Achievement ROOT;
-    public static Achievement TERMINAL;
-    public static Achievement STORED;
-    public static Achievement AUTOCRAFT;
-    public static Achievement MULTISTEP;
-    public static Achievement BIG_JOB;
-    public static Achievement UPGRADE;
-    public static Achievement WIRELESS;
-    public static Achievement BRIDGE;
-    public static Achievement WORMHOLE;
-    public static Achievement CONTROLLER;
-    public static Achievement CRAFTER;
-    public static Achievement PROCESSING;
-    public static Achievement SKY_HARVESTER;
-    public static Achievement GREAT_HARVESTER;
-    public static Achievement PHOTONS;
-    public static Achievement STAR_FORGE;
-    public static Achievement SUPERNOVA;
-    public static Achievement SINGULARITY;
-    public static Achievement CRADLE;
-    public static Achievement PULSAR;
-    public static Achievement DISTRIBUTOR;
-    public static Achievement STANDING_ORDER;
-    public static Achievement BIG_NETWORK;
-    public static Achievement SINGULARITY_STORAGE;
-    public static Achievement STORAGE_BLOCK;
+    private static final int BIG_NETWORK = 100;
+    private static final int LONG_JOB = 10;
 
-    private static boolean inited;
+    private static final Map<String, Achievement> ALL = new LinkedHashMap<String, Achievement>();
+
+    public static final class Events {
+
+        /** Blocks that count as soon as they stand. */
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public void placed(BlockEvent.PlaceEvent event) {
+            if (event.player == null || event.world == null || event.world.isRemote || event.placedBlock == null) {
+                return;
+            }
+            for (String id : idsOfPlaced(pathOf(Block.blockRegistry.getNameForObject(event.placedBlock)))) {
+                award(event.player, id);
+            }
+        }
+    }
 
     private SccAchievements() {}
 
+    /** After all items are registered, for the icons. */
     public static void init() {
-        if (inited) {
+        if (!ALL.isEmpty()) {
             return;
         }
-        inited = true;
-        ROOT = make("root", 0, 0, new ItemStack(Items.book), null, false);
-        TERMINAL = make("terminal", 2, 0, new ItemStack(Blocks.crafting_table), ROOT, false);
-        STORED = make("stored", 4, 0, new ItemStack(Blocks.chest), TERMINAL, false);
-        AUTOCRAFT = make("autocraft", 2, 2, new ItemStack(Items.redstone), TERMINAL, false);
-        MULTISTEP = make("multistep", 4, 2, new ItemStack(Items.repeater), AUTOCRAFT, false);
-        BIG_JOB = make("big_job", 6, 2, new ItemStack(Items.clock), MULTISTEP, false);
-        UPGRADE = make("upgrade", 0, 2, new ItemStack(Items.iron_ingot), ROOT, false);
-        WIRELESS = make("wireless", -2, 2, new ItemStack(Items.ender_pearl), ROOT, false);
-        BRIDGE = make("bridge", -4, 2, new ItemStack(Blocks.ender_chest), WIRELESS, false);
-        WORMHOLE = make("wormhole", -2, 4, new ItemStack(Items.ender_eye), WIRELESS, false);
-        CONTROLLER = make("controller", 0, -2, new ItemStack(Blocks.redstone_block), ROOT, false);
-        CRAFTER = make("crafter", 2, -2, new ItemStack(Blocks.piston), CONTROLLER, false);
-        PROCESSING = make("processing", 4, -2, new ItemStack(Blocks.furnace), CONTROLLER, false);
-        SKY_HARVESTER = make("sky_harvester", -2, -2, new ItemStack(Blocks.glass), ROOT, false);
-        GREAT_HARVESTER = make("great_harvester", -4, -2, new ItemStack(Blocks.obsidian), SKY_HARVESTER, false);
-        PHOTONS = make("photons", -2, -4, new ItemStack(Items.glowstone_dust), SKY_HARVESTER, false);
-        STAR_FORGE = make("star_forge", 0, -4, new ItemStack(Blocks.anvil), ROOT, false);
-        SUPERNOVA = make("supernova", 2, -4, new ItemStack(Items.fire_charge), STAR_FORGE, false);
-        SINGULARITY = make("singularity", 4, -4, new ItemStack(Items.nether_star), SUPERNOVA, true);
-        CRADLE = make("cradle", -4, -4, new ItemStack(Items.magma_cream), STAR_FORGE, false);
-        PULSAR = make("pulsar", -6, -4, new ItemStack(Items.diamond), CRADLE, false);
-        DISTRIBUTOR = make("distributor", 6, 0, new ItemStack(Blocks.hopper), STORED, false);
-        STANDING_ORDER = make("standing_order", 6, -2, new ItemStack(Items.paper), DISTRIBUTOR, false);
-        BIG_NETWORK = make("big_network", 2, 4, new ItemStack(Items.comparator), TERMINAL, false);
-        SINGULARITY_STORAGE = make("singularity_storage", 4, 4, new ItemStack(Blocks.ender_chest), BIG_NETWORK, true);
-        STORAGE_BLOCK = make("storage_block", 0, 4, new ItemStack(Blocks.iron_block), ROOT, false);
-
-        AchievementPage.registerAchievementPage(new AchievementPage("Super Cool Calculator", all()));
+        make("root", null, 0, 10, "guide", false);
+        make("controller", "root", 1, 10, "calculator_controller", false);
+        make("terminal", "controller", 2, 10, "storage_terminal", false);
+        make("stored", "terminal", 3, 3, "storage_connector", false);
+        make("crafter", "stored", 4, 2, "calculation_crafter", false);
+        make("autocraft", "crafter", 5, 1, "crafting_terminal", false);
+        make("multistep", "autocraft", 6, 0, "crafting_monitor", false);
+        make("big_job", "multistep", 7, 0, "job_accelerator", true);
+        make("standing_order", "autocraft", 6, 1, "calculator_controller", false);
+        make("processing", "crafter", 5, 2, "processing_calculator", false);
+        make("storage_block", "stored", 4, 3, "item_storage", false);
+        make("singularity_storage", "storage_block", 5, 3, "item_storage_singularity", true);
+        make("upgrade", "stored", 4, 6, "upgrade_basic_to_red_dwarf", false);
+        make("big_network", "upgrade", 5, 4, "network_tool", true);
+        make("sky_harvester", "upgrade", 5, 6, "sky_harvester", false);
+        make("great_harvester", "sky_harvester", 6, 5, "big_sky_harvester", false);
+        make("photons", "sky_harvester", 6, 6, "lens_basic", false);
+        make("star_forge", "sky_harvester", 6, 8, "star_forge", false);
+        make("cradle", "star_forge", 7, 7, "stellar_cradle", false);
+        make("pulsar", "cradle", 8, 7, "blue_giant_seed", true);
+        make("supernova", "star_forge", 7, 8, "neutronium", true);
+        make("singularity", "supernova", 8, 8, "dark_matter", true);
+        make("wireless", "terminal", 3, 10, "wireless_terminal", false);
+        make("bridge", "wireless", 4, 9, "wireless_transmitter", false);
+        make("wormhole", "bridge", 5, 9, "wormhole_gate", true);
+        make("distributor", "wireless", 4, 10, "stellar_distributor", false);
+        AchievementPage.registerAchievementPage(
+            new AchievementPage(
+                "Super Cool Calculator",
+                ALL.values()
+                    .toArray(new Achievement[0])));
+        MinecraftForge.EVENT_BUS.register(new Events());
     }
 
-    private static Achievement make(String id, int x, int y, ItemStack icon, Achievement parent, boolean special) {
-        Achievement a = new Achievement("scc." + id, "scc." + id, x, y, icon, parent);
+    private static void make(String id, String parent, int x, int y, String icon, boolean special) {
+        Achievement achievement = new Achievement(
+            "scc." + id,
+            "scc." + id,
+            x * 2 - 8,
+            y * 2 - 10,
+            icon(icon),
+            parent == null ? null : ALL.get(parent));
         if (special) {
-            a.setSpecial();
+            achievement.setSpecial();
         }
-        a.registerStat();
-        return a;
+        achievement.registerStat();
+        ALL.put(id, achievement);
     }
 
-    public static Achievement[] all() {
-        return new Achievement[] { ROOT, TERMINAL, STORED, AUTOCRAFT, MULTISTEP, BIG_JOB, UPGRADE, WIRELESS, BRIDGE,
-            WORMHOLE, CONTROLLER, CRAFTER, PROCESSING, SKY_HARVESTER, GREAT_HARVESTER, PHOTONS, STAR_FORGE, SUPERNOVA,
-            SINGULARITY, CRADLE, PULSAR, DISTRIBUTOR, STANDING_ORDER, BIG_NETWORK, SINGULARITY_STORAGE, STORAGE_BLOCK };
+    private static ItemStack icon(String path) {
+        for (Object name : Item.itemRegistry.getKeys()) {
+            if (path.equals(pathOf(name))) {
+                return new ItemStack((Item) Item.itemRegistry.getObject(name));
+            }
+        }
+        SccPort.LOG.warn("No item {} for an achievement", path);
+        return new ItemStack(Items.book);
     }
 
-    public static void award(EntityPlayer player, Achievement achievement) {
-        if (player == null || achievement == null) {
+    /** The name without the mod for our own things, else empty. */
+    static String pathOf(Object registryName) {
+        String name = String.valueOf(registryName);
+        int colon = name.indexOf(':');
+        return colon > 0 && name.startsWith("scc") ? name.substring(colon + 1) : "";
+    }
+
+    static List<String> idsOfPlaced(String path) {
+        List<String> ids = new ArrayList<String>();
+        if ("calculator_controller".equals(path)) {
+            ids.add("controller");
+        } else if (path.startsWith("calculation_crafter")) {
+            ids.add("crafter");
+        } else if (path.matches("(item|fluid|energy)_storage(_red_dwarf|_yellow_star|_blue_giant|_neutron_star)?")) {
+            ids.add("storage_block");
+        } else if (path.matches("(item|fluid|energy)_storage_singularity")) {
+            ids.add("storage_block");
+            ids.add("singularity_storage");
+        }
+        return ids;
+    }
+
+    public static Map<String, Achievement> all() {
+        return ALL;
+    }
+
+    /** As in the original a later achievement does not ask for the ones before it. */
+    public static void award(EntityPlayer player, String id) {
+        Achievement achievement = ALL.get(id);
+        if (!(player instanceof EntityPlayerMP) || achievement == null) {
             return;
         }
-        if (ROOT != null && achievement != ROOT) {
-            player.triggerAchievement(ROOT);
+        try {
+            StarLog.award(player, StarLog.milestoneForAdvancement(id));
+            StatisticsFile file = ((EntityPlayerMP) player).func_147099_x();
+            if (!file.hasAchievementUnlocked(achievement)) {
+                file.func_150873_a(player, achievement, 1);
+                file.func_150876_a((EntityPlayerMP) player);
+            }
+        } catch (Throwable broken) {
+            SccPort.LOG.warn("Achievement {} could not be given", id, broken);
         }
-        player.triggerAchievement(achievement);
     }
 
-    public static void awardRoot(EntityPlayer player) {
-        award(player, ROOT);
+    /** True when somebody was near enough. */
+    public static boolean awardNear(World world, int x, int y, int z, String id) {
+        if (world == null || world.isRemote) {
+            return false;
+        }
+        boolean given = false;
+        for (Object each : world.playerEntities) {
+            EntityPlayer player = (EntityPlayer) each;
+            if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) <= 1024.0D) {
+                award(player, id);
+                given = true;
+            }
+        }
+        return given;
     }
 
-    public static void awardTerminal(EntityPlayer player) {
-        award(player, TERMINAL);
+    public static void terminalOpened(EntityPlayer player, NetworkView network) {
+        if (network == null) {
+            return;
+        }
+        if (!network.storages()
+            .isEmpty()) {
+            award(player, "terminal");
+        }
+        if (network.nodeCount() >= BIG_NETWORK) {
+            award(player, "big_network");
+        }
     }
 
-    public static void awardStored(EntityPlayer player) {
-        award(player, STORED);
-    }
-
-    public static void awardAutocraft(EntityPlayer player) {
-        award(player, AUTOCRAFT);
-    }
-
-    public static void awardMultistep(EntityPlayer player) {
-        award(player, MULTISTEP);
-    }
-
-    public static void awardBigJob(EntityPlayer player) {
-        award(player, BIG_JOB);
-    }
-
-    public static void awardUpgrade(EntityPlayer player) {
-        award(player, UPGRADE);
-    }
-
-    public static void awardWireless(EntityPlayer player) {
-        award(player, WIRELESS);
-    }
-
-    public static void awardBridge(EntityPlayer player) {
-        award(player, BRIDGE);
-    }
-
-    public static void awardWormhole(EntityPlayer player) {
-        award(player, WORMHOLE);
-    }
-
-    public static void awardController(EntityPlayer player) {
-        award(player, CONTROLLER);
-    }
-
-    public static void awardCrafter(EntityPlayer player) {
-        award(player, CRAFTER);
-    }
-
-    public static void awardProcessing(EntityPlayer player) {
-        award(player, PROCESSING);
-    }
-
-    public static void awardSkyHarvester(EntityPlayer player) {
-        award(player, SKY_HARVESTER);
-    }
-
-    public static void awardGreatHarvester(EntityPlayer player) {
-        award(player, GREAT_HARVESTER);
-    }
-
-    public static void awardPhotons(EntityPlayer player) {
-        award(player, PHOTONS);
-    }
-
-    public static void awardStarForge(EntityPlayer player) {
-        award(player, STAR_FORGE);
-    }
-
-    public static void awardSupernova(EntityPlayer player) {
-        award(player, SUPERNOVA);
-    }
-
-    public static void awardSingularity(EntityPlayer player) {
-        award(player, SINGULARITY);
-    }
-
-    public static void awardCradle(EntityPlayer player) {
-        award(player, CRADLE);
-    }
-
-    public static void awardPulsar(EntityPlayer player) {
-        award(player, PULSAR);
-    }
-
-    public static void awardDistributor(EntityPlayer player) {
-        award(player, DISTRIBUTOR);
-    }
-
-    public static void awardStandingOrder(EntityPlayer player) {
-        award(player, STANDING_ORDER);
-    }
-
-    public static void awardBigNetwork(EntityPlayer player) {
-        award(player, BIG_NETWORK);
-    }
-
-    public static void awardSingularityStorage(EntityPlayer player) {
-        award(player, SINGULARITY_STORAGE);
-    }
-
-    public static void awardStorageBlock(EntityPlayer player) {
-        award(player, STORAGE_BLOCK);
+    public static void orderFinished(EntityPlayer player, int steps) {
+        award(player, "autocraft");
+        if (steps > 1) {
+            award(player, "multistep");
+        }
+        if (steps >= LONG_JOB) {
+            award(player, "big_job");
+        }
     }
 }

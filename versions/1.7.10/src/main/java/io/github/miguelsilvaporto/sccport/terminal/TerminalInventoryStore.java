@@ -91,6 +91,7 @@ public final class TerminalInventoryStore {
         }
         if (result.stored > 0L) {
             TerminalSounds.itemStored(player);
+            io.github.miguelsilvaporto.sccport.cosmos.StarStats.stored(player, result.stored);
         }
         if (result.left > 0L) {
             player.addChatMessage(

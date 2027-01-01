@@ -83,6 +83,11 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessag
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalToolMessage;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
+import io.github.miguelsilvaporto.sccport.wireless.RestockConfig;
+import io.github.miguelsilvaporto.sccport.wireless.WirelessAccess;
+import io.github.miguelsilvaporto.sccport.wireless.network.WirelessNetwork;
+import io.github.miguelsilvaporto.sccport.wireless.network.WirelessToolMessage;
 
 /** Client-only screen of the storage terminal, styled like the original 1.7.3 terminal. */
 @SideOnly(Side.CLIENT)
@@ -149,6 +154,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     private int lastMouseX;
     private int lastMouseY;
     private int hiddenPrefsRevision = -1;
+    private int radioRefresh;
     private int craftableRevision = -1;
     private boolean crafterShown;
     private List<ItemKey> machineOnly = Collections.emptyList();
@@ -1460,8 +1466,91 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     /** Extra rail entries of a terminal kind (the crafting terminal adds its layout switch). */
     protected void buildExtraEntries(List<TerminalBar.Entry> entries) {}
 
-    /** Wireless terminals add their radio group here; kept empty while those systems are not ported. */
-    protected void addRadioEntries(List<TerminalBar.Entry> entries) {}
+    /** True when this window was opened with a wireless terminal. */
+    private boolean wirelessWindow() {
+        return inventorySlots instanceof ContainerWirelessTerminal || inventorySlots instanceof ContainerCraftingTerminal
+            && ((ContainerCraftingTerminal) inventorySlots).wirelessCrafting();
+    }
+
+    /** What the carried wireless terminal does on its own, and the middle mouse button in the world. */
+    private void addRadioEntries(List<TerminalBar.Entry> entries) {
+        if (!wirelessWindow()) {
+            return;
+        }
+        ItemStack terminal = WirelessAccess.findAny(mc.thePlayer);
+        RestockConfig config = terminal == null ? RestockConfig.EMPTY : RestockConfig.of(terminal);
+        entries.add(
+            TerminalBar.entry("keep", "bag", I18n.format("scc.gui.restock.title"), tool(WirelessToolMessage.OPEN_RESTOCK))
+                .help(I18n.format("scc.gui.terminal.keep.tip"))
+                .radio());
+        entries.add(
+            TerminalBar
+                .entry("magnet", "magnet", I18n.format("scc.gui.restock.magnet"), tool(WirelessToolMessage.TOGGLE_MAGNET))
+                .state(TerminalBar.onOff(config.magnet()))
+                .selected(config.magnet())
+                .help(I18n.format("scc.gui.terminal.magnet.tip"))
+                .keepOpen()
+                .radio());
+        entries.add(
+            TerminalBar.entry("feed", "food", I18n.format("scc.gui.restock.feed"), tool(WirelessToolMessage.TOGGLE_FEED))
+                .state(TerminalBar.onOff(config.feed()))
+                .selected(config.feed())
+                .help(I18n.format("scc.gui.restock.feed.tip"))
+                .keepOpen()
+                .radio());
+        final TerminalPreferences own = preferences;
+        entries.add(pickEntry("pick", "mouse", own.isWirelessPick(), new Runnable() {
+
+            @Override
+            public void run() {
+                own.setWirelessPick(!own.isWirelessPick());
+            }
+        }));
+        if (own.isWirelessPick()) {
+            entries.add(pickEntry("pickorder", "mouse_plus", own.isWirelessPickOrder(), new Runnable() {
+
+                @Override
+                public void run() {
+                    own.setWirelessPickOrder(!own.isWirelessPickOrder());
+                }
+            }));
+            entries.add(pickEntry("picktools", "lock", own.isPickKeepTools(), new Runnable() {
+
+                @Override
+                public void run() {
+                    own.setPickKeepTools(!own.isPickKeepTools());
+                }
+            }));
+        }
+    }
+
+    private Runnable tool(final int action) {
+        return new Runnable() {
+
+            @Override
+            public void run() {
+                WirelessNetwork.sendToServer(new WirelessToolMessage(action), mc.thePlayer);
+                radioRefresh = 10;
+            }
+        };
+    }
+
+    private TerminalBar.Entry pickEntry(String id, String icon, boolean on, final Runnable change) {
+        return TerminalBar.entry(id, icon, I18n.format("scc.gui.terminal.bar." + id), new Runnable() {
+
+            @Override
+            public void run() {
+                change.run();
+                TerminalClientConfig.save();
+                buildTabs();
+            }
+        })
+            .state(TerminalBar.onOff(on))
+            .selected(on)
+            .help(I18n.format("scc.gui.terminal." + id + ".tip"))
+            .keepOpen()
+            .radio();
+    }
 
     private void onQueryChanged() {
         syncModel();
@@ -2042,6 +2131,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> implement
     public void updateScreen() {
         super.updateScreen();
         tickReading();
+        if (radioRefresh > 0 && --radioRefresh == 0) {
+            buildTabs(); // the server has changed the terminal item by now
+        }
+        ItemStack hint = io.github.miguelsilvaporto.sccport.wireless.network.OrderHintMessage.take();
+        if (hint != null) {
+            openOrderDialog(ItemKey.of(hint), 0L);
+        }
         orderDialog.tick(System.currentTimeMillis());
         int hidden = NeiHidden.revision();
         if (hiddenRevision != hidden) {

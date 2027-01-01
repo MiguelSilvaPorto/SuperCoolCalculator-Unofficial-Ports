@@ -314,6 +314,9 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
             world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.click", 0.4F, 1.2F);
             return true;
         }
+        if (((TileEntityProcessingCalculator) world.getTileEntity(x, y, z)).machineInFront() != null) {
+            io.github.miguelsilvaporto.sccport.achievement.SccAchievements.award(player, "processing");
+        }
         player.openGui(SccPort.instance, SccPort.GUI_PROCESSING, world, x, y, z);
         return true;
     }

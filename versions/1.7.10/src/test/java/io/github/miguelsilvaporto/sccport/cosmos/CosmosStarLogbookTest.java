@@ -294,11 +294,6 @@ class CosmosStarLogbookTest {
         StarLog.onLogin(player);
         Map<String, Integer> log = StarLog.log(player);
         for (String id : Arrays.asList(
-            "wireless",
-            "bridge",
-            "supernova",
-            "pulsar",
-            "singularity",
             "lens",
             "sky_sensor",
             "little_star",
@@ -311,14 +306,12 @@ class CosmosStarLogbookTest {
             "gear",
             "gear_red_dwarf",
             "gear_yellow_star",
-            "gear_blue_giant",
-            "network",
-            "chain",
-            "sky",
-            "forge",
-            "quarry")) {
+            "gear_blue_giant")) {
             assertTrue(log.containsKey(id), "missing " + id);
             assertEquals(Integer.valueOf(3), log.get(id), "day of " + id);
+        }
+        for (String id : Arrays.asList("wireless", "bridge", "supernova", "singularity", "sky", "forge", "quarry")) {
+            assertFalse(log.containsKey(id), "only for doing it, not for carrying or standing near: " + id);
         }
         assertFalse(log.containsKey("gear_neutron_star"));
         assertFalse(log.containsKey("gear_singularity"));

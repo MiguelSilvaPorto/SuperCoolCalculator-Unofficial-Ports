@@ -23,7 +23,7 @@ import io.github.miguelsilvaporto.sccport.client.ItemUnderMouse;
 
 /** Finds the item under the mouse and tells whether a text field is taking the keys. */
 @SideOnly(Side.CLIENT)
-final class CalculatorHover {
+public final class CalculatorHover {
 
     private CalculatorHover() {}
 
@@ -95,7 +95,7 @@ final class CalculatorHover {
     }
 
     /** True when a search field or chat line would take the typed key. */
-    static boolean typing(GuiScreen gui) {
+    public static boolean typing(GuiScreen gui) {
         if (gui == null || gui instanceof GuiChat) {
             return true;
         }

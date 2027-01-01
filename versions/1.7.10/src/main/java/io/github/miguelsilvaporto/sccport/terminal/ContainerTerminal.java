@@ -76,6 +76,8 @@ public class ContainerTerminal extends SccContainer {
     private final TerminalFeed feed = new TerminalFeed();
     /** The network whose state the window shows. */
     private NetworkView shown;
+    /** The achievements of an open terminal are looked at once, when the network has been read. */
+    private boolean greeted;
 
     private final TerminalFluidListTracker fluidTracker = new TerminalFluidListTracker();
     private final Set<TerminalFluidKey> unencodableFluids = new HashSet<TerminalFluidKey>();
@@ -403,6 +405,10 @@ public class ContainerTerminal extends SccContainer {
             if (active.isDiscovering()) {
                 showReading(active, now);
                 return;
+            }
+            if (!greeted) {
+                greeted = true;
+                io.github.miguelsilvaporto.sccport.achievement.SccAchievements.terminalOpened(player, active);
             }
             readingTicks = 0;
             readingTimedOut = false;

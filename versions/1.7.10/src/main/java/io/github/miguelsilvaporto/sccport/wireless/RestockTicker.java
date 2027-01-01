@@ -31,6 +31,7 @@ import io.github.miguelsilvaporto.sccport.fluid.FluidNetwork;
 import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.gear.GearEnergy;
+import io.github.miguelsilvaporto.sccport.controller.PowerGroups;
 import io.github.miguelsilvaporto.sccport.gear.GearNetworkEnergy;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gravity.PoweredGadget;
@@ -345,18 +346,18 @@ public final class RestockTicker {
         if (canReceive <= 0) {
             return;
         }
-        long available = GearNetworkEnergy.draw(world, view, canReceive, true);
+        long available = GearNetworkEnergy.draw(world, view, canReceive, true, PowerGroups.CHARGING);
         int toCharge = (int) Math.min((long) canReceive, Math.max(0L, available));
         if (toCharge <= 0) {
             return;
         }
-        long drawn = GearNetworkEnergy.draw(world, view, toCharge, false);
+        long drawn = GearNetworkEnergy.draw(world, view, toCharge, false, PowerGroups.CHARGING);
         if (drawn <= 0L) {
             return;
         }
         int accepted = GearEnergy.receiveEnergy(stack, (int) Math.min((long) toCharge, drawn), false);
         if (accepted < drawn) {
-            GearNetworkEnergy.giveBack(world, view, drawn - accepted);
+            GearNetworkEnergy.giveBack(world, view, drawn - accepted, PowerGroups.CHARGING);
         }
     }
 
@@ -372,18 +373,18 @@ public final class RestockTicker {
         if (canReceive <= 0) {
             return;
         }
-        long available = GearNetworkEnergy.draw(world, view, canReceive, true);
+        long available = GearNetworkEnergy.draw(world, view, canReceive, true, PowerGroups.CHARGING);
         int toCharge = (int) Math.min((long) canReceive, Math.max(0L, available));
         if (toCharge <= 0) {
             return;
         }
-        long drawn = GearNetworkEnergy.draw(world, view, toCharge, false);
+        long drawn = GearNetworkEnergy.draw(world, view, toCharge, false, PowerGroups.CHARGING);
         if (drawn <= 0L) {
             return;
         }
         int accepted = Rf.receive(stack, (int) Math.min((long) toCharge, drawn), false);
         if (accepted < drawn) {
-            GearNetworkEnergy.giveBack(world, view, drawn - accepted);
+            GearNetworkEnergy.giveBack(world, view, drawn - accepted, PowerGroups.CHARGING);
         }
     }
 

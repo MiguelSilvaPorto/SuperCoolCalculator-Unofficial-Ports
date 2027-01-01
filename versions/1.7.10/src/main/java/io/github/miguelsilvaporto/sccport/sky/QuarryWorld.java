@@ -59,6 +59,9 @@ public interface QuarryWorld {
 
     void setActive(int x, int y, int z, boolean active);
 
+    /** Counts mined blocks for the owner, and the finished pit. */
+    default void count(UUID owner, long blocks, boolean finished) {}
+
     void notice(UUID owner, String ownerName, int x, int y, int z, boolean filled);
 
     void sync();

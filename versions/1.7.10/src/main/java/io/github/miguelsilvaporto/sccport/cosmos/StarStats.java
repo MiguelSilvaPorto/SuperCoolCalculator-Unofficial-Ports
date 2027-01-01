@@ -59,9 +59,12 @@ public final class StarStats {
 
     private StarStats() {}
 
-    /** Clear hook for the storage terminal: counts stored items and never touches the logbook. */
+    /** Items that a player put into a network. */
     public static void stored(EntityPlayer player, long amount) {
         add(player, STORED, amount);
+        if (amount > 0L) {
+            io.github.miguelsilvaporto.sccport.achievement.SccAchievements.award(player, "stored");
+        }
     }
 
     /** Clear hook for Star Quarry completion: counts items and awards the quarry milestone. */

@@ -392,7 +392,11 @@ public final class SkyHarvesterCore {
                         break;
                     }
                     progress[ordinal] -= 1.0D;
-                    world.awardStarLog("sky");
+                    if (!announced) {
+                        announced = true;
+                        world.awardStarLog("sky_harvester");
+                    }
+                    world.awardStarLog("matter_" + object.id());
                     world.playSound(
                         "harvester_collect",
                         x + 0.5D,
@@ -511,6 +515,10 @@ public final class SkyHarvesterCore {
             long wanted = Math.round(raw * shareFactor * 20.0D);
             long accepted = wanted > 0L ? world.givePower(wanted) : 0L;
             produced = accepted / 20L;
+            if (accepted > 0L && !photonsAnnounced) {
+                photonsAnnounced = true;
+                world.awardStarLog("photons");
+            }
             if (wanted > 0L && accepted <= 0L) {
                 next = world.hasPowerTarget() ? "powerfull" : "nonetwork";
             }
@@ -539,6 +547,10 @@ public final class SkyHarvesterCore {
     }
 
     // ------------------------------------------------------------------ NBT
+
+    /** Said once after loading, not for every piece. */
+    private boolean announced;
+    private boolean photonsAnnounced;
 
     public void writeNBT(NBTTagCompound tag) {
         NBTTagList inventory = new NBTTagList();

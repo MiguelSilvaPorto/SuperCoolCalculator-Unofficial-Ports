@@ -80,7 +80,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         "scc_processing.face.north", "scc_processing.face.south", "scc_processing.face.west",
         "scc_processing.face.east" };
     private final ProcessingCalculatorMenu menu;
-    private final io.github.miguelsilvaporto.sccport.client.MachineTierTab machineTierTab;
+    private final MachineTierTab machineTierTab;
     private final ProcessingSettings fallback = ProcessingSettings.ofNewCalculator();
     private int tab = TAB_MAIN;
     private int patternScroll;
@@ -857,16 +857,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     @Override
     public ItemStack itemUnderMouse(int mouseX, int mouseY) {
         if (tab == TAB_MAIN) {
-            int slot = recipeSlotAt(mouseX, mouseY);
-            RecipeBook book = recipes();
-            TaughtRecipe recipe = slot >= 0 && book != null ? book.get(slot) : null;
-            if (recipe != null && recipe.output() != null) {
-                ItemStack out = recipe.output()
-                    .toStack(1);
-                if (out != null && out.getItem() != null) {
-                    return out;
-                }
-            }
             int module = moduleSlotAt(mouseX, mouseY);
             if (module >= 0 && module < MODULE_BITS.length) {
                 int bit = MODULE_BITS[module];

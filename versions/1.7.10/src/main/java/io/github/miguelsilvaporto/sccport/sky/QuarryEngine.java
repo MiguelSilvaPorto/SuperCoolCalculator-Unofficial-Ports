@@ -1377,6 +1377,7 @@ public final class QuarryEngine {
             status = next;
             markDirty();
             if ("done".equals(next) && !orbital()) {
+                world.count(owner, 0L, true);
                 world.notice(owner, ownerName, x, y, z, refillPit);
             }
         }
@@ -1498,6 +1499,7 @@ public final class QuarryEngine {
             }
         }
         mined++;
+        world.count(owner, 1L, false);
         markHole(bx, by, bz);
         if (ore) {
             found.put(oreKey, found.containsKey(oreKey) ? found.get(oreKey) + 1L : 1L);

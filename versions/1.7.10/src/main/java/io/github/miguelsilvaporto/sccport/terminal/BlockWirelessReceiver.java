@@ -142,8 +142,7 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
             WirelessReceivers.linkNew((EntityPlayer) placer, receiver);
         }
         if (receiver.linked() && placer instanceof EntityPlayer) {
-            io.github.miguelsilvaporto.sccport.achievement.SccAchievements.awardBridge((EntityPlayer) placer);
-            io.github.miguelsilvaporto.sccport.cosmos.StarLog.award((EntityPlayer) placer, "bridge");
+            io.github.miguelsilvaporto.sccport.achievement.SccAchievements.award((EntityPlayer) placer, "bridge");
         }
     }
 

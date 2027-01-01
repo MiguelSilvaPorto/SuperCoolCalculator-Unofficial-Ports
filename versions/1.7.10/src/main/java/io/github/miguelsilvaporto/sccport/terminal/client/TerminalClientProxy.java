@@ -74,6 +74,8 @@ public class TerminalClientProxy extends TerminalCommonProxy {
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(new WirelessClientEvents());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS
+            .register(new io.github.miguelsilvaporto.sccport.wireless.client.HotbarLocks());
     }
 
     @Override

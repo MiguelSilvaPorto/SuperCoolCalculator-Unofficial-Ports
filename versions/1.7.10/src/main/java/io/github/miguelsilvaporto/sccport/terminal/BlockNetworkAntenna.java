@@ -139,6 +139,7 @@ public class BlockNetworkAntenna extends SettingsBlockContainer {
         if (terminal) {
             WirelessLink.write(held, x, y, z, world.provider.dimensionId);
             PlayerItems.changed(player);
+            io.github.miguelsilvaporto.sccport.achievement.SccAchievements.award(player, "wireless");
             io.github.miguelsilvaporto.sccport.sound.ServerSounds.playAt(
                 world,
                 x + 0.5D,

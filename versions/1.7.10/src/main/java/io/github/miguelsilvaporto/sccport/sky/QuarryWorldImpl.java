@@ -348,6 +348,26 @@ public final class QuarryWorldImpl implements QuarryWorld {
     }
 
     @Override
+    public void count(UUID owner, long blocks, boolean finished) {
+        io.github.miguelsilvaporto.sccport.cosmos.StarLogStore store = owner == null || world == null ? null
+            : io.github.miguelsilvaporto.sccport.cosmos.StarLogStore.get(world);
+        if (store == null) {
+            return;
+        }
+        if (blocks > 0L) {
+            store.addStat(owner, io.github.miguelsilvaporto.sccport.cosmos.StarStats.QUARRY, blocks);
+        }
+        if (finished) {
+            EntityPlayer player = world.func_152378_a(owner);
+            if (player != null) {
+                io.github.miguelsilvaporto.sccport.cosmos.StarLog.award(player, "quarry");
+            } else {
+                store.record(owner, "quarry", io.github.miguelsilvaporto.sccport.cosmos.StarLog.today(world));
+            }
+        }
+    }
+
+    @Override
     public void notice(UUID owner, String ownerName, int x, int y, int z, boolean filled) {
         if (owner == null || world == null || world.isRemote) {
             return;

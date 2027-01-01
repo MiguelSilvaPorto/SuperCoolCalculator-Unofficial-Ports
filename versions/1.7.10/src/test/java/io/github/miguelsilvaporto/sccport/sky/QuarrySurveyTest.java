@@ -203,14 +203,14 @@ class QuarrySurveyTest {
         assertNull(
             QuarrySurveyItem.survey(stack)
                 .b());
-        assertTrue(player.messages.contains("scc.msg.survey.a"));
+        assertTrue(player.actionBars.contains("scc.msg.survey.a"));
         assertTrue(item.onItemUse(stack, player, world, 14, 67, 15, 1, 0.5F, 0.5F, 0.5F));
         QuarrySurveyItem.Survey marked = QuarrySurveyItem.survey(stack);
         assertNotNull(marked.b());
         assertEquals(5, marked.fields()[0]);
         assertEquals(5, marked.fields()[1]);
         assertTrue(marked.custom());
-        assertTrue(player.messages.contains("scc.msg.survey.b"));
+        assertTrue(player.actionBars.contains("scc.msg.survey.b"));
 
         // Shift + right click in the air clears the points.
         assertTrue(item.onItemRightClick(stack, world, player) == stack);
@@ -220,10 +220,10 @@ class QuarrySurveyTest {
         assertNull(
             QuarrySurveyItem.survey(stack)
                 .b());
-        assertTrue(player.messages.contains("scc.msg.survey.reset"));
+        assertTrue(player.actionBars.contains("scc.msg.survey.reset"));
 
         // A point outside the reach says so and leaves the points untouched.
         assertTrue(item.onItemUse(stack, player, world, 10 + 200, 64, 20, 1, 0.5F, 0.5F, 0.5F) == false);
-        assertTrue(player.messages.contains("scc.msg.survey.reach"));
+        assertTrue(player.actionBars.contains("scc.msg.survey.reach"));
     }
 }

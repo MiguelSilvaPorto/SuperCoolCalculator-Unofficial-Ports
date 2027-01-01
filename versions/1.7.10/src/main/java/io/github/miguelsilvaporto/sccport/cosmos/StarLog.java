@@ -299,22 +299,9 @@ public final class StarLog {
             }
         }
         int today = today(player.worldObj);
-        if (items.contains("scc_terminals:wireless_terminal")) {
-            record(player, "wireless", today);
+        if (items.contains("scc_unofficial:calculator_controller") || items.contains("scc_guide:guide")) {
+            io.github.miguelsilvaporto.sccport.achievement.SccAchievements.award(player, "root");
         }
-        if (items.contains("scc_terminals:wireless_transmitter") || items.contains("scc_terminals:wireless_receiver")) {
-            record(player, "bridge", today);
-        }
-        if (items.contains("scc_unofficial:blue_giant_seed")) {
-            record(player, "supernova", today);
-        }
-        if (items.contains("scc_unofficial:pulsar_prism")) {
-            record(player, "pulsar", today);
-        }
-        if (items.contains("scc_unofficial:star_core_singularity")) {
-            record(player, "singularity", today);
-        }
-        scanNearby(player, today);
         for (Milestone milestone : ALL) {
             if (store.hasMilestone(player.getUniqueID(), milestone.id)) {
                 continue;
@@ -336,56 +323,6 @@ public final class StarLog {
             } else if (milestone.kind == Kind.FLIGHT && fullSingularitySet(player)) {
                 record(player, milestone.id, today);
             }
-        }
-    }
-
-    /** Direct hooks for milestones that have no in-game event in the port. */
-    private static void scanNearby(EntityPlayerMP player, int today) {
-        if (player == null || player.worldObj == null || player.worldObj.isRemote) {
-            return;
-        }
-        try {
-            int baseX = ((int) Math.floor(player.posX)) >> 4;
-            int baseZ = ((int) Math.floor(player.posZ)) >> 4;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    int cx = baseX + dx;
-                    int cz = baseZ + dz;
-                    if (!player.worldObj.getChunkProvider()
-                        .chunkExists(cx, cz)) {
-                        continue;
-                    }
-                    net.minecraft.world.chunk.Chunk chunk = player.worldObj.getChunkFromChunkCoords(cx, cz);
-                    if (chunk == null) {
-                        continue;
-                    }
-                    for (Object object : chunk.chunkTileEntityMap.values()) {
-                        if (!(object instanceof net.minecraft.tileentity.TileEntity)) {
-                            continue;
-                        }
-                        net.minecraft.tileentity.TileEntity tile = (net.minecraft.tileentity.TileEntity) object;
-                        if (Math.abs(tile.xCoord + 0.5D - player.posX) > 16.0D
-                            || Math.abs(tile.zCoord + 0.5D - player.posZ) > 16.0D
-                            || Math.abs(tile.yCoord - player.posY) > 16.0D) {
-                            continue;
-                        }
-                        if (tile instanceof io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController) {
-                            record(player, "network", today);
-                        } else if (tile instanceof io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester) {
-                            record(player, "sky", today);
-                        } else if (tile instanceof io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge) {
-                            record(player, "forge", today);
-                        } else if (tile instanceof io.github.miguelsilvaporto.sccport.sky.TileEntityStarQuarry) {
-                            record(player, "quarry", today);
-                        } else
-                            if (tile instanceof io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator) {
-                                record(player, "chain", today);
-                            }
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-            // A broken nearby tile must never break the logbook scan.
         }
     }
 
@@ -425,7 +362,7 @@ public final class StarLog {
         }
     }
 
-    /** Advancements of the original map to these ids on the port (kept for future callers). */
+    /** Advancements of the original map to these ids on the port. */
     public static String milestoneForAdvancement(String path) {
         for (Milestone milestone : ALL) {
             if (milestone.kind == Kind.ADV && milestone.arg.equals(path)) {

@@ -92,11 +92,13 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
             }
             NetworkView network = NetworkCache.view(world, container.getX(), container.getY(), container.getZ());
             ItemStack protectedStack = protectedStack(container, player, click, cursor);
+            long before = carried(player);
             TerminalClicks.Result outcome = TerminalClicks
                 .applyWithSound(network, container.getPlayerMainInventory(), cursor, click, protectedStack);
             player.inventory.setItemStack(outcome.getCursor());
             if (outcome.getSound() == TerminalClicks.Sound.STORED) {
                 TerminalSounds.itemStored(player);
+                io.github.miguelsilvaporto.sccport.cosmos.StarStats.stored(player, before - carried(player));
             } else if (outcome.getSound() == TerminalClicks.Sound.TAKEN) {
                 TerminalSounds.itemTaken(player);
             }
@@ -109,6 +111,15 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
                 e);
         }
         return null;
+    }
+
+    /** All items the player has with them. */
+    private static long carried(EntityPlayerMP player) {
+        long count = player.inventory.getItemStack() == null ? 0L : player.inventory.getItemStack().stackSize;
+        for (ItemStack stack : player.inventory.mainInventory) {
+            count += stack == null ? 0L : stack.stackSize;
+        }
+        return count;
     }
 
     private static ItemStack protectedStack(ContainerTerminal container, EntityPlayerMP player, TerminalClick click,

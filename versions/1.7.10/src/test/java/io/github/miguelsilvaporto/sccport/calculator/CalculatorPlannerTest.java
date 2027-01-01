@@ -125,14 +125,14 @@ class CalculatorPlannerTest {
         assertEquals(5L, middleNode.getAmount());
         assertEquals(3L, middleNode.getRuns());
         assertEquals(
-            3,
+            1,
             middleNode.getChildren()
                 .size(),
-            "three one-item base slots per run");
+            "equal slots are one line");
         long baseInTree = 0L;
         for (OrderTreeData.Node baseNode : middleNode.getChildren()) {
             assertEquals(OrderTreeData.NodeKind.MISSING, baseNode.getKind());
-            assertEquals(3L, baseNode.getAmount());
+            assertEquals(9L, baseNode.getAmount());
             assertNull(baseNode.getRecipeId());
             baseInTree += baseNode.getAmount();
         }
@@ -236,7 +236,7 @@ class CalculatorPlannerTest {
         OrderTreeData.Node root = data.getRoot();
         assertNotNull(root);
         assertEquals(
-            3,
+            1,
             root.getChildren()
                 .size());
         long woodLeaves = 0L;
