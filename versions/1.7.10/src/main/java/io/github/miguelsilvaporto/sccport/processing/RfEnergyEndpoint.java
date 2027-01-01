@@ -301,6 +301,8 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
             Method found = type.getMethod(name, args);
             found.setAccessible(true);
             return found;
+        } catch (NoSuchMethodException none) {
+            return null; // most blocks have no energy at all
         } catch (Throwable ignored) {
             io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
                 io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,

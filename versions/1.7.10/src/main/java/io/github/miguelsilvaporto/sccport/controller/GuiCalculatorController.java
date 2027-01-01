@@ -1752,10 +1752,13 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             && now - te.runFinishedAt() < 12000L
             && status != null
             && !status.isEmpty();
+        // The result of the last upgrade stands above the buttons, never in their place.
+        String result = null;
+        int resultColour = SccGui.TEXT;
         if (recent) {
             ControllerTier target = ControllerTier.byId(te.runTarget());
             boolean done = "done".equals(te.runResultKind());
-            String text = done
+            result = done
                 ? ControllerText.tr(
                     "scc.gui.controller.upgrade.last.done",
                     "Done: %s of %s blocks now %s",
@@ -1768,17 +1771,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                     Integer.valueOf(te.runReached()),
                     Integer.valueOf(te.runBlocks()),
                     target == null ? "?" : ControllerText.tier(target));
-            List<String> lines = fontRendererObj.listFormattedStringToWidth(text, W - 16);
-            for (int i = 0; i < Math.min(2, lines.size()); i++) {
-                SccGui.clipped(
-                    fontRendererObj,
-                    (String) lines.get(i),
-                    left + 8,
-                    footY + 3 + i * 10,
-                    W - 16,
-                    done ? SccGui.GOOD : SccGui.WARN);
-            }
-            return;
+            resultColour = done ? SccGui.GOOD : SccGui.WARN;
         }
         List<String> survey = surveyRows(te);
         if (survey.isEmpty()) {
@@ -1786,18 +1779,21 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                 fontRendererObj,
                 ControllerText.tr("scc.gui.controller.upgrade.none", "Nothing in this network can be upgraded."),
                 left + 8,
-                footY + 3,
+                footY + (result == null ? 3 : 15),
                 W - 16,
                 SccGui.MUTED);
+            if (result != null) {
+                SccGui.fitted(fontRendererObj, result, left + 8, footY + 3, W - 16, resultColour);
+            }
             return;
         }
         SccGui.fitted(
             fontRendererObj,
-            ControllerText.tr("scc.gui.controller.upgrade", "Upgrade the whole network to:"),
+            result == null ? ControllerText.tr("scc.gui.controller.upgrade", "Upgrade the whole network to:") : result,
             left + 8,
             footY + 3,
             W - 16,
-            SccGui.TEXT);
+            resultColour);
         int tabW = (W - 16 - 4) / 5;
         for (int i = 0; i < TARGETS.length; i++) {
             ControllerTier tier = TARGETS[i];
@@ -2285,12 +2281,6 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                 }
                 return;
             }
-            long now = world == null ? 0L : world.getTotalWorldTime();
-            boolean recent = te.runFinishedAt() > 0L && now - te.runFinishedAt() >= 0L
-                && now - te.runFinishedAt() < 12000L
-                && status != null
-                && !status.isEmpty();
-            if (!recent) {
                 for (int i = 0; i < TARGETS.length; i++) {
                     ControllerTier tier = TARGETS[i];
                     int bx = left + 8 + i * (tabW + 1);
@@ -2305,7 +2295,6 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                         return;
                     }
                 }
-            }
         }
     }
 
