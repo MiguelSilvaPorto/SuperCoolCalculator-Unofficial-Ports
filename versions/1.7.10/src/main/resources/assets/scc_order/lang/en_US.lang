@@ -307,4 +307,4 @@ scc.msg.watch.prefix=[Farm Watch]
 scc.msg.watch.resumed=%s farm is running again
 scc.msg.watch.stopped=%1$s farm stopped: no new %1$s for %2$s min
 scc.gui.order.missing.others=Click: show it in the recipe tree and choose another item that fits
-scc.gui.order.preview.duration=Estimated: %s\n
+scc.gui.order.preview.duration=Estimated: %s

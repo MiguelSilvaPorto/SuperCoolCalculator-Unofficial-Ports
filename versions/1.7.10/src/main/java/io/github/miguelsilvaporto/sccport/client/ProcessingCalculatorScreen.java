@@ -56,7 +56,6 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierUpgrades;
-import io.github.miguelsilvaporto.sccport.tier.client.MachineTierTab;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 
 @SideOnly(Side.CLIENT)
@@ -80,7 +79,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         "scc_processing.face.north", "scc_processing.face.south", "scc_processing.face.west",
         "scc_processing.face.east" };
     private final ProcessingCalculatorMenu menu;
-    private final MachineTierTab machineTierTab;
     private final ProcessingSettings fallback = ProcessingSettings.ofNewCalculator();
     private int tab = TAB_MAIN;
     private int patternScroll;
@@ -120,7 +118,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     public ProcessingCalculatorScreen(ProcessingCalculatorMenu menu, InventoryPlayer inventory) {
         super(menu);
         this.menu = menu;
-        this.machineTierTab = new MachineTierTab(menu.x(), menu.y(), menu.z());
         this.xSize = IMAGE_W;
         this.ySize = IMAGE_H;
         this.titleLabelX = 8;
@@ -1003,9 +1000,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        if (machineTierTab != null && machineTierTab.mouseClicked(guiLeft, guiTop, mouseX, mouseY, mouseButton)) {
-            return;
-        }
         if (batchText != null && !batchButton.isOver(mouseX, mouseY)) {
             commitBatch();
         }
@@ -2173,9 +2167,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
     @Override
     protected void drawOverlay(int mouseX, int mouseY) {
-        if (machineTierTab != null) {
-            machineTierTab.draw(this, fontRendererObj, guiLeft, guiTop, mouseX, mouseY);
-        }
         if (modalOpen()) {
             return;
         }

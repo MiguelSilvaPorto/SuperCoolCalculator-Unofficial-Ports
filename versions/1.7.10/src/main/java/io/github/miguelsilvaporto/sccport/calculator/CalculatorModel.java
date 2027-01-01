@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import io.github.miguelsilvaporto.sccport.order.client.OrderAmount;
+import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Pure state of the cost calculator window; the screen renders it and the tests drive it. */

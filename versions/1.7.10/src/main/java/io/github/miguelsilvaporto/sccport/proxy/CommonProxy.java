@@ -45,6 +45,8 @@ public class CommonProxy {
 
     public void handleTerminalLayout(TerminalLayoutSyncMessage message) {}
 
+    public void handleMachineTiers(io.github.miguelsilvaporto.sccport.tier.MachineTierInfo message) {}
+
     public void handleNetCheck(io.github.miguelsilvaporto.sccport.terminal.network.NetCheckReplyMessage message) {}
 
     public void handleLocate(io.github.miguelsilvaporto.sccport.terminal.network.LocateReplyMessage message) {}

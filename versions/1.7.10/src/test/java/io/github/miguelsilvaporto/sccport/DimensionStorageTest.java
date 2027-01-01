@@ -51,6 +51,8 @@ class DimensionStorageTest {
                     // the recent orders and fixed recipe choices belong to a player, not to a place
                     if (step instanceof FieldInsnNode && ((FieldInsnNode) step).name.equals("mapStorage")
                         && !node.name.endsWith("/order/RecentOrders")
+                        // every receiver in that table is kept together with its dimension
+                        && !node.name.endsWith("/wireless/WirelessReceivers")
                         && !node.name.endsWith("/order/OrderChoices")) {
                         found.add(node.name + "." + method.name);
                     }

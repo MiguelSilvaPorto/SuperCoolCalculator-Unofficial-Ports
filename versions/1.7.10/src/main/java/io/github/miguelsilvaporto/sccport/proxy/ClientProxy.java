@@ -558,6 +558,20 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleMachineTiers(final io.github.miguelsilvaporto.sccport.tier.MachineTierInfo message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                if (Minecraft.getMinecraft().currentScreen instanceof io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen) {
+                    ((io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen<?>) Minecraft.getMinecraft().currentScreen).tierTab()
+                        .receive(message);
+                }
+            }
+        });
+    }
+
+    @Override
     public void handleNetCheck(final NetCheckReplyMessage message) {
         onClientThread(new Runnable() {
 

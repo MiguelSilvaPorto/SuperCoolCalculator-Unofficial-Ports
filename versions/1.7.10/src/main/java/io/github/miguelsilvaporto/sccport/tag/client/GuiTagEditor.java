@@ -36,7 +36,7 @@ public final class GuiTagEditor extends SizedScreen {
     private static final int H = 240;
     private static final int HEADER_H = 16;
     private static final int LIST_X = 8;
-    private static final int LIST_Y = 24;
+    private static final int LIST_Y = 30;
     private static final int LIST_W = 180;
     private static final int ROW_H = 14;
     private static final int ROWS = 10;
@@ -153,7 +153,7 @@ public final class GuiTagEditor extends SizedScreen {
         nameField.setMaxStringLength(64);
         amountField = new GuiTextField(fontRendererObj, editX + 70, top + 66, 40, 12);
         amountField.setMaxStringLength(6);
-        entryField = new GuiTextField(fontRendererObj, editX, top + 126, editW - 44, 12);
+        entryField = new GuiTextField(fontRendererObj, editX, top + 126, editW - 58, 12);
         entryField.setMaxStringLength(256);
         if (names == null) {
             names = new FoundItems.Names(Item.itemRegistry);
@@ -187,7 +187,7 @@ public final class GuiTagEditor extends SizedScreen {
             public void run() {
                 addTag();
             }
-        }).bounds(left + 8, top + LIST_Y + ROWS * ROW_H + 4, 40, BTN_H)
+        }).bounds(left + 8, top + LIST_Y + ROWS * ROW_H + 4, 54, BTN_H)
             .icon("add"));
         buttons.add(new SccButton(tr("scc.gui.tags.remove"), new Runnable() {
 
@@ -195,7 +195,7 @@ public final class GuiTagEditor extends SizedScreen {
             public void run() {
                 removeSelected();
             }
-        }).bounds(left + 52, top + LIST_Y + ROWS * ROW_H + 4, 50, BTN_H)
+        }).bounds(left + 64, top + LIST_Y + ROWS * ROW_H + 4, 62, BTN_H)
             .icon("close"));
         buttons.add(new SccButton(tr("scc.gui.tags.default"), new Runnable() {
 
@@ -209,7 +209,7 @@ public final class GuiTagEditor extends SizedScreen {
                     }
                 }), "scc.gui.tags.default.sent");
             }
-        }).bounds(left + 106, top + LIST_Y + ROWS * ROW_H + 4, 54, BTN_H)
+        }).bounds(left + 128, top + LIST_Y + ROWS * ROW_H + 4, 60, BTN_H)
             .icon("cycle")
             .tipLines(Collections.singletonList(tr("scc.gui.tags.default.tip"))));
 
@@ -219,7 +219,7 @@ public final class GuiTagEditor extends SizedScreen {
             public void run() {
                 addEntryFromField();
             }
-        }).bounds(editX + editW - 40, top + 126, 40, BTN_H)
+        }).bounds(editX + editW - 54, top + 125, 54, BTN_H)
             .icon("add"));
         buttons.add(new SccButton(tr("scc.gui.tags.save"), new Runnable() {
 
@@ -227,7 +227,7 @@ public final class GuiTagEditor extends SizedScreen {
             public void run() {
                 saveAll();
             }
-        }).bounds(left + W - 188, top + H - 18, 44, BTN_H)
+        }).bounds(left + W - 220, top + H - 18, 56, BTN_H)
             .icon("save"));
         buttons.add(new SccButton(tr("scc.gui.tags.export"), new Runnable() {
 
@@ -235,7 +235,7 @@ public final class GuiTagEditor extends SizedScreen {
             public void run() {
                 exportText();
             }
-        }).bounds(left + W - 140, top + H - 18, 44, BTN_H)
+        }).bounds(left + W - 162, top + H - 18, 58, BTN_H)
             .icon("copy"));
         buttons.add(new SccButton(tr("scc.gui.tags.import"), new Runnable() {
 
@@ -243,7 +243,7 @@ public final class GuiTagEditor extends SizedScreen {
             public void run() {
                 importText();
             }
-        }).bounds(left + W - 92, top + H - 18, 44, BTN_H)
+        }).bounds(left + W - 102, top + H - 18, 58, BTN_H)
             .icon("paste"));
         buttons.add(new SccButton(tr("scc.gui.report.close"), new Runnable() {
 
@@ -251,7 +251,7 @@ public final class GuiTagEditor extends SizedScreen {
             public void run() {
                 mc.displayGuiScreen(null);
             }
-        }).bounds(left + W - 44, top + H - 18, 36, BTN_H)
+        }).bounds(left + W - 42, top + H - 18, 34, BTN_H)
             .icon("close"));
     }
 
@@ -524,13 +524,13 @@ public final class GuiTagEditor extends SizedScreen {
             // name
             String name = tag.getName() == null || tag.getName()
                 .isEmpty() ? tr("scc.gui.tags.unnamed") : tag.getName();
-            int nameW = LIST_W - 86;
+            String rule = shortRule(tag.getRule());
+            int rw = fontRendererObj.getStringWidth(rule);
+            int nameW = LIST_W - 40 - rw - 18;
             String shown = fontRendererObj.trimStringToWidth(name, nameW);
             fontRendererObj.drawStringWithShadow(shown, left + LIST_X + 14, y + 3, sel ? SccGui.ACCENT : SccGui.TEXT);
             // rule label
-            String rule = shortRule(tag.getRule());
-            int rw = fontRendererObj.getStringWidth(rule);
-            fontRendererObj.drawString(rule, left + LIST_X + LIST_W - 52 - rw, y + 3, SccGui.MUTED);
+            fontRendererObj.drawString(rule, left + LIST_X + LIST_W - 40 - rw, y + 3, SccGui.MUTED);
             // up/down
             boolean upHover = over(mouseX, mouseY, left + LIST_X + LIST_W - 34, y + 1, 14, 12);
             boolean downHover = over(mouseX, mouseY, left + LIST_X + LIST_W - 18, y + 1, 14, 12);
@@ -563,14 +563,14 @@ public final class GuiTagEditor extends SizedScreen {
     private void drawEditor(int mouseX, int mouseY) {
         int editX = left + LIST_X + LIST_W + 10;
         int editW = left + W - 8 - editX;
-        fontRendererObj.drawStringWithShadow(tr("scc.gui.tags.editor"), editX, top + 24, SccGui.MUTED);
         NetworkTag tag = selectedTag();
         if (tag == null) {
+            fontRendererObj.drawStringWithShadow(tr("scc.gui.tags.editor"), editX, top + 24, SccGui.MUTED);
             fontRendererObj.drawSplitString(tr("scc.gui.tags.none"), editX, top + 40, editW, SccGui.MUTED);
             return;
         }
 
-        fontRendererObj.drawString(tr("scc.gui.tags.name"), editX, top + 26, SccGui.MUTED);
+        fontRendererObj.drawString(tr("scc.gui.tags.name"), editX, top + 23, SccGui.MUTED);
         drawField(nameField, editX, top + 34, editW, 12);
 
         fontRendererObj.drawString(tr("scc.gui.tags.rule.label"), editX, top + 52, SccGui.MUTED);
@@ -588,7 +588,7 @@ public final class GuiTagEditor extends SizedScreen {
 
         fontRendererObj.drawString(tr("scc.gui.tags.entries"), editX, top + 100, SccGui.MUTED);
         fontRendererObj.drawString(tr("scc.gui.tags.entry.hint"), editX, top + 112, SccGui.MUTED);
-        drawField(entryField, editX, top + 126, editW - 44, 12);
+        drawField(entryField, editX, top + 126, editW - 58, 12);
 
         List<TagEntry> entries = tag.getEntries();
         entryScroll = Math.max(0, Math.min(entryScroll, entries.size() - ENTRY_ROWS));

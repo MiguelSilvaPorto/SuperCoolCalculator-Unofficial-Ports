@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import io.github.miguelsilvaporto.sccport.tier.client.MachineTierTab;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.RenderHelper;
@@ -17,6 +18,8 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
@@ -431,6 +434,10 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             drawOverlay(mouseX, mouseY);
+            if (!modalOpen()) {
+                int rail = railHeight();
+                tierTab().draw(railLeft(), guiTop + (rail > 0 ? rail + 4 : 4), fontRendererObj, mouseX, mouseY);
+            }
             if (!modalOpen() && !tooltipShown) {
                 String cut = text().cutTooltipAt(mouseX, mouseY);
                 if (cut != null) {
@@ -455,6 +462,38 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
             SccGuiScale.restore();
             throw e;
         }
+    }
+
+    private MachineTierTab tierTab;
+
+    /** The tab left of the window of a block that has tiers. */
+    public MachineTierTab tierTab() {
+        if (tierTab == null) {
+            tierTab = new MachineTierTab(this);
+        }
+        return tierTab;
+    }
+
+    @Override
+    public void handleMouseInput() {
+        if (Mouse.getEventButtonState() && mc != null && !modalOpen()) {
+            int x = Mouse.getEventX() * width / mc.displayWidth;
+            int y = height - Mouse.getEventY() * height / mc.displayHeight - 1;
+            if (tierTab().mouseClicked(x, y, Mouse.getEventButton())) {
+                return;
+            }
+        }
+        super.handleMouseInput();
+    }
+
+    @Override
+    public void handleKeyboardInput() {
+        if (Keyboard.getEventKeyState() && Keyboard.getEventKey() == Keyboard.KEY_ESCAPE
+            && !modalOpen()
+            && tierTab().escape()) {
+            return;
+        }
+        super.handleKeyboardInput();
     }
 
     @Override
@@ -639,6 +678,11 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
      * item list never draws over the window or takes a click from its grip.
      */
     public boolean hidesNeiArea(int x, int y, int width, int height) {
+        for (int[] tier : new int[][] { tierTab().tabBounds(), tierTab().panelBounds() }) {
+            if (tier != null && TerminalLayout.overlaps(tier[0], tier[1], tier[2], tier[3], x, y, width, height)) {
+                return true;
+            }
+        }
         if (TerminalLayout.overlaps(guiLeft, guiTop, xSize, ySize, x, y, width, height)) {
             return true;
         }

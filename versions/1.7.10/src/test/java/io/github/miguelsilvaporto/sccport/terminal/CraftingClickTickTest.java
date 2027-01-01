@@ -349,9 +349,10 @@ class CraftingClickTickTest {
         Fixture fixture = new Fixture(false);
         fixture.world.time = 0L;
         // Open the window first, as the player sees it before clicking.
-        fixture.container.detectAndSendChanges();
-        fixture.container.detectAndSendChanges();
-        fixture.container.detectAndSendChanges();
+        for (int tick = 0; tick < 40; tick++) {
+            fixture.world.time = tick;
+            fixture.container.detectAndSendChanges();
+        }
         CaptureNetwork.SENT.clear();
 
         int planksBefore = fixture.planksInInventory();

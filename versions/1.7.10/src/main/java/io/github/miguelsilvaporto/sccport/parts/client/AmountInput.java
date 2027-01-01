@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiScreen;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.order.client.OrderAmount;
+import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 
 @SideOnly(Side.CLIENT)
 public final class AmountInput {

@@ -231,6 +231,9 @@ public class SccPort {
         FMLCommonHandler.instance()
             .bus()
             .register(recipeProgress);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new io.github.miguelsilvaporto.sccport.tier.MachineTiers.Ticker());
 
         tabStorage = new SccTab();
 
@@ -429,6 +432,7 @@ public class SccPort {
         io.github.miguelsilvaporto.sccport.jobs.JobActivity.clear();
         io.github.miguelsilvaporto.sccport.jobs.JobEndLog.clear();
         FacadePositions.clear();
+        io.github.miguelsilvaporto.sccport.tier.MachineTiers.clear();
         lastTickStart = 0L;
         SccLog.stop();
     }

@@ -48,10 +48,12 @@ class ServerSideTest {
         }
         assertTrue(files.size() > 50, "only " + files.size() + " classes found");
         List<String> found = new ArrayList<String>();
+        List<String> clientMixins = clientMixins();
         for (Path file : files) {
             ClassNode node = new ClassNode();
             new ClassReader(Files.readAllBytes(file)).accept(node, 0);
-            if (isClient(node.name) || onlyClient(node.visibleAnnotations)) {
+            if (isClient(node.name) || onlyClient(node.visibleAnnotations)
+                || clientMixins.contains(node.name.substring(OURS.length()))) {
                 continue;
             }
             for (Object each : node.methods) {
@@ -69,6 +71,21 @@ class ServerSideTest {
             }
         }
         assertEquals(Collections.emptyList(), found);
+    }
+
+    /** The mixins that the list of mixins gives to the client alone: a server never loads them. */
+    private static List<String> clientMixins() throws IOException {
+        List<String> names = new ArrayList<String>();
+        try (java.io.Reader in = new java.io.InputStreamReader(
+            ServerSideTest.class.getResourceAsStream("/mixins.scc_unofficial.json"),
+            java.nio.charset.StandardCharsets.UTF_8)) {
+            for (com.google.gson.JsonElement each : new com.google.gson.JsonParser().parse(in)
+                .getAsJsonObject()
+                .getAsJsonArray("client")) {
+                names.add("mixin/" + each.getAsString());
+            }
+        }
+        return names;
     }
 
     private static boolean isClient(String name) {

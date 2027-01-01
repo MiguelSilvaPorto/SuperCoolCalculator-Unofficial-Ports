@@ -4,7 +4,7 @@
  * 1.7.3 by XxRonaldxX (MIT), file client/screen/AmountMath.java.
  * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
-package io.github.miguelsilvaporto.sccport.order.client;
+package io.github.miguelsilvaporto.sccport.order;
 
 /** Amount field arithmetic and wheel steps of the original order window. */
 public final class OrderAmount {

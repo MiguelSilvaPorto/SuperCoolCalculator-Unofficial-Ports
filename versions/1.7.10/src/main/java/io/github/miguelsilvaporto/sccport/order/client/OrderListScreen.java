@@ -7,6 +7,7 @@
  */
 package io.github.miguelsilvaporto.sccport.order.client;
 
+import io.github.miguelsilvaporto.sccport.order.OrderAmount;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;

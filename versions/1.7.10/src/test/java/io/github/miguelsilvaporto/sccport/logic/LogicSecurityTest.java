@@ -93,6 +93,15 @@ class LogicSecurityTest {
         world.putTile(2, 64, 0, new BlockStorageConnector(), east, new TileEntityStorageConnector(east));
         chest = new TileEntityChest();
         world.putTile(3, 64, 0, LogicTestSupport.CHEST_BLOCK, 0, chest);
+        // a crafting step needs a Calculation Crafter in the network
+        world.putTile(
+            1,
+            65,
+            0,
+            new io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter(
+                io.github.miguelsilvaporto.sccport.tier.SccTier.BASIC),
+            0,
+            new io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter());
         FakeWorld placeholder = FakeWorld.create();
         stranger = FakePlayer.create(placeholder, "Stranger", STRANGER.toString(), false)
             .at(1.5D, 65.0D, 0.5D);
@@ -281,8 +290,10 @@ class LogicSecurityTest {
         memory[2] = 1300L;
         tile.applyPlanOutcome(1, LogicOrders.PlanOutcome.success(craftPlan), 750);
         assertNull(tile.errorOf(1));
-        assertEquals(2, count(LogicTestSupport.EMERALD_TEST));
-        assertEquals(1, count(LogicTestSupport.RUBY));
+        // the crafter does the work in its own time
+        assertEquals(
+            3,
+            count(LogicTestSupport.EMERALD_TEST) + count(LogicTestSupport.RUBY));
     }
 
     @Test

@@ -1008,6 +1008,8 @@ public final class StandingOrders {
             rule.wait = 5;
             return;
         }
+        io.github.miguelsilvaporto.sccport.achievement.SccAchievements
+            .awardNear(world, controller.xCoord, controller.yCoord, controller.zCoord, "standing_order");
         rule.pending.computeIfPresent(pending.inputKey, (ignored, value) -> {
             long left = value.longValue() - consumed;
             return left <= 0L ? null : Long.valueOf(left);

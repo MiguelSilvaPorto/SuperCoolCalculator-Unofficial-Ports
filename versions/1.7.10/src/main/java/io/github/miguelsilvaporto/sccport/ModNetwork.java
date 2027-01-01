@@ -32,10 +32,10 @@ public final class ModNetwork {
             4,
             Side.SERVER);
         channel.registerMessage(
-            io.github.miguelsilvaporto.sccport.sky.LensUpgradeMessage.Handler.class,
-            io.github.miguelsilvaporto.sccport.sky.LensUpgradeMessage.class,
+            io.github.miguelsilvaporto.sccport.tier.MachineTierInfo.Handler.class,
+            io.github.miguelsilvaporto.sccport.tier.MachineTierInfo.class,
             5,
-            Side.SERVER);
+            Side.CLIENT);
         channel.registerMessage(
             io.github.miguelsilvaporto.sccport.parts.WrenchModeMessage.Handler.class,
             io.github.miguelsilvaporto.sccport.parts.WrenchModeMessage.class,
@@ -61,21 +61,17 @@ public final class ModNetwork {
         }
     }
 
-    public static void sendMachineTierUpgrade(int x, int y, int z, int targetOrdinal) {
+    /** What the tier tab of the open window wants, one of the actions of the message. */
+    public static void askTiers(int window, int action, int tier) {
         if (channel != null) {
             channel.sendToServer(
-                new io.github.miguelsilvaporto.sccport.tier.MachineTierMessage(
-                    x,
-                    y,
-                    z,
-                    io.github.miguelsilvaporto.sccport.tier.MachineTierMessage.ACTION_UPGRADE,
-                    targetOrdinal));
+                new io.github.miguelsilvaporto.sccport.tier.MachineTierMessage(window, action, tier));
         }
     }
 
-    public static void sendLensUpgrade(int x, int y, int z, int targetOrdinal) {
+    public static void sendTiers(EntityPlayerMP player, io.github.miguelsilvaporto.sccport.tier.MachineTierInfo info) {
         if (channel != null) {
-            channel.sendToServer(new io.github.miguelsilvaporto.sccport.sky.LensUpgradeMessage(x, y, z, targetOrdinal));
+            channel.sendTo(info, player);
         }
     }
 

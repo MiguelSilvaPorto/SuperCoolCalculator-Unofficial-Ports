@@ -362,7 +362,8 @@ class CradleBlackHoleNetworkTest {
         view.noticeAt(1, 0, 0);
         tick(world, core, 20);
         assertEquals(1, chestItem(chest, ForgeMaterials.CHRONON));
-        assertEquals(1, core.getStack(CradleCore.SLOT_OUTPUT).stackSize);
+        assertEquals(1, chestItem(chest, ForgeMaterials.SUN_CORE), "what had to stay in the output slot goes too");
+        org.junit.jupiter.api.Assertions.assertNull(core.getStack(CradleCore.SLOT_OUTPUT));
         assertEquals(0, core.chrononReady());
     }
 

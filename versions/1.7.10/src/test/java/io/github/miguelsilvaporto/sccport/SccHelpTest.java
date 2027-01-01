@@ -51,7 +51,7 @@ class SccHelpTest {
             ((ChatComponentTranslation) SccHelp.lines("power", false)
                 .get(0)).getKey());
         assertEquals("/scc power ", SccHelp.fill(SccHelp.TOPICS[2]));
-        assertEquals("/scc profile ", SccHelp.fill(SccHelp.TOPICS[SccHelp.TOPICS.length - 1]));
+        assertEquals("/scc sky ", SccHelp.fill(SccHelp.TOPICS[SccHelp.TOPICS.length - 1]));
         for (String word : new String[] { "trust", "untrust", "rights" }) {
             assertEquals(
                 "scc.help.head",
