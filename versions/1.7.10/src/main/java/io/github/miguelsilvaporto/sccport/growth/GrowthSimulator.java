@@ -240,7 +240,9 @@ public final class GrowthSimulator {
             // It counted towards growing, but no tree came of it.
             return failed("still");
         }
+        List<ItemStack> tapped = new ArrayList<ItemStack>();
         for (GrowthWorld.Cell cell : grown) {
+            ForeignPlants.tap(garden, cell.block, cell.x, cell.y, cell.z, cell.meta, tapped);
             cell.block.dropBlockAsItem(garden, cell.x, cell.y, cell.z, cell.meta, 0);
         }
         List<ItemStack> drops = new ArrayList<ItemStack>();
@@ -248,6 +250,9 @@ public final class GrowthSimulator {
             if (drop != null && drop.getItem() != null && drop.stackSize > 0) {
                 add(drops, drop);
             }
+        }
+        for (ItemStack drop : tapped) {
+            add(drops, drop);
         }
         return drops.isEmpty() ? failed("nothing") : new Result(drops, last, grown.size(), null);
     }

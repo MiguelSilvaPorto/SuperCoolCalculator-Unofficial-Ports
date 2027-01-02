@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -67,6 +68,32 @@ final class ForeignPlants {
                     .invoke(root, garden, tree, owner, x, y, z));
         } catch (ReflectiveOperationException | LinkageError error) {
             return false;
+        }
+    }
+
+    /** The resin that a treetap of IC2 draws from this block, by its own rule; the tree is tapped before it falls. */
+    static void tap(World garden, Block block, int x, int y, int z, int meta, List<ItemStack> resin) {
+        // Wet spots face one of the four sides; the numbers above them are spots that are dry.
+        if (meta < 2 || meta > 5
+            || !"ic2.core.block.BlockRubWood".equals(
+                block.getClass()
+                    .getName())) {
+            return;
+        }
+        try {
+            Class.forName("ic2.core.item.tool.ItemTreetap")
+                .getMethod(
+                    "attemptExtract",
+                    EntityPlayer.class,
+                    World.class,
+                    int.class,
+                    int.class,
+                    int.class,
+                    int.class,
+                    List.class)
+                .invoke(null, null, garden, x, y, z, meta, resin);
+        } catch (ReflectiveOperationException | LinkageError error) {
+            // Another version of IC2: the tree still gives what breaking it gives.
         }
     }
 
