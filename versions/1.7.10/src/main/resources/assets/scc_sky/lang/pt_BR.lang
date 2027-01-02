@@ -201,6 +201,7 @@ scc.gui.quarry.st.redstone=Pausada por redstone
 scc.gui.quarry.st.full=Saída cheia
 scc.gui.quarry.st.nopower=Energia insuficiente
 scc.gui.quarry.st.nofill=Sem enchimento
+scc.gui.quarry.st.loading=Carregando o chunk que vai minerar ...
 scc.gui.quarry.st.unloaded=Aguardando chunks carregados
 scc.gui.quarry.st.orbital=Coleta orbital
 scc.quarry.notice.done=A Pedreira Estelar em %s %s %s terminou.

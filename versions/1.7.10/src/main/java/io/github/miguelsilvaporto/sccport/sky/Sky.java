@@ -103,6 +103,7 @@ public final class Sky {
         GameRegistry.registerItem(QUARRY_SURVEY_TOOL, "quarry_survey_tool");
         GameRegistry.registerTileEntity(TileEntityStarQuarry.class, SccPort.MODID + ":star_quarry");
         SkyNetwork.register();
+        QuarryChunks.register(SccPort.instance);
     }
 
     public static LensItem lens(SccTier tier) {

@@ -158,7 +158,11 @@ public final class QuarryEngine {
 
     public static final class Area {
 
-        public static final int TILED_FROM = 97;
+        /**
+         * From this side on it digs chunk by chunk, each one all the way down. The original does so from 97 on; here
+         * every smaller area fits into nine chunks, which are kept loaded together.
+         */
+        public static final int TILED_FROM = 33;
         private final int minX;
         private final int minY;
         private final int minZ;
@@ -221,6 +225,19 @@ public final class QuarryEngine {
             return sizeX() >= TILED_FROM || sizeZ() >= TILED_FROM;
         }
 
+        /** How many chunks are kept loaded at once. */
+        int chunksHeld() {
+            return tiled() ? 2 : 9;
+        }
+
+        /**
+         * True when a saved place in the order of older versions means another block now: areas below 97 were dug in
+         * layers, and larger ones left out most blocks unless they began at the edge of a chunk.
+         */
+        boolean orderChanged() {
+            return tiled();
+        }
+
         public long slots() {
             long value = (sizeY() + layers - 1) / layers;
             return value * layers;
@@ -275,11 +292,11 @@ public final class QuarryEngine {
         public Tile tile(long cursor, long slots) {
             int sx = sizeX();
             long zIndex = Math.max(0L, cursor / (slots * sx));
-            int z0 = Math.max(minZ, minZ + ((int) Math.min(zIndex, sizeZ() - 1) >> 4 << 4));
+            int z0 = Math.max(minZ, (minZ + (int) Math.min(zIndex, sizeZ() - 1)) >> 4 << 4);
             int wz = Math.min(maxZ, (z0 & -16) + 15) - z0 + 1;
             long rowBase = slots * sx * (z0 - minZ);
             long xIndex = Math.max(0L, (cursor - rowBase) / (slots * wz));
-            int x0 = Math.max(minX, minX + ((int) Math.min(xIndex, sx - 1) >> 4 << 4));
+            int x0 = Math.max(minX, (minX + (int) Math.min(xIndex, sx - 1)) >> 4 << 4);
             int wx = Math.min(maxX, (x0 & -16) + 15) - x0 + 1;
             long base = rowBase + slots * wz * (x0 - minX);
             return new Tile(x0, z0, wx, wz, base, slots * wx * wz);
@@ -380,6 +397,7 @@ public final class QuarryEngine {
     private int lastCost;
     private int cooldown;
     private String status = "idle";
+    private boolean oldOrder;
     private short[] holeTop;
     private int holeMinX;
     private int holeMinZ;
@@ -1341,6 +1359,14 @@ public final class QuarryEngine {
             return;
         }
         Area area = area();
+        if (oldOrder) {
+            oldOrder = false;
+            if (area.orderChanged()) {
+                // What is dug already is air and passes quickly.
+                cursor = 0L;
+                fillCursor = 0L;
+            }
+        }
         long total = area.total();
         int budget = Math.max(1, st.layers * st.columns);
         int minedNow = 0;
@@ -1396,8 +1422,9 @@ public final class QuarryEngine {
             int bx = pos[0];
             int by = pos[1];
             int bz = pos[2];
-            if (!world.blockLoaded(bx, by, bz)) {
-                stepError = "unloaded";
+            String wait = world.reach(bx, by, bz, area.chunksHeld());
+            if (wait != null) {
+                stepError = wait;
                 return minedNow;
             }
             if (world.isAir(bx, by, bz)) {
@@ -1674,8 +1701,9 @@ public final class QuarryEngine {
                 int bx = pos[0];
                 int by = pos[1];
                 int bz = pos[2];
-                if (!world.blockLoaded(bx, by, bz)) {
-                    stepError = "unloaded";
+                String wait = world.reach(bx, by, bz, area.chunksHeld());
+                if (wait != null) {
+                    stepError = wait;
                     return placed;
                 }
                 if (!world.isAir(bx, by, bz) && !world.isFluid(bx, by, bz)) {
@@ -2459,6 +2487,7 @@ public final class QuarryEngine {
         tag.setInteger("Facing", facing);
         tag.setInteger("Dimension", dimensionId);
         tag.setInteger("Energy", energy);
+        tag.setBoolean("ByChunk", !oldOrder);
         tag.setLong("Cursor", cursor);
         tag.setLong("FillCursor", fillCursor);
         tag.setLong("Filled", filled);
@@ -2549,6 +2578,7 @@ public final class QuarryEngine {
         voided = tag.getLong("Voided");
         sealed = tag.getLong("Sealed");
         lastCost = tag.getInteger("LastCost");
+        oldOrder = tag.hasKey("Cursor") && !tag.getBoolean("ByChunk");
         String state = tag.getString("State");
         status = state == null || state.isEmpty() ? "idle" : state;
         String ownerText = tag.getString("Owner");

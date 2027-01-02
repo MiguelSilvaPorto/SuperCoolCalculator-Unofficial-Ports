@@ -145,6 +145,8 @@ public final class ControllerConfig {
 
     private boolean power = DEFAULT_POWER;
     private boolean requireController = DEFAULT_REQUIRE_CONTROLLER;
+    private boolean quarryLoadsWorkChunk = true;
+    private boolean quarryLoadsOwnChunk = true;
     private boolean security = DEFAULT_SECURITY;
     private int controllerCapacity = DEFAULT_CONTROLLER_CAPACITY;
     private int controllerTransfer = DEFAULT_CONTROLLER_TRANSFER;
@@ -220,6 +222,8 @@ public final class ControllerConfig {
         ControllerConfig copy = new ControllerConfig();
         copy.power = power;
         copy.requireController = requireController;
+        copy.quarryLoadsWorkChunk = quarryLoadsWorkChunk;
+        copy.quarryLoadsOwnChunk = quarryLoadsOwnChunk;
         copy.security = security;
         copy.controllerCapacity = controllerCapacity;
         copy.controllerTransfer = controllerTransfer;
@@ -278,6 +282,16 @@ public final class ControllerConfig {
 
     public void setPower(boolean value) {
         power = value;
+    }
+
+    /** A running Star Quarry keeps its own chunk loaded. */
+    public boolean quarryLoadsOwnChunk() {
+        return quarryLoadsOwnChunk;
+    }
+
+    /** A running Star Quarry keeps the chunk it digs in loaded. */
+    public boolean quarryLoadsWorkChunk() {
+        return quarryLoadsWorkChunk;
     }
 
     public boolean requireController() {
@@ -817,6 +831,22 @@ public final class ControllerConfig {
             power = bool.booleanValue();
             return true;
         }
+        if ("quarryLoadsOwnChunk".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            quarryLoadsOwnChunk = bool.booleanValue();
+            return true;
+        }
+        if ("quarryLoadsWorkChunk".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            quarryLoadsWorkChunk = bool.booleanValue();
+            return true;
+        }
         if ("requireController".equalsIgnoreCase(key)) {
             Boolean bool = bool(text);
             if (bool == null) {
@@ -1260,6 +1290,12 @@ public final class ControllerConfig {
         if ("power".equalsIgnoreCase(name)) {
             return "power = " + (power ? "on" : "off");
         }
+        if ("quarryLoadsOwnChunk".equalsIgnoreCase(name)) {
+            return "quarryLoadsOwnChunk = " + (quarryLoadsOwnChunk ? "on" : "off");
+        }
+        if ("quarryLoadsWorkChunk".equalsIgnoreCase(name)) {
+            return "quarryLoadsWorkChunk = " + (quarryLoadsWorkChunk ? "on" : "off");
+        }
         if ("requireController".equalsIgnoreCase(name)) {
             return "requireController = " + (requireController ? "on" : "off");
         }
@@ -1435,6 +1471,8 @@ public final class ControllerConfig {
             return;
         }
         properties.setProperty("power", Boolean.toString(power));
+        properties.setProperty("quarryLoadsOwnChunk", Boolean.toString(quarryLoadsOwnChunk));
+        properties.setProperty("quarryLoadsWorkChunk", Boolean.toString(quarryLoadsWorkChunk));
         properties.setProperty("requireController", Boolean.toString(requireController));
         properties.setProperty("security", Boolean.toString(security));
         properties.setProperty("controllerCapacity", Integer.toString(controllerCapacity));
@@ -1514,7 +1552,8 @@ public final class ControllerConfig {
             "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast", "factoryLog", "ae2Provider", "meteors",
             "meteorChance", "meteorsAvoidClaims", "meteorShowers", "meteorShowerEvery", "meteorShowerMeteors",
             "littleStarLightBlocks", "chronoSkipCost", "chronoHoldCost", "chronoWeatherCost",
-            "orbitMagicResistPerStrength", "orbitMagicResistCap", "orbitVisualsEnabled" };
+            "orbitMagicResistPerStrength", "orbitMagicResistCap", "orbitVisualsEnabled", "quarryLoadsOwnChunk",
+            "quarryLoadsWorkChunk" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {

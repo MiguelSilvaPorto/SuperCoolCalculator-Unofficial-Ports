@@ -366,6 +366,8 @@ scc.help.cmd.profile=Liga ou desliga o profiler.
 scc.help.cmd.profile.more=on/off/reset. Sem argumento, reporta apenas quando o profiler está ligado. Apenas na memória.
 
 scc.help.setting.power=A rede precisa de energia (FE)?
+scc.help.setting.quarryLoadsOwnChunk=Pedreira Estelar: enquanto trabalha, mantém o próprio chunk carregado, para continuar sem ninguém por perto?
+scc.help.setting.quarryLoadsWorkChunk=Pedreira Estelar: carrega o chunk que está minerando e solta depois? Desligado: só minera chunks carregados.
 scc.help.setting.requireController=Toda rede precisa de um Controlador de Rede?
 scc.help.setting.controllerCapacity=Quanto FE o controlador armazena.
 scc.help.setting.controllerTransfer=Quanto FE pode entrar por tick.

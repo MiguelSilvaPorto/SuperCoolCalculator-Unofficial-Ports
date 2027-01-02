@@ -86,8 +86,8 @@ public final class ControllerCommandLogic {
         "calcEnergyPerTickRedDwarf", "calcEnergyPerTickYellowStar", "calcEnergyPerTickBlueGiant",
         "calcEnergyPerTickNeutronStar", "calcEnergyPerTickSingularity", "calcRangeBonusBasic", "calcRangeBonusRedDwarf",
         "calcRangeBonusYellowStar", "calcRangeBonusBlueGiant", "calcRangeBonusNeutronStar", "calcRangeBonusSingularity",
-        "cradleSpeed", "cradleRange", "cradleHoleMerges", "cradleHoleMergeBonus", "cradleFoodPerChronon",
-        "cradleBlast" };
+        "cradleSpeed", "cradleRange", "cradleHoleMerges", "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast",
+        "quarryLoadsOwnChunk", "quarryLoadsWorkChunk" };
 
     private ControllerCommandLogic() {}
 
@@ -264,6 +264,8 @@ public final class ControllerCommandLogic {
 
     private static boolean isBool(String name) {
         return "power".equals(name) || "requireController".equals(name)
+            || "quarryLoadsOwnChunk".equals(name)
+            || "quarryLoadsWorkChunk".equals(name)
             || "security".equals(name)
             || "overdrive".equals(name)
             || "wormholeLeashed".equals(name)

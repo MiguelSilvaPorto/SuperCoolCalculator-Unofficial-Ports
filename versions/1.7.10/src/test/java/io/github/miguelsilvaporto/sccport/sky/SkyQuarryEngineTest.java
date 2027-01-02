@@ -413,6 +413,8 @@ class SkyQuarryEngineTest {
         assertEquals(2, first[2]);
         assertNull(area.at(area.total()));
         assertEquals(32768L, new QuarryEngine.Area(0, 0, 0, 31, 7, 127, 1).total());
+        assertFalse(new QuarryEngine.Area(0, 0, 0, 31, 0, 31, 1).tiled());
+        assertTrue(new QuarryEngine.Area(0, 0, 0, 32, 0, 0, 1).tiled());
         assertTrue(new QuarryEngine.Area(0, 0, 0, 96, 0, 0, 1).tiled());
 
         // Layers pad the area when sizeY is not a multiple of the layer count.
@@ -735,6 +737,51 @@ class SkyQuarryEngineTest {
         assertEquals(1L, loadCore.mined());
         assertEquals(1L, loadCore.cursor());
         assertEquals("done", loadCore.status());
+    }
+
+    @Test
+    void largeAreasAreDugOneChunkAfterTheOther() {
+        QuarryEngine.Area area = new QuarryEngine.Area(-5, 10, 3, 60, 40, 50, 3);
+        java.util.Set<Long> finished = new java.util.HashSet<Long>();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        long last = Long.MIN_VALUE;
+        for (long i = 0L; i < area.total(); i++) {
+            int[] at = area.at(i);
+            if (at == null) {
+                continue;
+            }
+            assertTrue(seen.add(at[0] + " " + at[1] + " " + at[2]));
+            long chunk = (long) (at[0] >> 4) << 32 | (at[2] >> 4) & 0xFFFFFFFFL;
+            if (chunk != last) {
+                assertTrue(finished.add(chunk), "a chunk is needed twice");
+                last = chunk;
+            }
+        }
+        assertEquals(area.volume(), seen.size());
+    }
+
+    @Test
+    void aPlaceInTheOrderOfOlderVersionsStartsOver() {
+        FakeWorld world = new FakeWorld();
+        QuarryEngine core = engine(SccTier.SINGULARITY, world);
+        core.setField(QuarryEngine.F_WIDTH, 40);
+        core.setField(QuarryEngine.F_LENGTH, 2);
+        core.setField(QuarryEngine.F_DEPTH, 2);
+        net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
+        core.writeNBT(tag);
+        assertTrue(tag.getBoolean("ByChunk"));
+        tag.removeTag("ByChunk");
+        tag.setLong("Cursor", 100L);
+        tag.setBoolean("Running", true);
+        QuarryEngine old = engine(SccTier.SINGULARITY, world);
+        old.readNBT(tag);
+        int[] first = old.area()
+            .at(0L);
+        world.put(first[0], first[1], first[2], SkyTestBlocks.STONE);
+        for (int i = 0; i < 5; i++) {
+            step(old, world);
+        }
+        assertSame(SkyTestBlocks.AIR, world.get(first[0], first[1], first[2]));
     }
 
     @Test

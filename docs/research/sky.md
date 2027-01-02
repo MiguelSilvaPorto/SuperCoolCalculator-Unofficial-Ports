@@ -362,12 +362,13 @@ Star Forge (type `scc:star_forging`, all consume 1 input):
   branch → fallback piston (or a registry item with that id if another task adds it);
   `raw_copper`/`raw_iron`/`raw_gold`/`lapis_lazuli`/`amethyst_shard`/`ancient_debris` in orbital
   loot → ore dictionary or ingots/dye/quartz/obsidian (see code).
-- **Chunk loading**: 1.7.10 has no ticket controller here and the task hard rule is no chunk
-  loading. The quarry never calls `getChunkFromBlockCoords`, `loadChunk` or `blockExists`-less
-  `getBlock`; an unloaded chunk stops at the cursor with `unloaded` and the work resumes when the player
-  loads it. Original default `quarryLoadsOwnChunk`/`quarryLoadsWorkChunk` are therefore not
-  implemented, and the original deferred-chunk queue is omitted. Every `QuarryWorldImpl` block
-  read is guarded by `World.blockExists`. The original power-grid load-shedding groups
+- **Chunk loading**: `QuarryChunks` holds the chunk of a running quarry and the one it digs in
+  through `ForgeChunkManager` (`quarryLoadsOwnChunk`, `quarryLoadsWorkChunk`, both on as in the
+  original). Differences: areas from 33 blocks on are dug chunk by chunk (original: from 97 on),
+  smaller ones keep their at most nine chunks together; unseen land is made with its eight
+  neighbours before it is dug; after a restart a running quarry goes on by itself. The deferred
+  queue is not needed while chunks are loaded; with the setting off the quarry waits.
+  The original power-grid load-shedding groups
   (`shed` status) are also omitted because the 1.7.10 controller configuration has no shed
   order; the unused text was removed.
 - **GT ores and tile entities**: GT5U ores can be tile entities without an inventory; the quarry

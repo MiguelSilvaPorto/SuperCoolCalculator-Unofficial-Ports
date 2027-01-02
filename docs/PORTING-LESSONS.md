@@ -50,6 +50,8 @@ whenever a fault found in play is fixed.
 | Buttons of the controller window lie on top of a tip | The tip was drawn while the buttons were still being drawn, so the next ones covered it | The window keeps the tip and draws it after everything else | Not covered |
 | The window for the order of upgrades did not look like the original | It had been rebuilt from its texts only: every group listed, a plus sign for the tick, two dashes for the arrows, no pictures, one cut line | Take a window from the drawing code of the original, not from its texts | Not covered |
 | Items doubled when a block was raised to a higher tier (tool of a Breaking Calculator, jobs of a crafter, items in a Processing Calculator) | The game reports the old block as broken, which dropped or returned its contents, while the saved data also went into the new block | `TierUpgrades.swapping()`: no block drops or returns anything while it is exchanged | `TierUpgradesTest` |
+| A Star Quarry stood still as soon as nobody was near | The chunk loading of the original (`QuarryChunks`) had been left out on purpose | It holds its own chunk and the one it digs in; unseen land is made with its eight neighbours first, or it would be dug before the ores are in it | `SkyQuarryEngineTest`, server probe |
+| A large Star Quarry said it was done with most blocks still standing | `a + b >> 4 << 4` of the original means `(a + b) >> 4 << 4`; the port had put the brackets around `b` only, so chunks were passed over unless the area began at the edge of one | Brackets corrected; a quarry saved by an older version starts over | `SkyQuarryEngineTest.largeAreasAreDugOneChunkAfterTheOther` |
 
 ## How to test
 

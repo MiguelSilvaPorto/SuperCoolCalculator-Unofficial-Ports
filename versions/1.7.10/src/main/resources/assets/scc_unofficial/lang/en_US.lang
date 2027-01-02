@@ -366,6 +366,8 @@ scc.help.cmd.profile=Turns the profiler on or off.
 scc.help.cmd.profile.more=on/off/reset. Without an argument it reports only when the profiler is on. In memory only.
 
 scc.help.setting.power=Does the network need power (FE)?
+scc.help.setting.quarryLoadsOwnChunk=Star Quarry: while it runs, does it keep its own chunk loaded, so it goes on with nobody nearby?
+scc.help.setting.quarryLoadsWorkChunk=Star Quarry: does it load the chunk it is mining and let it go afterwards? Off: it only mines loaded chunks.
 scc.help.setting.requireController=Does every network need a Calculator Controller?
 scc.help.setting.controllerCapacity=How much FE the controller holds.
 scc.help.setting.controllerTransfer=How much FE may flow in per tick.

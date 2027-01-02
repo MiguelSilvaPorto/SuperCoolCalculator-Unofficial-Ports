@@ -416,6 +416,7 @@ public class SccPort {
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        io.github.miguelsilvaporto.sccport.sky.QuarryChunks.clear();
         io.github.miguelsilvaporto.sccport.cradle.SunLights.clear();
         io.github.miguelsilvaporto.sccport.cradle.MiniSunItem.clearCooldowns();
         io.github.miguelsilvaporto.sccport.cradle.CradleTracker.clear();

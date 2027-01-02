@@ -110,6 +110,11 @@ public class TileEntityStarQuarry extends TileEntity
             adapter = new QuarryWorldImpl(worldObj, xCoord, yCoord, zCoord, engine.tier());
         }
         engine.tick(adapter);
+        if (engine.running() && worldObj.getTotalWorldTime() % 20L == 0L
+            && !"done".equals(engine.status())
+            && !"redstone".equals(engine.status())) {
+            QuarryChunks.holdSelf(worldObj, xCoord, yCoord, zCoord);
+        }
         if (engine.consumeDirty()) {
             markDirty();
         }
@@ -138,6 +143,9 @@ public class TileEntityStarQuarry extends TileEntity
     public void invalidate() {
         super.invalidate();
         adapter = null;
+        if (worldObj != null && !worldObj.isRemote) {
+            QuarryChunks.release(worldObj, xCoord, yCoord, zCoord);
+        }
     }
 
     // ------------------------------------------------------------------ inventory

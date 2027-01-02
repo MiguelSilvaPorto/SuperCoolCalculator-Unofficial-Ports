@@ -201,6 +201,7 @@ scc.gui.quarry.st.redstone=Paused by redstone
 scc.gui.quarry.st.full=Output full
 scc.gui.quarry.st.nopower=Not enough power
 scc.gui.quarry.st.nofill=No filler
+scc.gui.quarry.st.loading=Loading the chunk it mines next ...
 scc.gui.quarry.st.unloaded=Waiting for loaded chunks
 scc.gui.quarry.st.orbital=Orbital haul
 scc.quarry.notice.done=Star Quarry at %s %s %s is done.

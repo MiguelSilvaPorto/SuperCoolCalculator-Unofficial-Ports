@@ -64,6 +64,28 @@ public final class QuarryWorldImpl implements QuarryWorld {
         return world != null && y >= 0 && y < 256 && world.blockExists(x, y, z);
     }
 
+    private long reachedTick = Long.MIN_VALUE;
+    private int reachedX;
+    private int reachedZ;
+
+    @Override
+    public String reach(int x, int y, int z, int most) {
+        if (world == null || y < 0 || y > 255) {
+            return "unloaded";
+        }
+        long now = world.getTotalWorldTime();
+        if (now == reachedTick && x >> 4 == reachedX && z >> 4 == reachedZ) {
+            return null;
+        }
+        String wait = QuarryChunks.reach(world, coreX, coreY, coreZ, x >> 4, z >> 4, most);
+        if (wait == null) {
+            reachedTick = now;
+            reachedX = x >> 4;
+            reachedZ = z >> 4;
+        }
+        return wait;
+    }
+
     @Override
     public Block blockAt(int x, int y, int z) {
         return blockLoaded(x, y, z) ? world.getBlock(x, y, z) : Blocks.air;

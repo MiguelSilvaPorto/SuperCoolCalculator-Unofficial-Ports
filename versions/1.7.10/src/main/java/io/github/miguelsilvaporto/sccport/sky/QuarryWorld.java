@@ -15,6 +15,14 @@ public interface QuarryWorld {
 
     boolean blockLoaded(int x, int y, int z);
 
+    /**
+     * Null when this place can be dug, otherwise why it has to wait. The game loads the chunk for it and keeps at most
+     * so many of them.
+     */
+    default String reach(int x, int y, int z, int most) {
+        return blockLoaded(x, y, z) ? null : "unloaded";
+    }
+
     Block blockAt(int x, int y, int z);
 
     int metaAt(int x, int y, int z);

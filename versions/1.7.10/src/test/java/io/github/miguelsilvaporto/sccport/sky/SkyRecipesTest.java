@@ -37,7 +37,7 @@ class SkyRecipesTest {
     @Test
     void forgingHasAllTenSkyRecipesWithTheirChainsAndCosts() {
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(100, recipes.size());
+        assertEquals(105, recipes.size());
         String[] lensIds = { "lens_red_dwarf", "lens_yellow_star", "lens_blue_giant", "lens_neutron_star",
             "lens_singularity" };
         SccTier[] lensTiers = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
@@ -158,7 +158,7 @@ class SkyRecipesTest {
                     .label(),
                 recipe.id() + " matter label");
         }
-        assertEquals(100, seen.size());
+        assertEquals(105, seen.size());
     }
 
     @Test

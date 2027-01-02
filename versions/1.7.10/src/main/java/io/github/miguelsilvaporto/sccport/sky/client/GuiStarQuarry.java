@@ -619,7 +619,9 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
         if ("nopower".equals(status) || "full".equals(status) || "nofill".equals(status)) {
             return SccGui.BAD;
         }
-        if ("redstone".equals(status) || "unloaded".equals(status) || "paused".equals(status)) {
+        if ("redstone".equals(status) || "unloaded".equals(status)
+            || "loading".equals(status)
+            || "paused".equals(status)) {
             return SccGui.WARN;
         }
         return SccGui.MUTED;
