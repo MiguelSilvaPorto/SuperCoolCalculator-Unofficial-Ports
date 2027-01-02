@@ -89,6 +89,7 @@ public final class GrowthSamples {
     private String worst = "soil";
     private long failedAt;
     private int version;
+    private PlantLook look;
 
     private GrowthSamples(ItemStack seed, ItemStack soil) {
         this.seed = seed.copy();
@@ -143,6 +144,7 @@ public final class GrowthSamples {
             }
             if (result.grew()) {
                 ground = candidate;
+                look = result.look();
                 while (empty-- > 0) {
                     keep(Collections.<ItemStack>emptyList());
                 }
@@ -197,6 +199,11 @@ public final class GrowthSamples {
     /** Changes with every newly grown plant. */
     public int version() {
         return version;
+    }
+
+    /** The pictures of the first plant, or null. */
+    public PlantLook look() {
+        return look;
     }
 
     /** The soil it grows on. */

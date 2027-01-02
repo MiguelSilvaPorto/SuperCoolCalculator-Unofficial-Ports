@@ -429,8 +429,7 @@ public class GuiCraftingTerminal extends GuiTerminal implements ItemUnderMouse {
         if (Integer.bitCount(spreadSlots) < 2) {
             clickSlot(spreadFirst, button, false);
         } else {
-            SccPort.network
-                .sendToServer(CraftingActionMessage.spread(terminalX, terminalY, terminalZ, spreadSlots, button));
+            CraftingTerminalNetwork.sendSpread(terminalX, terminalY, terminalZ, spreadSlots, button);
         }
     }
 

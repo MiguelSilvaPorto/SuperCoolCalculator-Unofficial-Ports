@@ -54,6 +54,14 @@ public final class CraftingTerminalNetwork {
         }
     }
 
+    /** The held stack was dragged over these slots of the grid. */
+    public static void sendSpread(int x, int y, int z, int slots, int button) {
+        SimpleNetworkWrapper active = channel();
+        if (active != null) {
+            active.sendToServer(CraftingActionMessage.spread(x, y, z, slots, button));
+        }
+    }
+
     public static void sendTransfer(int x, int y, int z, ItemStack[] targets, EntityPlayer player) {
         if (channel == null) {
             init();

@@ -65,12 +65,18 @@ public class GuiGrowthCalculator extends SccContainerScreen<GrowthMenu> {
         SccGui.slotsAround(left + 8, top + GrowthMenu.YIELD_Y, SHOWN, 1);
         SccGui.slotsAround(left + 8, top + GrowthMenu.INV_Y, 9, 3);
         SccGui.slotsAround(left + 8, top + GrowthMenu.HOTBAR_Y, 9, 1);
-        int whole = TileEntityGrowthCalculator.ticksPerHarvest(tile.tier());
         int barW = W - TEXT_X - 8;
         SccGui.inset(left + TEXT_X, top + 22, barW, 8);
-        int fill = (barW - 2) * Math.min(whole, tile.progress()) / whole;
-        if (fill > 0) {
-            SccGui.rect(left + TEXT_X + 1, top + 23, left + TEXT_X + 1 + fill, top + 29, SccGui.GOOD);
+        float fill = (barW - 2) * tile.growth(partialTicks);
+        int full = (int) fill;
+        int barX = left + TEXT_X + 1;
+        if (full > 0) {
+            SccGui.rect(barX, top + 23, barX + full, top + 29, SccGui.GOOD);
+        }
+        // The last column fades in, so that a slow plant moves evenly too.
+        int fade = (int) ((fill - full) * 255.0F);
+        if (fade > 8) {
+            SccGui.rect(barX + full, top + 23, barX + full + 1, top + 29, fade << 24 | SccGui.GOOD & 0xFFFFFF);
         }
     }
 

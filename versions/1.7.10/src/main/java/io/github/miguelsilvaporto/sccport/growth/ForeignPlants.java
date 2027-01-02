@@ -135,6 +135,7 @@ final class ForeignPlants {
                     .invoke(tile))) {
                 return GrowthSimulator.failed("below");
             }
+            PlantLook look = look(garden, tile, crops);
             List<?> gained = (List<?>) crops.getMethod("harvest", double.class)
                 .invoke(tile, Double.valueOf(1.0D));
             List<ItemStack> drops = new ArrayList<ItemStack>();
@@ -145,12 +146,26 @@ final class ForeignPlants {
                     }
                 }
             }
-            return new GrowthSimulator.Result(drops, 1, 1, drops.isEmpty() ? "nothing" : null);
+            return new GrowthSimulator.Result(drops, 1, 1, drops.isEmpty() ? "nothing" : null).seen(look);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {
             return null;
         }
+    }
+
+    /** Pictures of the crop from the seed to the full plant, which it is again afterwards. */
+    private static PlantLook look(GrowthWorld garden, TileEntity tile, Class<?> crops) throws Exception {
+        PlantLook look = new PlantLook();
+        Method set = crops.getMethod("setGrowthProgress", int.class);
+        int full = ((Number) crops.getMethod("getGrowthProgress")
+            .invoke(tile)).intValue();
+        for (int i = 0; i < PlantLook.MOST_FRAMES; i++) {
+            set.invoke(tile, Integer.valueOf((int) ((long) full * i / (PlantLook.MOST_FRAMES - 1))));
+            look.add(garden.plants());
+        }
+        set.invoke(tile, Integer.valueOf(full));
+        return look.done();
     }
 
     /** Each crop names its own soils; the first one it takes is put under it. */

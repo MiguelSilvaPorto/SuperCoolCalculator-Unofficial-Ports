@@ -21,6 +21,8 @@ public class GrowthMenu extends SccContainer {
 
     private final TileEntityGrowthCalculator tile;
     private int sent = -1;
+    private long sentHarvests;
+    private long heard;
 
     public GrowthMenu(EntityPlayer player, TileEntityGrowthCalculator tile) {
         this.tile = tile;
@@ -67,18 +69,38 @@ public class GrowthMenu extends SccContainer {
                 ((ICrafting) player).sendProgressBarUpdate(this, 0, sent);
             }
         }
+        if (tile.harvests() != sentHarvests) {
+            sentHarvests = tile.harvests();
+            for (Object player : crafters) {
+                sendHarvests((ICrafting) player);
+            }
+        }
     }
 
     @Override
     public void addCraftingToCrafters(ICrafting player) {
         super.addCraftingToCrafters(player);
         player.sendProgressBarUpdate(this, 0, tile.progress());
+        sendHarvests(player);
+    }
+
+    /** The game sends only 16 bits of a number. */
+    private void sendHarvests(ICrafting player) {
+        for (int part = 0; part < 4; part++) {
+            player.sendProgressBarUpdate(this, 1 + part, (int) (tile.harvests() >> part * 15 & 0x7FFF));
+        }
     }
 
     @Override
     public void updateProgressBar(int id, int value) {
         if (id == 0) {
             tile.showProgress(value);
+        } else if (id >= 1 && id <= 4) {
+            int shift = (id - 1) * 15;
+            heard = heard & ~(0x7FFFL << shift) | (value & 0x7FFFL) << shift;
+            if (id == 4) {
+                tile.showHarvests(heard);
+            }
         }
     }
 

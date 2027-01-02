@@ -40,6 +40,7 @@ public final class GrowthSimulator {
         private final int randomTicks;
         private final int blocks;
         private final String problem;
+        private PlantLook look;
 
         Result(List<ItemStack> drops, int randomTicks, int blocks, String problem) {
             this.drops = drops;
@@ -64,6 +65,16 @@ public final class GrowthSimulator {
 
         public int blocks() {
             return blocks;
+        }
+
+        Result seen(PlantLook pictures) {
+            look = pictures;
+            return this;
+        }
+
+        /** How it looked while it grew, or null. */
+        public PlantLook look() {
+            return look;
         }
 
         /** Null when it grew, otherwise a short word why not. */
@@ -212,6 +223,8 @@ public final class GrowthSimulator {
         long seen = garden.changes();
         int last = 0;
         int ticks = 0;
+        PlantLook look = new PlantLook();
+        look.add(garden.plants());
         while (ticks < MOST_TICKS && ticks - last < QUIET_TICKS) {
             ticks++;
             List<GrowthWorld.Cell> standing = garden.plants();
@@ -227,6 +240,7 @@ public final class GrowthSimulator {
             if (garden.changes() != seen) {
                 seen = garden.changes();
                 last = ticks;
+                look.add(garden.plants());
             }
             if (System.nanoTime() - start > MOST_NANOS) {
                 return failed("slow");
@@ -254,7 +268,7 @@ public final class GrowthSimulator {
         for (ItemStack drop : tapped) {
             add(drops, drop);
         }
-        return drops.isEmpty() ? failed("nothing") : new Result(drops, last, grown.size(), null);
+        return drops.isEmpty() ? failed("nothing") : new Result(drops, last, grown.size(), null).seen(look.done());
     }
 
     private static boolean onlySaplings(List<GrowthWorld.Cell> grown) {

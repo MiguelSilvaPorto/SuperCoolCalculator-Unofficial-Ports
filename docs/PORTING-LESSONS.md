@@ -53,6 +53,8 @@ whenever a fault found in play is fixed.
 | A Star Quarry stood still as soon as nobody was near | The chunk loading of the original (`QuarryChunks`) had been left out on purpose | It holds its own chunk and the one it digs in; unseen land is made with its eight neighbours first, or it would be dug before the ores are in it | `SkyQuarryEngineTest`, server probe |
 | A large Star Quarry said it was done with most blocks still standing | `a + b >> 4 << 4` of the original means `(a + b) >> 4 << 4`; the port had put the brackets around `b` only, so chunks were passed over unless the area began at the edge of one | Brackets corrected; a quarry saved by an older version starts over | `SkyQuarryEngineTest.largeAreasAreDugOneChunkAfterTheOther` |
 | A receiver in another dimension said "connected", but nothing passed (a quarry in the Nether kept its items) | The receiver looked for its transmitter in every world, the network scan only in its own | The scan follows the link into loaded dimensions; each world keeps its own network, which holds the storages and controllers of the other one as well | `WirelessScannerTest`, server probe |
+| Items dragged over the crafting grid were divided on the screen and came back to the cursor on release | The message went out on the main channel, which does not know it and drops it without a word | It goes out on the channel of the crafting terminal | `MessageChannelTest` |
+| The progress bar of the Growth Calculator jumped once a second | The client only showed the words of the server | The client counts on between two words | `GrowthShownTest` |
 
 ## How to test
 

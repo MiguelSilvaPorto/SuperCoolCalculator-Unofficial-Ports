@@ -33,6 +33,7 @@ public class TileEntityGrowthCalculator extends TileEntity {
     public static final int SLOT_SOIL = 1;
     /** It works once a second. */
     static final int STEP = 20;
+    private static final int HARVESTED = 1;
 
     private static final int[] TICKS = { 1200, 800, 500, 300, 160, 80 };
     private static final int[] FE_PER_TICK = { 8, 16, 32, 64, 128, 256 };
@@ -65,6 +66,9 @@ public class TileEntityGrowthCalculator extends TileEntity {
     private boolean loading;
     private GrowthSamples samples;
     private int shownVersion = -1;
+    /** Client: runs between two words of the server. */
+    private final GrowthClock clock = new GrowthClock();
+    private PlantLook look;
 
     public static int ticksPerHarvest(SccTier tier) {
         return TICKS[tier == null ? 0 : tier.ordinal()];
@@ -86,6 +90,16 @@ public class TileEntityGrowthCalculator extends TileEntity {
 
     public int progress() {
         return progress;
+    }
+
+    /** Client: how far the plant is, from 0 to 1, without jumps. */
+    public float growth(float partialTicks) {
+        return clock.at("growing".equals(state) ? partialTicks : 0.0F, ticksPerHarvest(tier()));
+    }
+
+    /** Client: the pictures of the plant, or null. */
+    public PlantLook look() {
+        return look;
     }
 
     public long harvests() {
@@ -131,7 +145,13 @@ public class TileEntityGrowthCalculator extends TileEntity {
 
     @Override
     public void updateEntity() {
-        if (worldObj == null || worldObj.isRemote) {
+        if (worldObj == null) {
+            return;
+        }
+        if (worldObj.isRemote) {
+            if ("growing".equals(state)) {
+                clock.tick(ticksPerHarvest(tier()));
+            }
             return;
         }
         // Each block has its own tick of the second.
@@ -207,6 +227,7 @@ public class TileEntityGrowthCalculator extends TileEntity {
             if (harvest != null) {
                 progress = 0;
                 harvests++;
+                worldObj.addBlockEvent(xCoord, yCoord, zCoord, getBlockType(), HARVESTED, 0);
                 waiting.addAll(harvest);
                 deliver(view);
             }
@@ -335,19 +356,63 @@ public class TileEntityGrowthCalculator extends TileEntity {
     public net.minecraft.network.Packet getDescriptionPacket() {
         NBTTagCompound tag = new NBTTagCompound();
         writeShown(tag);
+        PlantLook plant = samples == null ? null : samples.look();
+        if (plant != null) {
+            tag.setTag("Look", plant.write());
+        }
         return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
     }
 
     @Override
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity packet) {
         if (packet != null) {
-            readShown(packet.func_148857_g());
+            NBTTagCompound tag = packet.func_148857_g();
+            readShown(tag);
+            PlantLook next = tag.hasKey("Look", 10) ? PlantLook.read(tag.getCompoundTag("Look")) : null;
+            boolean other = look == null ? next != null : next == null || next.id() != look.id();
+            if (other) {
+                look = next;
+            }
+            if (content.getStackInSlot(SLOT_SEED) == null) {
+                clock.stop();
+            } else {
+                clock.hear(progress, ticksPerHarvest(tier()));
+            }
         }
     }
 
     /** The window tells the client the progress between two packets. */
     void showProgress(int value) {
         progress = value;
+        clock.hear(value, ticksPerHarvest(tier()));
+    }
+
+    void showHarvests(long value) {
+        harvests = value;
+    }
+
+    /** Each harvest starts the clock of all who see the block anew. */
+    @Override
+    public boolean receiveClientEvent(int id, int value) {
+        if (id != HARVESTED) {
+            return super.receiveClientEvent(id, value);
+        }
+        if (worldObj != null && worldObj.isRemote) {
+            clock.hear(0, ticksPerHarvest(tier()));
+        }
+        return true;
+    }
+
+    /** The plant stands on the block. */
+    @Override
+    public net.minecraft.util.AxisAlignedBB getRenderBoundingBox() {
+        return net.minecraft.util.AxisAlignedBB
+            .getBoundingBox(xCoord, yCoord, zCoord, xCoord + 1.0D, yCoord + 2.5D, zCoord + 1.0D);
+    }
+
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 48.0D * 48.0D;
     }
 
     /** The game would throw the block away and make an empty one whenever only its metadata changes. */

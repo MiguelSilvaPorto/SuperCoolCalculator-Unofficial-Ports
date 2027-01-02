@@ -67,6 +67,7 @@ public final class GrowthMod implements IGuiHandler {
         }
         GameRegistry.registerTileEntity(TileEntityGrowthCalculator.class, MODID + ":growth_calculator");
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, this);
+        proxy.start();
     }
 
     @Mod.EventHandler
