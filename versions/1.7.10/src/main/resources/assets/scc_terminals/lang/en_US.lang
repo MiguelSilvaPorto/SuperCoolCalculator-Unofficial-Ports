@@ -509,3 +509,7 @@ scc.gui.terminal.pickorder.tip=...and opens the order window when it isn't in st
 scc.gui.terminal.picktools.tip=A held tool, weapon or other unstackable item never goes into the network when you pick a block - the block goes into a free hotbar slot instead. Lock single slots with the "Lock hotbar slot" key (Alt + K).
 scc.settings.pickKeepTools=Middle-click pick: keep tools in hand
 scc.settings.wirelessStoreAir=Middle-click into the air: store held stack
+scc.settings.sccLanguage=Language of SCC
+scc.settings.sccLanguage.game=Like the game
+scc.settings.sccLanguage.pt_BR=Português
+scc.settings.sccLanguage.en_US=English

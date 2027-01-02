@@ -58,6 +58,8 @@ public final class SettingsModel {
     private static final String[] CORNERS = { "top_left", "top_right", "bottom_left", "bottom_right" };
     private static final String[] JOB_VOLUMES = { "0.2", "0.4", "0.6", "0.8", "1.0" };
 
+    private static final String[] LANGUAGES = { "game", "pt_BR", "en_US" };
+
     /** Sound groups match the SCC sounds that exist in the 1.7.10 port. */
     public static final String[][] GROUPS = { { "network", "network_hum" },
         { "orders", "order_placed", "job_done", "job_stuck" },
@@ -77,6 +79,7 @@ public final class SettingsModel {
     public static List<Row> build(TerminalPreferences prefs, Op openHidden) {
         List<Row> rows = new ArrayList<Row>();
         rows.add(section("section:display", "scc.settings.section.display"));
+        rows.add(choice("sccLanguage", "scc.settings.sccLanguage", LANGUAGES, "scc.settings.sccLanguage."));
         rows.add(toggle("starAnimations", "scc.settings.starAnimations"));
         rows.add(
             choice(
@@ -168,6 +171,9 @@ public final class SettingsModel {
         if (row == null) {
             return new String[0];
         }
+        if ("sccLanguage".equals(row.id)) {
+            return LANGUAGES;
+        }
         if ("upgradeParticles".equals(row.id)) {
             return UPGRADE_PARTICLES;
         }
@@ -183,6 +189,9 @@ public final class SettingsModel {
     public static String currentChoice(Row row, TerminalPreferences prefs) {
         if (row == null || prefs == null) {
             return "";
+        }
+        if ("sccLanguage".equals(row.id)) {
+            return prefs.getSccLanguage();
         }
         if ("upgradeParticles".equals(row.id)) {
             return prefs.getUpgradeParticles();
@@ -410,7 +419,9 @@ public final class SettingsModel {
             }
         }
         String next = values[(at + 1) % values.length];
-        if ("upgradeParticles".equals(row.id)) {
+        if ("sccLanguage".equals(row.id)) {
+            prefs.setSccLanguage(next);
+        } else if ("upgradeParticles".equals(row.id)) {
             prefs.setUpgradeParticles(next);
         } else if ("moduleHudPos".equals(row.id)) {
             prefs.setModuleHudPos(next);

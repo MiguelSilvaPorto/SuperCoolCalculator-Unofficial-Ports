@@ -22,17 +22,23 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.event.world.BlockEvent;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidContainerRegistry;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.IFluidBlock;
 import net.minecraftforge.fluids.IFluidHandler;
 
 import com.mojang.authlib.GameProfile;
 
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.breaking.BlockItems;
+import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.forge.ForgeSounds;
 import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Connects {@link QuarryEngine} to a Minecraft world without ever loading a chunk. */
@@ -130,8 +136,11 @@ public final class QuarryWorldImpl implements QuarryWorld {
             .isLiquid()) {
             return false;
         }
-        int meta = world.getBlockMetadata(x, y, z);
-        return (meta & 7) == 0;
+        if (block instanceof net.minecraftforge.fluids.BlockFluidFinite) {
+            return true; // nothing sustains it and it does not dry up
+        }
+        // Zero is the source; a falling column has eight and is only flowing.
+        return world.getBlockMetadata(x, y, z) == 0;
     }
 
     @Override
@@ -287,6 +296,38 @@ public final class QuarryWorldImpl implements QuarryWorld {
                 simulate,
                 io.github.miguelsilvaporto.sccport.controller.PowerGroups.MACHINES)
             .drawn();
+    }
+
+    @Override
+    public void storeFluid(int x, int y, int z) {
+        if (!isSourceFluid(x, y, z)) {
+            return;
+        }
+        NetworkView view = NetworkCache.view(world, coreX, coreY, coreZ);
+        if (view == null) {
+            return;
+        }
+        view.keepFresh(this);
+        if (view.isDiscovering() && !view.readMissing()) {
+            return;
+        }
+        Block block = world.getBlock(x, y, z);
+        if (block instanceof IFluidBlock && !((IFluidBlock) block).canDrain(world, x, y, z)) {
+            return;
+        }
+        Fluid fluid;
+        if (block instanceof IFluidBlock) {
+            fluid = ((IFluidBlock) block).getFluid();
+        } else if (block.getMaterial() == net.minecraft.block.material.Material.water) {
+            fluid = FluidRegistry.WATER;
+        } else if (block.getMaterial() == net.minecraft.block.material.Material.lava) {
+            fluid = FluidRegistry.LAVA;
+        } else {
+            fluid = FluidRegistry.lookupFluidForBlock(block);
+        }
+        if (fluid != null) {
+            new NetworkFluids(view).fill(TerminalFluidKey.of(fluid, null), FluidContainerRegistry.BUCKET_VOLUME, false);
+        }
     }
 
     @Override

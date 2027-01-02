@@ -60,7 +60,7 @@ class SettingsModelTest {
             }
         }
         assertEquals(3, sections);
-        assertEquals(3, choices);
+        assertEquals(4, choices);
         assertTrue(toggles >= 15);
         SettingsModel.Row hidden = row(rows, "hiddenItems");
         assertEquals(SettingsModel.ACTION, hidden.kind);

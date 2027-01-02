@@ -53,21 +53,29 @@ public final class CrafterOrderRouting {
         }
     }
 
+    public static Result route(NetworkView network, CraftPlan plan, String playerName) {
+        return routeCrafters(CrafterNetwork.crafters(network), plan, playerName);
+    }
+
     public static Result route(World world, NetworkView network, CraftPlan plan, String playerName) {
-        return routeCrafters(CrafterNetwork.crafters(world, network), plan, playerName);
+        return route(network, plan, playerName);
     }
 
     /** True when the network has at least one formed crafter that could take a job. */
-    public static boolean hasWorkingCrafter(World world, NetworkView network) {
-        if (world == null || network == null) {
+    public static boolean hasWorkingCrafter(NetworkView network) {
+        if (network == null) {
             return false;
         }
-        for (TileEntityCalculationCrafter tile : CrafterNetwork.crafters(world, network)) {
+        for (TileEntityCalculationCrafter tile : CrafterNetwork.crafters(network)) {
             if (tile != null && tile.capacity() > 0) {
                 return true;
             }
         }
         return false;
+    }
+
+    public static boolean hasWorkingCrafter(World world, NetworkView network) {
+        return hasWorkingCrafter(network);
     }
 
     /** True when the plan has crafting-table steps: only a Calculation Crafter does those. */
@@ -86,12 +94,11 @@ public final class CrafterOrderRouting {
 
     /** True when the plan cannot even begin, because it needs a crafter and the network has none. */
     public static boolean lacksCrafter(World world, NetworkView network, CraftPlan plan) {
-        return needsCrafter(plan) && !hasWorkingCrafter(world, network);
+        return lacksCrafter(network, plan);
     }
 
     public static boolean lacksCrafter(NetworkView network, CraftPlan plan) {
-        World world = worldOf(network);
-        return world != null && lacksCrafter(world, network, plan);
+        return needsCrafter(plan) && !hasWorkingCrafter(network);
     }
 
     public static World worldOf(NetworkView network) {

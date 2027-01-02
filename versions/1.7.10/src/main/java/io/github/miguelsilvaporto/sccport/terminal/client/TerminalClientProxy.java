@@ -73,6 +73,7 @@ public class TerminalClientProxy extends TerminalCommonProxy {
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityMonitor.class, new MonitorTileRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityCable.class, new CableMonitorRenderer());
         WirelessKeys.init();
+        SccLanguage.init();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(new WirelessClientEvents());

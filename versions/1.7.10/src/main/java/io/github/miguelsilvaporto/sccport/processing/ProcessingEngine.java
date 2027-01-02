@@ -265,6 +265,8 @@ public final class ProcessingEngine {
 
     private int lastProgress = -1;
     private int progressSameTicks;
+    /** Counts up each time the machine is seen further on, so that an order knows it is not stuck. */
+    private long machineMoves;
     private String lastStallReason = "";
     /** The machine was found again after a restart and its contents were not looked at yet. */
     private boolean foundAgain;
@@ -839,6 +841,10 @@ public final class ProcessingEngine {
 
     public long runsPlanned() {
         return runsPlanned;
+    }
+
+    public long machineMoves() {
+        return machineMoves;
     }
 
     public long runsDone() {
@@ -3505,6 +3511,16 @@ public final class ProcessingEngine {
         return true;
     }
 
+    /**
+     * What was taken out of the machine goes to the storage at once, so that the next step of an order and the player
+     * see it. What finds no room is kept and tried again.
+     */
+    private void sendHome() {
+        if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
+            flushPending();
+        }
+    }
+
     private void tickWaitingSimple() {
         if (runVanished()) {
             return;
@@ -3526,6 +3542,7 @@ public final class ProcessingEngine {
                 flowResultArrived();
             }
         }
+        sendHome();
         boolean busy = safeBusy(machine);
         boolean running = safeRunning(machine);
         boolean working = busy || running;
@@ -3535,6 +3552,7 @@ public final class ProcessingEngine {
                 progressSameTicks++;
             } else {
                 lastProgress = progress;
+                machineMoves++;
                 progressSameTicks = 0;
             }
         } else {
@@ -3671,6 +3689,7 @@ public final class ProcessingEngine {
         }
         refreshOwnership(machine);
         collectOutputs(machine, true);
+        sendHome();
         if (runVanished()) {
             return;
         }
@@ -3684,6 +3703,7 @@ public final class ProcessingEngine {
                 progressSameTicks++;
             } else {
                 lastProgress = progress;
+                machineMoves++;
                 progressSameTicks = 0;
             }
         } else {

@@ -248,6 +248,47 @@ class ProcessingEngineTest {
         }
     }
 
+    /** From play: the furnace results stayed with the calculator until the whole order was through. */
+    @Test
+    void eachResultReachesTheStorageWhileTheOrderStillRuns() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TestStore store = new TestStore().put(iron, 3);
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 5);
+        ProcessingEngine engine = new ProcessingEngine(store);
+
+        assertTrue(engine.start(recipe, 3));
+        for (int i = 0; i < 8; i++) {
+            advance(engine, machine);
+            machine.tick();
+        }
+        advance(engine, machine);
+        assertFalse(engine.isFinished());
+        assertTrue(store.count(key(gear)) >= 1L, "the first result is in the storage already");
+    }
+
+    /** From play: a furnace with many items to go was given up on while it was still cooking. */
+    @Test
+    void aMachineThatGoesOnIsSeenToMove() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TestStore store = new TestStore().put(iron, 1);
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 50);
+        ProcessingEngine engine = new ProcessingEngine(store);
+
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        long before = engine.machineMoves();
+        for (int i = 0; i < 10; i++) {
+            machine.tick();
+            machine.progress = i;
+            advance(engine, machine);
+        }
+        assertTrue(engine.machineMoves() > before);
+    }
+
     @Test
     void slowMachineCountsOnlyAfterResultCameOutAndNothingStaysBehind() {
         Item iron = item("iron");

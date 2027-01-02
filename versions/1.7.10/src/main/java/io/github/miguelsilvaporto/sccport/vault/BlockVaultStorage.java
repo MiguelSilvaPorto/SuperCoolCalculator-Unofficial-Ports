@@ -168,13 +168,12 @@ public class BlockVaultStorage extends SettingsBlockContainer implements Upgrada
     @Override
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
-        // Empty hand opens the window; any held item keeps its normal use (upgrade stones, blocks,
-        // connectors), matching the original's useWithoutItem behaviour.
+        // Like a chest the window opens whatever is in the hand; only what is made to be used on the block keeps its
+        // own use. As in the original, where an item without such a use falls through to the window.
         if (player == null || world == null || NetworkBlocks.placesPart(player)) {
             return false;
         }
-        ItemStack held = player.getCurrentEquippedItem();
-        if (held != null) {
+        if (NetworkBlocks.isUsedOnBlocks(player.getCurrentEquippedItem())) {
             return false;
         }
         if (!(world.getTileEntity(x, y, z) instanceof TileEntityVaultStorage)) {

@@ -70,6 +70,18 @@ public final class NetworkBlocks {
                 || held.getItem() instanceof io.github.miguelsilvaporto.sccport.security.ItemSecurityTerminal);
     }
 
+    /** True for a tool of this mod that does its work on the clicked block, which then keeps its window shut. */
+    public static boolean isUsedOnBlocks(ItemStack held) {
+        if (held == null) {
+            return false;
+        }
+        net.minecraft.item.Item item = held.getItem();
+        return item instanceof io.github.miguelsilvaporto.sccport.tier.TierUpgradeItem
+            || item instanceof io.github.miguelsilvaporto.sccport.parts.ItemWrench
+            || item instanceof io.github.miguelsilvaporto.sccport.parts.ItemSettingsCard
+            || item instanceof io.github.miguelsilvaporto.sccport.parts.ItemNetworkTool;
+    }
+
     /**
      * True for a block a cable joins and the network runs through: every network block, the cores of the forge and the
      * cradle, and the floor of a formed structure, whose parts stand for their core as in the original.

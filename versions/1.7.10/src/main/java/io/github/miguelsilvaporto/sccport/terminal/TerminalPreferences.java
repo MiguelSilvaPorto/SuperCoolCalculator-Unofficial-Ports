@@ -45,6 +45,7 @@ public final class TerminalPreferences {
     private static final String KEY_JOB_SOUND_VOLUME = "jobSoundVolume";
     private static final String KEY_JOB_TOAST = "jobToast";
     private static final String KEY_AUTOCRAFT_NOTICES = "autocraftNotices";
+    private static final String KEY_SCC_LANGUAGE = "sccLanguage";
     private static final String KEY_GEAR_CHARGE_WARNING = "gearChargeWarning";
     private static final String KEY_STAR_SOUNDS = "starSounds";
     private static final String KEY_WIRELESS_PICK = "wirelessPick";
@@ -97,6 +98,7 @@ public final class TerminalPreferences {
     private float jobSoundVolume = DEFAULT_JOB_SOUND_VOLUME;
     private boolean jobToast = true;
     private String autocraftNotices = "all";
+    private String sccLanguage = "game";
     private boolean gearChargeWarning = true;
     private boolean starSounds = true;
     private boolean wirelessPick = true;
@@ -281,6 +283,15 @@ public final class TerminalPreferences {
             return value;
         }
         return "all";
+    }
+
+    /** The language of this mod's texts: "game", or one of the languages it ships. */
+    public String getSccLanguage() {
+        return sccLanguage;
+    }
+
+    public void setSccLanguage(String value) {
+        sccLanguage = "pt_BR".equals(value) || "en_US".equals(value) ? value : "game";
     }
 
     /** Original SccConfig.gearChargeWarning: low battery warning below 10 %, default on. */
@@ -752,6 +763,7 @@ public final class TerminalPreferences {
         jobSoundVolume = readFloat(properties, KEY_JOB_SOUND_VOLUME, DEFAULT_JOB_SOUND_VOLUME, 0.0F, 1.0F);
         jobToast = readBoolean(properties, KEY_JOB_TOAST, true);
         autocraftNotices = normalizeNotices(properties.getProperty(KEY_AUTOCRAFT_NOTICES));
+        setSccLanguage(properties.getProperty(KEY_SCC_LANGUAGE));
         gearChargeWarning = readBoolean(properties, KEY_GEAR_CHARGE_WARNING, true);
         starSounds = readBoolean(properties, KEY_STAR_SOUNDS, true);
         wirelessPick = readBoolean(properties, KEY_WIRELESS_PICK, true);
@@ -845,6 +857,7 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_JOB_SOUND_VOLUME, Float.toString(jobSoundVolume));
         properties.setProperty(KEY_JOB_TOAST, Boolean.toString(jobToast));
         properties.setProperty(KEY_AUTOCRAFT_NOTICES, autocraftNotices);
+        properties.setProperty(KEY_SCC_LANGUAGE, sccLanguage);
         properties.setProperty(KEY_GEAR_CHARGE_WARNING, Boolean.toString(gearChargeWarning));
         properties.setProperty(KEY_STAR_SOUNDS, Boolean.toString(starSounds));
         properties.setProperty(KEY_WIRELESS_PICK, Boolean.toString(wirelessPick));
@@ -930,6 +943,7 @@ public final class TerminalPreferences {
         jobSoundVolume = DEFAULT_JOB_SOUND_VOLUME;
         jobToast = true;
         autocraftNotices = "all";
+        sccLanguage = "game";
         gearChargeWarning = true;
         starSounds = true;
         wirelessPick = true;

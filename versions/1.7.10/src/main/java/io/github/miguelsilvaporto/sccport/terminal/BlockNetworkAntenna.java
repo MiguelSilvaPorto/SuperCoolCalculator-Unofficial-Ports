@@ -125,7 +125,7 @@ public class BlockNetworkAntenna extends SettingsBlockContainer {
         boolean terminal = held != null && held.getItem() instanceof WirelessTerminalItem;
         int upgrade = WirelessUpgradeUse.upgradeKind(held);
         boolean take = player.isSneaking() && held == null;
-        if (!terminal && upgrade < 0 && !take && held != null) {
+        if (!terminal && upgrade < 0 && !take && NetworkBlocks.isUsedOnBlocks(held)) {
             return false;
         }
         if (world.isRemote) {
@@ -173,7 +173,7 @@ public class BlockNetworkAntenna extends SettingsBlockContainer {
             WirelessUpgradeUse.tellAntennaStatus(player, antenna.rangeState());
             return true;
         }
-        if (held == null && !player.isSneaking() && player instanceof net.minecraft.entity.player.EntityPlayerMP) {
+        if (!player.isSneaking() && player instanceof net.minecraft.entity.player.EntityPlayerMP) {
             player.openGui(TerminalMod.instance, TerminalGuiHandler.GUI_NETWORK_ANTENNA, world, x, y, z);
             return true;
         }

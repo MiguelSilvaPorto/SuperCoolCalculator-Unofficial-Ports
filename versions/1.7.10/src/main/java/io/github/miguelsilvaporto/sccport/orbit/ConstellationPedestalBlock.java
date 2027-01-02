@@ -18,7 +18,6 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
@@ -184,7 +183,7 @@ public class ConstellationPedestalBlock extends BlockContainer {
             expand(world, x, y, z, player, held, (ConstellationExpansionItem) held.getItem());
             return true;
         }
-        if (held != null && (held.getItem() instanceof ItemBlock || NetworkBlocks.placesPart(player))) {
+        if (NetworkBlocks.isUsedOnBlocks(held) || NetworkBlocks.placesPart(player)) {
             return false;
         }
         if (world.isRemote) {

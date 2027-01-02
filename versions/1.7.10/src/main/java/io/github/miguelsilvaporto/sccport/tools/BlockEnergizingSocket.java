@@ -13,7 +13,6 @@ import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
@@ -117,7 +116,7 @@ public class BlockEnergizingSocket extends SettingsBlockContainer {
             StellarPocket.message(player, EnumChatFormatting.GRAY, "scc.socket.full");
             return true;
         }
-        if (held != null && (held.getItem() instanceof ItemBlock || NetworkBlocks.placesPart(player))) {
+        if (NetworkBlocks.isUsedOnBlocks(held) || NetworkBlocks.placesPart(player)) {
             return false;
         }
         if (world.isRemote) {

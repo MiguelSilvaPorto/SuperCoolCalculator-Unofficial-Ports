@@ -77,6 +77,11 @@ public final class WirelessReceivers extends WorldSavedData {
     private final Map<WirelessLink, Rx> receivers = new LinkedHashMap<WirelessLink, Rx>();
     private final Map<WirelessLink, WirelessLink> pending = new LinkedHashMap<WirelessLink, WirelessLink>();
 
+    /** The game makes saved data anew by its name; without this the file could not be loaded. */
+    public WirelessReceivers(String name) {
+        super(name);
+    }
+
     public WirelessReceivers() {
         super(NAME);
     }

@@ -1299,6 +1299,10 @@ public final class ProcessingOrderJob {
             for (int i = 0; i < stepRunsDone.length; i++) {
                 runs += Math.max(0L, stepRunsDone[i]);
             }
+            // A long step reports nothing for many minutes while its machine works on; that is no reason to give up.
+            for (MachineUse use : uses) {
+                runs += use.engine.machineMoves() + use.engine.delivered();
+            }
             int step = stepIndex();
             if (step != lastSeenStep || lastDelivered != lastSeenDelivered || runs != lastSeenRuns) {
                 lastSeenStep = step;

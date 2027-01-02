@@ -35,6 +35,11 @@ public interface QuarryWorld {
 
     boolean isSourceFluid(int x, int y, int z);
 
+    /**
+     * Puts the bucket's worth of the source block here into the fluid storage of the network, as far as there is room.
+     */
+    default void storeFluid(int x, int y, int z) {}
+
     boolean isNetworkBlock(int x, int y, int z);
 
     boolean holdsItems(int x, int y, int z);

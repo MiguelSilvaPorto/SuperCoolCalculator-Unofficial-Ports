@@ -248,6 +248,18 @@ public final class QuarryEngine {
         }
 
         /** Returns {x,y,z} or null for padding slots. */
+        /** Where the slab ends that is dug column by column from here: all its places come before deeper ones. */
+        long bandEnd(long cursor) {
+            if (tiled()) {
+                Tile tile = tile(cursor, slots());
+                long band = (long) tile.wx * tile.wz * layers;
+                long end = tile.base + ((cursor - tile.base) / band + 1) * band;
+                return Math.min(total(), Math.min(end, tile.base + (long) tile.wx * tile.wz * sizeY()));
+            }
+            long band = (long) sizeX() * sizeZ() * layers;
+            return Math.min(total(), (cursor / band + 1) * band);
+        }
+
         public int[] at(long cursor) {
             if (cursor < 0L || cursor >= total()) {
                 return null;
@@ -387,6 +399,13 @@ public final class QuarryEngine {
     private boolean surveyActive;
     private Item fillItem = Item.getItemFromBlock(Blocks.cobblestone);
     private long cursor;
+    /** The slab whose liquids are being taken out first, and how far that has come; not saved, it costs one look. */
+    private long drainEnd;
+    private long drainFrom;
+    private long drainAt;
+    /** Water closes a gap between two sources again, so the slab is gone over until it stays dry. */
+    private int drainPasses;
+    private boolean drainFound;
     private long fillCursor;
     private long filled;
     private long mined;
@@ -1422,6 +1441,17 @@ public final class QuarryEngine {
             int bx = pos[0];
             int by = pos[1];
             int bz = pos[2];
+            if (has(QuarryCardItem.Kind.FLUIDS) || replaceFluids) {
+                // First the liquids of the whole slab, or they run into what has just been dug behind the quarry.
+                int drained = drainBand(world, area, budget - minedNow);
+                if (drained < 0) {
+                    return minedNow + ~drained;
+                }
+                minedNow += drained;
+                if (minedNow >= budget) {
+                    break;
+                }
+            }
             String wait = world.reach(bx, by, bz, area.chunksHeld());
             if (wait != null) {
                 stepError = wait;
@@ -1452,6 +1482,55 @@ public final class QuarryEngine {
         return minedNow;
     }
 
+    /**
+     * Takes the liquids out of the slab at the cursor. Returns how many blocks that took, or the bitwise not of it when
+     * there is more to do before digging may go on.
+     */
+    private int drainBand(QuarryWorld world, Area area, int budget) {
+        long end = area.bandEnd(cursor);
+        if (end != drainEnd || cursor < drainFrom) {
+            drainEnd = end;
+            drainFrom = cursor;
+            drainAt = cursor;
+            drainPasses = 0;
+            drainFound = false;
+        }
+        int done = 0;
+        int looked = 0;
+        while (drainAt < end) {
+            if (done >= budget || looked >= SCAN_BUDGET) {
+                return ~done;
+            }
+            int[] pos = area.at(drainAt);
+            if (pos != null) {
+                looked++;
+                String wait = world.reach(pos[0], pos[1], pos[2], area.chunksHeld());
+                if (wait != null) {
+                    stepError = wait;
+                    return ~done;
+                }
+                if (world.isFluid(pos[0], pos[1], pos[2])) {
+                    int result = mine(world, pos[0], pos[1], pos[2]);
+                    if (result == STEP_WAIT) {
+                        return ~done;
+                    }
+                    if (result == STEP_MINED) {
+                        done++;
+                        drainFound = true;
+                    }
+                }
+            }
+            drainAt++;
+        }
+        if (drainFound && drainPasses < 3) {
+            drainFound = false;
+            drainPasses++;
+            drainAt = drainFrom;
+            return ~done;
+        }
+        return done;
+    }
+
     private int mine(QuarryWorld world, int bx, int by, int bz) {
         Block block = world.blockAt(bx, by, bz);
         int meta = world.metaAt(bx, by, bz);
@@ -1461,7 +1540,11 @@ public final class QuarryEngine {
                     return replaceFluid(world, bx, by, bz, block, meta);
                 }
                 if (has(QuarryCardItem.Kind.FLUIDS)) {
-                    return removeFluid(world, bx, by, bz, block, meta);
+                    if (world.isSourceFluid(bx, by, bz)) {
+                        return removeFluid(world, bx, by, bz, block, meta);
+                    }
+                    // What only flows dries up by itself; at the edge it may come from outside, which is plugged.
+                    seal(world, bx, by, bz);
                 }
             }
             return STEP_SKIP;
@@ -1551,6 +1634,9 @@ public final class QuarryEngine {
             return STEP_SKIP;
         }
         boolean source = world.isSourceFluid(bx, by, bz);
+        if (source) {
+            world.storeFluid(bx, by, bz);
+        }
         world.setAir(bx, by, bz);
         if (!pay(world, cost, false)) {
             stepError = "nopower";
@@ -1592,6 +1678,9 @@ public final class QuarryEngine {
             giveBackFiller(filler);
             stepError = "nopower";
             return STEP_WAIT;
+        }
+        if (has(QuarryCardItem.Kind.FLUIDS)) {
+            world.storeFluid(bx, by, bz);
         }
         world.setBlock(bx, by, bz, place, placeMeta);
         filled++;

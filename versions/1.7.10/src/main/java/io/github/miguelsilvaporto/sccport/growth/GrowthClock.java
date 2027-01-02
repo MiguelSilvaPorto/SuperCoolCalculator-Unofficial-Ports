@@ -4,35 +4,32 @@
 package io.github.miguelsilvaporto.sccport.growth;
 
 /**
- * The progress as the client shows it. The server works once a second; between two of its words this clock runs on by
- * itself, so that nothing jumps. A word that fits the clock changes nothing.
+ * The progress as the client shows it. The server works once a second and may be slow; in between this clock runs on by
+ * itself. It never goes back: a slow server makes it wait at the end, and only a harvest starts it again.
  */
 public final class GrowthClock {
-
-    /** The clock may be so far ahead of the last word: one step of the server and some delay. */
-    private static final int AHEAD = TileEntityGrowthCalculator.STEP + 10;
-    private static final int BEHIND = 10;
 
     private int now;
     private boolean started;
 
     public void tick(int whole) {
-        if (started) {
-            now = now + 1 >= whole ? 0 : now + 1;
+        if (started && now < whole - 1) {
+            now++;
         }
     }
 
-    /** What the server says. */
+    /** What the server says about the running plant; only news that are further on count. */
     public void hear(int value, int whole) {
-        int lead = now - value;
-        if (lead > whole / 2) {
-            lead -= whole;
-        } else if (lead < -whole / 2) {
-            lead += whole;
+        int said = Math.max(0, Math.min(whole - 1, value));
+        if (!started || said > now) {
+            now = said;
         }
-        if (!started || lead < -BEHIND || lead > AHEAD) {
-            now = Math.max(0, Math.min(whole - 1, value));
-        }
+        started = true;
+    }
+
+    /** The server has harvested, the next plant begins. */
+    public void harvest() {
+        now = 0;
         started = true;
     }
 
@@ -43,6 +40,7 @@ public final class GrowthClock {
 
     /** From 0 to 1; the part of a tick is only added while it runs. */
     public float at(float partialTick, int whole) {
-        return Math.min(1.0F, (now + partialTick) / whole);
+        float part = now < whole - 1 ? partialTick : 0.0F;
+        return Math.min(1.0F, (now + part) / whole);
     }
 }

@@ -22,41 +22,46 @@ public final class PlantStage {
     private final float middleX;
     private final float middleZ;
 
-    private PlantStage(int frame, byte[] cells, float grown) {
+    /** The size is taken from {@code sized}, the middle from the cells that are shown. */
+    private PlantStage(int frame, byte[] cells, byte[] sized, float grown) {
         this.frame = frame;
-        int x1 = 127;
-        int x2 = -128;
-        int z1 = 127;
-        int z2 = -128;
-        int top = 0;
+        int[] shown = extent(cells);
+        int[] full = extent(sized);
+        int wide = Math.max(full[1] - full[0], full[3] - full[2]) + 1;
+        this.scale = Math.min(MOST, Math.min(WIDE / wide, HIGH / (full[4] + 1))) * grown;
+        this.middleX = (shown[0] + shown[1] + 1) / 2.0F;
+        this.middleZ = (shown[2] + shown[3] + 1) / 2.0F;
+    }
+
+    /** Least and most x, least and most z, highest y. */
+    private static int[] extent(byte[] cells) {
+        int[] out = { 127, -128, 127, -128, 0 };
         for (int at = 0; at < cells.length; at += 4) {
-            x1 = Math.min(x1, cells[at]);
-            x2 = Math.max(x2, cells[at]);
-            top = Math.max(top, cells[at + 1]);
-            z1 = Math.min(z1, cells[at + 2]);
-            z2 = Math.max(z2, cells[at + 2]);
+            out[0] = Math.min(out[0], cells[at]);
+            out[1] = Math.max(out[1], cells[at]);
+            out[2] = Math.min(out[2], cells[at + 2]);
+            out[3] = Math.max(out[3], cells[at + 2]);
+            out[4] = Math.max(out[4], cells[at + 1]);
         }
-        int wide = Math.max(x2 - x1, z2 - z1) + 1;
-        this.scale = Math.min(MOST, Math.min(WIDE / wide, HIGH / (top + 1))) * grown;
-        this.middleX = (x1 + x2 + 1) / 2.0F;
-        this.middleZ = (z1 + z2 + 1) / 2.0F;
+        return out;
     }
 
     public static PlantStage of(List<byte[]> frames, float growth) {
         float at = Math.max(0.0F, Math.min(0.9999F, growth));
         int last = frames.size() - 1;
-        if (frames.get(last).length / 4 > TREE) {
+        byte[] grown = frames.get(last);
+        if (grown.length / 4 > TREE) {
             if (last > 0 && at < SAPLING) {
                 float part = at / SAPLING;
                 int frame = Math.min(last - 1, (int) (part * last));
-                return new PlantStage(frame, frames.get(frame), 0.4F + 0.3F * part);
+                return new PlantStage(frame, frames.get(frame), frames.get(frame), 0.4F + 0.3F * part);
             }
             float part = last > 0 ? (at - SAPLING) / (1.0F - SAPLING) : at;
-            return new PlantStage(last, frames.get(last), 0.35F + 0.65F * part);
+            return new PlantStage(last, grown, grown, 0.4F + 0.6F * part);
         }
         int frame = (int) (at * frames.size());
-        float part = at * frames.size() - frame;
-        return new PlantStage(frame, frames.get(frame), last == 0 ? 0.3F + 0.7F * at : 0.9F + 0.1F * part);
+        // One size for all of its life: a size for each picture made the plant shrink again and again.
+        return new PlantStage(frame, frames.get(frame), grown, last == 0 ? 0.3F + 0.7F * at : 0.85F + 0.15F * at);
     }
 
     public int frame() {

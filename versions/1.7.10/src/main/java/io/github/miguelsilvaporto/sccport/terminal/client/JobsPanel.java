@@ -29,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.jobs.JobDetailRequestMessage;
 import io.github.miguelsilvaporto.sccport.jobs.JobDetailResponseMessage;
 import io.github.miguelsilvaporto.sccport.jobs.JobSource;
 import io.github.miguelsilvaporto.sccport.jobs.JobsPanelLayout;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
@@ -1213,7 +1214,7 @@ public final class JobsPanel {
                         tr("scc.msg.job.reason." + (job.state.isEmpty() ? "start" : job.state))));
             }
             if (!job.hint.isEmpty()) {
-                tip.add(EnumChatFormatting.YELLOW + job.hint);
+                tip.add(EnumChatFormatting.YELLOW + Localized.translate(job.hint));
             }
             for (Miss miss : job.missing) {
                 tip.add(EnumChatFormatting.RED + miss.text());
@@ -1397,7 +1398,7 @@ public final class JobsPanel {
             drawString(font, font.trimStringToWidth(meta.toString(), right - textX), textX, cursor + 28, SccGui.TEXT);
             cursor += 48;
             if (!current.why.isEmpty()) {
-                cursor = wrapped(font, current.why, left, cursor, right - left, SccGui.WARN);
+                cursor = wrapped(font, Localized.translate(current.why), left, cursor, right - left, SccGui.WARN);
                 cursor += 2;
             }
             if (current.made > 0L && !current.gone) {

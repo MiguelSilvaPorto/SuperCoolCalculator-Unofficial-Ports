@@ -372,6 +372,7 @@ public class TileEntityGrowthCalculator extends TileEntity {
             boolean other = look == null ? next != null : next == null || next.id() != look.id();
             if (other) {
                 look = next;
+                clock.stop();
             }
             if (content.getStackInSlot(SLOT_SEED) == null) {
                 clock.stop();
@@ -398,7 +399,7 @@ public class TileEntityGrowthCalculator extends TileEntity {
             return super.receiveClientEvent(id, value);
         }
         if (worldObj != null && worldObj.isRemote) {
-            clock.hear(0, ticksPerHarvest(tier()));
+            clock.harvest();
         }
         return true;
     }

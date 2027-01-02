@@ -118,6 +118,9 @@ public final class SettingsScreen extends TerminalPanelScreen {
         } else if (row.kind == SettingsModel.CHOICE) {
             SettingsModel.cycle(row, preferences);
             TerminalClientConfig.save();
+            if ("sccLanguage".equals(row.id)) {
+                SccLanguage.changed();
+            }
         } else if (row.kind == SettingsModel.ACTION) {
             if (row.action != null) {
                 row.action.run();

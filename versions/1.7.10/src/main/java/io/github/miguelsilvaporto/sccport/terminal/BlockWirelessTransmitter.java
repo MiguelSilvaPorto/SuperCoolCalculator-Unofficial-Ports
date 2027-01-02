@@ -120,7 +120,7 @@ public class BlockWirelessTransmitter extends SettingsBlockContainer {
         boolean receiverItem = held != null && Block.getBlockFromItem(held.getItem()) == TerminalMod.wirelessReceiver;
         int upgrade = WirelessUpgradeUse.upgradeKind(held);
         boolean take = player.isSneaking() && held == null;
-        if (!receiverItem && upgrade < 0 && !take && held != null) {
+        if (!receiverItem && upgrade < 0 && !take && NetworkBlocks.isUsedOnBlocks(held)) {
             return false;
         }
         if (world.isRemote) {
@@ -178,7 +178,7 @@ public class BlockWirelessTransmitter extends SettingsBlockContainer {
             WirelessUpgradeUse.tellTransmitterStatus(player, transmitter.rangeState(), transmitter.receiverCount());
             return true;
         }
-        if (held == null && !player.isSneaking() && player instanceof net.minecraft.entity.player.EntityPlayerMP) {
+        if (!player.isSneaking() && player instanceof net.minecraft.entity.player.EntityPlayerMP) {
             TransmitterPanel.send((net.minecraft.entity.player.EntityPlayerMP) player, transmitter, null);
             return true;
         }

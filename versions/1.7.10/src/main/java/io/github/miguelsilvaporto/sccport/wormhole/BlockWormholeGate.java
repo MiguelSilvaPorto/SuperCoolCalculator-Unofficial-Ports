@@ -220,7 +220,8 @@ public class BlockWormholeGate extends SettingsBlockContainer {
         if (NetworkBlocks.placesPart(player)) {
             return false;
         }
-        if (held != null && held.getItem() instanceof net.minecraft.item.ItemBlock) {
+        if (held != null && held.getItem() instanceof net.minecraft.item.ItemBlock
+            || NetworkBlocks.isUsedOnBlocks(held)) {
             return false;
         }
         if (world.isRemote) {

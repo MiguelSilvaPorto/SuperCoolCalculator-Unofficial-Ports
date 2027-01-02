@@ -163,7 +163,15 @@ class SkyQuarryEngineTest {
 
         @Override
         public boolean isSourceFluid(int x, int y, int z) {
-            return isFluid(x, y, z) && (metaAt(x, y, z) & 7) == 0;
+            return isFluid(x, y, z) && metaAt(x, y, z) == 0;
+        }
+
+        int storedFluids;
+
+        @Override
+        public void storeFluid(int x, int y, int z) {
+            assertTrue(isSourceFluid(x, y, z), "only a source block that still stands fills a bucket");
+            storedFluids++;
         }
 
         @Override
@@ -366,6 +374,31 @@ class SkyQuarryEngineTest {
         core.toggleRunning();
         world.gameTime++;
         core.tick(world);
+    }
+
+    /** From play: lava ran into the places dug before it, and the area had to be run twice. */
+    @Test
+    void theLiquidsOfASlabGoBeforeItsBlocks() {
+        FakeWorld world = new FakeWorld();
+        QuarryEngine core = engine(SccTier.BASIC, world);
+        singleTarget(core);
+        core.setField(QuarryEngine.F_WIDTH, 5);
+        core.setField(QuarryEngine.F_LENGTH, 5);
+        core.setStack(0, card(QuarryCardItem.Kind.FLUIDS));
+        QuarryEngine.Area area = core.area();
+        int[] first = area.at(0);
+        int[] last = area.at(area.bandEnd(0) - 1);
+        world.put(first[0], first[1], first[2], SkyTestBlocks.COBBLESTONE);
+        world.put(last[0], last[1], last[2], SkyTestBlocks.WATER);
+        step(core, world);
+        for (int i = 0; i < 10 && world.storedFluids == 0; i++) {
+            world.gameTime += 20;
+            core.tick(world);
+            if (world.storedFluids == 0) {
+                assertSame(SkyTestBlocks.COBBLESTONE, world.get(first[0], first[1], first[2]));
+            }
+        }
+        assertEquals(1, world.storedFluids);
     }
 
     @Test
@@ -1081,6 +1114,7 @@ class SkyQuarryEngineTest {
         step(water, waterWorld);
         assertSame(SkyTestBlocks.AIR, waterWorld.get(TARGET_X, TARGET_Y, TARGET_Z));
         assertEquals(0L, water.mined());
+        assertEquals(1, waterWorld.storedFluids);
 
         FakeWorld swapWorld = new FakeWorld();
         QuarryEngine swap = engine(SccTier.BASIC, swapWorld);

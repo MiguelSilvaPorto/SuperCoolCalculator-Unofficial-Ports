@@ -461,7 +461,7 @@ public final class OrderQueue {
                 }
             }
         }
-        for (TileEntityCalculationCrafter tile : crafters(world, view)) {
+        for (TileEntityCalculationCrafter tile : crafters(view)) {
             for (CrafterJob job : tile.rawJobs()) {
                 if (rule.equals(job.rule())) {
                     count++;
@@ -486,7 +486,7 @@ public final class OrderQueue {
                 }
             }
         }
-        for (TileEntityCalculationCrafter tile : crafters(world, view)) {
+        for (TileEntityCalculationCrafter tile : crafters(view)) {
             for (CrafterJob job : tile.rawJobs()) {
                 if ("standing".equals(job.origin()) || !job.rule()
                     .isEmpty()) {
@@ -530,12 +530,12 @@ public final class OrderQueue {
         return count;
     }
 
-    private static List<TileEntityCalculationCrafter> crafters(World world, NetworkView view) {
-        if (world == null || view == null) {
+    private static List<TileEntityCalculationCrafter> crafters(NetworkView view) {
+        if (view == null) {
             return Collections.emptyList();
         }
         try {
-            return CrafterNetwork.crafters(world, view);
+            return CrafterNetwork.crafters(view);
         } catch (RuntimeException e) {
             return Collections.emptyList();
         }
@@ -568,7 +568,7 @@ public final class OrderQueue {
 
     private static int jobSlotsUsed(World world, NetworkView view, Store store) {
         int used = 0;
-        for (TileEntityCalculationCrafter tile : crafters(world, view)) {
+        for (TileEntityCalculationCrafter tile : crafters(view)) {
             for (CrafterJob job : tile.rawJobs()) {
                 if (!job.isPaused() && !blocked(job.status())) {
                     used++;
@@ -599,7 +599,7 @@ public final class OrderQueue {
 
     private static int mainActive(World world, NetworkView view, Store store) {
         int active = 0;
-        for (TileEntityCalculationCrafter tile : crafters(world, view)) {
+        for (TileEntityCalculationCrafter tile : crafters(view)) {
             active += tile.rawJobs()
                 .size();
         }
@@ -1152,7 +1152,7 @@ public final class OrderQueue {
             return true;
         }
         try {
-            for (TileEntityCalculationCrafter tile : CrafterNetwork.crafters(world, view)) {
+            for (TileEntityCalculationCrafter tile : CrafterNetwork.crafters(view)) {
                 if (tile.findJob(id) != null) {
                     return true;
                 }

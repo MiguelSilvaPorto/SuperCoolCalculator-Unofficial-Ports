@@ -509,3 +509,7 @@ scc.gui.terminal.pickorder.tip=...e abre a janela de pedido quando ele também n
 scc.gui.terminal.picktools.tip=Uma ferramenta, arma ou outro item não empilhável na mão nunca vai para a rede quando você pega um bloco - o bloco vai para um slot livre da hotbar. Trave slots com a tecla "Travar slot da hotbar" (Alt + K).
 scc.settings.pickKeepTools=Clique do meio: manter ferramentas na mão
 scc.settings.wirelessStoreAir=Clique do meio no ar: guardar a pilha da mão
+scc.settings.sccLanguage=Idioma do SCC
+scc.settings.sccLanguage.game=Igual ao jogo
+scc.settings.sccLanguage.pt_BR=Português
+scc.settings.sccLanguage.en_US=English

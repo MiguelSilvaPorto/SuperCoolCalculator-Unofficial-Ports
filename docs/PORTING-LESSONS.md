@@ -58,6 +58,15 @@ whenever a fault found in play is fixed.
 | Shift and a double click did not move all stacks of a kind into the network | The terminal handles shift clicks itself and never looked at the second click | The second shift click on a slot sends every stack of the same kind | `ShiftDoubleClickTest` |
 | The crafting tree said "no recipe known" for a redstone block | The pack makes it only in a machine that is not on the network | The tree tells which machine makes it, like the order window | `OrderTreeTest` |
 | Recipes came into the list one after another each time the terminal opened or a block was placed | All answers were thrown away with the window and with each new reading of the network | The answers of the last networks are kept and checked against the stock | `AvailabilityMemoryTest` |
+| The miniature plant and the bar ran backwards again and again | The client ran ahead of a slow server and was set back; crops were sized anew for each picture | The client never goes back and waits for the harvest; one size for the whole life | `GrowthShownTest` |
+| Leaves of the miniature plant flickered through each other | Back faces were not culled and lie on the front faces | Culling stays on, as for the world | seen in play |
+| Furnace results only reached the network when the calculator had sent everything; orders failed meanwhile | What was taken out of the machine waited in the calculator until the next sending or the end | It is sent to the storage in the same tick | `ProcessingEngineTest` |
+| The server printed an error about the wireless receivers at each start | The saved data had no constructor with its name | Added | server log |
+| A storage block did not open with anything in the hand | The port read useWithoutItem of the original as "empty hand only"; there an item without a use on the block opens the window too | Opens whatever is held, except tools used on the block | seen in play |
+| A long furnace step was marked Failed while the furnace still cooked, and the reason showed as a text key | Only finished results counted as progress; the job window drew the key | A machine that moves counts; the window translates | `ProcessingEngineTest` |
+| Liquids ran into places already dug and the quarry had to run twice | Liquids were only taken when the cursor reached them, as in the original | With the fluid card the liquids of a slab are taken before its blocks | `SkyQuarryEngineTest` |
+| The quarry dug flowing liquid that its source refilled | Source and flow were treated alike; a falling column counted as a source | Only sources are taken, the edge is still plugged | `SkyQuarryEngineTest` |
+| The quarry with the fluid card threw liquids away | The line of the original that stores each source block was not ported | Stored in the fluid storage before the block is cleared | `SkyQuarryEngineTest` |
 
 ## How to test
 
