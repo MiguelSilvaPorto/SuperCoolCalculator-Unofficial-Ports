@@ -141,7 +141,8 @@ public final class PlantRenderer extends TileEntitySpecialRenderer {
             for (int at = 0; at < cells.length; at += 4) {
                 Block block = kinds.get(cells[at + 3])
                     .block();
-                drawn |= blocks.renderBlockByRenderType(block, cells[at], cells[at + 1] + PlantScene.FLOOR, cells[at + 2]);
+                drawn |= blocks
+                    .renderBlockByRenderType(block, cells[at], cells[at + 1] + PlantScene.FLOOR, cells[at + 2]);
             }
         } catch (RuntimeException | LinkageError error) {
             drawn = false;

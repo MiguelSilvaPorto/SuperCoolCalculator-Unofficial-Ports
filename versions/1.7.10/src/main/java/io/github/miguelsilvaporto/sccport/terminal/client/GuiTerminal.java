@@ -33,7 +33,6 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.terminal.ShiftDoubleClick;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.client.ItemLight;
@@ -52,6 +51,7 @@ import io.github.miguelsilvaporto.sccport.order.client.OrderRecentRow;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.ShiftDoubleClick;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCell;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClick;

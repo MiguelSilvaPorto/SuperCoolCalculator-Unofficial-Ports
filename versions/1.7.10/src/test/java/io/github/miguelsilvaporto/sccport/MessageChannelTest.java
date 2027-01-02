@@ -25,8 +25,8 @@ class MessageChannelTest {
 
     private static final Pattern KNOWN = Pattern
         .compile("([\\w.]+)\\s*\\.registerMessage\\(\\s*[\\w.]+\\.class,\\s*([\\w.]+)\\.class");
-    private static final Pattern SENT = Pattern.compile(
-        "SccPort\\.network\\s*\\.sendTo\\w*\\(\\s*(?:new\\s+)?(?:[a-z]\\w*\\.)*([A-Z]\\w*Message)\\b");
+    private static final Pattern SENT = Pattern
+        .compile("SccPort\\.network\\s*\\.sendTo\\w*\\(\\s*(?:new\\s+)?(?:[a-z]\\w*\\.)*([A-Z]\\w*Message)\\b");
 
     @Test
     void theMainChannelKnowsEveryMessageSentOnIt() throws IOException {

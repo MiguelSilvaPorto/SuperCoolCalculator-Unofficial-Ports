@@ -26,8 +26,6 @@ public final class ShiftDoubleClick {
     }
 
     public static boolean same(ItemStack kind, ItemStack other) {
-        return kind != null && other != null
-            && kind.isItemEqual(other)
-            && ItemStack.areItemStackTagsEqual(kind, other);
+        return kind != null && other != null && kind.isItemEqual(other) && ItemStack.areItemStackTagsEqual(kind, other);
     }
 }

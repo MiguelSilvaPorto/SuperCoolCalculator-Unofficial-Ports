@@ -47,8 +47,7 @@ final class AvailabilityMemory {
 
     /** The same for every reading of one network: its world and its controller, or else its lowest block. */
     static String nameOf(World world, NetworkView view) {
-        String dimension = world == null || world.provider == null ? "0:"
-            : world.provider.dimensionId + ":";
+        String dimension = world == null || world.provider == null ? "0:" : world.provider.dimensionId + ":";
         TileEntity controller = SccSecurity.firstController(view);
         if (controller != null) {
             return dimension + "c" + controller.xCoord + "," + controller.yCoord + "," + controller.zCoord;
