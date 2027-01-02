@@ -292,6 +292,81 @@ class RestockFeedTest {
         assertTrue(leftoverBowls > 0, "no soup returned a bowl in the random rounds");
     }
 
+    private static RestockConfig feeding() {
+        return new RestockConfig(
+            Collections.<RestockConfig.Entry>emptyList(),
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            Collections.<String>emptyList(),
+            true,
+            false,
+            Collections.<String>emptyList(),
+            0);
+    }
+
+    /** Wish from play: know what was eaten, what never was, and what the player is tired of. */
+    @Test
+    void newFoodComesFirstAndTiresomeFoodLast() {
+        final List<Item> eaten = new ArrayList<Item>(Arrays.asList(STEAK, BREAD));
+        final List<Item> tired = new ArrayList<Item>(Collections.singletonList(STEAK));
+        FoodMemory.replace(new FoodMemory() {
+
+            @Override
+            boolean neverEaten(EntityPlayer player, ItemStack food) {
+                return !eaten.contains(food.getItem());
+            }
+
+            @Override
+            boolean tiredOf(EntityPlayer player, ItemStack food) {
+                return tired.contains(food.getItem());
+            }
+        });
+        try {
+            Store store = new Store();
+            for (ItemFood food : Arrays.asList(APPLE, BREAD, STEAK)) {
+                store.stock.put(keyOf(food), Long.valueOf(5L));
+            }
+            FakeWorld world = FakeWorld.create();
+            RestockTicker.feed(player(world, 5, 0.0F, 20.0F), store, feeding());
+            assertEquals(4L, store.count(keyOf(APPLE)), "the apple is new, although it fills least");
+            eaten.add(APPLE);
+            RestockTicker.feed(player(world, 5, 0.0F, 20.0F), store, feeding());
+            assertEquals(4L, store.count(keyOf(BREAD)), "the best one the player still likes");
+            store.stock.remove(keyOf(APPLE));
+            store.stock.remove(keyOf(BREAD));
+            RestockTicker.feed(player(world, 5, 0.0F, 20.0F), store, feeding());
+            assertEquals(4L, store.count(keyOf(STEAK)), "better a tiresome meal than none");
+        } finally {
+            FoodMemory.replace(null);
+        }
+    }
+
+    @Test
+    void theSwitchForCookingIsKeptAndSent() {
+        RestockConfig on = feeding().withFeedCook(true);
+        assertTrue(on.feedCook());
+        assertTrue(
+            RestockConfig.decode(on.encode())
+                .feedCook());
+        assertTrue(
+            on.withFeedMode(2)
+                .withFeed(true, false, Collections.<String>emptyList())
+                .feedCook());
+        assertTrue(
+            !RestockConfig.decode(feeding().encode())
+                .feedCook(),
+            "off unless somebody wants it");
+        ItemStack terminal = new ItemStack(BOWL, 1);
+        on.saveTo(terminal);
+        assertTrue(
+            RestockConfig.of(terminal)
+                .feedCook());
+    }
+
     @Test
     void harmfulFoodNeedsAPreferredFilterEntryAndCreativeDoesNotEat() {
         ItemKey harmfulKey = keyOf(HARMFUL);

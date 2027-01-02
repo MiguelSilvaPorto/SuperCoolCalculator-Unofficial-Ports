@@ -53,6 +53,7 @@ public final class RestockConfig {
     private static final String TAG_FEED_BLACK = "fdb";
     private static final String TAG_FEED_FILTER = "fdf";
     private static final String TAG_FEED_MODE = "fdm";
+    private static final String TAG_FEED_COOK = "fdc";
 
     public static final RestockConfig EMPTY = new RestockConfig(
         Collections.<Entry>emptyList(),
@@ -92,10 +93,31 @@ public final class RestockConfig {
     private final boolean feedBlacklist;
     private final List<String> feedFilter;
     private final int feedMode;
+    /** Lets the network cook food that the player has never eaten. */
+    private final boolean feedCook;
 
     public RestockConfig(List<Entry> items, boolean fluids, boolean energy, boolean quests, boolean repair,
         boolean magnet, boolean magnetBlacklist, List<String> magnetFilter, boolean feed, boolean feedBlacklist,
         List<String> feedFilter, int feedMode) {
+        this(
+            items,
+            fluids,
+            energy,
+            quests,
+            repair,
+            magnet,
+            magnetBlacklist,
+            magnetFilter,
+            feed,
+            feedBlacklist,
+            feedFilter,
+            feedMode,
+            false);
+    }
+
+    private RestockConfig(List<Entry> items, boolean fluids, boolean energy, boolean quests, boolean repair,
+        boolean magnet, boolean magnetBlacklist, List<String> magnetFilter, boolean feed, boolean feedBlacklist,
+        List<String> feedFilter, int feedMode, boolean feedCook) {
         List<Entry> safeItems = new ArrayList<Entry>(SLOTS);
         if (items != null) {
             for (Entry entry : items) {
@@ -116,6 +138,7 @@ public final class RestockConfig {
         this.feedBlacklist = feedBlacklist;
         this.feedFilter = copyFilters(feedFilter);
         this.feedMode = Math.floorMod(feedMode, FEED_MODES.length);
+        this.feedCook = feedCook;
     }
 
     public RestockConfig(List<Entry> items, boolean fluids, boolean energy, boolean quests, boolean repair,
@@ -225,6 +248,27 @@ public final class RestockConfig {
         }
     }
 
+    public boolean feedCook() {
+        return feedCook;
+    }
+
+    public RestockConfig withFeedCook(boolean on) {
+        return new RestockConfig(
+            items,
+            fluids,
+            energy,
+            quests,
+            repair,
+            magnet,
+            magnetBlacklist,
+            magnetFilter,
+            feed,
+            feedBlacklist,
+            feedFilter,
+            feedMode,
+            on);
+    }
+
     public boolean feedWhenHurt() {
         return feedMode == 1;
     }
@@ -242,7 +286,8 @@ public final class RestockConfig {
             feed,
             feedBlacklist,
             feedFilter,
-            Math.floorMod(mode, FEED_MODES.length));
+            Math.floorMod(mode, FEED_MODES.length),
+            feedCook);
     }
 
     public RestockConfig withMagnet(boolean on, boolean blacklist, List<String> filter) {
@@ -258,7 +303,8 @@ public final class RestockConfig {
             feed,
             feedBlacklist,
             feedFilter,
-            feedMode);
+            feedMode,
+            feedCook);
     }
 
     public RestockConfig withFeed(boolean on, boolean blacklist, List<String> filter) {
@@ -274,7 +320,8 @@ public final class RestockConfig {
             on,
             blacklist,
             filter,
-            feedMode);
+            feedMode,
+            feedCook);
     }
 
     /** True when at least one stock feature that needs the network is selected. */
@@ -300,7 +347,8 @@ public final class RestockConfig {
             && !feed
             && !feedBlacklist
             && feedFilter.isEmpty()
-            && feedMode == 0) {
+            && feedMode == 0
+            && !feedCook) {
             for (Entry entry : items) {
                 if (entry.key != null && entry.want > 0) {
                     return true;
@@ -354,7 +402,8 @@ public final class RestockConfig {
             root.getBoolean(TAG_FEED),
             root.getBoolean(TAG_FEED_BLACK),
             readLines(root.getString(TAG_FEED_FILTER)),
-            root.hasKey(TAG_FEED_MODE) ? Math.floorMod(root.getInteger(TAG_FEED_MODE), FEED_MODES.length) : 0);
+            root.hasKey(TAG_FEED_MODE) ? Math.floorMod(root.getInteger(TAG_FEED_MODE), FEED_MODES.length) : 0,
+            root.getBoolean(TAG_FEED_COOK));
     }
 
     private static List<String> readLines(String text) {
@@ -430,6 +479,9 @@ public final class RestockConfig {
             if (feedMode != 0) {
                 tag.setInteger(TAG_FEED_MODE, feedMode);
             }
+            if (feedCook) {
+                tag.setBoolean(TAG_FEED_COOK, true);
+            }
             root.setTag(TAG, tag);
         }
         if (root.hasNoTags()) {
@@ -464,7 +516,8 @@ public final class RestockConfig {
             .append(magnetBlacklist ? '1' : '0')
             .append(feed ? '1' : '0')
             .append(feedBlacklist ? '1' : '0')
-            .append((char) ('0' + Math.floorMod(feedMode, FEED_MODES.length)));
+            .append((char) ('0' + Math.floorMod(feedMode, FEED_MODES.length)))
+            .append(feedCook ? '1' : '0');
         for (Entry entry : items) {
             if (entry.key == null || entry.want <= 0) {
                 continue;
@@ -567,7 +620,8 @@ public final class RestockConfig {
             header.charAt(6) == '1',
             header.charAt(7) == '1',
             feedFilter,
-            mode);
+            mode,
+            header.length() > 9 && header.charAt(9) == '1');
     }
 
     public static RestockConfig decode(String text) {

@@ -104,6 +104,9 @@ public final class RestockTicker {
             }
             if (phase == 0 && config.feed()) {
                 feed(player, context.view, config);
+                if (config.feedCook()) {
+                    FreshFoodCook.tick((EntityPlayerMP) player, context, config);
+                }
             }
             PlayerItems.changed(player);
         } catch (Throwable error) {
@@ -499,7 +502,9 @@ public final class RestockTicker {
         int budget = missing + config.feedWaste();
         boolean whenHurt = config.feedWhenHurt() && player.getHealth() < player.getMaxHealth();
         ItemFilter filter = filterOf(config);
+        FoodMemory memory = FoodMemory.get();
         ItemKey best = null;
+        int bestRank = -1;
         float bestSaturation = -1.0F;
         int bestNutrition = 0;
         ItemKey over = null;
@@ -516,14 +521,21 @@ public final class RestockTicker {
                 continue;
             }
             ItemFood food = (ItemFood) stack.getItem();
-            int nutrition = food.func_150905_g(stack);
-            if (nutrition <= 0 || !allowed(stack, food, filter)) {
+            if (!allowed(stack, food, filter)) {
                 continue;
             }
-            float saturation = food.func_150906_h(stack) * nutrition * 2.0F;
+            float[] values = memory.values(player, stack);
+            int nutrition = (int) values[0];
+            if (nutrition <= 0) {
+                continue;
+            }
+            float saturation = values[1];
             if (nutrition <= budget) {
-                if (saturation > bestSaturation || saturation == bestSaturation && nutrition > bestNutrition) {
+                int rank = memory.rank(player, stack);
+                if (rank > bestRank || rank == bestRank
+                    && (saturation > bestSaturation || saturation == bestSaturation && nutrition > bestNutrition)) {
                     best = key;
+                    bestRank = rank;
                     bestSaturation = saturation;
                     bestNutrition = nutrition;
                 }
@@ -551,7 +563,7 @@ public final class RestockTicker {
         }
     }
 
-    private static ItemFilter filterOf(RestockConfig config) {
+    static ItemFilter filterOf(RestockConfig config) {
         if (config.feedFilter()
             .isEmpty()) {
             return null;
@@ -568,7 +580,7 @@ public final class RestockTicker {
         return filter;
     }
 
-    private static boolean allowed(ItemStack stack, ItemFood food, ItemFilter filter) {
+    static boolean allowed(ItemStack stack, ItemFood food, ItemFilter filter) {
         if (filter != null && !filter.accepts(stack)) {
             return false;
         }

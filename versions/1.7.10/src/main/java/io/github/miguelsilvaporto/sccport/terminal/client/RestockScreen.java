@@ -62,6 +62,7 @@ public final class RestockScreen extends SccContainerScreen<ContainerRestock> {
     private boolean feed;
     private boolean feedBlack;
     private int feedMode;
+    private boolean feedCook;
     private final String[] feedFilter = new String[RestockConfig.SLOTS];
     private GuiTextField pattern;
     private String patternText = "";
@@ -101,6 +102,7 @@ public final class RestockScreen extends SccContainerScreen<ContainerRestock> {
         feed = config.feed();
         feedBlack = config.feedBlacklist();
         feedMode = config.feedMode();
+        feedCook = config.feedCook();
         for (int i = 0; i < config.feedFilter()
             .size() && i < feedFilter.length; i++) {
             feedFilter[i] = config.feedFilter()
@@ -238,6 +240,19 @@ public final class RestockScreen extends SccContainerScreen<ContainerRestock> {
                     tr("scc.gui.restock.feed.mode." + RestockConfig.FEED_MODES[feedMode]),
                     tr("scc.gui.restock.feed.mode.tip")));
         rail(feedModeButton);
+        SccButton feedCookButton = new SccButton("", new Runnable() {
+
+            @Override
+            public void run() {
+                feedCook = !feedCook;
+                buildButtons();
+                send();
+            }
+        });
+        feedCookButton.icon("craft", feedCook)
+            .selected(feedCook)
+            .tipLines(toggleTip("scc.gui.restock.feed.cook", "scc.gui.restock.feed.cook.tip", feedCook));
+        rail(feedCookButton);
     }
 
     private List<String> toggleTip(String titleKey, String tipKey, boolean on) {
@@ -324,7 +339,7 @@ public final class RestockScreen extends SccContainerScreen<ContainerRestock> {
             feed,
             feedBlack,
             feedList,
-            feedMode);
+            feedMode).withFeedCook(feedCook);
         String encoded = config.encode();
         ItemStack terminal = WirelessAccess.findAny(player);
         if (terminal != null) {

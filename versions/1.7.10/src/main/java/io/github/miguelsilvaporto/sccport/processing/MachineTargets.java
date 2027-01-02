@@ -83,6 +83,12 @@ public final class MachineTargets {
         }
         String className = tile.getClass()
             .getName();
+        if (KitchenOvenTarget.TILE.equals(className)) {
+            MachineTarget oven = KitchenOvenTarget.wrap(tile, id);
+            if (oven != null) {
+                return oven;
+            }
+        }
         if (className.startsWith("crazypants.enderio.machine.")) {
             return EnderIoMachineTarget.wrap(tile, id);
         }

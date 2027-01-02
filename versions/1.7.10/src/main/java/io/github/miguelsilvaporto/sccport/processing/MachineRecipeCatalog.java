@@ -72,7 +72,7 @@ public final class MachineRecipeCatalog {
             if (io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.TYPE.equals(machineType)) {
                 return MachineRecipeIndex.of(io.github.miguelsilvaporto.sccport.forge.StarForgeTarget.recipes());
             }
-            if (CauldronTarget.TYPE.equals(machineType)) {
+            if (CauldronTarget.TYPE.equals(machineType) || KitchenOvenTarget.TYPE.equals(machineType)) {
                 return MachineRecipeIndex.of(taughtRecipesFor(machineType));
             }
             if (Ae2InscriberTarget.MACHINE_TYPE.equals(machineType)) {
@@ -146,6 +146,9 @@ public final class MachineRecipeCatalog {
             }
             if (CauldronTarget.TYPE.equals(machineType)) {
                 return CauldronTarget.recipes();
+            }
+            if (KitchenOvenTarget.TYPE.equals(machineType)) {
+                return KitchenOvenTarget.recipes();
             }
             if (Ae2InscriberTarget.MACHINE_TYPE.equals(machineType)) {
                 return new ArrayList<TaughtRecipe>(Ae2InscriberRecipes.recipes());

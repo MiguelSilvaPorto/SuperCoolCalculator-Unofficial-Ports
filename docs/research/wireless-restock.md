@@ -108,3 +108,14 @@ Focused tests cover config parsing/encoding and malformed payloads, message roun
 restock ticking (including a random item conservation loop and an inventory-read counting idle check),
 receiver storage/state classification, survey orientation/clamping/NBT and corner callbacks, and the fixed text widths of all four windows in `en_US` and `pt_BR`. Run them with the
 focused `--tests` filters described in `docs/WORKFLOW.md`.
+
+## Feeding that knows the player (own addition, not in the original)
+
+- Spice of Life and AppleCore are read by reflection in `wireless/FoodMemory`; without them every food counts as usual.
+- Order: food never eaten (it can give extra hearts), then food still worth its full value, then food the player is
+  tired of. Within one group the highest saturation wins, with the values AppleCore gives for this player.
+- "Cook new food" (off by default) lets the network make one piece of a food the player has never eaten. Nothing is
+  made while such a food lies in storage or is on its way. It needs a controller and a crafter.
+- The Cooking Oven of Cooking for Blockheads is a machine of its own, as it takes food only. Fridge, counters and
+  cabinets are plain inventories for a connector; the two halves of a large fridge are counted once.
+- Spice of Life writes "not yet eaten" and "eaten so often" into every item tooltip, so the terminal shows it already.

@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.order;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -128,6 +129,17 @@ public final class NetworkBuilder {
     /** Plans an order and starts it. False when it cannot be planned yet. */
     public static boolean build(final World world, NetworkView view, final int x, final int y, final int z,
         final ItemKey item, int amount, final String origin, final Built answer) {
+        return build(world, view, x, y, z, Collections.singletonList(item), amount, origin, answer);
+    }
+
+    /** Makes one piece of the first of these things that can be made now, and nothing when none can. */
+    public static boolean buildFirst(World world, NetworkView view, int x, int y, int z, List<ItemKey> items,
+        String origin) {
+        return build(world, view, x, y, z, items, 1, origin, started -> {});
+    }
+
+    private static boolean build(final World world, NetworkView view, final int x, final int y, final int z,
+        final List<ItemKey> items, int amount, final String origin, final Built answer) {
         RecipePreparer preparer = recipes();
         if (preparer == null || amount <= 0) {
             return false;
@@ -144,21 +156,28 @@ public final class NetworkBuilder {
 
             @Override
             public CraftPlan run() {
-                return OrderPlanning.planCraft(
-                    item.toStack(1),
-                    wanted,
-                    stock,
-                    source,
-                    fluids,
-                    FluidOption.AUTO,
-                    Collections.<ItemKey, Long>emptyMap(),
-                    new LinkedHashSet<ItemKey>(machines.heldTools()),
-                    machines.selectableCircuitTypes(),
-                    RecipeChoices.NONE,
-                    environment,
-                    rules,
-                    tags,
-                    null);
+                CraftPlan plan = null;
+                for (ItemKey item : items) {
+                    plan = OrderPlanning.planCraft(
+                        item.toStack(1),
+                        wanted,
+                        stock,
+                        source,
+                        fluids,
+                        FluidOption.AUTO,
+                        Collections.<ItemKey, Long>emptyMap(),
+                        new LinkedHashSet<ItemKey>(machines.heldTools()),
+                        machines.selectableCircuitTypes(),
+                        RecipeChoices.NONE,
+                        environment,
+                        rules,
+                        tags,
+                        null);
+                    if (plan != null && plan.isPossible()) {
+                        break;
+                    }
+                }
+                return plan;
             }
         }, new OrderWorker.Done<CraftPlan>() {
 
