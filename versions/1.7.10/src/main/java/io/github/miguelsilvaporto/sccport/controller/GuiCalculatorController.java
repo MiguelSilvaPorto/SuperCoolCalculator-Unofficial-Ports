@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 
 import org.lwjgl.input.Mouse;
@@ -264,8 +265,15 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         super.onGuiClosed();
     }
 
+    /** The tip of this picture. It waits until everything is drawn, or what comes later would cover it. */
+    private List tip;
+
     @Override
     protected void drawHoveringText(List lines, int mouseX, int mouseY, FontRenderer font) {
+        tip = lines;
+    }
+
+    private void paintTip(List lines, int mouseX, int mouseY, FontRenderer font) {
         if (lines == null || lines.isEmpty()) {
             return;
         }
@@ -302,6 +310,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         top = (height - H) / 2;
         hoverTooltip = Collections.emptyList();
         TileEntityCalculatorController te = controller();
+        tip = null;
         drawMain(te, mouseX, mouseY);
         boolean previewOpen = far == null && te != null
             && te.previewTier() != null
@@ -312,6 +321,10 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             .isEmpty())) {
             dismissedPreview = false;
             priorityOpen = false;
+        }
+        if (previewOpen || fullMapOpen || itemPicker.isOpen()) {
+            // A window on top: what lies behind it says nothing.
+            tip = null;
         }
         if (previewOpen) {
             drawConfirm(te, mouseX, mouseY);
@@ -330,6 +343,8 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         if (!hoverTooltip.isEmpty() && !itemPicker.isOpen() && !fullMapOpen) {
             drawHoveringText(hoverTooltip, mouseX, mouseY, fontRendererObj);
         }
+        paintTip(tip, mouseX, mouseY, fontRendererObj);
+        tip = null;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -1897,16 +1912,7 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             long missing = row.length > 5 ? parseLong(row[5]) : 0L;
             ItemStack stack = stackOf(itemId, damage);
             SccGui.slot(dx + 8, rowY + 3);
-            if (stack != null) {
-                ItemLight.gui();
-                GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-                itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, dx + 9, rowY + 4);
-                // an item leaves its light and depth on, which turned everything drawn later grey
-                RenderHelper.disableStandardItemLighting();
-                GL11.glDisable(GL11.GL_LIGHTING);
-                GL11.glDisable(GL11.GL_DEPTH_TEST);
-                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            }
+            drawItem(stack, dx + 9, rowY + 4);
             String name = stack != null ? stack.getDisplayName()
                 : ControllerText.tr("scc.gui.upgrade.confirm.nostone", "Missing upgrade stone");
             SccGui.clipped(fontRendererObj, name, dx + 30, rowY + 3, dw - 38, SccGui.TEXT);
@@ -1979,13 +1985,65 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             : ControllerText.tr("scc.gui.upgrade.confirm.stored", "All %s in storage", Long.valueOf(need));
     }
 
+    /** A place of the priority window that answers a click: a group, and -1 up, 1 down or 0 in and out. */
+    private static final class PriorityHit {
+
+        final int x;
+        final int y;
+        final int w;
+        final int h;
+        final UpgradeGroup group;
+        final int action;
+
+        PriorityHit(int x, int y, int w, int h, UpgradeGroup group, int action) {
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+            this.group = group;
+            this.action = action;
+        }
+    }
+
+    private final List<PriorityHit> priorityHits = new ArrayList<PriorityHit>();
+    private int priorityScroll;
+
+    private String priorityIntro(TileEntityCalculatorController te) {
+        return ControllerText.tr(
+            "scc.gui.upgrade.priority.intro",
+            "Stones for %s of %s blocks. Put the groups in order, untick what should wait.",
+            Integer.valueOf(te.previewMax()),
+            Integer.valueOf(te.previewOf()));
+    }
+
+    private int drawWrapped(String text, int px, int py, int maxWidth, int maxLines, int colour) {
+        List<String> lines = TextFit.wrap(text, maxWidth, maxLines, ClientFont.width(fontRendererObj)).lines;
+        for (int i = 0; i < lines.size(); i++) {
+            fontRendererObj.drawString(lines.get(i), px, py + i * 10, colour);
+        }
+        return lines.size();
+    }
+
+    private static void line(int px, int py, int length) {
+        SccGui.rect(px, py, px + length, py + 1, SccGui.BORDER);
+    }
+
+    private static void triangle(int px, int py, boolean up, int colour) {
+        for (int i = 0; i < 4; i++) {
+            int row = up ? py + 1 + i : py + 4 - i;
+            SccGui.rect(px + 3 - i, row, px + 4 + i, row + 1, colour);
+        }
+    }
+
     private void drawPriority(TileEntityCalculatorController te, int mouseX, int mouseY) {
-        int[] dlg = dialogLayout(te);
-        int[] layout = priorityLayout(te, dlg);
+        int[] layout = priorityLayout(te, dialogLayout(te));
         int px = layout[0];
         int py = layout[1];
         int pw = layout[2];
         int ph = layout[3];
+        int listTop = layout[4];
+        int visible = layout[5];
+        priorityHits.clear();
         SccGui.panel(px, py, pw, ph, SccGui.BG);
         SccGui.header(px + 1, py + 1, pw - 2, 14);
         SccGui.clipped(
@@ -1995,83 +2053,56 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             py + 4,
             pw - 12,
             SccGui.ACCENT);
+        drawWrapped(priorityIntro(te), px + 8, py + 19, pw - 16, 4, SccGui.MUTED);
+        line(px + 8, py + listTop - 4, pw - 16);
+        List<String[]> groups = previewGroups(te);
+        priorityScroll = Math.max(0, Math.min(priorityScroll, groups.size() - visible));
+        long chosenBlocks = 0L;
+        StringBuilder will = new StringBuilder();
+        for (int i = 0; i < groups.size(); i++) {
+            String[] row = groups.get(i);
+            long chosen = parseLong(row[3]) != 0L ? 0L : parseLong(row[2]);
+            chosenBlocks += chosen;
+            if (chosen > 0L) {
+                will.append(will.length() > 0 ? ", " : "")
+                    .append(chosen)
+                    .append("\u00d7 ")
+                    .append(ControllerText.upgradeGroupName(row[0]));
+            }
+            int at = i - priorityScroll;
+            if (at >= 0 && at < visible) {
+                drawPriorityRow(row, i + 1, px, py + listTop + at * 24, pw, mouseX, mouseY);
+            }
+        }
+        if (groups.size() > visible) {
+            SccGui
+                .verticalScrollbar(px + pw - 5, py + listTop, visible * 24, groups.size(), 1, visible, priorityScroll);
+        }
+        int under = py + listTop + visible * 24 + 2;
+        line(px + 8, under, pw - 16);
+        drawWrapped(
+            will.length() == 0
+                ? ControllerText
+                    .tr("scc.gui.upgrade.priority.will.none", "Nothing will be upgraded with this selection.")
+                : ControllerText.tr("scc.gui.upgrade.priority.will", "Will upgrade: %s", will.toString()),
+            px + 8,
+            under + 4,
+            pw - 16,
+            3,
+            SccGui.TEXT);
         SccGui.clipped(
             fontRendererObj,
             ControllerText.tr(
-                "scc.gui.upgrade.priority.intro",
-                "Stones for %s of %s blocks. Put the groups in order, untick what should wait.",
-                Integer.valueOf(te.previewMax()),
+                "scc.gui.upgrade.priority.total",
+                "%s of %s blocks",
+                Long.valueOf(chosenBlocks),
                 Integer.valueOf(te.previewOf())),
             px + 8,
-            py + 19,
+            under + 35,
             pw - 16,
-            SccGui.MUTED);
-
-        List<String[]> groups = previewGroups(te);
-        int listY = py + 36;
-        int lastRowBottom = listY;
-        for (int i = 0; i < groups.size(); i++) {
-            String[] groupRow = groups.get(i);
-            String groupId = groupRow.length > 0 ? groupRow[0] : "";
-            long total = groupRow.length > 1 ? parseLong(groupRow[1]) : 0L;
-            long chosen = groupRow.length > 2 ? parseLong(groupRow[2]) : 0L;
-            boolean off = groupRow.length > 3 && parseLong(groupRow[3]) != 0L;
-            int rowY = listY + i * 24;
-            lastRowBottom = rowY + 24;
-            boolean hover = in(mouseX, mouseY, px + 4, rowY, pw - 40, 22);
-            if (hover) {
-                SccGui.rect(px + 4, rowY, px + pw - 36, rowY + 22, SccGui.BTN_HOVER_TOP);
-            }
-            SccGui.slot(px + 8, rowY + 2);
-            SccGui.rect(px + 9, rowY + 3, px + 25, rowY + 19, off ? SccGui.MUTED : SccGui.ACCENT);
-            SccGui.rect(px + 13, rowY + 10, px + 21, rowY + 12, SccGui.BG);
-            if (!off) {
-                SccGui.rect(px + 16, rowY + 7, px + 18, rowY + 15, SccGui.BG);
-            }
-            String name = (i + 1) + ". " + ControllerText.upgradeGroupName(groupId);
-            SccGui.clipped(fontRendererObj, name, px + 30, rowY + 2, pw - 74, off ? SccGui.MUTED : SccGui.TEXT);
-            String countText;
-            int colour;
-            if (off) {
-                countText = ControllerText
-                    .tr("scc.gui.upgrade.priority.row.off", "Left out: %s blocks", Long.valueOf(total));
-                colour = SccGui.MUTED;
-            } else {
-                countText = ControllerText.tr(
-                    "scc.gui.upgrade.priority.row.will",
-                    "%s of %s will be upgraded",
-                    Long.valueOf(chosen),
-                    Long.valueOf(total));
-                colour = chosen >= total && total > 0 ? SccGui.GOOD : (chosen > 0 ? SccGui.WARN : SccGui.BAD);
-            }
-            SccGui.clipped(fontRendererObj, countText, px + 30, rowY + 11, pw - 74, colour);
-            // Up / down arrow hit boxes.
-            SccGui.rect(px + pw - 38, rowY + 5, px + pw - 32, rowY + 6, SccGui.TEXT);
-            SccGui.rect(px + pw - 30, rowY + 15, px + pw - 24, rowY + 16, SccGui.TEXT);
-            if (in(mouseX, mouseY, px + 4, rowY, pw - 74, 22)) {
-                List<String> tip = new ArrayList<String>();
-                tip.add(ControllerText.upgradeGroupName(groupId));
-                tip.add(
-                    ControllerText.tr(
-                        off ? "scc.gui.upgrade.priority.row.tip.off" : "scc.gui.upgrade.priority.row.tip",
-                        off ? "Click to include this group again."
-                            : "Click to leave this group out. Inside a group, blocks with the fewest steps come first, then those nearest the controller."));
-                drawHoveringText(tip, mouseX, mouseY, fontRendererObj);
-            }
-        }
-        String will;
-        if (groups.isEmpty()) {
-            will = ControllerText
-                .tr("scc.gui.upgrade.priority.will.none", "Nothing will be upgraded with this selection.");
-        } else {
-            will = ControllerText.tr(
-                "scc.gui.upgrade.priority.will",
-                "Will upgrade: %s of %s blocks",
-                Integer.valueOf(te.previewMax()),
-                Integer.valueOf(te.previewOf()));
-        }
+            chosenBlocks >= te.previewOf() ? SccGui.GOOD : chosenBlocks > 0L ? SccGui.WARN : SccGui.BAD);
         int footY = py + ph - 22;
-        SccGui.clipped(fontRendererObj, will, px + 8, footY - 24, pw - 16, SccGui.MUTED);
+        boolean overReset = in(mouseX, mouseY, px + 8, footY, 70, 16);
         drawButton(
             px + 8,
             footY,
@@ -2080,7 +2111,16 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             ControllerText.tr("scc.gui.upgrade.priority.reset", "Reset"),
             false,
             true,
-            in(mouseX, mouseY, px + 8, footY, 70, 16));
+            overReset);
+        if (overReset) {
+            drawHoveringText(
+                Collections.singletonList(
+                    ControllerText
+                        .tr("scc.gui.upgrade.priority.reset.tip", "Back to the default order, every group ticked.")),
+                mouseX,
+                mouseY,
+                fontRendererObj);
+        }
         drawButton(
             px + pw - 68,
             footY,
@@ -2090,6 +2130,109 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
             false,
             true,
             in(mouseX, mouseY, px + pw - 68, footY, 60, 16));
+    }
+
+    private void drawPriorityRow(String[] row, int number, int px, int rowY, int pw, int mouseX, int mouseY) {
+        UpgradeGroup group = UpgradeGroup.byId(row[0]);
+        long total = parseLong(row[1]);
+        long chosen = parseLong(row[2]);
+        boolean off = parseLong(row[3]) != 0L;
+        int rowW = pw - 36;
+        boolean hover = in(mouseX, mouseY, px + 4, rowY, rowW, 24);
+        if (hover) {
+            SccGui.rect(px + 4, rowY, px + pw - 32, rowY + 24, SccGui.ROW_HOVER);
+        }
+        SccGui.inset(px + 7, rowY + 7, 10, 10);
+        if (!off) {
+            SccGui.glyph("check", px + 8, rowY + 8, 8, 8, SccGui.GOOD);
+        }
+        SccGui.slot(px + 21, rowY + 3);
+        drawItem(row.length > 4 ? stackOf(row[4], 0) : null, px + 22, rowY + 4);
+        String name = ControllerText.upgradeGroupName(row[0]);
+        SccGui.clipped(
+            fontRendererObj,
+            number + ". " + name,
+            px + 43,
+            rowY + 3,
+            pw - 75,
+            off ? SccGui.MUTED : SccGui.TEXT);
+        SccGui.clipped(
+            fontRendererObj,
+            off ? ControllerText.tr("scc.gui.upgrade.priority.row.off", "Left out: %s blocks", Long.valueOf(total))
+                : ControllerText.tr(
+                    "scc.gui.upgrade.priority.row.will",
+                    "%s of %s will be upgraded",
+                    Long.valueOf(chosen),
+                    Long.valueOf(total)),
+            px + 43,
+            rowY + 13,
+            pw - 75,
+            off ? SccGui.MUTED : chosen >= total ? SccGui.GOOD : chosen > 0L ? SccGui.WARN : SccGui.BAD);
+        int arrowX = px + pw - 28;
+        triangle(arrowX, rowY + 8, true, in(mouseX, mouseY, arrowX - 1, rowY, 10, 24) ? SccGui.ACCENT : SccGui.GLYPH);
+        triangle(
+            arrowX + 10,
+            rowY + 8,
+            false,
+            in(mouseX, mouseY, arrowX + 9, rowY, 10, 24) ? SccGui.ACCENT : SccGui.GLYPH);
+        if (group != null) {
+            priorityHits.add(new PriorityHit(arrowX - 1, rowY, 10, 24, group, -1));
+            priorityHits.add(new PriorityHit(arrowX + 9, rowY, 10, 24, group, 1));
+            priorityHits.add(new PriorityHit(px + 4, rowY, rowW, 24, group, 0));
+        }
+        if (hover) {
+            List<String> lines = new ArrayList<String>();
+            lines.add(name);
+            String tiers = tierCounts(row.length > 5 ? row[5] : "");
+            if (!tiers.isEmpty()) {
+                lines.add(EnumChatFormatting.GRAY + tiers);
+            }
+            lines.add(
+                EnumChatFormatting.DARK_GRAY + ControllerText.tr(
+                    off ? "scc.gui.upgrade.priority.row.tip.off" : "scc.gui.upgrade.priority.row.tip",
+                    off ? "Click to include this group again."
+                        : "Click to leave this group out. Inside a group, blocks with the fewest steps come first, then those nearest the controller."));
+            drawHoveringText(lines, mouseX, mouseY, fontRendererObj);
+        } else if (in(mouseX, mouseY, arrowX - 1, rowY, 20, 24)) {
+            drawHoveringText(
+                Collections.singletonList(
+                    ControllerText.tr(
+                        "scc.gui.upgrade.priority.move.tip",
+                        "Move up or down - groups higher up get the stones first.")),
+                mouseX,
+                mouseY,
+                fontRendererObj);
+        }
+    }
+
+    /** "basic=2;red_dwarf=1;" as the player reads it. */
+    private static String tierCounts(String text) {
+        StringBuilder out = new StringBuilder();
+        for (String part : text.split(";")) {
+            int at = part.indexOf('=');
+            ControllerTier tier = at > 0 ? ControllerTier.byId(part.substring(0, at)) : null;
+            if (tier != null) {
+                out.append(out.length() > 0 ? ", " : "")
+                    .append(part.substring(at + 1))
+                    .append("\u00d7 ")
+                    .append(ControllerText.tier(tier));
+            }
+        }
+        return out.toString();
+    }
+
+    private void drawItem(ItemStack stack, int px, int py) {
+        if (stack == null) {
+            return;
+        }
+        ItemLight.gui();
+        GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+        itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, px, py);
+        // an item leaves its light and depth on, which turned everything drawn later grey
+        RenderHelper.disableStandardItemLighting();
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -2155,27 +2298,14 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
                 int py = layout[1];
                 int pw = layout[2];
                 int ph = layout[3];
-                List<String[]> groups = previewGroups(te);
-                int listY = py + 36;
-                for (int i = 0; i < groups.size(); i++) {
-                    String[] groupRow = groups.get(i);
-                    String groupId = groupRow.length > 0 ? groupRow[0] : "";
-                    UpgradeGroup group = UpgradeGroup.byId(groupId);
-                    if (group == null) {
-                        continue;
-                    }
-                    int rowY = listY + i * 24;
-                    if (in(mouseX, mouseY, px + pw - 40, rowY, 16, 11)) {
-                        sendPreviewMove(te, group, -1);
-                        return;
-                    }
-                    if (in(mouseX, mouseY, px + pw - 32, rowY + 10, 16, 11)) {
-                        sendPreviewMove(te, group, 1);
-                        return;
-                    }
-                    if (in(mouseX, mouseY, px + 4, rowY, pw - 44, 22)) {
-                        toggleGroup(group);
-                        sendPriorityPreview(te, target);
+                for (PriorityHit hit : priorityHits) {
+                    if (in(mouseX, mouseY, hit.x, hit.y, hit.w, hit.h)) {
+                        if (hit.action == 0) {
+                            toggleGroup(hit.group);
+                            sendPriorityPreview(te, target);
+                        } else {
+                            sendPreviewMove(te, hit.group, hit.action);
+                        }
                         return;
                     }
                 }
@@ -2402,6 +2532,9 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         }
         if (te.previewTier() != null && !te.previewTier()
             .isEmpty() && !dismissedPreview) {
+            if (priorityOpen) {
+                priorityScroll -= wheel > 0 ? 1 : -1;
+            }
             return;
         }
         int contentY = top + 92;
@@ -2460,13 +2593,20 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
     }
 
     private void sendPreviewMove(TileEntityCalculatorController te, UpgradeGroup group, int delta) {
-        int index = localOrder.indexOf(group);
-        int target = index + delta;
-        if (index < 0 || target < 0 || target >= localOrder.size()) {
-            return;
+        // It changes places with the next group on the screen; groups without blocks are not shown.
+        List<String[]> shown = previewGroups(te);
+        for (int i = 0; i < shown.size(); i++) {
+            int other = i + delta;
+            if (UpgradeGroup.byId(shown.get(i)[0]) == group && other >= 0 && other < shown.size()) {
+                int from = localOrder.indexOf(group);
+                int to = localOrder.indexOf(UpgradeGroup.byId(shown.get(other)[0]));
+                if (from >= 0 && to >= 0) {
+                    Collections.swap(localOrder, from, to);
+                    sendPriorityPreview(te, ControllerTier.byId(te.previewTier()));
+                }
+                return;
+            }
         }
-        localOrder.add(target, localOrder.remove(index));
-        sendPriorityPreview(te, ControllerTier.byId(te.previewTier()));
     }
 
     private void sendPriorityPreview(TileEntityCalculatorController te, ControllerTier target) {
@@ -2500,18 +2640,17 @@ public class GuiCalculatorController extends SizedScreen implements ItemUnderMou
         return new int[] { dx, dy, W, dh };
     }
 
+    /** Left, top, width and height, where the groups begin and how many of them fit. */
     private int[] priorityLayout(TileEntityCalculatorController te, int[] dialog) {
         int pw = 210;
-        int groups = previewGroups(te).size();
-        int ph = 36 + Math.max(1, groups) * 24 + 50;
-        int px;
-        if (dialog[0] + 230 + 6 + pw <= width) {
-            px = dialog[0] + 230 + 6;
-        } else {
-            px = Math.max(2, (width - pw) / 2);
-        }
-        int py = Math.max(4, (height - ph) / 2);
-        return new int[] { px, py, pw, ph };
+        int intro = fontRendererObj == null ? 2
+            : Math.max(1, TextFit.wrap(priorityIntro(te), pw - 16, 4, ClientFont.width(fontRendererObj)).lines.size());
+        int listTop = 24 + intro * 10;
+        int groups = Math.max(1, previewGroups(te).size());
+        int visible = Math.max(1, Math.min(groups, Math.max(72, height - 16 - listTop - 72) / 24));
+        int ph = listTop + visible * 24 + 72;
+        int px = dialog[0] + 236 + pw <= width ? dialog[0] + 236 : Math.max(2, (width - pw) / 2);
+        return new int[] { px, Math.max(4, (height - ph) / 2), pw, ph, listTop, visible };
     }
 
     private void drawButton(int bx, int by, int bw, int bh, String label, boolean selected, boolean enabled,

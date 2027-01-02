@@ -1224,6 +1224,13 @@ public final class Guide {
         p.note("emitter3");
         p.gap();
         p.head("machines");
+        p.item(
+            GuideIcons.block(io.github.miguelsilvaporto.sccport.growth.BlockGrowthCalculator.forTier(SccTier.BASIC)),
+            "growth");
+        p.recipe(
+            GuideIcons.block(io.github.miguelsilvaporto.sccport.growth.BlockGrowthCalculator.forTier(SccTier.BASIC)));
+        p.text("growth1");
+        p.bullet("growth2");
         p.item(GuideIcons.block(PartsMod.blockItemCollector), "collector");
         p.recipe(GuideIcons.block(PartsMod.blockItemCollector));
         p.text("collector1");

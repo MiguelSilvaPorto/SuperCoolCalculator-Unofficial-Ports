@@ -303,7 +303,7 @@ public class BlockBreakingCalculator extends SettingsBlockContainer implements U
 
     @Override
     public void breakBlock(World world, int x, int y, int z, net.minecraft.block.Block block, int metadata) {
-        if (world != null && !world.isRemote) {
+        if (world != null && !world.isRemote && !io.github.miguelsilvaporto.sccport.tier.TierUpgrades.swapping()) {
             TileEntity tile = world.getTileEntity(x, y, z);
             if (tile instanceof TileEntityBreakingCalculator) {
                 TileEntityBreakingCalculator calculator = (TileEntityBreakingCalculator) tile;

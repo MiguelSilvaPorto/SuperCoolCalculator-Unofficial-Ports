@@ -375,6 +375,7 @@ class TierUpgradesTest {
 
         @Override
         public boolean replace(int x, int y, int z, Block block, int meta) {
+            assertTrue(TierUpgrades.swapping(), "the old block must know that it is not broken");
             checkCoords(x, y, z);
             replaceCalls++;
             this.block = block;
@@ -491,6 +492,7 @@ class TierUpgradesTest {
         assertEquals(null, host.tile);
         assertTrue(host.markCalled);
         assertFalse(TierUpgrades.swap((net.minecraft.world.World) null, 0, 0, 0, plainNew));
+        assertFalse(TierUpgrades.swapping());
     }
 
     @Test

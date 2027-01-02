@@ -1441,6 +1441,10 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
         StringBuilder groups = new StringBuilder();
         for (UpgradeGroup group : selection.order()) {
+            if (!totalByGroup.containsKey(group)) {
+                // As in the original, only what stands in this network has a line.
+                continue;
+            }
             if (groups.length() > 0) {
                 groups.append('\n');
             }
@@ -1455,6 +1459,26 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 .append(
                     selection.off()
                         .contains(group) ? 1 : 0);
+            String block = "";
+            int[] tiers = new int[ControllerTier.values().length];
+            for (UpgradeSite site : candidates) {
+                if (site.group() == group) {
+                    block = block.isEmpty() ? site.blockId() : block;
+                    tiers[site.from()
+                        .ordinal()]++;
+                }
+            }
+            groups.append('\t')
+                .append(block)
+                .append('\t');
+            for (ControllerTier tier : ControllerTier.values()) {
+                if (tiers[tier.ordinal()] > 0) {
+                    groups.append(tier.id())
+                        .append('=')
+                        .append(tiers[tier.ordinal()])
+                        .append(';');
+                }
+            }
         }
         previewGroups = groups.toString();
     }

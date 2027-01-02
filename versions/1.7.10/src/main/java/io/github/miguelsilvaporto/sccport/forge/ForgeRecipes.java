@@ -750,7 +750,7 @@ public final class ForgeRecipes {
         ForgeRecipe.Event[] events = { ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL,
             ForgeRecipe.Event.SUPERNOVA, ForgeRecipe.Event.COLLAPSE };
         String[] families = { "breaking_calculator", "processing_calculator", "transfer_calculator", "item_storage",
-            "fluid_storage", "energy_storage" };
+            "fluid_storage", "energy_storage", "growth_calculator" };
         for (String family : families) {
             SccTier previous = SccTier.BASIC;
             for (int i = 0; i < targets.length; i++) {
@@ -785,6 +785,9 @@ public final class ForgeRecipes {
                 item = block == null ? null : Item.getItemFromBlock(block);
             } else if ("transfer_calculator".equals(family)) {
                 Block block = BlockTransferCalculator.forTier(tier);
+                item = block == null ? null : Item.getItemFromBlock(block);
+            } else if ("growth_calculator".equals(family)) {
+                Block block = io.github.miguelsilvaporto.sccport.growth.BlockGrowthCalculator.forTier(tier);
                 item = block == null ? null : Item.getItemFromBlock(block);
             } else {
                 VaultKind kind = "item_storage".equals(family) ? VaultKind.ITEM

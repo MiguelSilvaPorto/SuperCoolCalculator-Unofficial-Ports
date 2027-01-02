@@ -395,6 +395,25 @@ public final class ModelLibrary {
         return node;
     }
 
+    /**
+     * Where a flat item is held. Newer versions give these numbers to every flat model through its parent, which does
+     * not exist here; without them the picture stands a full block large right before the eye.
+     */
+    private static final Map<String, DisplayTransform> FLAT_DISPLAY = flatDisplay();
+
+    private static Map<String, DisplayTransform> flatDisplay() {
+        return parseDisplay(
+            new com.google.gson.JsonParser()
+                .parse(
+                    "{\"ground\":{\"rotation\":[0,0,0],\"translation\":[0,2,0],\"scale\":[0.5,0.5,0.5]},"
+                        + "\"fixed\":{\"rotation\":[0,180,0],\"translation\":[0,0,0],\"scale\":[1,1,1]},"
+                        + "\"thirdperson_righthand\":{\"rotation\":[0,0,0],\"translation\":[0,3,1],"
+                        + "\"scale\":[0.55,0.55,0.55]},"
+                        + "\"firstperson_righthand\":{\"rotation\":[0,-90,25],\"translation\":[1.13,3.2,1.13],"
+                        + "\"scale\":[0.68,0.68,0.68]}}")
+                .getAsJsonObject());
+    }
+
     private ModelNode buildGenerated(String label, Map<String, String> concrete) {
         List<ModelBatch> batches = new ArrayList<ModelBatch>();
         for (int layer = 0; layer < 16; layer++) {
@@ -410,13 +429,7 @@ public final class ModelLibrary {
             float[] uvs = new float[] { 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F };
             batches.add(new ModelBatch(texture, layer, false, false, 1.0F, false, positions, normals, uvs));
         }
-        return ModelNode.regular(
-            label,
-            batches,
-            Collections.<String, DisplayTransform>emptyMap(),
-            true,
-            true,
-            Collections.<ModelOverride>emptyList());
+        return ModelNode.regular(label, batches, FLAT_DISPLAY, true, true, Collections.<ModelOverride>emptyList());
     }
 
     private static JsonObject asModelObject(JsonElement element) {

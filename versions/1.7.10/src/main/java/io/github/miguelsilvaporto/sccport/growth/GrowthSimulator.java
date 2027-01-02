@@ -77,8 +77,20 @@ public final class GrowthSimulator {
 
     private GrowthSimulator() {}
 
+    /** Lets go of the world when the server stops. */
+    public static void clear() {
+        garden = null;
+        gardener = null;
+    }
+
     /** One life of a plant on this ground. Errors of other mods end in a {@link Result#problem()}. */
     public static Result grow(World real, ItemStack seed, Block soil, int soilMeta, BiomeGenBase biome) {
+        return grow(real, seed, soil, soilMeta, null, 0, biome);
+    }
+
+    /** The block below the soil matters to some crops, null for dirt. */
+    public static Result grow(World real, ItemStack seed, Block soil, int soilMeta, Block below, int belowMeta,
+        BiomeGenBase biome) {
         if (seed == null || seed.getItem() == null || soil == null) {
             return failed("empty");
         }
@@ -92,10 +104,19 @@ public final class GrowthSimulator {
                 gardener = BreakingHarvester.create(garden);
             }
             garden.clear(real, soil, soilMeta, biome);
-            if (!plant(seed)) {
-                return failed("soil");
+            if (below != null) {
+                garden.setBlock(0, GrowthWorld.GROUND - 1, 0, below, belowMeta, 3);
             }
-            return raise();
+            if (!plant(seed, 0, 0)) {
+                Result crop = ForeignPlants.crop(garden, seed, GrowthWorld.GROUND + 1);
+                return crop == null ? failed("soil") : crop;
+            }
+            Result alone = raise();
+            if (!"still".equals(alone.problem())) {
+                return alone;
+            }
+            // Large trees only grow from four saplings in a square.
+            return plant(seed, 1, 0) && plant(seed, 0, 1) && plant(seed, 1, 1) ? raise() : alone;
         } catch (Throwable error) {
             garden = null;
             StackTraceElement[] trace = error.getStackTrace();
@@ -110,26 +131,26 @@ public final class GrowthSimulator {
         }
     }
 
-    private static Result failed(String problem) {
+    static Result failed(String problem) {
         return new Result(Collections.<ItemStack>emptyList(), 0, 0, problem);
     }
 
-    private static boolean plant(ItemStack seed) {
+    private static boolean plant(ItemStack seed, int x, int z) {
         int above = GrowthWorld.GROUND + 1;
         Item item = seed.getItem();
         ItemStack hand = seed.copy();
         hand.stackSize = 1;
         gardener.setSimulationTool(hand);
-        gardener.setPosition(0.5D, above + 1.0D, 2.5D);
+        gardener.setPosition(x + 0.5D, above + 1.0D, z + 2.5D);
         // By hand first: mods keep the kind of their saplings in the item and put it into the block here.
         try {
             item.onItemUse(
                 gardener.inventory.getCurrentItem(),
                 gardener,
                 garden,
-                0,
+                x,
                 GrowthWorld.GROUND,
-                0,
+                z,
                 1,
                 0.5F,
                 1.0F,
@@ -139,23 +160,26 @@ public final class GrowthSimulator {
         } finally {
             gardener.reset();
         }
-        if (isPlant(garden.getBlock(0, above, 0))) {
+        if (isPlant(garden.getBlock(x, above, z))) {
+            return true;
+        }
+        if (ForeignPlants.plantTree(garden, seed, gardener.getGameProfile(), x, above, z)) {
             return true;
         }
         Block block = null;
         int meta = 0;
         if (item instanceof IPlantable) {
-            block = ((IPlantable) item).getPlant(garden, 0, above, 0);
-            meta = ((IPlantable) item).getPlantMetadata(garden, 0, above, 0);
+            block = ((IPlantable) item).getPlant(garden, x, above, z);
+            meta = ((IPlantable) item).getPlantMetadata(garden, x, above, z);
         } else if (item instanceof ItemBlock) {
             block = Block.getBlockFromItem(item);
             meta = item.getMetadata(seed.getItemDamage());
         }
-        if (!isPlant(block) || !block.canPlaceBlockAt(garden, 0, above, 0)) {
+        if (!isPlant(block) || !block.canPlaceBlockAt(garden, x, above, z)) {
             return false;
         }
-        garden.setBlock(0, above, 0, block, meta, 3);
-        return block.canBlockStay(garden, 0, above, 0);
+        garden.setBlock(x, above, z, block, meta, 3);
+        return block.canBlockStay(garden, x, above, z);
     }
 
     private static boolean isPlant(Block block) {

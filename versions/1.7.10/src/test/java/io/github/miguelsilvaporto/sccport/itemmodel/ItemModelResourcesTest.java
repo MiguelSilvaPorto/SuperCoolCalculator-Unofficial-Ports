@@ -202,4 +202,56 @@ class ItemModelResourcesTest {
         }
         return count;
     }
+
+    /** From play: without the numbers of its parent the Survey Tool stood a block large before the eye. */
+    @Test
+    void flatToolsAreHeldLikeTheOtherTools() {
+        float[] wrench = held("item/wrench");
+        for (String path : new String[] { "item/quarry_survey_tool", "item/star_chart", "item/star_logbook" }) {
+            float[] flat = held(path);
+            String text = path + " size "
+                + flat[3]
+                + " at "
+                + flat[0]
+                + " "
+                + flat[1]
+                + " "
+                + flat[2]
+                + ", wrench size "
+                + wrench[3]
+                + " at "
+                + wrench[0]
+                + " "
+                + wrench[1]
+                + " "
+                + wrench[2];
+            System.out.println("NA MAO " + text);
+            assertTrue(flat[3] < wrench[3] * 1.6F && flat[3] > wrench[3] * 0.4F, text);
+            for (int axis = 0; axis < 3; axis++) {
+                assertTrue(Math.abs(flat[axis] - wrench[axis]) < 0.5F, text);
+            }
+        }
+    }
+
+    /** Middle and largest extent of a model in the right hand, seen by the player. */
+    private static float[] held(String path) {
+        ModelNode view = LIBRARY.root(path)
+            .resolveView(ModelNode.CONTEXT_FIRST_PERSON);
+        float[] matrix = view.matrix(ModelNode.CONTEXT_FIRST_PERSON);
+        float[] min = { Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE };
+        float[] max = { -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE };
+        float[] point = new float[3];
+        for (ModelBatch batch : view.batches) {
+            for (int i = 0; i + 2 < batch.positions.length; i += 3) {
+                ModelMath
+                    .transformPoint(matrix, batch.positions[i], batch.positions[i + 1], batch.positions[i + 2], point);
+                for (int k = 0; k < 3; k++) {
+                    min[k] = Math.min(min[k], point[k]);
+                    max[k] = Math.max(max[k], point[k]);
+                }
+            }
+        }
+        return new float[] { (min[0] + max[0]) / 2.0F, (min[1] + max[1]) / 2.0F, (min[2] + max[2]) / 2.0F,
+            Math.max(max[0] - min[0], Math.max(max[1] - min[1], max[2] - min[2])) };
+    }
 }

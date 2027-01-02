@@ -303,7 +303,27 @@ public final class TierUpgrades {
         return changed;
     }
 
+    private static boolean swapping;
+
+    /**
+     * True while a block changes its tier. The game tells the old block that it was broken, but all it holds goes on to
+     * the new one: whoever drops or returns something then would double it.
+     */
+    public static boolean swapping() {
+        return swapping;
+    }
+
     static boolean swap(SwapHost host, int x, int y, int z, Block target) {
+        boolean outer = swapping;
+        swapping = true;
+        try {
+            return exchange(host, x, y, z, target);
+        } finally {
+            swapping = outer;
+        }
+    }
+
+    private static boolean exchange(SwapHost host, int x, int y, int z, Block target) {
         if (host == null || target == null) {
             return false;
         }
