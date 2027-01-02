@@ -61,6 +61,7 @@ final class GrowthWorld extends BreakingDropWorld {
     private WorldChunkManager climate;
     private BiomeGenBase climateOf;
     private long changes;
+    private int light = 15;
 
     GrowthWorld(World real) {
         super(real);
@@ -73,9 +74,24 @@ final class GrowthWorld extends BreakingDropWorld {
         changes = 0L;
         soil = ground;
         soilMeta = groundMeta;
+        light = 15;
         biome = climate == null ? BiomeGenBase.plains : climate;
         put(-1, GROUND, 0, Blocks.water, 0);
         changes = 0L;
+    }
+
+    /** Some crops only grow in the dark. */
+    void light(int level) {
+        light = level;
+    }
+
+    /** Puts a block under the soil; ores of GregTech have far higher numbers than the game itself knows. */
+    void lay(Block block, int meta) {
+        put(0, GROUND - 1, 0, block, 0);
+        Cell cell = cell(0, GROUND - 1, 0);
+        if (cell != null) {
+            cell.meta = meta;
+        }
     }
 
     long changes() {
@@ -297,22 +313,22 @@ final class GrowthWorld extends BreakingDropWorld {
 
     @Override
     public int getBlockLightValue(int x, int y, int z) {
-        return 15;
+        return light;
     }
 
     @Override
     public int getFullBlockLightValue(int x, int y, int z) {
-        return 15;
+        return light;
     }
 
     @Override
     public int getBlockLightValue_do(int x, int y, int z, boolean checkingNeighbor) {
-        return 15;
+        return light;
     }
 
     @Override
     public int getSavedLightValue(EnumSkyBlock type, int x, int y, int z) {
-        return 15;
+        return light;
     }
 
     @Override

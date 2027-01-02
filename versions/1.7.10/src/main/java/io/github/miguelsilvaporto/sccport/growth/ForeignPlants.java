@@ -99,7 +99,11 @@ final class ForeignPlants {
             }
             crops.getMethod("setGrowthProgress", int.class)
                 .invoke(tile, Integer.valueOf(Integer.MAX_VALUE));
-            if (!Boolean.TRUE.equals(
+            Method met = crops.getMethod("areGrowthRequirementsMet");
+            for (int light = 15; light >= 0 && !Boolean.TRUE.equals(met.invoke(tile)); light -= 5) {
+                garden.light(light);
+            }
+            if (!Boolean.TRUE.equals(met.invoke(tile)) || !Boolean.TRUE.equals(
                 crops.getMethod("canHarvest")
                     .invoke(tile))) {
                 return GrowthSimulator.failed("below");

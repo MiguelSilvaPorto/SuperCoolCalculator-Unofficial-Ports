@@ -10,6 +10,7 @@ import java.util.Random;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockGrass;
+import net.minecraft.block.BlockSapling;
 import net.minecraft.block.IGrowable;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
@@ -126,7 +127,7 @@ public final class GrowthSimulator {
         BiomeGenBase biome) {
         garden.clear(real, soil, soilMeta, biome);
         if (below != null) {
-            garden.setBlock(0, GrowthWorld.GROUND - 1, 0, below, belowMeta, 3);
+            garden.lay(below, belowMeta);
         }
         if (!plant(seed, 0, 0)) {
             Result crop = ForeignPlants.crop(garden, seed, GrowthWorld.GROUND + 1);
@@ -134,7 +135,7 @@ public final class GrowthSimulator {
         }
         Result result = raise();
         // Large trees only grow from a full square of saplings.
-        for (int side = 2; side <= 3 && "still".equals(result.problem()); side++) {
+        for (int side = 2; side <= 4 && "still".equals(result.problem()); side++) {
             for (int i = 0; i < side * side; i++) {
                 int x = i % side;
                 int z = i / side;
@@ -235,6 +236,10 @@ public final class GrowthSimulator {
             return failed("still");
         }
         List<GrowthWorld.Cell> grown = garden.plants();
+        if (onlySaplings(grown)) {
+            // It counted towards growing, but no tree came of it.
+            return failed("still");
+        }
         for (GrowthWorld.Cell cell : grown) {
             cell.block.dropBlockAsItem(garden, cell.x, cell.y, cell.z, cell.meta, 0);
         }
@@ -245,6 +250,15 @@ public final class GrowthSimulator {
             }
         }
         return drops.isEmpty() ? failed("nothing") : new Result(drops, last, grown.size(), null);
+    }
+
+    private static boolean onlySaplings(List<GrowthWorld.Cell> grown) {
+        for (GrowthWorld.Cell cell : grown) {
+            if (!(cell.block instanceof BlockSapling)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void add(List<ItemStack> drops, ItemStack drop) {
