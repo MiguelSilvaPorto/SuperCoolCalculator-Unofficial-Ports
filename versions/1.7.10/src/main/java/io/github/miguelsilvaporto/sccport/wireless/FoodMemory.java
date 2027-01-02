@@ -112,4 +112,10 @@ class FoodMemory {
     final int rank(EntityPlayer player, ItemStack stack) {
         return neverEaten(player, stack) ? 2 : tiredOf(player, stack) ? 0 : 1;
     }
+
+    /** Places food with a bad effect: a new one before what is known already, a known one behind everything. */
+    final int rank(EntityPlayer player, ItemStack stack, boolean bad) {
+        int plain = rank(player, stack);
+        return bad ? plain == 2 ? 3 : 0 : plain == 2 ? 4 : plain + 1;
+    }
 }

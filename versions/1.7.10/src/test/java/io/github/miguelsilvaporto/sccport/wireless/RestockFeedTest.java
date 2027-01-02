@@ -345,6 +345,32 @@ class RestockFeedTest {
         }
     }
 
+    /** Wish from play: food with a bad effect may be eaten when the switch is on. */
+    @Test
+    void harmfulFoodIsEatenOnlyWithItsSwitchAndEnoughHealth() {
+        Store store = new Store();
+        store.stock.put(keyOf(HARMFUL), Long.valueOf(5L));
+        FakeWorld world = FakeWorld.create();
+        RestockConfig on = feeding().withFeedBad(true);
+        RestockTicker.feed(player(world, 5, 0.0F, 20.0F), store, feeding());
+        assertEquals(5L, store.count(keyOf(HARMFUL)));
+        RestockTicker.feed(player(world, 5, 0.0F, 6.0F), store, on);
+        assertEquals(5L, store.count(keyOf(HARMFUL)), "not with three hearts");
+        RestockTicker.feed(player(world, 5, 0.0F, 20.0F), store, on);
+        assertEquals(4L, store.count(keyOf(HARMFUL)));
+        store.stock.put(keyOf(APPLE), Long.valueOf(5L));
+        RestockTicker.feed(player(world, 5, 0.0F, 20.0F), store, on);
+        assertEquals(4L, store.count(keyOf(APPLE)), "harmless food goes first");
+        assertTrue(
+            RestockConfig.decode(on.encode())
+                .feedBad());
+        ItemStack terminal = new ItemStack(BOWL, 1);
+        on.saveTo(terminal);
+        assertTrue(
+            RestockConfig.of(terminal)
+                .feedBad());
+    }
+
     @Test
     void theSwitchForCookingIsKeptAndSent() {
         RestockConfig on = feeding().withFeedCook(true);

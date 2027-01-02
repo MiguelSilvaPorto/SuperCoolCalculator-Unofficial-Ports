@@ -195,6 +195,42 @@ public final class AvailableDelivery {
         return outgoing;
     }
 
+    /** A complete set, packed once on a worker thread for every window that shows it. */
+    static final class Ready {
+
+        private static final java.util.concurrent.atomic.AtomicInteger VERSIONS = new java.util.concurrent.atomic.AtomicInteger();
+
+        private final Set<ItemKey> target;
+        private final int version;
+        private final List<byte[]> chunks;
+
+        Ready(Set<ItemKey> target, OrderWire.Resolver resolver) {
+            this.target = Collections.unmodifiableSet(target);
+            this.version = VERSIONS.incrementAndGet();
+            this.chunks = split(
+                AvailableCodec.encode(
+                    new AvailableCodec.Payload(true, version, 0, Collections.<ItemKey>emptySet(), this.target),
+                    resolver),
+                OrderAvailableMessage.MAX_CHUNK_BYTES);
+        }
+
+        boolean holds(Set<ItemKey> other) {
+            return target.equals(other);
+        }
+    }
+
+    /** Sends a set that was packed before; a window gets either these or those of {@link #offer(Set)}, never both. */
+    void offer(Ready ready) {
+        if (ready == null || ready.target == (pendingChunks != null ? pendingTarget : hasDelivered ? delivered : null)
+            || ready.chunks.size() > OrderAvailableMessage.MAX_CHUNKS) {
+            return;
+        }
+        pendingTarget = ready.target;
+        pendingChunks = ready.chunks;
+        pendingVersion = ready.version;
+        pendingNext = 0;
+    }
+
     /** Client missed a delta: the next answer must replace its set with a full one. */
     public void requestFull() {
         hasDelivered = false;

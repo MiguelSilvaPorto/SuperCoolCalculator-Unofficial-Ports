@@ -131,8 +131,8 @@ public final class AvailableServer {
         ComputeToken runningToken;
         Set<ItemKey> availableSet;
         /** All that the machines here have a recipe for; replaced only when it changes. */
-        volatile Set<ItemKey> machineSet;
-        Set<ItemKey> machineSetSent;
+        volatile AvailableDelivery.Ready machineSet;
+        AvailableDelivery.Ready machineSetSent;
         final AvailabilityChecker.Cache passCache = new AvailabilityChecker.Cache();
 
         NetworkState(NetworkView view, World world) {
@@ -403,8 +403,9 @@ public final class AvailableServer {
             @Override
             public AvailabilityChecker.Result run() {
                 Set<ItemKey> made = machineMakes(machineInfo.source(cache));
-                if (!made.equals(state.machineSet)) {
-                    state.machineSet = made;
+                AvailableDelivery.Ready known = state.machineSet;
+                if (known == null || !known.holds(made)) {
+                    state.machineSet = new AvailableDelivery.Ready(made, OrderWire.REGISTRY);
                 }
                 return compute(
                     cache,

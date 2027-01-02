@@ -28,7 +28,7 @@ import net.minecraftforge.common.util.ForgeDirection;
  * tile entities or time/weather beyond the copied safe context marks the simulation unsafe and
  * the caller refuses the block instead of guessing.
  */
-final class BreakingDropWorld extends World {
+public class BreakingDropWorld extends World {
 
     static final int ORIGIN_X = 0;
     static final int ORIGIN_Y = 64;
@@ -121,7 +121,7 @@ final class BreakingDropWorld extends World {
         }
     }
 
-    BreakingDropWorld(World real) {
+    protected BreakingDropWorld(World real) {
         super(
             new FakeSaveHandler(copyInfo(real)),
             "scc_breaking_drop",
@@ -157,7 +157,7 @@ final class BreakingDropWorld extends World {
         return info;
     }
 
-    void prepare(World real, Block block, int metadata) {
+    protected final void prepare(World real, Block block, int metadata) {
         this.capturing = false;
         this.unsafe = false;
         this.unsafeReason = null;
@@ -183,7 +183,7 @@ final class BreakingDropWorld extends World {
         this.capturing = true;
     }
 
-    void finish() {
+    protected final void finish() {
         this.capturing = false;
     }
 
@@ -203,7 +203,7 @@ final class BreakingDropWorld extends World {
         return unsafeDetail;
     }
 
-    List<ItemStack> captured() {
+    protected final List<ItemStack> captured() {
         return captured;
     }
 

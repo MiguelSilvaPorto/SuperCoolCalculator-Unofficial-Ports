@@ -66,7 +66,7 @@ final class FreshFoodCook {
         ItemFilter filter = RestockTicker.filterOf(config);
         for (ItemKey key : foods(cache)) {
             ItemStack stack = key.toStack(1);
-            if (RestockTicker.allowed(stack, (ItemFood) stack.getItem(), filter) && FoodMemory.get()
+            if (RestockTicker.allowed(stack, (ItemFood) stack.getItem(), filter, config.feedBad()) && FoodMemory.get()
                 .neverEaten(player, stack)) {
                 fresh.add(key);
             }

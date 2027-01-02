@@ -17,6 +17,7 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.IFluidContainerItem;
@@ -61,6 +62,10 @@ public final class RestockTicker {
     public static final int CONTAINERS_PER_PASS = 6;
     public static final int QUESTS_EVERY = 40;
     public static final int FEED_EVERY = 40;
+    /** With less than five hearts nothing is eaten that could take more of them. */
+    private static final float HEALTH_FOR_BAD_FOOD = 10.0F;
+    /** Foods that gave somebody a bad effect since the server started. */
+    private static final java.util.Set<ItemKey> FOUND_BAD = new java.util.HashSet<ItemKey>();
 
     public RestockTicker() {}
 
@@ -521,7 +526,7 @@ public final class RestockTicker {
                 continue;
             }
             ItemFood food = (ItemFood) stack.getItem();
-            if (!allowed(stack, food, filter)) {
+            if (!allowed(stack, food, filter, config.feedBad() && player.getHealth() > HEALTH_FOR_BAD_FOOD)) {
                 continue;
             }
             float[] values = memory.values(player, stack);
@@ -531,7 +536,7 @@ public final class RestockTicker {
             }
             float saturation = values[1];
             if (nutrition <= budget) {
-                int rank = memory.rank(player, stack);
+                int rank = memory.rank(player, stack, harmful(stack, food));
                 if (rank > bestRank || rank == bestRank
                     && (saturation > bestSaturation || saturation == bestSaturation && nutrition > bestNutrition)) {
                     best = key;
@@ -557,7 +562,12 @@ public final class RestockTicker {
         if (isEmpty(taken)) {
             return;
         }
+        int badBefore = badEffects(player);
         ItemStack leftover = taken.onFoodEaten(player.worldObj, player);
+        if ((badEffects(player) & ~badBefore) != 0) {
+            // Many mods give the effect in their own code, where it cannot be seen before.
+            FOUND_BAD.add(chosen);
+        }
         if (leftover != null && leftover.stackSize > 0) {
             giveOrReturn(player, network, leftover);
         }
@@ -580,17 +590,33 @@ public final class RestockTicker {
         return filter;
     }
 
-    static boolean allowed(ItemStack stack, ItemFood food, ItemFilter filter) {
+    static boolean allowed(ItemStack stack, ItemFood food, ItemFilter filter, boolean bad) {
         if (filter != null && !filter.accepts(stack)) {
             return false;
         }
-        if (!harmful(stack, food)) {
+        if (bad || !harmful(stack, food)) {
             return true;
         }
         return filter != null && filter.prefers(stack);
     }
 
+    private static int badEffects(EntityPlayer player) {
+        int found = 0;
+        for (Object each : player.getActivePotionEffects()) {
+            int id = ((PotionEffect) each).getPotionID();
+            if (id > 0 && id < Potion.potionTypes.length
+                && Potion.potionTypes[id] != null
+                && Potion.potionTypes[id].isBadEffect()) {
+                found |= 1 << (id & 31);
+            }
+        }
+        return found;
+    }
+
     static boolean harmful(ItemStack stack, ItemFood food) {
+        if (FOUND_BAD.contains(ItemKey.of(stack))) {
+            return true;
+        }
         if (FOOD_POTION == null || food == null) {
             return false;
         }
