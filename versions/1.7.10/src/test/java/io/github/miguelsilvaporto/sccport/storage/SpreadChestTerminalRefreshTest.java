@@ -141,6 +141,15 @@ class SpreadChestTerminalRefreshTest {
     }
 
     private SimpleNetworkWrapper previousNetwork;
+    private Object previousTerminals;
+
+    /** The terminals speak over a channel of their own, which a test cannot open for real. */
+    private static java.lang.reflect.Field terminals() throws Exception {
+        java.lang.reflect.Field channel = io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwork.class
+            .getDeclaredField("channel");
+        channel.setAccessible(true);
+        return channel;
+    }
 
     @BeforeEach
     void setUp() throws Exception {
@@ -150,11 +159,14 @@ class SpreadChestTerminalRefreshTest {
         AvailableServer.reset();
         previousNetwork = SccPort.network;
         SccPort.network = (SimpleNetworkWrapper) UNSAFE.allocateInstance(QuietNetwork.class);
+        previousTerminals = terminals().get(null);
+        terminals().set(null, SccPort.network);
     }
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws Exception {
         SccPort.network = previousNetwork;
+        terminals().set(null, previousTerminals);
         AvailableServer.reset();
         NetworkCache.clear();
         StockLog.clear();
