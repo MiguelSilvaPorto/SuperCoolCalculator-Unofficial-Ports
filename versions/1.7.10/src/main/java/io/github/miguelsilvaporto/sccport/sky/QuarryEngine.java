@@ -31,6 +31,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.oredict.OreDictionary;
 
+import io.github.miguelsilvaporto.sccport.breaking.BlockItems;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
@@ -488,11 +489,11 @@ public final class QuarryEngine {
             return true;
         }
         try {
-            Item item = Item.getItemFromBlock(block);
-            if (item == null) {
+            ItemStack stack = BlockItems.of(block, meta);
+            if (stack == null) {
                 return false;
             }
-            int[] ids = OreDictionary.getOreIDs(new ItemStack(item, 1, meta));
+            int[] ids = OreDictionary.getOreIDs(stack);
             if (ids != null) {
                 for (int id : ids) {
                     String name = OreDictionary.getOreName(id);
@@ -1110,11 +1111,8 @@ public final class QuarryEngine {
         if (filter == null) {
             return true;
         }
-        Item item = block == null ? null : Item.getItemFromBlock(block);
-        if (item == null) {
-            return filter.blacklist();
-        }
-        return filter.accepts(new ItemStack(item, 1, meta));
+        ItemStack stack = BlockItems.of(block, meta);
+        return stack == null ? filter.blacklist() : filter.accepts(stack);
     }
 
     public void editFilter(int slot, String value) {

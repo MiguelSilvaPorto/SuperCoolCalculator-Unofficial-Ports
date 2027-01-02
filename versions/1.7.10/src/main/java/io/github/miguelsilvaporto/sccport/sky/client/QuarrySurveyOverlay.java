@@ -38,6 +38,11 @@ public final class QuarrySurveyOverlay {
     public static final int BAD = 0xFF5A5A;
     public static final int CURRENT = 0xE8D24E;
 
+    /** Where the eye is, and how far from it a line may be drawn; set for each picture. */
+    private static double eyeX;
+    private static double eyeY;
+    private static double eyeZ;
+    private static double far = 384.0D;
     private static int[] preview;
 
     public QuarrySurveyOverlay() {}
@@ -87,6 +92,11 @@ public final class QuarrySurveyOverlay {
             double camX = view.lastTickPosX + (view.posX - view.lastTickPosX) * partial;
             double camY = view.lastTickPosY + (view.posY - view.lastTickPosY) * partial;
             double camZ = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * partial;
+            eyeX = camX;
+            eyeY = camY;
+            eyeZ = camZ;
+            // The game cuts off what lies further away; the original draws up to this distance as well.
+            far = Math.max(48.0D, mc.gameSettings.renderDistanceChunks * 16.0D * 1.6D);
             float ticks = (world.getTotalWorldTime() % 24000L) + (float) (world.getWorldTime() % 24000L) * 0.0F;
             float pulse = 0.78F + 0.22F * (float) Math.sin(ticks * 0.14F);
             int tierColor = StarQuarryRenderer.colour(survey.sccTier()) & 0xFFFFFF;
@@ -103,6 +113,7 @@ public final class QuarrySurveyOverlay {
                 GL11.glTranslated(-camX, -camY, -camZ);
                 GL11.glDisable(GL11.GL_TEXTURE_2D);
                 GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glDisable(GL11.GL_FOG);
                 GL11.glDisable(GL11.GL_CULL_FACE);
                 GL11.glDisable(GL11.GL_DEPTH_TEST);
                 GL11.glEnable(GL11.GL_BLEND);
@@ -173,7 +184,10 @@ public final class QuarrySurveyOverlay {
         float r = ((rgb >> 16) & 255) / 255.0F;
         float g = ((rgb >> 8) & 255) / 255.0F;
         float b = (rgb & 255) / 255.0F;
-        if (glow) {
+        if (glow && box.maxX - box.minX <= far
+            && box.maxZ - box.minZ <= far
+            && inReach(x1, y1, z1)
+            && inReach(x2, y2, z2)) {
             Tessellator faces = Tessellator.instance;
             faces.startDrawingQuads();
             faces.setColorRGBA_F(r, g, b, alpha * 0.12F);
@@ -211,10 +225,46 @@ public final class QuarrySurveyOverlay {
         tessellator.addVertex(dx, dy, dz);
     }
 
+    private static boolean inReach(double x, double y, double z) {
+        return distance(x, y, z) <= far;
+    }
+
+    private static double distance(double x, double y, double z) {
+        double dx = x - eyeX;
+        double dy = y - eyeY;
+        double dz = z - eyeZ;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /**
+     * One line in short pieces. The reach of a high tier is a thousand blocks wide: drawn as it is, the game cuts
+     * the line where the view ends, and that end walks along with the player. What is too far is pulled closer on
+     * the same line of sight instead, as the original does, so that the whole box is seen in its real direction.
+     */
     private static void edge(Tessellator tessellator, double x1, double y1, double z1, double x2, double y2,
         double z2) {
-        tessellator.addVertex(x1, y1, z1);
-        tessellator.addVertex(x2, y2, z2);
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double dz = z2 - z1;
+        int pieces = (int) Math.max(1.0D, Math.min(200.0D, Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / 10.0D)));
+        double[] from = pull(x1, y1, z1, eyeX, eyeY, eyeZ, far);
+        for (int piece = 1; piece <= pieces; piece++) {
+            double part = (double) piece / pieces;
+            double[] to = pull(x1 + dx * part, y1 + dy * part, z1 + dz * part, eyeX, eyeY, eyeZ, far);
+            tessellator.addVertex(from[0], from[1], from[2]);
+            tessellator.addVertex(to[0], to[1], to[2]);
+            from = to;
+        }
+    }
+
+    /** The point itself, or the one at the given distance from the eye in the same direction. */
+    static double[] pull(double x, double y, double z, double fromX, double fromY, double fromZ, double most) {
+        double dx = x - fromX;
+        double dy = y - fromY;
+        double dz = z - fromZ;
+        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double scale = distance > most ? most / distance : 1.0D;
+        return new double[] { fromX + dx * scale, fromY + dy * scale, fromZ + dz * scale };
     }
 
     private static void drawPoint(QuarrySurveyItem.Pos point) {

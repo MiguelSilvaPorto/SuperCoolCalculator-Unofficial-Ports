@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Random;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockGrass;
 import net.minecraft.block.IGrowable;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
@@ -159,7 +160,9 @@ public final class GrowthSimulator {
 
     private static boolean isPlant(Block block) {
         return block != null && block != Blocks.air
-            && (block instanceof IPlantable || block instanceof IGrowable || block.getTickRandomly());
+        // Farmland and wet foam change by themselves too; only real plants may be multiplied.
+            && (block instanceof IPlantable || block instanceof IGrowable)
+            && !(block instanceof BlockGrass);
     }
 
     private static Result raise() {

@@ -31,6 +31,16 @@ public final class SkyClient {
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarQuarry.class, new StarQuarryRenderer());
         MinecraftForge.EVENT_BUS.register(new Events());
         MinecraftForge.EVENT_BUS.register(new QuarrySurveyOverlay());
+        for (Object each : net.minecraft.item.Item.itemRegistry) {
+            String model = each instanceof io.github.miguelsilvaporto.sccport.sky.QuarrySurveyItem
+                ? "quarry_survey_tool"
+                : each instanceof io.github.miguelsilvaporto.sccport.sky.StarChartItem ? "star_chart"
+                    : each instanceof io.github.miguelsilvaporto.sccport.cosmos.ItemStarLogbook ? "star_logbook" : null;
+            if (model != null) {
+                io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+                    .register((net.minecraft.item.Item) each, "item/" + model);
+            }
+        }
     }
 
     public static final class Events {

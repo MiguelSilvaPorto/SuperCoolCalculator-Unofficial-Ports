@@ -44,6 +44,9 @@ whenever a fault found in play is fixed.
 | A cauldron in front of a Processing Calculator is not taken as a machine | Machines were found by their tile entity, and a cauldron has none; GregTech lists its washing for whole stacks only | Keep the items in the calculator, wash in lots with one level of water each, and plan for single pieces | `CauldronWashTest` |
 | Upgrade tab said "Missing" although a click could forge the lens | The window showed the last answer of the planner, however old, and heard of a new one only when it asked again | Answers are forgotten after 8 s and the new state is sent to the window as soon as it is worked out | `MachineTiersTest` |
 | With "Only with ingredients" off, the storage tiers and other machine products were not listed | Only crafting table results were sent as a full list; machine results came from the list of what can be made now | All results of the machines of the network are sent as a second list | `AvailableClientTest` |
+| The survey box of a Star Quarry seems to walk along with the player | The reach of a high tier is a thousand blocks wide; the game cut its lines where the view ends, and the part of the original that pulls far lines closer was left out | Draw lines in short pieces and pull each far point closer on the same line of sight | `QuarrySurveyOverlayTest` |
+| A flat item fills a quarter of the screen in the hand | 1.7.10 draws flat items larger than newer versions, for which the picture was made | Use the hand size of the original model for flat tools too | `ItemModelResourcesTest` |
+| The Star Quarry lists every GregTech ore as "Empty Ore", and its filter refuses them | Only the name of the block was kept, and the number of an ore made by the world is 8000 higher than that of its item | Ask the block for the damage of its item, keep it in the key, and show one ore once for all its rocks | `BlockItemsTest` |
 
 ## How to test
 

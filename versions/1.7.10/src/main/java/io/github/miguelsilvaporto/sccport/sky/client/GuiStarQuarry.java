@@ -27,6 +27,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.breaking.BlockItems;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.sky.ContainerStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.QuarryCardItem;
@@ -651,6 +652,7 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
                             .longValue()));
             }
         }
+        rows = sameNameTogether(rows);
         Collections.sort(rows, new Comparator<Map.Entry<String, Long>>() {
 
             @Override
@@ -727,19 +729,40 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
         }
     }
 
+    /** One ore lies in many kinds of rock, each with its own block; the list shows it once. */
+    private static List<Map.Entry<String, Long>> sameNameTogether(List<Map.Entry<String, Long>> rows) {
+        Map<String, Map.Entry<String, Long>> byName = new java.util.LinkedHashMap<String, Map.Entry<String, Long>>();
+        for (Map.Entry<String, Long> row : rows) {
+            String name = iconFor(row.getKey()).getDisplayName();
+            Map.Entry<String, Long> there = byName.get(name);
+            long count = row.getValue()
+                .longValue()
+                + (there == null ? 0L
+                    : there.getValue()
+                        .longValue());
+            byName.put(
+                name,
+                new java.util.AbstractMap.SimpleEntry<String, Long>(
+                    there == null ? row.getKey() : there.getKey(),
+                    Long.valueOf(count)));
+        }
+        return new ArrayList<Map.Entry<String, Long>>(byName.values());
+    }
+
     private static ItemStack iconFor(String key) {
         if (key == null || key.isEmpty()) {
             return new ItemStack(BlocksFallback.item(), 1, 0);
         }
-        Item item = ItemFilter.itemOf(key);
+        int damage = BlockItems.keyDamage(key);
+        Item item = ItemFilter.itemOf(BlockItems.keyName(key));
         if (item != null) {
-            return new ItemStack(item, 1, 0);
+            return new ItemStack(item, 1, damage);
         }
-        Block block = Block.getBlockFromName(key);
+        Block block = Block.getBlockFromName(BlockItems.keyName(key));
         if (block != null && block != net.minecraft.init.Blocks.air) {
             Item blockItem = Item.getItemFromBlock(block);
             if (blockItem != null) {
-                return new ItemStack(blockItem, 1, 0);
+                return new ItemStack(blockItem, 1, damage);
             }
         }
         return new ItemStack(BlocksFallback.item(), 1, 0);
@@ -985,6 +1008,7 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
                                 .longValue()));
                 }
             }
+            rows = sameNameTogether(rows);
             Collections.sort(rows, new Comparator<Map.Entry<String, Long>>() {
 
                 @Override

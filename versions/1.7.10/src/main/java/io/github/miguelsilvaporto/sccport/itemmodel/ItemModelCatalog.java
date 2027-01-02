@@ -22,7 +22,9 @@ public final class ItemModelCatalog {
         DESIGN_BRUSH,
         PORTABLE_SCANNER,
         WORMHOLE_REMOTE,
-        FACADE
+        FACADE,
+        /** A plain icon; only its size and place in the hand come from the model. */
+        FLAT
     }
 
     public static final class Entry {
@@ -76,8 +78,13 @@ public final class ItemModelCatalog {
     /** The facade item: the original builtin/entity renderer draws facade_frame.json plus a stamped block cube. */
     public static final Entry FACADE = new Entry("facade", "item/facade_frame", false, Kind.FACADE);
 
+    public static final Entry SURVEY_TOOL = new Entry("quarry_survey_tool", "item/quarry_survey_tool", true, Kind.FLAT);
+    public static final Entry STAR_CHART = new Entry("star_chart", "item/star_chart", true, Kind.FLAT);
+    public static final Entry STAR_LOGBOOK = new Entry("star_logbook", "item/star_logbook", true, Kind.FLAT);
+
     public static final Entry[] ALL = { WIRELESS_TERMINAL, WIRELESS_CRAFTING_TERMINAL, WRENCH, NETWORK_TOOL,
-        SETTINGS_CARD, DRILL, BLADE, BOW, GUIDE, DESIGN_BRUSH, PORTABLE_SCANNER, WORMHOLE_REMOTE, FACADE };
+        SETTINGS_CARD, DRILL, BLADE, BOW, GUIDE, DESIGN_BRUSH, PORTABLE_SCANNER, WORMHOLE_REMOTE, FACADE, SURVEY_TOOL,
+        STAR_CHART, STAR_LOGBOOK };
 
     private ItemModelCatalog() {}
 

@@ -26,6 +26,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.oredict.OreDictionary;
 
+import io.github.miguelsilvaporto.sccport.breaking.BlockItems;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
@@ -504,11 +505,11 @@ public final class StellarPocket {
             return true;
         }
         try {
-            Item item = Item.getItemFromBlock(block);
-            if (item == null) {
+            ItemStack stack = BlockItems.of(block, meta);
+            if (stack == null) {
                 return false;
             }
-            int[] ids = OreDictionary.getOreIDs(new ItemStack(item, 1, meta));
+            int[] ids = OreDictionary.getOreIDs(stack);
             if (ids == null) {
                 return false;
             }

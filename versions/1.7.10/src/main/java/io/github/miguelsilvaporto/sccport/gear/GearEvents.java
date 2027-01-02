@@ -26,6 +26,7 @@ import net.minecraftforge.event.world.BlockEvent;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import io.github.miguelsilvaporto.sccport.breaking.BlockItems;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -208,10 +209,9 @@ public class GearEvents {
             if (virtualSilk) {
                 ArrayList<ItemStack> silk = new ArrayList<ItemStack>();
                 if (event.block.canSilkHarvest(event.world, player, event.x, event.y, event.z, event.blockMetadata)) {
-                    Item item = Item.getItemFromBlock(event.block);
-                    if (item != null) {
-                        int meta = item.getHasSubtypes() ? event.blockMetadata : 0;
-                        silk.add(new ItemStack(item, 1, meta));
+                    ItemStack whole = BlockItems.silk(event.block, event.blockMetadata);
+                    if (whole != null) {
+                        silk.add(whole);
                     }
                 } else {
                     silk.addAll(event.block.getDrops(event.world, event.x, event.y, event.z, event.blockMetadata, 0));

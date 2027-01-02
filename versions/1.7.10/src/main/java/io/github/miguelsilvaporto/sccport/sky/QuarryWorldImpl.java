@@ -27,6 +27,7 @@ import net.minecraftforge.fluids.IFluidHandler;
 import com.mojang.authlib.GameProfile;
 
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.breaking.BlockItems;
 import io.github.miguelsilvaporto.sccport.forge.ForgeSounds;
 import io.github.miguelsilvaporto.sccport.notice.SccNotices;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -216,10 +217,10 @@ public final class QuarryWorldImpl implements QuarryWorld {
             }
         }
         if (silk && block.canSilkHarvest(world, player, x, y, z, meta)) {
-            Item item = Item.getItemFromBlock(block);
-            if (item != null) {
+            ItemStack whole = BlockItems.silk(block, meta);
+            if (whole != null) {
                 List<ItemStack> silkDrops = new ArrayList<ItemStack>(1);
-                silkDrops.add(new ItemStack(item, 1, meta));
+                silkDrops.add(whole);
                 return silkDrops;
             }
         }
@@ -415,7 +416,7 @@ public final class QuarryWorldImpl implements QuarryWorld {
             return "";
         }
         Block block = world.getBlock(x, y, z);
-        return block == null ? "" : String.valueOf(Block.blockRegistry.getNameForObject(block));
+        return BlockItems.key(block, world.getBlockMetadata(x, y, z));
     }
 
     @Override
