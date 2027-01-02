@@ -85,7 +85,7 @@ public final class GrowthMod implements IGuiHandler {
         }
     }
 
-    static List<ForgeCrafting.Definition> recipes(Item growth, Item breaking) {
+    public static List<ForgeCrafting.Definition> recipes(Item growth, Item breaking) {
         Map<Character, ForgeIngredient> key = new LinkedHashMap<Character, ForgeIngredient>();
         key.put('G', ForgeIngredient.vanillaBlock("minecraft:glass", Blocks.glass));
         key.put('D', ForgeIngredient.vanillaBlock("minecraft:dirt", Blocks.dirt));

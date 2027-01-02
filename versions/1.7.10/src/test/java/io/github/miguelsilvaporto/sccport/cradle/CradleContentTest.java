@@ -200,7 +200,7 @@ class CradleContentTest {
                 .label()
                 .contains("dark_matter"));
         assertEquals(
-            100,
+            105,
             ForgeRecipes.forging()
                 .size());
     }
@@ -208,7 +208,7 @@ class CradleContentTest {
     @Test
     void creativeTabListsCradleContentInTheRightGroups() {
         String[] order = tabOrder();
-        assertEquals(258, order.length);
+        assertEquals(264, order.length);
         int pylon = indexOf(order, "focus_pylon");
         int cradle = indexOf(order, "stellar_cradle");
         int coil = indexOf(order, "confinement_coil");

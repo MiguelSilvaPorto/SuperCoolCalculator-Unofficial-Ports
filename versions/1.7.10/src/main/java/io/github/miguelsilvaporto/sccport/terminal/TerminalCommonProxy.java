@@ -21,6 +21,8 @@ public class TerminalCommonProxy {
 
     public void handleCraftingGridSync(CraftingGridSyncMessage message) {}
 
+    public void handleReserved(io.github.miguelsilvaporto.sccport.terminal.network.ReservedMessage message) {}
+
     public void handleMonitorSync(MonitorSyncMessage message) {}
 
     public void handleRemoteController(

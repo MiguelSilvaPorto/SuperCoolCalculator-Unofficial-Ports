@@ -76,13 +76,13 @@ class NeiRecipePagesTest {
     void forgePagesMirrorEveryStarForgeRecipeAndMatchInputsAndMatters() {
         NeiRecipePages index = new NeiRecipePages();
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(100, recipes.size());
+        assertEquals(105, recipes.size());
         assertEquals(
             recipes.size(),
             index.forging()
                 .size());
         assertEquals(
-            100,
+            105,
             index.pages(NeiPage.Kind.STAR_FORGING)
                 .size());
 
@@ -531,7 +531,7 @@ class NeiRecipePagesTest {
             assertTrue(index.isCatalyst(NeiPage.Kind.STAR_FORGING, forge));
             assertTrue(index.isCatalyst(NeiPage.Kind.STAR_ANVIL, anvil));
             assertEquals(
-                100,
+                105,
                 index.forUsage(NeiPage.Kind.STAR_FORGING, forge)
                     .size());
             assertEquals(
@@ -539,7 +539,7 @@ class NeiRecipePagesTest {
                 index.forUsage(NeiPage.Kind.STAR_ANVIL, anvil)
                     .size());
             assertEquals(
-                100,
+                105,
                 index.forUsage(forge)
                     .size());
             assertEquals(
@@ -558,7 +558,7 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(258, order.length);
+        assertEquals(264, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
         assertEquals(1, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
@@ -597,6 +597,10 @@ class NeiRecipePagesTest {
             covered.add(definition.id());
         }
         for (ForgeCrafting.Definition definition : CrafterRecipes.definitions(CrafterRecipes.GameItems.dummy())) {
+            covered.add(definition.id());
+        }
+        for (ForgeCrafting.Definition definition : io.github.miguelsilvaporto.sccport.growth.GrowthMod
+            .recipes(dummy, dummy)) {
             covered.add(definition.id());
         }
         for (DecoRecipes.Definition definition : DecoRecipes.definitions(DecoRecipes.BlockItems.dummy())) {

@@ -221,6 +221,12 @@ public class TerminalClientProxy extends TerminalCommonProxy {
     }
 
     @Override
+    public void handleReserved(io.github.miguelsilvaporto.sccport.terminal.network.ReservedMessage message) {
+        io.github.miguelsilvaporto.sccport.order.client.ReservedClient
+            .accept(message.getX(), message.getY(), message.getZ(), message.getAmounts());
+    }
+
+    @Override
     public void handleCraftingGridSync(final CraftingGridSyncMessage message) {
         if (message == null) {
             return;

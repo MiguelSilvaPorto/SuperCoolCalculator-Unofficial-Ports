@@ -4,7 +4,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
-import io.github.miguelsilvaporto.sccport.order.client.ReservedClient;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalMod;
 
 /** Keeps the reserved amounts for the tooltips of the open terminal. */
 public final class ReservedHandler implements IMessageHandler<ReservedMessage, IMessage> {
@@ -12,7 +12,7 @@ public final class ReservedHandler implements IMessageHandler<ReservedMessage, I
     @Override
     public IMessage onMessage(ReservedMessage message, MessageContext ctx) {
         if (message != null && ctx != null && ctx.side == Side.CLIENT) {
-            ReservedClient.accept(message.getX(), message.getY(), message.getZ(), message.getAmounts());
+            TerminalMod.proxy.handleReserved(message);
         }
         return null;
     }
