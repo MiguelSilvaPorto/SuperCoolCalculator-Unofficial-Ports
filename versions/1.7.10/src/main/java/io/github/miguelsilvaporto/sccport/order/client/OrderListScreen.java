@@ -909,6 +909,7 @@ public final class OrderListScreen extends SizedScreen {
         }
         try {
             candidates.addAll(AvailableClient.keys(x, y, z));
+            candidates.addAll(AvailableClient.machineKeys(x, y, z));
         } catch (RuntimeException ignored) {
             // Available set is optional too.
         }

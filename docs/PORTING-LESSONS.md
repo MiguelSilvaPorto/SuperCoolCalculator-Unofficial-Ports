@@ -42,6 +42,8 @@ whenever a fault found in play is fixed.
 | Icons in the order tree have holes in the shape of other items | The items of the terminal behind stay in the depth buffer | Forget the depth before any window is drawn on top, in one place for all of them | Not covered |
 | A machine that orders its own fuel tells every player again and again that it is done | An order without an owner was announced to everybody, and orders with machine steps lost the mark that silences them | Announce only what a player ordered; carry the mark through every kind of order; keep the rest in the list of ended orders | `JobNoticeRulesTest` |
 | A cauldron in front of a Processing Calculator is not taken as a machine | Machines were found by their tile entity, and a cauldron has none; GregTech lists its washing for whole stacks only | Keep the items in the calculator, wash in lots with one level of water each, and plan for single pieces | `CauldronWashTest` |
+| Upgrade tab said "Missing" although a click could forge the lens | The window showed the last answer of the planner, however old, and heard of a new one only when it asked again | Answers are forgotten after 8 s and the new state is sent to the window as soon as it is worked out | `MachineTiersTest` |
+| With "Only with ingredients" off, the storage tiers and other machine products were not listed | Only crafting table results were sent as a full list; machine results came from the list of what can be made now | All results of the machines of the network are sent as a second list | `AvailableClientTest` |
 
 ## How to test
 

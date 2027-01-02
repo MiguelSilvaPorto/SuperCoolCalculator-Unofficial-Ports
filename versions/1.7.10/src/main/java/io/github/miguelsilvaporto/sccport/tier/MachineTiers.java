@@ -67,7 +67,9 @@ public final class MachineTiers {
     }
 
     private static final long WAIT_MILLIS = 1800000L;
-    private static final long ANSWER_MILLIS = 5000L;
+    private static final long ANSWER_MILLIS = 2000L;
+    /** After this long an answer says nothing any more: the storage may hold other things by now. */
+    private static final long FORGET_MILLIS = 8000L;
 
     /** A block, or the lens inside a Sky Harvester, and what it can become. */
     static final class Subject {
@@ -190,10 +192,31 @@ public final class MachineTiers {
         UUID player;
     }
 
-    private static final class Answer {
+    static final class Answer {
 
-        Boolean possible;
-        long time;
+        private Boolean possible;
+        private long time;
+        private boolean asked;
+
+        /** True when the planner has to look again. */
+        boolean due(long now) {
+            return !asked && now - time > ANSWER_MILLIS;
+        }
+
+        /** What the window may show; null while nothing recent is known. */
+        Boolean shown(long now) {
+            return now - time > FORGET_MILLIS ? null : possible;
+        }
+
+        void ask() {
+            asked = true;
+        }
+
+        void answer(Boolean can, long now) {
+            asked = false;
+            possible = can;
+            time = now;
+        }
     }
 
     private static final Map<Spot, Waiting> WAITING = new LinkedHashMap<Spot, Waiting>();
@@ -336,6 +359,7 @@ public final class MachineTiers {
         NetworkView network = open ? subject.network() : null;
         if (network != null && SccSecurity.may(player, network, SccSecurity.Right.TAKE)) {
             Waiting waiting = WAITING.get(subject.spot());
+            long now = System.currentTimeMillis();
             Map<ItemKey, Integer> toPlan = new LinkedHashMap<ItemKey, Integer>();
             for (SccTier to : subject.targets) {
                 Map<ItemKey, Integer> needs = subject.needs(to);
@@ -347,10 +371,10 @@ public final class MachineTiers {
                     int missing = (int) Math.max(0L, need.getValue() - there);
                     if (missing > 0) {
                         Answer answer = ANSWERS.get(question(subject, need.getKey(), missing));
-                        if (answer == null || System.currentTimeMillis() - answer.time > ANSWER_MILLIS) {
+                        if (answer == null || answer.due(now)) {
                             toPlan.put(need.getKey(), missing);
                         }
-                        craftable.put(need.getKey(), answer == null ? null : answer.possible);
+                        craftable.put(need.getKey(), answer == null ? null : answer.shown(now));
                     }
                 }
                 rows.add(
@@ -360,7 +384,14 @@ public final class MachineTiers {
                         needs,
                         have));
             }
-            askPlanner(subject, network, toPlan);
+            askPlanner(subject, network, toPlan, new Runnable() {
+
+                @Override
+                public void run() {
+                    // The window learns the new state at once and not when it asks the next time.
+                    handle(player, window, MachineTierMessage.INFO, 0);
+                }
+            });
         } else {
             for (SccTier to : subject.targets) {
                 Map<ItemKey, Integer> needs = subject.needs(to);
@@ -432,6 +463,9 @@ public final class MachineTiers {
 
             @Override
             public void done(CraftPlan plan, Throwable error) {
+                if (error != null) {
+                    SccLog.warning(SccLog.Part.ORDER, "Could not plan an upgrade", error);
+                }
                 if (epoch == OrderServer.sessionEpoch()) {
                     then.done(plan != null && plan.isPossible() ? plan : null);
                 }
@@ -440,24 +474,30 @@ public final class MachineTiers {
         return true;
     }
 
-    private static void askPlanner(Subject subject, NetworkView network, Map<ItemKey, Integer> questions) {
+    private static void askPlanner(Subject subject, NetworkView network, Map<ItemKey, Integer> questions,
+        final Runnable answered) {
         if (ANSWERS.size() > 256) {
             ANSWERS.clear();
         }
+        final int[] open = { questions.size() };
         for (Map.Entry<ItemKey, Integer> each : questions.entrySet()) {
             final String key = question(subject, each.getKey(), each.getValue());
             Answer old = ANSWERS.get(key);
             final Answer answer = old == null ? new Answer() : old;
-            answer.time = System.currentTimeMillis();
             ANSWERS.put(key, answer);
+            answer.ask();
             if (!plan(subject, network, each.getKey(), each.getValue(), new Planned() {
 
                 @Override
                 public void done(CraftPlan plan) {
-                    answer.possible = plan != null;
+                    answer.answer(plan != null, System.currentTimeMillis());
+                    if (--open[0] == 0) {
+                        answered.run();
+                    }
                 }
             })) {
-                answer.time = 0L;
+                // The recipes are not ready yet: the window asks again by itself.
+                answer.answer(null, 0L);
             }
         }
     }

@@ -16,6 +16,7 @@ public final class OrderAvailableMessage implements IMessage {
     private int chunkIndex;
     private int chunkCount;
     private byte[] data = new byte[0];
+    private boolean machines;
     private boolean valid = true;
 
     public OrderAvailableMessage() {}
@@ -38,13 +39,24 @@ public final class OrderAvailableMessage implements IMessage {
         }
     }
 
+    /** Marks the list of all that the machines of the network have a recipe for, with or without ingredients. */
+    public OrderAvailableMessage ofMachines() {
+        machines = true;
+        return this;
+    }
+
+    public boolean isOfMachines() {
+        return machines;
+    }
+
     @Override
     public void fromBytes(ByteBuf buf) {
         try {
-            if (buf.readableBytes() < 28) {
+            if (buf.readableBytes() < 29) {
                 valid = false;
                 return;
             }
+            machines = buf.readBoolean();
             x = buf.readInt();
             y = buf.readInt();
             z = buf.readInt();
@@ -69,6 +81,7 @@ public final class OrderAvailableMessage implements IMessage {
 
     @Override
     public void toBytes(ByteBuf buf) {
+        buf.writeBoolean(machines);
         buf.writeInt(x);
         buf.writeInt(y);
         buf.writeInt(z);

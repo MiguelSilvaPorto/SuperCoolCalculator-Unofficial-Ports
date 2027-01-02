@@ -98,6 +98,7 @@ public final class AvailableServer {
         final int y;
         final int z;
         final AvailableDelivery delivery;
+        final AvailableDelivery machineDelivery;
         NetworkState network;
 
         Session(EntityPlayerMP player, World world, int x, int y, int z) {
@@ -107,6 +108,7 @@ public final class AvailableServer {
             this.y = y;
             this.z = z;
             this.delivery = new AvailableDelivery(x, y, z, OrderWire.REGISTRY);
+            this.machineDelivery = new AvailableDelivery(x, y, z, OrderWire.REGISTRY);
         }
     }
 
@@ -128,6 +130,9 @@ public final class AvailableServer {
         String lastRules = "";
         ComputeToken runningToken;
         Set<ItemKey> availableSet;
+        /** All that the machines here have a recipe for; replaced only when it changes. */
+        volatile Set<ItemKey> machineSet;
+        Set<ItemKey> machineSetSent;
         final AvailabilityChecker.Cache passCache = new AvailabilityChecker.Cache();
 
         NetworkState(NetworkView view, World world) {
@@ -218,6 +223,9 @@ public final class AvailableServer {
             if (state.availableSet != null) {
                 session.delivery.offer(state.availableSet);
             }
+            if (state.machineSet != null) {
+                session.machineDelivery.offer(state.machineSet);
+            }
         }
     }
 
@@ -264,7 +272,11 @@ public final class AvailableServer {
             return;
         }
         session.delivery.requestFull();
+        session.machineDelivery.requestFull();
         NetworkState state = session.network;
+        if (state != null && state.machineSet != null) {
+            session.machineDelivery.offer(state.machineSet);
+        }
         if (state != null && state.availableSet != null) {
             session.delivery.offer(state.availableSet);
         }
@@ -318,20 +330,24 @@ public final class AvailableServer {
             if (!isOnline(session.player)) {
                 continue;
             }
-            AvailableDelivery.Outgoing outgoing = session.delivery.tick();
-            if (outgoing != null) {
-                OrderNetwork.sendTo(
-                    new OrderAvailableMessage(
-                        outgoing.getX(),
-                        outgoing.getY(),
-                        outgoing.getZ(),
-                        outgoing.getVersion(),
-                        outgoing.getChunkIndex(),
-                        outgoing.getChunkCount(),
-                        outgoing.getData()),
-                    session.player);
-            }
+            send(session.player, session.delivery.tick(), false);
+            send(session.player, session.machineDelivery.tick(), true);
         }
+    }
+
+    private static void send(EntityPlayerMP player, AvailableDelivery.Outgoing part, boolean machines) {
+        if (part == null) {
+            return;
+        }
+        OrderAvailableMessage message = new OrderAvailableMessage(
+            part.getX(),
+            part.getY(),
+            part.getZ(),
+            part.getVersion(),
+            part.getChunkIndex(),
+            part.getChunkCount(),
+            part.getData());
+        OrderNetwork.sendTo(machines ? message.ofMachines() : message, player);
     }
 
     private static void drainRequests() {
@@ -386,6 +402,10 @@ public final class AvailableServer {
 
             @Override
             public AvailabilityChecker.Result run() {
+                Set<ItemKey> made = machineMakes(machineInfo.source(cache));
+                if (!made.equals(state.machineSet)) {
+                    state.machineSet = made;
+                }
                 return compute(
                     cache,
                     machineInfo,
@@ -515,12 +535,25 @@ public final class AvailableServer {
         return result;
     }
 
+    /** All results of the machines, whether or not their ingredients are there. */
+    static Set<ItemKey> machineMakes(RecipeSource source) {
+        return source instanceof MachineRecipeSource
+            ? orderable(Collections.<ItemKey>emptySet(), ((MachineRecipeSource) source).extraRecipes())
+            : Collections.<ItemKey>emptySet();
+    }
+
     private static void onComputeDone(long jobEpoch, NetworkState state, ComputeToken token,
         AvailabilityChecker.Result result, Throwable error) {
         if (jobEpoch != epoch || state.runningToken != token || token.isCancelled()) {
             return;
         }
         state.runningToken = null;
+        if (state.machineSet != state.machineSetSent) {
+            state.machineSetSent = state.machineSet;
+            for (Session session : state.sessions) {
+                session.machineDelivery.offer(state.machineSet);
+            }
+        }
         // The pause counts from the end, so that slow passes do not follow each other at once.
         state.lastScheduledNanos = System.nanoTime();
         if (error != null) {

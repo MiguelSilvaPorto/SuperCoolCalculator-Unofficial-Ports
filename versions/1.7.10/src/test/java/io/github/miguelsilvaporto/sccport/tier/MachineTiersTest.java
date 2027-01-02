@@ -61,4 +61,21 @@ class MachineTiersTest {
                 false,
                 Collections.<ItemKey, Boolean>emptyMap()));
     }
+
+    /** From play: the tab said "missing" from before the material came in, while a click already worked. */
+    @Test
+    void anOldAnswerIsAskedAgainAndNotShownAsTheTruth() {
+        MachineTiers.Answer answer = new MachineTiers.Answer();
+        assertEquals(true, answer.due(100000L));
+        answer.ask();
+        assertEquals(false, answer.due(100000L), "one question at a time");
+        answer.answer(Boolean.FALSE, 100100L);
+        assertEquals(Boolean.FALSE, answer.shown(100200L));
+        assertEquals(false, answer.due(100200L));
+        assertEquals(true, answer.due(103000L));
+        assertEquals(null, answer.shown(160000L), "a minute later the storage may hold other things");
+        answer.ask();
+        answer.answer(Boolean.TRUE, 160100L);
+        assertEquals(Boolean.TRUE, answer.shown(160200L));
+    }
 }

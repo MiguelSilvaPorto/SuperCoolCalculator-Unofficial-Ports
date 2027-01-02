@@ -35,8 +35,14 @@ public final class AvailableClient {
         private final int x;
         private final int y;
         private final int z;
+        private final boolean machines;
 
         TerminalKey(int x, int y, int z) {
+            this(x, y, z, false);
+        }
+
+        TerminalKey(int x, int y, int z, boolean machines) {
+            this.machines = machines;
             this.x = x;
             this.y = y;
             this.z = z;
@@ -51,7 +57,7 @@ public final class AvailableClient {
                 return false;
             }
             TerminalKey other = (TerminalKey) obj;
-            return x == other.x && y == other.y && z == other.z;
+            return x == other.x && y == other.y && z == other.z && machines == other.machines;
         }
 
         @Override
@@ -59,7 +65,7 @@ public final class AvailableClient {
             int result = x;
             result = 31 * result + y;
             result = 31 * result + z;
-            return result;
+            return machines ? ~result : result;
         }
     }
 
@@ -94,12 +100,14 @@ public final class AvailableClient {
             state.keys = remembered;
         }
         STATES.put(terminal, state);
+        STATES.remove(new TerminalKey(x, y, z, true));
         revision++;
     }
 
     /** Closes the live view but keeps its last known set for the next open of this terminal. */
     public static synchronized void forget(int x, int y, int z) {
         TerminalKey terminal = new TerminalKey(x, y, z);
+        STATES.remove(new TerminalKey(x, y, z, true));
         State state = STATES.remove(terminal);
         if (state != null) {
             if (!state.items.isEmpty()) {
@@ -168,7 +176,7 @@ public final class AvailableClient {
         int x = message.getX();
         int y = message.getY();
         int z = message.getZ();
-        TerminalKey key = new TerminalKey(x, y, z);
+        TerminalKey key = new TerminalKey(x, y, z, message.isOfMachines());
         State state = STATES.get(key);
         if (state == null) {
             state = new State();
@@ -240,6 +248,17 @@ public final class AvailableClient {
             return Collections.emptyList();
         }
         return state.keys;
+    }
+
+    /** Everything that the machines of this network have a recipe for, also without the ingredients. */
+    public static synchronized List<ItemKey> machineKeys(int x, int y, int z) {
+        State state = STATES.get(new TerminalKey(x, y, z, true));
+        return state == null ? Collections.<ItemKey>emptyList() : state.keys;
+    }
+
+    public static synchronized boolean machineMakes(int x, int y, int z, ItemKey key) {
+        State state = STATES.get(new TerminalKey(x, y, z, true));
+        return key != null && state != null && state.items.contains(key);
     }
 
     /** Also true for what only a machine of the network makes; {@link CraftableClient} knows the table recipes. */

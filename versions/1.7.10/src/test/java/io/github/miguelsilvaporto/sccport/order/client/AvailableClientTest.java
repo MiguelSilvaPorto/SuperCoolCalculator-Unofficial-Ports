@@ -150,4 +150,29 @@ class AvailableClientTest {
         assertEquals(Arrays.asList(keyA, keyC), AvailableClient.keys(X, Y, Z));
         assertEquals(steady, AvailableClient.revision(), "an unchanged answer does not make the grid blink");
     }
+
+    /** From play: with "only with ingredients" off, the storage tiers of the Star Forge were not in the list. */
+    @Test
+    void whatMachinesMakeIsKeptBesideWhatCanBeMadeNow() {
+        AvailableClient.clear();
+        ItemKey now = key(TerminalTestSupport.registeredItem(64), 0);
+        ItemKey later = key(TerminalTestSupport.registeredItem(64), 0);
+        AvailableClient.resetTerminal(X, Y, Z);
+        AvailableClient.accept(full(X, Y, Z, 1, now));
+        io.netty.buffer.ByteBuf wire = io.netty.buffer.Unpooled.buffer();
+        full(X, Y, Z, 1, now, later).ofMachines()
+            .toBytes(wire);
+        OrderAvailableMessage read = new OrderAvailableMessage();
+        read.fromBytes(wire);
+        AvailableClient.accept(read);
+        assertEquals(Arrays.asList(now), AvailableClient.keys(X, Y, Z));
+        assertEquals(Arrays.asList(now, later), AvailableClient.machineKeys(X, Y, Z));
+        assertTrue(AvailableClient.machineMakes(X, Y, Z, later));
+        assertFalse(AvailableClient.contains(X, Y, Z, later), "it cannot be made right now");
+        AvailableClient.forget(X, Y, Z);
+        assertTrue(
+            AvailableClient.machineKeys(X, Y, Z)
+                .isEmpty(),
+            "another network may have other machines");
+    }
 }

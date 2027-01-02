@@ -534,12 +534,15 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
      */
     private boolean canOrder(ItemKey key) {
         return AvailableClient.contains(terminalX, terminalY, terminalZ, key)
-            || !preferences.isOnlyAvailableCraftable() && container.hasCrafter() && CraftableClient.isCraftable(key);
+            || !preferences.isOnlyAvailableCraftable() && (container.hasCrafter() && CraftableClient.isCraftable(key)
+                || AvailableClient.machineMakes(terminalX, terminalY, terminalZ, key));
     }
 
     private List<ItemKey> machineOnlyKeys() {
         List<ItemKey> result = new ArrayList<ItemKey>();
-        for (ItemKey key : AvailableClient.keys(terminalX, terminalY, terminalZ)) {
+        Set<ItemKey> all = new LinkedHashSet<ItemKey>(AvailableClient.keys(terminalX, terminalY, terminalZ));
+        all.addAll(AvailableClient.machineKeys(terminalX, terminalY, terminalZ));
+        for (ItemKey key : all) {
             if (!CraftableClient.isCraftable(key)) {
                 result.add(key);
             }
