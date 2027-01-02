@@ -213,7 +213,7 @@ class BreakingContentAndConfigTest {
             "old overload must not require breaking item");
 
         assertEquals(
-            100,
+            105,
             ForgeRecipes.forging()
                 .size());
         ForgeRecipe forgeRed = ForgeRecipes.byId("breaking_calculator_red_dwarf");

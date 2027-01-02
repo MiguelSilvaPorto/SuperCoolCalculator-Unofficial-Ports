@@ -41,7 +41,7 @@ public class TileEntityGrowthCalculator extends TileEntity {
     private final class Content extends InventoryBasic {
 
         Content() {
-            super("scc.growth", false, 2);
+            super("growth", false, 2);
         }
 
         @Override

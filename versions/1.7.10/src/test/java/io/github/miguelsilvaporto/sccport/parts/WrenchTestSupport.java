@@ -255,6 +255,7 @@ final class WrenchTestSupport {
             // A fresh instance avoids colliding with BreakingTestSupport, which registers the
             // static BreakingBlocks instances in its own fixture.
             add(new BlockBreakingCalculator(tier));
+            add(new io.github.miguelsilvaporto.sccport.growth.BlockGrowthCalculator(tier));
             add(new BlockCalculationCrafter(tier));
             add(new BlockGreatCrafter(tier, BlockGreatCrafter.BIG_SIZE));
             add(new BlockGreatCrafter(tier, BlockGreatCrafter.HUGE_SIZE));
@@ -948,6 +949,11 @@ final class WrenchTestSupport {
         }
         if (tile instanceof TileEntityWirelessReceiver) {
             ((TileEntityWirelessReceiver) tile).link(12, 70, -8, 0);
+            return;
+        }
+        if (tile instanceof io.github.miguelsilvaporto.sccport.growth.TileEntityGrowthCalculator) {
+            ((io.github.miguelsilvaporto.sccport.growth.TileEntityGrowthCalculator) tile).content()
+                .setInventorySlotContents(0, sampleStack(1));
             return;
         }
         if (tile instanceof TileEntityBreakingCalculator) {
