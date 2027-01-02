@@ -47,6 +47,8 @@ public final class GrowthSamples {
     }
 
     static final int KEPT = 32;
+    /** A plant that gives nothing so many times in a row never gives anything. */
+    private static final int MOST_EMPTY = 12;
     private static final int RENEW_ONE_IN = 16;
     private static final int MOST_KINDS = 256;
     /** Plants grown in one tick for all blocks together. */
@@ -82,6 +84,7 @@ public final class GrowthSamples {
     private final List<List<ItemStack>> harvests = new ArrayList<List<ItemStack>>();
     private Ground ground;
     private int trying;
+    private int empty;
     private String problem;
     private String worst = "soil";
     private long failedAt;
@@ -140,9 +143,17 @@ public final class GrowthSamples {
             }
             if (result.grew()) {
                 ground = candidate;
+                while (empty-- > 0) {
+                    keep(Collections.<ItemStack>emptyList());
+                }
                 keep(result.drops());
                 return true;
             }
+            if ("nothing".equals(result.problem()) && ++empty < MOST_EMPTY) {
+                // Bad luck with its chances; it is planted again and the empty harvest counts.
+                continue;
+            }
+            empty = 0;
             if (!"soil".equals(result.problem())) {
                 worst = result.problem();
             }

@@ -3,14 +3,21 @@
  */
 package io.github.miguelsilvaporto.sccport.growth;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.stream.Stream;
 
 import net.minecraft.block.Block;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+
+import org.apache.commons.lang3.tuple.Pair;
 
 import com.mojang.authlib.GameProfile;
 
@@ -83,10 +90,12 @@ final class ForeignPlants {
             if (!Boolean.TRUE.equals(
                 crops.getMethod("hasCrop")
                     .invoke(tile))) {
-                // The pair says whether the seed or the soil was wrong.
-                return String.valueOf(planted)
-                    .toUpperCase(java.util.Locale.ROOT)
-                    .contains("SOIL") ? GrowthSimulator.failed("soil") : null;
+                if (!(planted instanceof Pair) || ((Pair<?, ?>) planted).getRight() == null) {
+                    return null;
+                }
+                if (!findSoil(garden, tile, crops, seed, ((Pair<?, ?>) planted).getRight())) {
+                    return GrowthSimulator.failed("soil");
+                }
             }
             crops.getMethod("setGrowthProgress", int.class)
                 .invoke(tile, Integer.valueOf(Integer.MAX_VALUE));
@@ -106,8 +115,51 @@ final class ForeignPlants {
                 }
             }
             return new GrowthSimulator.Result(drops, 1, 1, drops.isEmpty() ? "nothing" : null);
-        } catch (ReflectiveOperationException | LinkageError error) {
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
             return null;
         }
+    }
+
+    /** Each crop names its own soils; the first one it takes is put under it. */
+    private static boolean findSoil(GrowthWorld garden, TileEntity tile, Class<?> crops, ItemStack seed, Object data)
+        throws Throwable {
+        Object crop = Class.forName(CROPS + "api.ISeedData")
+            .getMethod("getCrop")
+            .invoke(data);
+        Class<?> soils = Class.forName(CROPS + "api.ISoilList");
+        // Listing the methods of the crop fails on a server, as some of them speak of pictures.
+        Object list = MethodHandles.publicLookup()
+            .findVirtual(Class.forName(CROPS + "api.ICropCard"), "getSoilTypes", MethodType.methodType(soils))
+            .invoke(crop);
+        if (list == null) {
+            return false;
+        }
+        Iterator<?> all = ((Stream<?>) soils.getMethod("getNEIItemList")
+            .invoke(list)).iterator();
+        for (int i = 0; i < 16 && all.hasNext(); i++) {
+            Object next = all.next();
+            if (!(next instanceof ItemStack) || !(((ItemStack) next).getItem() instanceof ItemBlock)) {
+                continue;
+            }
+            ItemStack soil = (ItemStack) next;
+            garden.setBlock(
+                0,
+                GrowthWorld.GROUND,
+                0,
+                Block.getBlockFromItem(soil.getItem()),
+                soil.getItem()
+                    .getMetadata(soil.getItemDamage()),
+                3);
+            crops.getMethod("tryPlantSeed", ItemStack.class)
+                .invoke(tile, seed);
+            if (Boolean.TRUE.equals(
+                crops.getMethod("hasCrop")
+                    .invoke(tile))) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -19,6 +19,8 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.biome.WorldChunkManager;
+import net.minecraft.world.biome.WorldChunkManagerHell;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.EmptyChunk;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -56,6 +58,8 @@ final class GrowthWorld extends BreakingDropWorld {
     private Block soil;
     private int soilMeta;
     private BiomeGenBase biome;
+    private WorldChunkManager climate;
+    private BiomeGenBase climateOf;
     private long changes;
 
     GrowthWorld(World real) {
@@ -266,6 +270,19 @@ final class GrowthWorld extends BreakingDropWorld {
     @Override
     public Chunk getChunkFromBlockCoords(int x, int z) {
         return chunk;
+    }
+
+    /** Trees of Forestry ask here for the climate. */
+    @Override
+    public WorldChunkManager getWorldChunkManager() {
+        if (biome == null) {
+            return super.getWorldChunkManager();
+        }
+        if (climate == null || climateOf != biome) {
+            climate = new WorldChunkManagerHell(biome, biome.rainfall);
+            climateOf = biome;
+        }
+        return climate;
     }
 
     @Override

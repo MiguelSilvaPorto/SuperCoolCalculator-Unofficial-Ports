@@ -103,20 +103,11 @@ public final class GrowthSimulator {
                 garden = new GrowthWorld(real);
                 gardener = BreakingHarvester.create(garden);
             }
-            garden.clear(real, soil, soilMeta, biome);
-            if (below != null) {
-                garden.setBlock(0, GrowthWorld.GROUND - 1, 0, below, belowMeta, 3);
-            }
-            if (!plant(seed, 0, 0)) {
-                Result crop = ForeignPlants.crop(garden, seed, GrowthWorld.GROUND + 1);
-                return crop == null ? failed("soil") : crop;
-            }
-            Result alone = raise();
-            if (!"still".equals(alone.problem())) {
-                return alone;
-            }
-            // Large trees only grow from four saplings in a square.
-            return plant(seed, 1, 0) && plant(seed, 0, 1) && plant(seed, 1, 1) ? raise() : alone;
+            Result result = live(real, seed, soil, soilMeta, below, belowMeta, biome);
+            // Some trees only grow in a warm and wet land.
+            return biome == null && "still".equals(result.problem())
+                ? live(real, seed, soil, soilMeta, below, belowMeta, BiomeGenBase.jungle)
+                : result;
         } catch (Throwable error) {
             garden = null;
             StackTraceElement[] trace = error.getStackTrace();
@@ -129,6 +120,31 @@ public final class GrowthSimulator {
             }
             busy = false;
         }
+    }
+
+    private static Result live(World real, ItemStack seed, Block soil, int soilMeta, Block below, int belowMeta,
+        BiomeGenBase biome) {
+        garden.clear(real, soil, soilMeta, biome);
+        if (below != null) {
+            garden.setBlock(0, GrowthWorld.GROUND - 1, 0, below, belowMeta, 3);
+        }
+        if (!plant(seed, 0, 0)) {
+            Result crop = ForeignPlants.crop(garden, seed, GrowthWorld.GROUND + 1);
+            return crop == null ? failed("soil") : crop;
+        }
+        Result result = raise();
+        // Large trees only grow from a full square of saplings.
+        for (int side = 2; side <= 3 && "still".equals(result.problem()); side++) {
+            for (int i = 0; i < side * side; i++) {
+                int x = i % side;
+                int z = i / side;
+                if ((x == side - 1 || z == side - 1) && !plant(seed, x, z)) {
+                    return result;
+                }
+            }
+            result = raise();
+        }
+        return result;
     }
 
     static Result failed(String problem) {

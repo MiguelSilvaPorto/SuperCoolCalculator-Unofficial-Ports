@@ -161,6 +161,20 @@ class GrowthCalculatorTest {
     }
 
     @Test
+    void anUnluckyPlantIsPlantedAgainAndItsEmptyHarvestsCount() {
+        GrowthSamples.grower = (world, seed, ground) -> ++grown % 4 != 0 ? GrowthSimulator.failed("nothing")
+            : new GrowthSimulator.Result(Collections.singletonList(new ItemStack(WHEAT, 4)), 1, 1, null);
+        GrowthSamples samples = GrowthSamples.of(new ItemStack(SEEDS), null);
+        assertTrue(samples.ready(null));
+        assertEquals(4, grown);
+        assertEquals(
+            100L,
+            samples.yields()
+                .get(0)
+                .hundredths());
+    }
+
+    @Test
     void nothingIsLostOnTheWayThroughTheSave() {
         TileEntityGrowthCalculator tile = new TileEntityGrowthCalculator();
         tile.content()
