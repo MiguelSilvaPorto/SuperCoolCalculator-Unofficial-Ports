@@ -698,7 +698,7 @@ public final class OrderDialog {
     }
 
     /** Why the network cannot get a missing thing, in the player's words, or null when it is not known. */
-    private static String whyText(String why) {
+    static String whyText(String why) {
         if (why == null || why.isEmpty()) {
             return null;
         }

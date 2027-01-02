@@ -152,6 +152,11 @@ public final class OrderTreeData {
             return recipeId;
         }
 
+        /** Why it is missing, a text of {@link io.github.miguelsilvaporto.sccport.craft.MissingReason}, or null. */
+        public String getWhyMissing() {
+            return kind == NodeKind.MISSING && recipeId == null ? machineType : null;
+        }
+
         public String getMachineType() {
             return machineType;
         }

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
@@ -32,6 +33,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.ShiftDoubleClick;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.client.ItemLight;
@@ -189,6 +191,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
     private String cellLook;
     private final TerminalSweep sweep = new TerminalSweep();
     private boolean draggingScrollbar;
+    private final ShiftDoubleClick shiftDoubleClick = new ShiftDoubleClick();
     private long neiSyncAt;
     private final NeiSearchLink neiLink = new NeiSearchLink();
     private ItemStack recipeOrder;
@@ -1908,6 +1911,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
         Slot slot = findPlayerSlot(mouseX, mouseY);
         if (slot != null) {
             if (GuiScreen.isShiftKeyDown()) {
+                ItemStack all = mouseButton == 0
+                    ? shiftDoubleClick.click(slot.slotNumber, slot.getStack(), Minecraft.getSystemTime())
+                    : null;
+                if (all != null) {
+                    sendAllOfKind(all, slot);
+                    return;
+                }
                 sendPlayerShiftClick(slot, mouseButton);
                 if (mouseButton == 0 && cursorEmpty()) {
                     sweep.begin(TerminalClick.AREA_PLAYER, slot.getSlotIndex(), mouseX, mouseY);
@@ -1952,6 +1962,15 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal>
             return;
         }
         super.mouseClickMove(mouseX, mouseY, clickedMouseButton, timeSinceLastClick);
+    }
+
+    private void sendAllOfKind(ItemStack kind, Slot clicked) {
+        for (Object each : inventorySlots.inventorySlots) {
+            Slot slot = (Slot) each;
+            if (slot.inventory == clicked.inventory && ShiftDoubleClick.same(kind, slot.getStack())) {
+                sendPlayerShiftClick(slot, 0);
+            }
+        }
     }
 
     private void sendPlayerShiftClick(Slot slot, int mouseButton) {

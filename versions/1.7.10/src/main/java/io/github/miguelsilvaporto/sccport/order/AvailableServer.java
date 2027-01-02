@@ -72,6 +72,7 @@ public final class AvailableServer {
     private static final ConcurrentLinkedQueue<Runnable> REQUESTS = new ConcurrentLinkedQueue<Runnable>();
     private static final Map<EntityPlayerMP, Session> SESSIONS = new LinkedHashMap<EntityPlayerMP, Session>();
     private static final IdentityHashMap<NetworkView, NetworkState> NETWORKS = new IdentityHashMap<NetworkView, NetworkState>();
+    private static final AvailabilityMemory MEMORY = new AvailabilityMemory();
     private static long epoch;
 
     private AvailableServer() {}
@@ -133,11 +134,26 @@ public final class AvailableServer {
         /** All that the machines here have a recipe for; replaced only when it changes. */
         volatile AvailableDelivery.Ready machineSet;
         AvailableDelivery.Ready machineSetSent;
-        final AvailabilityChecker.Cache passCache = new AvailabilityChecker.Cache();
+        final AvailabilityChecker.Cache passCache;
+        /** Under which the answers are remembered. */
+        final String name;
 
         NetworkState(NetworkView view, World world) {
             this.view = view;
             this.world = world;
+            this.name = nameOf(world, view);
+            AvailabilityMemory.Known known = MEMORY.recall(name, System.nanoTime());
+            this.passCache = known == null ? new AvailabilityChecker.Cache() : known.answers;
+            this.availableSet = known == null ? null : known.shown;
+        }
+    }
+
+    /** A network that cannot be read is only remembered as itself; that must never keep a terminal from opening. */
+    private static String nameOf(World world, NetworkView view) {
+        try {
+            return AvailabilityMemory.nameOf(world, view);
+        } catch (RuntimeException error) {
+            return "view " + System.identityHashCode(view);
         }
     }
 
@@ -150,6 +166,7 @@ public final class AvailableServer {
             state.availableSet = null;
         }
         NETWORKS.clear();
+        MEMORY.clear();
         SESSIONS.clear();
         REQUESTS.clear();
         synchronized (RECIPES) {
@@ -202,6 +219,11 @@ public final class AvailableServer {
         }
         NetworkState state = NETWORKS.get(network);
         if (state == null) {
+            NetworkState before = session.network;
+            if (before != null) {
+                // The network was read anew, for example after a block was placed.
+                MEMORY.keep(before.name, before.passCache, before.availableSet, System.nanoTime());
+            }
             state = new NetworkState(network, world);
             NETWORKS.put(network, state);
             state.dirty = true;
@@ -614,6 +636,7 @@ public final class AvailableServer {
     private static void dropState(NetworkState state) {
         cancelRunning(state);
         NETWORKS.remove(state.view);
+        MEMORY.keep(state.name, state.passCache, state.availableSet, System.nanoTime());
         state.sessions.clear();
         state.availableSet = null;
     }

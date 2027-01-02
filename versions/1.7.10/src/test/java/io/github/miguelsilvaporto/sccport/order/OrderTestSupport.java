@@ -224,7 +224,7 @@ final class OrderTestSupport {
         }
     }
 
-    static final class TestRecipeSource implements RecipeSource {
+    static class TestRecipeSource implements RecipeSource {
 
         private final Map<ItemKey, List<CraftRecipe>> recipes = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
         private final boolean ready;

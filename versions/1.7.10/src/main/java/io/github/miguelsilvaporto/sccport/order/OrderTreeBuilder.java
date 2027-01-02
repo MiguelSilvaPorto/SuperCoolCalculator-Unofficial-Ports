@@ -147,13 +147,17 @@ public final class OrderTreeBuilder {
             children.add(withRecipeCounts(child));
         }
         int count = node.getItem() == null ? 0 : recipesFor(node.getItem()).size();
+        // A missing thing has no machine of its own; there the field says why it is missing.
+        String machine = node.getKind() == OrderTreeData.NodeKind.MISSING && node.getRecipeId() == null
+            && node.getMachineType() == null
+            && node.getItem() != null ? source.whyMissing(node.getItem()) : node.getMachineType();
         return new OrderTreeData.Node(
             node.getItem(),
             node.getFluid(),
             node.getAmount(),
             node.getKind(),
             node.getRecipeId(),
-            node.getMachineType(),
+            machine,
             node.getRuns(),
             count,
             node.isTool(),

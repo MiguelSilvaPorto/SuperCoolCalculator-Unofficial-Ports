@@ -76,6 +76,7 @@ scc.gui.tree.fixed=Recipe fixed by you
 scc.gui.tree.option.fixed=Ingredient chosen by you
 scc.gui.tree.option.tip=%s options for this ingredient - middle-click (or Shift + right-click) to choose
 scc.gui.tree.kind.missing=Missing - and no recipe known
+scc.gui.tree.kind.missing.why=Missing - %s
 scc.gui.tree.kind.storage=Comes out of storage
 scc.gui.tree.legend.craft=crafted
 scc.gui.tree.legend.missing=missing

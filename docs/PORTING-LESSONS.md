@@ -55,6 +55,9 @@ whenever a fault found in play is fixed.
 | A receiver in another dimension said "connected", but nothing passed (a quarry in the Nether kept its items) | The receiver looked for its transmitter in every world, the network scan only in its own | The scan follows the link into loaded dimensions; each world keeps its own network, which holds the storages and controllers of the other one as well | `WirelessScannerTest`, server probe |
 | Items dragged over the crafting grid were divided on the screen and came back to the cursor on release | The message went out on the main channel, which does not know it and drops it without a word | It goes out on the channel of the crafting terminal | `MessageChannelTest` |
 | The progress bar of the Growth Calculator jumped once a second | The client only showed the words of the server | The client counts on between two words | `GrowthShownTest` |
+| Shift and a double click did not move all stacks of a kind into the network | The terminal handles shift clicks itself and never looked at the second click | The second shift click on a slot sends every stack of the same kind | `ShiftDoubleClickTest` |
+| The crafting tree said "no recipe known" for a redstone block | The pack makes it only in a machine that is not on the network | The tree tells which machine makes it, like the order window | `OrderTreeTest` |
+| Recipes came into the list one after another each time the terminal opened or a block was placed | All answers were thrown away with the window and with each new reading of the network | The answers of the last networks are kept and checked against the stock | `AvailabilityMemoryTest` |
 
 ## How to test
 

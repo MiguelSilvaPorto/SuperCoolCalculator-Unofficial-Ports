@@ -29,6 +29,7 @@ import org.lwjgl.opengl.GL12;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.ItemLight;
+import io.github.miguelsilvaporto.sccport.craft.MissingReason;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.ToolMaterials;
@@ -713,8 +714,11 @@ public final class OrderTreePanel {
                 rightEdge -= 11;
             }
             // Only something that is made has a maker; a stored item has none.
-            String machine = node.getMachineType() == null && !node.expandable() && !model.hasSwap(row) ? ""
-                : machineName(node.getMachineType());
+            String elsewhere = MissingReason.machineOf(node.getWhyMissing());
+            String machine = elsewhere != null ? machineName(elsewhere)
+                : node.getWhyMissing() != null
+                    || node.getMachineType() == null && !node.expandable() && !model.hasSwap(row) ? ""
+                        : machineName(node.getMachineType());
             if (!machine.isEmpty()) {
                 int maxMachine = Math.min(font.getStringWidth(machine), 96);
                 SccGui.clippedText(font, machine, rightEdge - maxMachine, rowY + 5, maxMachine, SccGui.MUTED);
@@ -837,7 +841,10 @@ public final class OrderTreePanel {
                 lines.add(EnumChatFormatting.DARK_GRAY + node.getRecipeId());
             }
         } else if (node.getKind() == OrderTreeData.NodeKind.MISSING) {
-            lines.add(EnumChatFormatting.RED + I18n.format("scc.gui.tree.kind.missing"));
+            String why = OrderDialog.whyText(node.getWhyMissing());
+            lines.add(
+                EnumChatFormatting.RED + (why == null ? I18n.format("scc.gui.tree.kind.missing")
+                    : I18n.format("scc.gui.tree.kind.missing.why", why)));
         } else {
             lines.add(EnumChatFormatting.GREEN + I18n.format("scc.gui.tree.kind.storage"));
         }

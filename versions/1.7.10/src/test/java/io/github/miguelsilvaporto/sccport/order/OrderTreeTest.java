@@ -246,6 +246,30 @@ class OrderTreeTest {
         assertEquals(3L, baseNode.getAmount());
     }
 
+    /** From play: a redstone block is pressed by a machine; the tree said that nobody knows a recipe. */
+    @Test
+    void aMissingThingTellsWhichMachineWouldMakeIt() throws Exception {
+        Item out = resolver.item();
+        final ItemKey block = ItemKey.of(stack(resolver.item(), 1));
+        OrderTestSupport.TestRecipeSource source = new OrderTestSupport.TestRecipeSource() {
+
+            @Override
+            public String whyMissing(ItemKey key) {
+                return key.equals(block) ? "machine:gregtech:gt.recipe.compressor" : super.whyMissing(key);
+            }
+        };
+        source.add(recipe(stack(out, 1), block.toStack(1)));
+        OrderTreeData tree = planTree(stack(out, 1), 1, stock(), source, RecipeChoices.NONE);
+        OrderTreeData.Node missing = tree.getRoot()
+            .getChildren()
+            .get(0);
+        assertEquals(OrderTreeData.NodeKind.MISSING, missing.getKind());
+        assertEquals("machine:gregtech:gt.recipe.compressor", missing.getWhyMissing());
+        assertNull(
+            tree.getRoot()
+                .getWhyMissing());
+    }
+
     @Test
     void fixedRecipeAndIngredientAreMarkedAndNeverReplacedInTheTree() {
         Item out = resolver.item();
