@@ -52,6 +52,7 @@ whenever a fault found in play is fixed.
 | Items doubled when a block was raised to a higher tier (tool of a Breaking Calculator, jobs of a crafter, items in a Processing Calculator) | The game reports the old block as broken, which dropped or returned its contents, while the saved data also went into the new block | `TierUpgrades.swapping()`: no block drops or returns anything while it is exchanged | `TierUpgradesTest` |
 | A Star Quarry stood still as soon as nobody was near | The chunk loading of the original (`QuarryChunks`) had been left out on purpose | It holds its own chunk and the one it digs in; unseen land is made with its eight neighbours first, or it would be dug before the ores are in it | `SkyQuarryEngineTest`, server probe |
 | A large Star Quarry said it was done with most blocks still standing | `a + b >> 4 << 4` of the original means `(a + b) >> 4 << 4`; the port had put the brackets around `b` only, so chunks were passed over unless the area began at the edge of one | Brackets corrected; a quarry saved by an older version starts over | `SkyQuarryEngineTest.largeAreasAreDugOneChunkAfterTheOther` |
+| A receiver in another dimension said "connected", but nothing passed (a quarry in the Nether kept its items) | The receiver looked for its transmitter in every world, the network scan only in its own | The scan follows the link into loaded dimensions; each world keeps its own network, which holds the storages and controllers of the other one as well | `WirelessScannerTest`, server probe |
 
 ## How to test
 

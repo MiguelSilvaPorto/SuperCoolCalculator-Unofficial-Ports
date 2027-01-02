@@ -50,6 +50,22 @@ public final class CrafterPower {
                 }
             }
         }
+        for (NetworkView.Remote far : view.remote()) {
+            TileEntity tile = far.world()
+                .getTileEntity(
+                    far.site()
+                        .x(),
+                    far.site()
+                        .y(),
+                    far.site()
+                        .z());
+            if (tile instanceof TileEntityCalculatorController) {
+                controller = true;
+                if (((TileEntityCalculatorController) tile).isOnline()) {
+                    return true;
+                }
+            }
+        }
         return !controller && !config.requireController();
     }
 }

@@ -1,8 +1,10 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
 import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.tileentity.TileEntity;
@@ -32,16 +34,17 @@ public final class NetworkScanner {
         return world == null ? null : scan(new WorldStorageWorld(world), x, y, z);
     }
 
-    public static NetworkView scan(StorageWorld world, int x, int y, int z) {
-        NetworkView view = new NetworkView(world);
+    public static NetworkView scan(StorageWorld home, int x, int y, int z) {
+        NetworkView view = new NetworkView(home);
         view.setOrigin(x, y, z);
-        if (world == null) {
+        if (home == null) {
             return view;
         }
-        Object worldKey = world.worldKey();
+        Map<Object, StorageWorld> worlds = new HashMap<Object, StorageWorld>();
+        worlds.put(home.worldKey(), home);
         Set<NetworkView.Site> visited = new HashSet<NetworkView.Site>();
         ArrayDeque<NetworkView.Site> queue = new ArrayDeque<NetworkView.Site>();
-        NetworkView.Site start = new NetworkView.Site(worldKey, x, y, z);
+        NetworkView.Site start = new NetworkView.Site(home.worldKey(), x, y, z);
         visited.add(start);
         queue.add(start);
 
@@ -51,6 +54,9 @@ public final class NetworkScanner {
                 break;
             }
             NetworkView.Site current = queue.poll();
+            Object worldKey = current.worldKey();
+            StorageWorld world = worlds.get(worldKey);
+            boolean here = world == home;
             int cx = current.x();
             int cy = current.y();
             int cz = current.z();
@@ -63,9 +69,13 @@ public final class NetworkScanner {
             if (!conducts(world, cx, cy, cz)) {
                 continue;
             }
-            view.addSite(current);
+            if (here) {
+                view.addSite(current);
+            } else {
+                view.addRemote(world, current);
+            }
             addConnectors(world, view, cx, cy, cz);
-            addWirelessLinks(world, view, queue, visited, worldKey, cx, cy, cz);
+            addWirelessLinks(world, view, queue, visited, worlds, cx, cy, cz);
 
             boolean cable = world.isCable(cx, cy, cz);
             for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS) {
@@ -73,7 +83,11 @@ public final class NetworkScanner {
                 int ny = cy + direction.offsetY;
                 int nz = cz + direction.offsetZ;
                 if (!world.isLoaded(nx, ny, nz)) {
-                    view.addAsleep(nx, ny, nz, cable ? "cable" : "node");
+                    if (here) {
+                        view.addAsleep(nx, ny, nz, cable ? "cable" : "node");
+                    } else {
+                        view.addRemoteWaiting(world.dimension(), nx, nz);
+                    }
                     continue;
                 }
                 if (!world.isNetworkNode(nx, ny, nz) || !conducts(world, nx, ny, nz)) {
@@ -173,10 +187,11 @@ public final class NetworkScanner {
      * Wireless bridge: a loaded receiver reaches its loaded, in-range transmitter and a loaded
      * transmitter reaches its loaded, in-range receivers that still point back. Both ends are
      * enqueued into the same visit set, so their cable networks become one view. Every lookup
-     * checks the loaded flag first and never loads a chunk or another dimension.
+     * checks the loaded flag first and never loads a chunk or another dimension. A link may lead into another
+     * dimension that is loaded already.
      */
     private static void addWirelessLinks(StorageWorld world, NetworkView view, ArrayDeque<NetworkView.Site> queue,
-        Set<NetworkView.Site> visited, Object worldKey, int x, int y, int z) {
+        Set<NetworkView.Site> visited, Map<Object, StorageWorld> worlds, int x, int y, int z) {
         TileEntity tile;
         try {
             tile = world.getTileEntity(x, y, z);
@@ -193,10 +208,14 @@ public final class NetworkScanner {
             if (link == null) {
                 return;
             }
-            TileEntityWirelessTransmitter transmitter = TileEntityWirelessReceiver
-                .resolveTransmitter(world, dimension, x, y, z, link);
+            StorageWorld there = worldOf(world, worlds, link.dimension());
+            TileEntityWirelessTransmitter transmitter = there == null ? null
+                : TileEntityWirelessReceiver.resolveTransmitter(there, dimension, x, y, z, link);
+            if (transmitter == null && link.dimension() != dimension) {
+                view.addRemoteWaiting(link.dimension(), link.x(), link.z());
+            }
             if (transmitter != null) {
-                enqueue(worldKey, visited, queue, transmitter.xCoord, transmitter.yCoord, transmitter.zCoord);
+                enqueue(there.worldKey(), visited, queue, transmitter.xCoord, transmitter.yCoord, transmitter.zCoord);
             }
             return;
         }
@@ -205,15 +224,19 @@ public final class NetworkScanner {
             List<WirelessLink> known = transmitter.knownReceivers();
             for (int i = 0; i < known.size(); i++) {
                 WirelessLink link = known.get(i);
-                if (link == null || link.dimension() != dimension) {
+                if (link == null) {
                     continue;
                 }
-                if (!world.isLoaded(link.x(), link.y(), link.z())) {
+                StorageWorld there = worldOf(world, worlds, link.dimension());
+                if (there == null || !there.isLoaded(link.x(), link.y(), link.z())) {
+                    if (link.dimension() != dimension) {
+                        view.addRemoteWaiting(link.dimension(), link.x(), link.z());
+                    }
                     continue;
                 }
                 TileEntity remote;
                 try {
-                    remote = world.getTileEntity(link.x(), link.y(), link.z());
+                    remote = there.getTileEntity(link.x(), link.y(), link.z());
                 } catch (Throwable ignored) {
                     io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(
                         io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK,
@@ -231,12 +254,28 @@ public final class NetworkScanner {
                     || back.z() != transmitter.zCoord) {
                     continue;
                 }
-                if (!transmitter.reaches(dimension, link.x() + 0.5D, link.y() + 0.5D, link.z() + 0.5D)) {
+                if (!transmitter.reaches(link.dimension(), link.x() + 0.5D, link.y() + 0.5D, link.z() + 0.5D)) {
                     continue;
                 }
-                enqueue(worldKey, visited, queue, link.x(), link.y(), link.z());
+                enqueue(there.worldKey(), visited, queue, link.x(), link.y(), link.z());
             }
         }
+    }
+
+    private static StorageWorld worldOf(StorageWorld from, Map<Object, StorageWorld> worlds, int dimension) {
+        if (from.dimension() == dimension) {
+            return from;
+        }
+        StorageWorld there = from.other(dimension);
+        if (there == null) {
+            return null;
+        }
+        StorageWorld known = worlds.get(there.worldKey());
+        if (known == null) {
+            worlds.put(there.worldKey(), there);
+            return there;
+        }
+        return known;
     }
 
     private static void enqueue(Object worldKey, Set<NetworkView.Site> visited, ArrayDeque<NetworkView.Site> queue,

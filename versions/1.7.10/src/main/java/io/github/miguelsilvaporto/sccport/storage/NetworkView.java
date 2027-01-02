@@ -390,6 +390,62 @@ public final class NetworkView implements ItemStore {
         return siteSet.contains(new Site(worldKey, x, y, z));
     }
 
+    /** A node in another dimension that a wireless link joins to this network, with its world. */
+    public static final class Remote {
+
+        private final StorageWorld world;
+        private final Site site;
+
+        Remote(StorageWorld world, Site site) {
+            this.world = world;
+            this.site = site;
+        }
+
+        public StorageWorld world() {
+            return world;
+        }
+
+        public Site site() {
+            return site;
+        }
+    }
+
+    private final List<Remote> remote = new ArrayList<Remote>();
+    /** Far ends of links that could not be read yet, with the number of their dimension. */
+    private final List<int[]> remoteWaiting = new ArrayList<int[]>();
+
+    void addRemote(StorageWorld where, Site site) {
+        remote.add(new Remote(where, site));
+    }
+
+    void addRemoteWaiting(int dimension, int x, int z) {
+        remoteWaiting.add(new int[] { dimension, x >> 4, z >> 4 });
+    }
+
+    /**
+     * Nodes in other dimensions. Their storages are among {@link #storages()} like all others; {@link #sites()} keeps
+     * to the own world, whose blocks everybody reads by position.
+     */
+    public List<Remote> remote() {
+        return Collections.unmodifiableList(remote);
+    }
+
+    /** True when something in this world, or in one chunk of it, belongs to this network from another dimension. */
+    boolean reachesInto(Object worldKey, int dimension, boolean anyChunk, int chunkX, int chunkZ) {
+        for (Remote each : remote) {
+            if (worldKey.equals(each.site.worldKey())
+                && (anyChunk || each.site.x() >> 4 == chunkX && each.site.z() >> 4 == chunkZ)) {
+                return true;
+            }
+        }
+        for (int[] end : remoteWaiting) {
+            if (end[0] == dimension && (anyChunk || end[1] == chunkX && end[2] == chunkZ)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void setTruncated() {
         truncated = true;
     }

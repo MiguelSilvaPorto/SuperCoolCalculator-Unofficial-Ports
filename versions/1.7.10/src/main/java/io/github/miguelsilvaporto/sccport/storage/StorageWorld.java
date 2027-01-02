@@ -36,6 +36,11 @@ public interface StorageWorld {
         return 0;
     }
 
+    /** Another dimension that is loaded now, or null; never loads one. */
+    default StorageWorld other(int dimension) {
+        return null;
+    }
+
     /** Game time of this world, or a negative number when the world has no clock. */
     default long worldTick() {
         return -1L;

@@ -100,7 +100,50 @@ class WirelessScannerTest {
             1,
             NetworkScanner.scan(world, 0, 0, 0)
                 .nodeCount(),
-            "a different dimension link is never followed");
+            "a link into a dimension that is not loaded leads nowhere");
+    }
+
+    /** From play: a quarry in the Nether was "connected" and its items went nowhere. */
+    @Test
+    void storagesAreSharedAcrossDimensionsInBothDirections() {
+        FakeStorageWorld home = new FakeStorageWorld();
+        FakeStorageWorld nether = new FakeStorageWorld().dimension(-1);
+        home.beside(nether);
+        TileEntityWirelessTransmitter transmitter = transmitter(10, 0, 0);
+        assertTrue(transmitter.addInfiniteUpgrade());
+        assertTrue(transmitter.addDimensionalUpgrade());
+        assertTrue(transmitter.rememberReceiver(-1, 0, 0, 0));
+        home.putNode(10, 0, 0, transmitter);
+        home.putConnector(11, 0, 0, 5);
+        net.minecraft.tileentity.TileEntityChest chest = new net.minecraft.tileentity.TileEntityChest();
+        home.tile(12, 0, 0, chest);
+        nether.putNode(0, 0, 0, receiver(0, 0, 0, 10, 0, 0, 0));
+        nether.cable(1, 0, 0);
+
+        NetworkView far = NetworkCache.view(nether, 1, 0, 0);
+        assertEquals(2, far.nodeCount(), "positions stay those of the own world");
+        assertEquals(
+            2,
+            far.remote()
+                .size());
+        assertEquals(
+            1,
+            far.storages()
+                .size());
+        net.minecraft.item.Item item = new net.minecraft.item.Item();
+        assertEquals(null, far.insert(new net.minecraft.item.ItemStack(item, 5), false));
+        assertEquals(5, chest.getStackInSlot(0).stackSize);
+
+        NetworkView near = NetworkCache.view(home, 11, 0, 0);
+        assertEquals(
+            2,
+            near.remote()
+                .size());
+        NetworkCache.invalidateChunk(home, 50, 50);
+        assertEquals(far, NetworkCache.peek(nether, 1, 0, 0), "a far chunk changes nothing");
+        NetworkCache.invalidate(home);
+        assertEquals(null, NetworkCache.peek(nether, 1, 0, 0), "both are read again");
+        NetworkCache.clear();
     }
 
     @Test

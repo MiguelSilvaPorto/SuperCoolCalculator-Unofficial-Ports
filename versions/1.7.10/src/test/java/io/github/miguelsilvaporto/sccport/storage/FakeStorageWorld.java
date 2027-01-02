@@ -175,6 +175,20 @@ public class FakeStorageWorld implements StorageWorld {
         return this;
     }
 
+    private final Map<Integer, FakeStorageWorld> others = new HashMap<Integer, FakeStorageWorld>();
+
+    /** Lets both worlds know each other, like loaded dimensions of one server. */
+    FakeStorageWorld beside(FakeStorageWorld other) {
+        others.put(Integer.valueOf(other.dimension), other);
+        other.others.put(Integer.valueOf(dimension), this);
+        return this;
+    }
+
+    @Override
+    public StorageWorld other(int wanted) {
+        return others.get(Integer.valueOf(wanted));
+    }
+
     @Override
     public int dimension() {
         return dimension;

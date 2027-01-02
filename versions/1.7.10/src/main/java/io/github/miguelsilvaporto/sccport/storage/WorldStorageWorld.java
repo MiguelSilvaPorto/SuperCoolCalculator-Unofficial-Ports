@@ -22,6 +22,12 @@ public final class WorldStorageWorld implements StorageWorld {
     }
 
     @Override
+    public StorageWorld other(int dimension) {
+        World there = world.isRemote ? null : net.minecraftforge.common.DimensionManager.getWorld(dimension);
+        return there == null || there.isRemote ? null : new WorldStorageWorld(there);
+    }
+
+    @Override
     public boolean isLoaded(int x, int y, int z) {
         return world.blockExists(x, y, z);
     }

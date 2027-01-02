@@ -176,12 +176,10 @@ public class TileEntityWirelessReceiver extends TileEntity implements BlockSetti
         return transmitter;
     }
 
-    /** StorageWorld variant used by the network scanner; never loads a chunk. */
+    /** StorageWorld variant used by the network scanner, for the world of the transmitter; never loads a chunk. */
     public static TileEntityWirelessTransmitter resolveTransmitter(StorageWorld world, int receiverDim, int receiverX,
         int receiverY, int receiverZ, WirelessLink link) {
-        if (world == null || link == null
-            || world.dimension() != link.dimension()
-            || world.dimension() != receiverDim) {
+        if (world == null || link == null || world.dimension() != link.dimension()) {
             return null;
         }
         if (!world.isLoaded(link.x(), link.y(), link.z())) {
@@ -237,6 +235,11 @@ public class TileEntityWirelessReceiver extends TileEntity implements BlockSetti
         int next = shouldBeActive ? (meta | 1) : (meta & ~1);
         if (next != meta) {
             world.setBlockMetadataWithNotify(receiver.xCoord, receiver.yCoord, receiver.zCoord, next, 2);
+            if (receiver.link != null && receiver.link.dimension() != world.provider.dimensionId) {
+                // Both networks have to look for each other again.
+                NetworkCache.invalidate(world);
+                NetworkCache.invalidate(DimensionManager.getWorld(receiver.link.dimension()));
+            }
         }
     }
 

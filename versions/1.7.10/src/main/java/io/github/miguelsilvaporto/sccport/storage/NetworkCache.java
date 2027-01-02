@@ -60,7 +60,7 @@ public final class NetworkCache {
     }
 
     public static void invalidate(World world) {
-        invalidateKey(world);
+        invalidateKey(world, world == null ? 0 : dimensionOf(world));
     }
 
     /**
@@ -69,7 +69,7 @@ public final class NetworkCache {
      */
     public static void invalidateChunk(World world, int chunkX, int chunkZ) {
         if (world != null) {
-            invalidateChunkKey(world, chunkX, chunkZ);
+            invalidateChunkKey(world, dimensionOf(world), chunkX, chunkZ);
         }
     }
 
@@ -106,13 +106,13 @@ public final class NetworkCache {
 
     static void invalidate(StorageWorld world) {
         if (world != null) {
-            invalidateKey(world.worldKey());
+            invalidateKey(world.worldKey(), world.dimension());
         }
     }
 
     static void invalidateChunk(StorageWorld world, int chunkX, int chunkZ) {
         if (world != null) {
-            invalidateChunkKey(world.worldKey(), chunkX, chunkZ);
+            invalidateChunkKey(world.worldKey(), world.dimension(), chunkX, chunkZ);
         }
     }
 
@@ -123,10 +123,38 @@ public final class NetworkCache {
         VIEWS.putIfAbsent(start, view);
     }
 
-    private static void invalidateKey(Object worldKey) {
+    private static int dimensionOf(World world) {
+        return world.provider == null ? 0 : world.provider.dimensionId;
+    }
+
+    /** Networks of other dimensions that a wireless link joins to this world have to be read again too. */
+    private static void dropJoined(Object worldKey, int dimension, boolean anyChunk, int chunkX, int chunkZ) {
+        Iterator<Map.Entry<NetworkView.Site, NetworkView>> iterator = VIEWS.entrySet()
+            .iterator();
+        NetworkView last = null;
+        boolean drop = false;
+        while (iterator.hasNext()) {
+            Map.Entry<NetworkView.Site, NetworkView> entry = iterator.next();
+            if (worldKey.equals(
+                entry.getKey()
+                    .worldKey())) {
+                continue;
+            }
+            if (entry.getValue() != last) {
+                last = entry.getValue();
+                drop = last.reachesInto(worldKey, dimension, anyChunk, chunkX, chunkZ);
+            }
+            if (drop) {
+                iterator.remove();
+            }
+        }
+    }
+
+    private static void invalidateKey(Object worldKey, int dimension) {
         if (worldKey == null || VIEWS.isEmpty()) {
             return;
         }
+        dropJoined(worldKey, dimension, true, 0, 0);
         Iterator<Map.Entry<NetworkView.Site, NetworkView>> iterator = VIEWS.entrySet()
             .iterator();
         while (iterator.hasNext()) {
@@ -140,10 +168,11 @@ public final class NetworkCache {
         }
     }
 
-    private static void invalidateChunkKey(Object worldKey, int chunkX, int chunkZ) {
+    private static void invalidateChunkKey(Object worldKey, int dimension, int chunkX, int chunkZ) {
         if (worldKey == null || VIEWS.isEmpty()) {
             return;
         }
+        dropJoined(worldKey, dimension, false, chunkX, chunkZ);
         Set<NetworkView> dropped = Collections.newSetFromMap(new IdentityHashMap<NetworkView, Boolean>());
         Set<NetworkView> touched = Collections.newSetFromMap(new IdentityHashMap<NetworkView, Boolean>());
         for (Map.Entry<NetworkView.Site, NetworkView> entry : VIEWS.entrySet()) {

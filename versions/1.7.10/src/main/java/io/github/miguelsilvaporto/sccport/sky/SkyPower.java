@@ -194,6 +194,19 @@ public final class SkyPower {
                 }
             }
         }
+        for (NetworkView.Remote far : view.remote()) {
+            TileEntity tile = far.world()
+                .getTileEntity(
+                    far.site()
+                        .x(),
+                    far.site()
+                        .y(),
+                    far.site()
+                        .z());
+            if (tile instanceof TileEntityCalculatorController && seen.add((TileEntityCalculatorController) tile)) {
+                result.add(((TileEntityCalculatorController) tile).energy());
+            }
+        }
         return result;
     }
 

@@ -151,6 +151,20 @@ public final class SccSecurity {
                 found.add((TileEntityCalculatorController) tile);
             }
         }
+        // A network that is joined from another dimension keeps the rights of its own controller.
+        for (NetworkView.Remote far : view.remote()) {
+            TileEntity tile = far.world()
+                .getTileEntity(
+                    far.site()
+                        .x(),
+                    far.site()
+                        .y(),
+                    far.site()
+                        .z());
+            if (tile instanceof TileEntityCalculatorController) {
+                found.add((TileEntityCalculatorController) tile);
+            }
+        }
         return found;
     }
 
