@@ -330,17 +330,14 @@ class BlueprintTest {
                 .get(keyOf(itemName("planks"), 0)));
 
         // Legacy MCEdit/WorldEdit .schematic with numeric ids and packed nibble data
-        // Other tests of the same run may have added blocks of their own.
-        int free = 255;
-        while (free > 200 && net.minecraft.block.Block.blockRegistry.getObjectById(free) != null
-            && net.minecraft.block.Block.blockRegistry.getObjectById(free) != net.minecraft.init.Blocks.air) {
-            free--;
-        }
+        // A number past what other tests of the same run register: 4000, its upper bits in AddBlocks.
+        int free = 4000;
         NBTTagCompound legacy = new NBTTagCompound();
         legacy.setInteger("Width", 2);
         legacy.setInteger("Height", 2);
         legacy.setInteger("Length", 1);
         legacy.setTag("Blocks", new NBTTagByteArray(new byte[] { 1, 0, 44, (byte) free }));
+        legacy.setTag("AddBlocks", new NBTTagByteArray(new byte[] { 0x00, (byte) ((free >> 8) << 4) }));
         legacy.setTag("Data", new NBTTagByteArray(new byte[] { 0x00, 0x03 }));
         Path legacyFile = dir.resolve("legacy.schematic");
         try (FileOutputStream out = new FileOutputStream(legacyFile.toFile())) {
