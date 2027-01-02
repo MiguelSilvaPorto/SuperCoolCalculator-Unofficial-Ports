@@ -698,6 +698,17 @@ class BlockSettingsRoundTripTest {
         CASES.put(io.github.miguelsilvaporto.sccport.forge.BlockStarForge.class, plainCase());
         CASES.put(io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket.class, plainCase());
         CASES.put(io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator.class, plainCase());
+        CASES.put(
+            io.github.miguelsilvaporto.sccport.growth.BlockGrowthCalculator.class,
+            new Case("growth calculator", (block, tile) -> {}, plainCase().settings, tile -> {
+                Contents out = new Contents();
+                ItemStack seed = ((io.github.miguelsilvaporto.sccport.growth.TileEntityGrowthCalculator) tile).content()
+                    .getStackInSlot(0);
+                if (seed != null) {
+                    out.items.put(ItemKey.of(seed), Long.valueOf(seed.stackSize));
+                }
+                return out;
+            }, false));
 
         Case skySensor = new Case("sky sensor", new java.util.function.BiConsumer<Block, TileEntity>() {
 
