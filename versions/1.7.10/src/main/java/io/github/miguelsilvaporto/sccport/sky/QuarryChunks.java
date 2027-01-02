@@ -305,8 +305,9 @@ public final class QuarryChunks implements ForgeChunkManager.LoadingCallback {
                 }
                 if (now > held.selfUntil) {
                     dropSelf(world, held);
-                } else if (held.self && !loaded(world, held.x >> 4, held.z >> 4)) {
-                    world.getChunkFromChunkCoords(held.x >> 4, held.z >> 4);
+                } else if (held.self && world instanceof WorldServer && !loaded(world, held.x >> 4, held.z >> 4)) {
+                    // Asking the world for it gives an empty chunk on servers that only load for players.
+                    ((WorldServer) world).theChunkProviderServer.loadChunk(held.x >> 4, held.z >> 4);
                 }
                 if (!held.self && held.work.isEmpty()) {
                     dropTicket(held);
